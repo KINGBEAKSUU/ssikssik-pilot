@@ -156,6 +156,8 @@ class UIState:
     self.comma_temperature_badge = None
     self.obd_ble_dongle: bool = False  # mici HUD tire panel (obdData)
     self.gps_speed_ratio: float = 0.0  # GpsSpeedCalib on: learned true/vEgo ratio for the mici "(true speed)" text
+    self.gps_speed_calib: bool = False  # GpsSpeedCalib toggle (mici shows "(보정 중 N%)" until a ratio is learned)
+    self.gps_speed_samples: float = 0.0  # GpsSpeedRatioWeight: samples stored so far (saved every 60 s)
 
     self.update_params()
 
@@ -297,7 +299,9 @@ class UIState:
     else:
       self.jetlink_badge = None
     self.obd_ble_dongle = self.params.get_bool("ObdBleDongle")
-    self.gps_speed_ratio = self.params.get_float("GpsSpeedRatio") if self.params.get_bool("GpsSpeedCalib") else 0.0
+    self.gps_speed_calib = self.params.get_bool("GpsSpeedCalib")
+    self.gps_speed_ratio = self.params.get_float("GpsSpeedRatio") if self.gps_speed_calib else 0.0
+    self.gps_speed_samples = self.params.get_float("GpsSpeedRatioWeight") if self.gps_speed_calib else 0.0
 
     self._param_update_time = time.monotonic()
 
