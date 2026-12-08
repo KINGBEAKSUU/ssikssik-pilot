@@ -89,6 +89,7 @@ class UIState:
         "lateralPlan",
         "customReservedRawData0",
         "customReservedRawData1",
+        "obdData",
       ] + ([] if gui_app.big_ui() else ["navInstructionCarrot"])
     )
 
@@ -153,6 +154,9 @@ class UIState:
     self.jetlink_badge = None
     self.jetlink_temperature_badge = None
     self.comma_temperature_badge = None
+    self.obd_ble_dongle: bool = False  # mici HUD tire panel (obdData)
+    self.gps_speed_ratio: float = 0.0  # GpsSpeedCalib on: learned true/vEgo ratio for the mici "(true speed)" text
+    self.dm_enabled: bool = True  # DriverMonitoringEnabled; off lets the tire panel take the DM preview slot
 
     self.update_params()
 
@@ -293,6 +297,9 @@ class UIState:
       self.jetlink_badge = badge() if gui_app.big_ui() else hud_badge()
     else:
       self.jetlink_badge = None
+    self.obd_ble_dongle = self.params.get_bool("ObdBleDongle")
+    self.gps_speed_ratio = self.params.get_float("GpsSpeedRatio") if self.params.get_bool("GpsSpeedCalib") else 0.0
+    self.dm_enabled = self.params.get_bool("DriverMonitoringEnabled")
 
     self._param_update_time = time.monotonic()
 
