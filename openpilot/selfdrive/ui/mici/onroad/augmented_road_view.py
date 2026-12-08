@@ -346,10 +346,7 @@ class AugmentedRoadView(CameraView):
     preview_rect = self.rect
     if jetson_visible and not new_ui:
       preview_rect = rl.Rectangle(self.rect.x, self.rect.y, self.rect.width - 22, self.rect.height)
-    # ObdBleDongle with DM off: the HUD's OBD tire panel owns the compact DM slot (HudRenderer._draw_obd_tires).
-    # getattr: ui_state stand-ins without these fields keep the DM preview.
-    if not (getattr(ui_state, 'obd_ble_dongle', False) and not getattr(ui_state, 'dm_enabled', True)):
-      self._driver_state_renderer.draw_onroad(preview_rect, alert_to_render is not None or new_ui)
+    self._driver_state_renderer.draw_onroad(preview_rect, alert_to_render is not None or new_ui)
     self._wayon_driver_renderer.draw_onroad(
       self.rect, clock_ui or not new_ui or alert_to_render is not None or self._alert_renderer.timer_visible or
       self._hud_renderer.drawing_top_icons(),
