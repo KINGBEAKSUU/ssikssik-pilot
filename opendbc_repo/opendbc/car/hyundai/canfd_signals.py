@@ -29,7 +29,7 @@ def ev4_mainline_lane_count(parser, now):
   if link is None or link.get("LinkClass") != 1:
     return 0
   position = fresh_values(parser, "CANFD_NAVI_POSITION_363", 0x363, 16, now, max_age_ns=450_000_000)
-  count = int(position.get("EV4_MAP_LANE_COUNT", 0)) if position is not None else 0
+  count = int(position.get("MAP_LANE_COUNT", 0)) if position is not None else 0
   # These counts recur on multiple current-link snapshots. Ignore other encodings for control.
   return count if 1 <= count <= 5 else 0
 

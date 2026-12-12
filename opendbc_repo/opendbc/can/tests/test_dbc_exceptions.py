@@ -27,3 +27,17 @@ class TestCanParserPackerExceptions:
     CANParser(dbc_file, [], 0)
     CANPacker(dbc_file)
     CANDefine(dbc_file)
+
+
+@pytest.mark.parametrize('address,name,size,field,start', [
+  (867, 'CANFD_NAVI_POSITION_363', 16, 'MAP_LANE_COUNT', 114),
+  (867, 'CANFD_NAVI_POSITION_363', 16, 'OUT_OF_BOUNDS', 127),
+  (867, 'CANFD_NAVI_POSITION_363', 8, 'EXTRA', 0),
+  (867, 'OTHER_LAYOUT', 16, 'EXTRA', 0),
+  (2047, 'MISSING', 16, 'EXTRA', 0),
+])
+def test_invalid_receive_supplement(tmp_path, address, name, size, field, start):
+  path = tmp_path / 'extra.dbc'
+  path.write_text(f'BO_ {address} {name}: {size} XXX\n SG_ {field} : {start}|4@1+ (1,0) [0|15] "" XXX\n')
+  with pytest.raises(ValueError):
+    CANParser('hyundai_canfd_generated', [], 0, dbc_rx_signals=str(path))

@@ -77,7 +77,7 @@ VAL_SPLIT_RE = re.compile(r'["]+')
 
 @cache
 class DBC:
-  def __init__(self, name: str, *, overlay: str | None = None):
+  def __init__(self, name: str, *, overlay: str | None = None, rx_signals: str | None = None):
     dbc_path = name
     if not os.path.exists(dbc_path):
       dbc_path = os.path.join(DBC_PATH, name + ".dbc")
@@ -92,6 +92,19 @@ class DBC:
         self.addr_to_msg[address] = msg
         self.name_to_msg[msg.name] = msg
       self.vals = [val for val in self.vals if val.address not in variant.addr_to_msg] + variant.vals
+
+    if rx_signals is not None:
+      # A receive supplement adds fields only. Never mutate cached base or overlay messages.
+      for address, extra in DBC(rx_signals).addr_to_msg.items():
+        base = self.addr_to_msg.get(address)
+        if base is None or (base.name, base.size) != (extra.name, extra.size):
+          raise ValueError(f"{rx_signals}: incompatible message {address:#x}")
+        for sig in extra.sigs.values():
+          if (sig.name in base.sigs or sig.type != SignalType.DEFAULT or sig.calc_checksum is not None
+              or sig.size <= 0 or max(sig.msb, sig.lsb) >= base.size * 8):
+            raise ValueError(f"{rx_signals}: invalid receive field {sig.name} for {address:#x}")
+        merged = Msg(base.name, address, base.size, base.sigs | extra.sigs)
+        self.msgs[address] = self.addr_to_msg[address] = self.name_to_msg[base.name] = merged
 
   def _parse(self, path: str):
     self.name = os.path.basename(path).replace(".dbc", "")
