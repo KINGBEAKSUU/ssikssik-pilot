@@ -13,6 +13,9 @@ PAIR_M = 15.0
 ALTERNATE_LEAD_NS = 2_000_000_000
 CONFIRM_NS = 1_000_000_000
 MAX_TBT_GAP_NS = 550_000_000
+MAX_PROJECTED_STEP_NS = 1_250_000_000
+MAINLINE = 3
+MAINLINE_TOLERANCE_M = 20.0
 REPEAT_NS = 3_000_000_000
 REPEAT_M = 20.0
 MAX_AGE_NS = 180_000_000_000
@@ -47,6 +50,8 @@ class Fork(NamedTuple):
 class Countdown(NamedTuple):
   stub: Stub
   carplay: bool
+  icon: int
+  step_time: int
   start: int
   last: int
   initial_m: int
@@ -168,7 +173,7 @@ class Ev4ForkPreview:
       self.stubs.append(stub)
       self._pair(target, distance)
 
-  def update(self, cp, distance, ret, *, live, reset_time, pending, exit_points, tbt_anchor):
+  def update(self, cp, distance, ret, *, live, reset_time, pending, exit_points, tbt_anchor, tbt_odom, mainline):
     now = cp._last_update_nanos
     previous, self.last_time = self.last_time, now
     if not live or not math.isfinite(distance) or now < previous or distance < self.last_distance - 0.5:
@@ -214,44 +219,67 @@ class Ev4ForkPreview:
       self.countdown = None
       return
     fork = self.forks[0]
-    side = fork.side
-    matches = self._guidance_matches(ret, pending, distance, exit_points)
-    if matches and ret.vehicleNaviTurnInfo != fork.side + 2:
-      # The geometry stays anchored to 0x49. Change only the preview arrow.
+    selected = self._guidance_side(ret, pending, mainline, tbt_anchor)
+    if selected and selected != fork.side:
+      # Only the preview changes. The physical 0x49 leg remains the pairing key.
       receipt = cp.ts_nanos.get(0x2A3, {}).get('TBT_DISPLAY_TYPE', 0)
-      matches = self._confirm_alternate(fork.stub, now, receipt, tbt_anchor)
-      if matches:
-        side = fork.stub.alternate_side
+      matches = self._confirm_countdown(fork, now, receipt, tbt_anchor, tbt_odom, distance, ret.vehicleNaviTurnDistance, exit_points)
     else:
       self.countdown = None
-    ret.vehicleNaviForkPreview = {'distance': fork.target - distance, 'side': side, 'guidanceMatches': matches}
+      matches = bool(selected) and self._distance_matches(fork, distance, ret.vehicleNaviTurnDistance, exit_points)
+    ret.vehicleNaviForkPreview = {'distance': fork.target - distance, 'side': selected if matches else fork.side, 'guidanceMatches': matches}
 
-  def _confirm_alternate(self, stub, now, receipt, anchor):
-    # Use the receiver's raw distance in metres before odometer interpolation.
-    # A frozen code can still appear to count down in vehicleNaviTurnDistance.
-    if anchor is None or receipt < stub.timestamp or not 0 <= now - receipt <= MAX_TBT_GAP_NS:
+  def _guidance_side(self, ret, pending, mainline, anchor):
+    if ret.vehicleNaviTurnSource != 1 or pending or getattr(ret, 'vehicleNaviTurnDistanceUnconfirmed', False):
+      return 0
+    icon, info = ret.vehicleNaviTurnDisplayType, ret.vehicleNaviTurnInfo
+    # Only projected 0x41 denotes continuation. Stock 0x41 is a left fork.
+    if mainline and icon == 0x41 and info == 9 and anchor is not None and anchor[3] and 0 < anchor[2] < 1000:
+      return MAINLINE
+    fork = self.forks[0]
+    if icon == 0x95 or info not in (3, 4) or info - 2 not in (fork.side, fork.stub.alternate_side):
+      return 0
+    return info - 2
+
+  def _confirm_countdown(self, fork, now, receipt, anchor, tbt_odom, distance, ahead, exit_points):
+    if anchor is None or receipt < fork.stub.timestamp or not 0 <= now - receipt <= MAX_TBT_GAP_NS:
       self.countdown = None
       return False
-    _, _, meters, carplay = anchor
+    _, icon, meters, carplay = anchor
     prev = self.countdown
-    if (prev is None or prev.stub is not stub or prev.carplay != carplay
+    if (prev is None or prev.stub is not fork.stub or prev.carplay != carplay or prev.icon != icon
         or not 0 <= receipt - prev.last <= MAX_TBT_GAP_NS or meters > prev.last_m):
-      self.countdown = Countdown(stub, carplay, receipt, receipt, meters, meters)
+      prev = None
+
+    # 000003f6: projected metres refresh about once per second. The normal
+    # display floor can lag by >20 m at speed. Between steps only, compare
+    # the last validated location against the car's travel. Never count
+    # interpolated motion as a new distance step or extend a frozen reading.
+    held = prev is not None and meters == prev.last_m
+    if carplay and meters < 1000:
+      if held and now - prev.step_time > MAX_PROJECTED_STEP_NS:
+        self.countdown = None
+        return False
+      # Start with a real reading at this fork, not a stale anchor from
+      # before the pair was received.
+      ahead = meters - max(0.0, distance - tbt_odom) if held else meters
+    # A straight instruction can precede a separate exit by only 70 m.
+    # Require metre-scale guidance and a close target even at long range.
+    if carplay and icon == 0x41 and abs(distance + ahead - fork.target) > MAINLINE_TOLERANCE_M:
+      self.countdown = None
+      return False
+    if not self._distance_matches(fork, distance, ahead, exit_points):
+      self.countdown = None
+      return False
+    if prev is None:
+      self.countdown = Countdown(fork.stub, carplay, icon, step_time=receipt, start=receipt, last=receipt,
+                                 initial_m=meters, last_m=meters)
       return False
     if receipt != prev.last:
-      self.countdown = prev._replace(last=receipt, last_m=meters)
+      self.countdown = prev._replace(last=receipt, last_m=meters, step_time=prev.step_time if held else receipt)
     return receipt - prev.start >= CONFIRM_NS and meters < prev.initial_m
 
-  def _guidance_matches(self, ret, pending, distance, exit_points):
-    if ret.vehicleNaviTurnSource != 1 or pending or getattr(ret, 'vehicleNaviTurnDistanceUnconfirmed', False):
-      return False
-    fork = self.forks[0]
-    # The projection 0x95 icon does not establish a side on EV4.
-    if ret.vehicleNaviTurnDisplayType == 0x95 or ret.vehicleNaviTurnInfo not in (3, 4):
-      return False
-    if ret.vehicleNaviTurnInfo - 2 not in (fork.side, fork.stub.alternate_side):
-      return False
-    ahead = ret.vehicleNaviTurnDistance
+  def _distance_matches(self, fork, distance, ahead, exit_points):
     remaining = fork.target - distance
     tolerance = min(100.0, max(20.0, 0.1 * remaining))
     if not (ahead > 0 and abs(ahead - remaining) <= tolerance):

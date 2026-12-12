@@ -362,6 +362,21 @@ def test_cluster_keeps_nearby_merge_ahead_of_distant_fork():
   source._current_carrot_navi = lambda _now: None
   source.sm = ForkPreviewServices()
   assert source._with_live_hud_state(standby_state()).vehicle_navi_junction_badge == 'FORK 2.0km'
+  preview = source.sm['carState'].vehicleNaviForkPreview
+  preview.side, preview.distance, preview.guidanceMatches = 3, 380., True
+  assert source._with_live_hud_state(standby_state()).vehicle_navi_junction_badge == 'MAIN 380m'
   source.sm['carrotMan'].vehicleNaviJunctionType = 2
   source.sm['carrotMan'].vehicleNaviJunctionDistance = 150
   assert source._with_live_hud_state(standby_state()).vehicle_navi_junction_badge == 'MERGE 150m'
+
+
+def test_mainline_preview_badge_requires_confirmation_and_yields_to_external_route():
+  sm = ForkPreviewServices()
+  preview = sm['carState'].vehicleNaviForkPreview
+  preview.side = 3
+  preview.distance = 381.
+  assert not vehicle_navi_fork_preview_badge(sm)
+  preview.guidanceMatches = True
+  assert vehicle_navi_fork_preview_badge(sm) == 'MAIN 381m'
+  sm['carrotMan'].externalRouteActive = True
+  assert not vehicle_navi_fork_preview_badge(sm)
