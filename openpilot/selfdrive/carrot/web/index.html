@@ -340,6 +340,26 @@
           </section>
         </dialog>
 
+        <dialog id="gitHistory" class="tools-sheet git-preview" aria-labelledby="gitHistoryTitle">
+          <header>
+            <h2 id="gitHistoryTitle"></h2>
+            <button id="gitHistoryToggle" class="git-history__toggle" type="button" hidden></button>
+          </header>
+          <div class="git-preview__scroll" id="gitHistoryScroll">
+            <ol id="gitHistoryList"></ol>
+            <article id="gitHistoryDetail" hidden>
+              <small id="gitHistoryMeta"></small>
+              <h3 id="gitHistorySubject"></h3>
+              <p id="gitHistoryBody"></p>
+              <div id="gitHistoryStatus" role="status"></div>
+            </article>
+          </div>
+          <footer>
+            <button id="gitHistoryBack" type="button" autofocus></button>
+            <button id="gitHistorySwitch" type="button" hidden></button>
+          </footer>
+        </dialog>
+
         <dialog id="gitPreview" class="tools-sheet git-preview" aria-labelledby="gitPreviewTitle">
           <header>
             <h2 id="gitPreviewTitle"></h2>

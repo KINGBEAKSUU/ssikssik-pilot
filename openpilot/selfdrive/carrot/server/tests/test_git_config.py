@@ -43,6 +43,23 @@ def checkout(tmp_path, branch="carrot-wip"):
   return seed, remote, device
 
 
+def test_history_commit_uses_only_the_displayed_revision_and_preserves_body(tmp_path, monkeypatch):
+  from openpilot.selfdrive.carrot.server.services import git_status
+
+  seed, _, _ = checkout(tmp_path, "main")
+  git(seed, "commit", "--allow-empty", "-qm", "Improve <history>", "-m", "First line\n\n둘째 줄\t유지")
+  monkeypatch.setattr(git_status, "REPO_DIR", str(seed))
+  short = git(seed, "rev-parse", "--short", "HEAD")
+  assert asyncio.run(git_status.history_commit(short)) == {
+    "hash": short, "date": git(seed, "log", "-1", "--format=%cs"), "subject": "Improve <history>", "body": "First line\n\n둘째 줄\t유지",
+  }
+  previous = git(seed, "rev-parse", "--short", "HEAD~1")
+  assert asyncio.run(git_status.history_commit(previous))["body"] == ""
+  assert asyncio.run(git_status.history_commit("HEAD")) is None
+  assert asyncio.run(git_status.history_commit("--all")) is None
+  assert git(seed, "rev-parse", "--short", "HEAD") == short
+
+
 def test_pending_commits_preview_only_reads_incoming_history(tmp_path, monkeypatch):
   from openpilot.selfdrive.carrot.server.services import git_status
 

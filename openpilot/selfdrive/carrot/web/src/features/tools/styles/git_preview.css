@@ -99,39 +99,79 @@
 #gitPreviewMore { width: 100%; border-radius: 0; font-size: 14px; }
 #gitPreviewPull { background: var(--tl-ink); color: var(--tl-card); }
 
-.app-dialog__head:has(.git-history__toggle) {
+#gitHistory header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 32px;
+  min-height: 36px;
 }
-#appDialogChoices:has(.git-history__choice) { grid-auto-rows: max-content; }
-#appDialogChoices .git-history__choice {
-  height: auto;
-  padding: 12px 14px;
+
+#gitHistoryList li { padding: 0; }
+#gitHistoryList button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  padding: 15px 0;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+}
+#gitHistoryList button:focus-visible { outline-offset: 3px; border-radius: 6px; }
+#gitHistoryList button:active { background: var(--tl-fill); }
+#gitHistoryList button::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  margin-right: 3px;
+  border-top: 1.7px solid var(--tl-ink3);
+  border-right: 1.7px solid var(--tl-ink3);
+  transform: rotate(45deg);
 }
 .git-history__entry {
+  flex: 1;
   min-width: 0;
-  white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.45;
 }
 .git-history__hash {
-  margin-right: 8px;
+  display: block;
+  margin-bottom: 4px;
   color: var(--md-success);
   font: 700 13px var(--font-mono);
 }
-.git-history__toggle {
-  padding: 7px 12px;
-  border: 0;
+#gitHistoryToggle {
+  padding: 8px 12px;
   border-radius: 999px;
-  background: var(--c-fill);
-  color: var(--md-on-surface);
-  font-family: inherit;
+  background: var(--tl-fill);
+  color: var(--tl-ink);
   font-size: 13px;
   font-weight: 600;
-  line-height: 1.4;
-  cursor: pointer;
 }
-.git-history__toggle[hidden] { display: none; }
+#gitHistoryDetail { padding: 18px; overflow-wrap: anywhere; }
+#gitHistoryDetail small { margin: 0; }
+#gitHistorySubject {
+  font-size: 18px;
+  line-height: 1.4;
+  margin: 8px 0 0;
+}
+#gitHistoryBody:not(:empty) {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--tl-line);
+  color: var(--tl-ink);
+  font-size: 15px;
+  line-height: 1.65;
+}
+#gitHistoryStatus:not(:empty) {
+  margin-top: 10px;
+  color: var(--tl-ink2);
+  font-size: 13px;
+}
+#gitHistorySwitch { background: var(--tl-ink); color: var(--tl-card); }
+#gitHistory footer button { padding: 0 16px; }

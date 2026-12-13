@@ -174,9 +174,18 @@ async def pending_commits(status: dict[str, Any], offset: int = 0) -> list[dict[
   """Read a page from the same two revisions that produced the pending count."""
   if status.get("state") != "ok" or not 0 <= offset < status.get("behind", 0):
     return []
-  revisions = f"{status['head']}..{status['target_head']}"
+  return await _commit_messages(f"{status['head']}..{status['target_head']}", 30, offset)
+
+
+async def history_commit(short_hash: str) -> dict[str, str] | None:
+  # Match the visible git log list. Never pass the browser's value to Git as a revision.
+  entries = await _commit_messages("HEAD", 20)
+  return next((entry for entry in entries if entry["hash"] == short_hash), None)
+
+
+async def _commit_messages(revisions: str, count: int, offset: int = 0) -> list[dict[str, str]]:
   rc, log = await _git(["log", "--no-color", "--no-show-signature", "-z", "--format=%h%x00%cs%x00%s%x00%b",
-                        "--max-count=30", f"--skip={offset}", revisions, "--"])
+                        f"--max-count={count}", f"--skip={offset}", revisions, "--"])
   if rc:
     return []
 

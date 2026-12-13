@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { translateHistory, translatePreview } from "../src/features/tools/git_translation.js";
+import { translateHistory, translateHistoryBody, translatePreview } from "../src/features/tools/git_translation.js";
 
 const commit = { hash: "abc123456", subject: "Improve preview", body: "Keep the original.\n\nCo-authored-by: Demo <demo@example.invalid>" };
 const preview = (changes = {}) => ({ branch: "main", commits: [commit], ...changes });
@@ -107,4 +107,33 @@ test("history uses the installed revision offset and stops when the picker close
   assert.equal(requests.length, 1);
   assert.equal(new URL(requests[0]).searchParams.get("page"), "3");
   assert.deepEqual(changes, []);
+});
+
+test("history shares the public lookup but translates only the selected and verified body", async t => {
+  const entry = { ...commit, subject: "Review commits", body: "Preserve the list position." };
+  const requests = mockServices(t, entry);
+  const pages = new Map();
+  const repo = { branch: "main", behind: 29 };
+  const changes = [];
+  await translateHistory([{ hash: "1111", message: "수정" }, { hash: entry.hash, message: entry.subject }],
+    repo, () => true, () => {}, pages);
+  const translate = (message, active = () => true) =>
+    translateHistoryBody(message, 1, repo, active, text => changes.push(text), pages);
+  await translate({ ...entry, body: "Private local description" });
+  await translate(entry, () => false);
+  assert.deepEqual(changes, []);
+  await translate(entry);
+  assert.deepEqual(changes, ["한글 번역"]);
+  assert.equal(requests.filter(url => url.includes("api.github.com")).length, 2);
+  assert.deepEqual(requests.filter(url => url.includes("mymemory")).map(url => new URL(url).searchParams.get("q")),
+    [entry.subject, entry.body]);
+});
+
+test("history keeps bullet points separate and joins wrapped descriptions", async t => {
+  const entry = { ...commit, subject: "변경 내역", body: "- Update the\n  list layout.\n- Show the details." };
+  const requests = mockServices(t, entry);
+  const changes = [];
+  await translateHistoryBody(entry, 0, { branch: "main" }, () => true, text => changes.push(text));
+  assert.deepEqual(changes, ["- 한글 번역\n- 한글 번역"]);
+  assert.deepEqual(requests.slice(1).map(url => new URL(url).searchParams.get("q")), ["Update the list layout.", "Show the details."]);
 });

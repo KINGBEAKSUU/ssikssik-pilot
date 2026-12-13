@@ -5,7 +5,7 @@ import uuid
 from aiohttp import web
 
 from ...services.git_state import read_auto_update_state
-from ...services.git_status import get_git_status, pending_commits
+from ...services.git_status import get_git_status, history_commit, pending_commits
 from ...services.device_info import get_tools_device_info
 from . import jobs
 from .actions import validate_action
@@ -133,6 +133,13 @@ async def api_tools_git_status(request: web.Request) -> web.Response:
   return web.json_response({"ok": True, **status, "auto_update": read_auto_update_state()})
 
 
+async def api_tools_git_commit(request: web.Request) -> web.Response:
+  commit = await history_commit(request.match_info["hash"])
+  if not commit:
+    raise web.HTTPNotFound()
+  return web.json_response(commit, headers={"Cache-Control": "no-store"})
+
+
 async def api_tools_device_info(_request: web.Request) -> web.Response:
   """Read the local, non-setting support metadata used by Tools > Info."""
   return web.json_response({"ok": True, "info": await asyncio.to_thread(get_tools_device_info)})
@@ -147,4 +154,5 @@ def register(app: web.Application) -> None:
   app.router.add_delete("/api/tools/jobs", api_tools_jobs_clear)
   app.router.add_post("/api/tools/jobs/notice", api_tools_jobs_notice)
   app.router.add_get("/api/tools/git_status", api_tools_git_status)
+  app.router.add_get("/api/tools/git_commit/{hash:[0-9a-f]{4,40}}", api_tools_git_commit)
   app.router.add_get("/api/tools/device_info", api_tools_device_info)

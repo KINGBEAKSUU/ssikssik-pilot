@@ -74,13 +74,22 @@ async function translateChunk(text) {
 async function translateText(text, active) {
   const output = [];
   for (const paragraph of paragraphs(text)) {
-    const parts = translatable(paragraph) ? chunks(paragraph.replace(/\r?\n/g, " ")) : [];
-    const translated = [];
-    for (const part of parts) {
-      if (!active()) return text;
-      translated.push(await translateChunk(part));
+    if (!translatable(paragraph)) {
+      output.push(paragraph);
+      continue;
     }
-    output.push(translated.join(" ") || paragraph);
+    // Keep list markers outside the translator and fold only wrapped lines within each item.
+    const lines = [];
+    for (const item of paragraph.split(/\r?\n(?=[ \t]*(?:[-*+]|\d+\.)[ \t]+)/)) {
+      const marker = item.match(/^[ \t]*(?:[-*+]|\d+\.)[ \t]+/)?.[0] || "";
+      const translated = [];
+      for (const part of chunks(item.slice(marker.length).replace(/\r?\n[ \t]*/g, " "))) {
+        if (!active()) return text;
+        translated.push(await translateChunk(part));
+      }
+      lines.push(translated.length ? marker + translated.join(" ") : item);
+    }
+    output.push(lines.join("\n"));
   }
   return output.join("\n\n");
 }
@@ -89,14 +98,22 @@ export function translatePreview(data, offset, active, update) {
   return translateCommits(data, offset, active, update, ["subject", "body"]);
 }
 
-export function translateHistory(commits, status, active, update) {
-  // git log --oneline omits the body, even when the public commit has one.
-  const entries = commits.map(({ hash, message }) => ({ hash, subject: message }));
-  const offset = Number.isSafeInteger(status.behind) && status.behind > 0 ? status.behind : 0;
-  return translateCommits({ branch: status.branch, commits: entries }, offset, active, update, ["subject"]);
+function historyOffset(status) {
+  return Number.isSafeInteger(status.behind) && status.behind > 0 ? status.behind : 0;
 }
 
-async function translateCommits({ branch, commits }, offset, active, update, fields) {
+export function translateHistory(commits, status, active, update, pages) {
+  const entries = commits.map(({ hash, message }) => ({ hash, subject: message }));
+  return translateCommits({ branch: status.branch, commits: entries }, historyOffset(status), active, update, ["subject"], pages);
+}
+
+export function translateHistoryBody(commit, index, status, active, update, pages) {
+  // The list contains titles only. Verify the selected local body against the public message separately.
+  return translateCommits({ branch: status.branch, commits: [commit] }, historyOffset(status) + index, active,
+    (_, field, text) => update(text), ["body"], pages);
+}
+
+async function translateCommits({ branch, commits }, offset, active, update, fields, pages = new Map()) {
   if (branch !== "main" || !commits.some(c => fields.some(field => paragraphs(c[field] || "").some(translatable)))) return;
   // Installed history starts after the pending commits and can straddle two public pages.
   const first = Math.floor(offset / PAGE_SIZE) + 1;
@@ -104,10 +121,13 @@ async function translateCommits({ branch, commits }, offset, active, update, fie
   const feed = [];
   for (let page = first; page <= last; page++) {
     try {
-      const items = await fetchJson(PUBLIC_COMMITS + "?sha=main&per_page=" + PAGE_SIZE + "&page=" + page);
+      // Share in-flight lookups between the list and its details only while this dialog is open.
+      if (!pages.has(page)) pages.set(page, fetchJson(PUBLIC_COMMITS + "?sha=main&per_page=" + PAGE_SIZE + "&page=" + page));
+      const items = await pages.get(page);
       if (!active()) return;
       if (Array.isArray(items)) feed.push(...items);
     } catch {
+      pages.delete(page);
       break;
     }
   }

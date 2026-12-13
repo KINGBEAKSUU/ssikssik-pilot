@@ -1,5 +1,6 @@
 import { localVoice } from "./local_voice.js";
-import { openGitHistory, openGitPreview } from "./git_preview.js";
+import { openGitHistory } from "./git_history.js";
+import { openGitPreview } from "./git_preview.js";
 import { openAssistantDialog } from "./assistant.js";
 "use strict";
 
@@ -1439,7 +1440,7 @@ function initToolsPage() {
       if (!selected) return;
 
       const confirmMsg = `${getUIText("git_log_checkout_confirm", "Checkout this commit?")}\n\n${selected}`;
-      if (!await appConfirm(confirmMsg, { title: "git checkout" })) return;
+      if (!await appConfirm(confirmMsg, { title: getUIText("git_history_switch", "Switch version") })) return;
 
       const resetRes = await postJson("/api/tools", { action: "git_reset", mode: "hard", target: selected });
       if (!resetRes.ok) throw new Error(resetRes.error || "Reset failed");
