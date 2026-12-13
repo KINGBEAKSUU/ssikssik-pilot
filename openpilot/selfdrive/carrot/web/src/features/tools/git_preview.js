@@ -1,4 +1,4 @@
-import { translatePreview } from "./git_translation.js";
+import { translateHistory, translatePreview } from "./git_translation.js";
 
 function commitRow(commit) {
   const row = document.createElement("li");
@@ -113,4 +113,58 @@ export function openGitPreview(pullUpdate) {
   dialog.showModal();
   list.parentElement.scrollTop = 0;
   load();
+}
+
+export async function openGitHistory({ commits, current_commit: current }, status, branch) {
+  const selection = openAppDialog({
+    mode: "choice",
+    title: getUIText("tools_git_log", "Change log"),
+    message: getUIText("git_log_checkout_prompt", "Select commit to checkout"),
+    cancelLabel: getUIText("cancel", "Cancel"),
+    choices: commits.map(({ hash, message }) => {
+      const isCurrent = Boolean(current && hash.startsWith(current));
+      const badge = isCurrent ? '<span class="app-branch-picker__badge">' + escapeHtml(getUIText("branch_current", "Current")) + '</span>' : "";
+      return {
+        value: hash,
+        current: isCurrent,
+        className: "git-history__choice",
+        labelHtml: '<span class="git-history__entry"><span class="git-history__hash">' + escapeHtml(hash) +
+          '</span><span class="git-history__subject">' + escapeHtml(message) + '</span></span>' + badge,
+      };
+    }),
+  });
+  if (typeof LANG === "undefined" || LANG !== "ko") return selection;
+
+  // Keep translation controls separate from the buttons that select a revision.
+  const labels = document.querySelectorAll("#appDialogChoices .git-history__subject");
+  if (labels.length !== commits.length) return selection;
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "git-history__toggle";
+  toggle.hidden = true;
+  document.getElementById("appDialogTitle").after(toggle);
+  const translations = new Map();
+  let original = false;
+  function render() {
+    for (const [index, title] of translations) {
+      labels[index].textContent = original ? commits[index].message : title;
+    }
+    toggle.textContent = original ? getUIText("tools_preview_korean", "View Korean translation")
+      : getUIText("tools_preview_original", "Auto-translated · View original");
+    toggle.hidden = false;
+  }
+  toggle.onclick = () => { original = !original; render(); };
+  const active = () => toggle.isConnected && labels[0]?.isConnected && LANG === "ko";
+  void Promise.resolve(status).then(info => {
+    if (!active()) return;
+    return translateHistory(commits, { branch: info?.branch || branch, behind: info?.behind }, active, (index, _field, title) => {
+      translations.set(index, title);
+      render();
+    });
+  });
+  try {
+    return await selection;
+  } finally {
+    toggle.remove();
+  }
 }

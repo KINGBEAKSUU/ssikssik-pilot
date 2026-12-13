@@ -79,3 +79,40 @@
 
 #gitPreviewMore { width: 100%; border-radius: 0; font-size: 14px; }
 #gitPreviewPull { background: var(--tl-ink); color: var(--tl-card); }
+
+.app-dialog__head:has(.git-history__toggle) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+}
+#appDialogChoices:has(.git-history__choice) { grid-auto-rows: max-content; }
+#appDialogChoices .git-history__choice {
+  height: auto;
+  padding: 12px 14px;
+}
+.git-history__entry {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.git-history__hash {
+  margin-right: 8px;
+  color: var(--md-success);
+  font: 700 13px var(--font-mono);
+}
+.git-history__toggle {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--c-fill);
+  color: var(--md-on-surface);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.git-history__toggle[hidden] { display: none; }

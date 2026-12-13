@@ -85,27 +85,45 @@ async function translateText(text, active) {
   return output.join("\n\n");
 }
 
-export async function translatePreview(data, offset, active, update) {
-  if (data.branch !== "main" || !data.commits.some(c => [c.subject, c.body].some(t => paragraphs(t || "").some(translatable)))) return;
-  const page = Math.floor(offset / PAGE_SIZE) + 1;
-  let feed;
-  try {
-    feed = await fetchJson(PUBLIC_COMMITS + "?sha=main&per_page=" + PAGE_SIZE + "&page=" + page);
-  } catch {
-    return;
+export function translatePreview(data, offset, active, update) {
+  return translateCommits(data, offset, active, update, ["subject", "body"]);
+}
+
+export function translateHistory(commits, status, active, update) {
+  // git log --oneline omits the body, even when the public commit has one.
+  const entries = commits.map(({ hash, message }) => ({ hash, subject: message }));
+  const offset = Number.isSafeInteger(status.behind) && status.behind > 0 ? status.behind : 0;
+  return translateCommits({ branch: status.branch, commits: entries }, offset, active, update, ["subject"]);
+}
+
+async function translateCommits({ branch, commits }, offset, active, update, fields) {
+  if (branch !== "main" || !commits.some(c => fields.some(field => paragraphs(c[field] || "").some(translatable)))) return;
+  // Installed history starts after the pending commits and can straddle two public pages.
+  const first = Math.floor(offset / PAGE_SIZE) + 1;
+  const last = Math.floor((offset + commits.length - 1) / PAGE_SIZE) + 1;
+  const feed = [];
+  for (let page = first; page <= last; page++) {
+    try {
+      const items = await fetchJson(PUBLIC_COMMITS + "?sha=main&per_page=" + PAGE_SIZE + "&page=" + page);
+      if (!active()) return;
+      if (Array.isArray(items)) feed.push(...items);
+    } catch {
+      break;
+    }
   }
-  if (!Array.isArray(feed)) return;
-  const verified = data.commits.map(({ hash, subject, body }) => {
+  const verified = commits.map(({ hash, subject, body }) => {
     if (!/^[0-9a-f]{4,40}$/.test(hash)) return null;
     const source = feed.find(item => item.sha?.startsWith(hash))?.commit?.message;
     if (typeof source !== "string") return null;
     const [title, ...rest] = paragraphs(source);
     const message = { subject: title.replace(/\r?\n/g, " "), body: rest.join("\n\n") };
-    return message.subject === subject && message.body === paragraphs(body || "").join("\n\n") ? message : null;
+    if (message.subject !== subject) return null;
+    if (fields.includes("body") && message.body !== paragraphs(body || "").join("\n\n")) return null;
+    return message;
   });
 
   // Titles first, so one long description doesn't hold up the rest of the list.
-  for (const field of ["subject", "body"]) {
+  for (const field of fields) {
     for (const [index, message] of verified.entries()) {
       if (!active()) return;
       if (!message || !paragraphs(message[field]).some(translatable)) continue;

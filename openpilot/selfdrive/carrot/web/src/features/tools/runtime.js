@@ -1,5 +1,5 @@
 import { localVoice } from "./local_voice.js";
-import { openGitPreview } from "./git_preview.js";
+import { openGitHistory, openGitPreview } from "./git_preview.js";
 import { openAssistantDialog } from "./assistant.js";
 "use strict";
 
@@ -19,6 +19,7 @@ let toolsMetaLoadPromise = null;
 let toolsMetaLoadedAt = 0;
 let toolsMetaLastValues = null;
 let gitPullStatusPromise = null;
+let lastGitStatus = null;
 let gitPullStatusLoadedAt = 0;
 let gitPullStatusTimer = null;
 let gitPullStatusVisibilityBound = false;
@@ -418,6 +419,7 @@ async function refreshGitPullStatus(options = {}) {
   const url = `/api/tools/git_status${force ? "?force=1" : ""}`;
   gitPullStatusPromise = getJson(url)
     .then((status) => {
+      lastGitStatus = status;
       gitPullStatusLoadedAt = Date.now();
       renderGitPullStatus(status);
       if (typeof handleWebAutoUpdateStatus === "function") handleWebAutoUpdateStatus(status);
@@ -1412,36 +1414,15 @@ function initToolsPage() {
 
   bindOnce("btnGitLog", async () => {
     try {
-      // 1. 터미널 출력
-      await runTool("git_log", { count: 20 });
-
-      // 2. 팝업 UI 표시를 위한 데이터 다시 로드
-      const res = await postJson("/api/tools", { action: "git_log", count: 20 });
+      const result = await runTool("git_log", { count: 20 });
+      const res = Array.isArray(result?.commits) ? result : await postJson("/api/tools", { action: "git_log", count: 20 });
       if (!res.ok) throw new Error(res.error || "Failed to load git log");
-      const commits = res.commits || [];
-      const currentCommit = res.current_commit || "";
-      if (!commits.length) {
+      if (!res.commits?.length) {
         toolsLogNotice("No commits found", { label: "git_log" });
         return;
       }
 
-      const selected = await openAppDialog({
-        mode: "choice",
-        title: "git log",
-        message: getUIText("git_log_checkout_prompt", "Select commit to checkout"),
-        cancelLabel: UI_STRINGS[LANG].cancel || "Cancel",
-        choices: commits.map(c => {
-          const isCurrent = currentCommit && c.hash.startsWith(currentCommit);
-          const badgeHtml = isCurrent
-            ? ` <span class="app-branch-picker__badge">${getUIText("branch_current", "Current")}</span>`
-            : "";
-          return {
-            labelHtml: `<span class="app-branch-picker__label"><span style="color:#4caf50;font-weight:700;font-family:monospace;margin-right:8px;">${escapeHtml(c.hash)}</span>${escapeHtml(c.message)}</span>${badgeHtml}`,
-            value: c.hash,
-            className: isCurrent ? "is-current" : "",
-          };
-        }),
-      });
+      const selected = await openGitHistory(res, lastGitStatus || gitPullStatusPromise, toolsMetaLastValues?.GitBranch);
       if (!selected) return;
 
       const confirmMsg = `${getUIText("git_log_checkout_confirm", "Checkout this commit?")}\n\n${selected}`;

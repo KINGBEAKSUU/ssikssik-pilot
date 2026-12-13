@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { translatePreview } from "../src/features/tools/git_translation.js";
+import { translateHistory, translatePreview } from "../src/features/tools/git_translation.js";
 
 const commit = { hash: "abc123456", subject: "Improve preview", body: "Keep the original.\n\nCo-authored-by: Demo <demo@example.invalid>" };
 const preview = (changes = {}) => ({ branch: "main", commits: [commit], ...changes });
@@ -78,4 +78,33 @@ test("an untranslated identifier does not block the English description", async 
   const changes = [];
   await translatePreview(preview({ commits: [message] }), 0, () => true, (...args) => changes.push(args));
   assert.deepEqual(changes, [[0, "body", "모델 전환 개선"]]);
+});
+
+test("history translates only the matching public subject even if the commit has a body", async t => {
+  const published = { ...commit, subject: "Improve the history picker" };
+  const requests = mockServices(t, published);
+  const rows = [
+    { hash: "deafbeef", message: "Private commit" },
+    { hash: published.hash, message: "Changed local title" },
+    { hash: published.hash, message: published.subject },
+  ];
+  const changes = [];
+  await translateHistory(rows, { branch: "main", behind: 29 }, () => true, (...args) => changes.push(args));
+  assert.deepEqual(changes, [[2, "subject", "한글 번역"]]);
+  assert.deepEqual(requests.slice(0, 2).map(url => new URL(url).searchParams.get("page")), ["1", "2"]);
+  assert.deepEqual(requests.slice(2).map(url => new URL(url).searchParams.get("q")), [published.subject]);
+  assert.equal(rows[2].message, published.subject);
+});
+
+test("history uses the installed revision offset and stops when the picker closes", async t => {
+  const requests = mockServices(t);
+  const rows = [{ hash: commit.hash, message: commit.subject }];
+  const changes = [];
+  const update = (...args) => changes.push(args);
+  await translateHistory(rows, { branch: "local" }, () => true, update);
+  assert.equal(requests.length, 0);
+  await translateHistory(rows, { branch: "main", behind: 63 }, () => false, update);
+  assert.equal(requests.length, 1);
+  assert.equal(new URL(requests[0]).searchParams.get("page"), "3");
+  assert.deepEqual(changes, []);
 });
