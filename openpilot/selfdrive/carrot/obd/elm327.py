@@ -2,7 +2,7 @@
 
 Proven on the car 12-08 with an infocar180 (scratch ble_tpms.py / ble_cpu.py): LE GATT service FFF0, write FFF2 as
 write-without-response ('command'), replies on notify FFF1 through an AcquireNotify socket (MTU 23).
-Classic (PIN) dongles (user 12-10): a dongle paired on the Carrot Web Bluetooth page with its PIN that offers SPP gets
+Classic (PIN) dongles: a paired dongle that offers SPP without the FFF0 GATT service gets
 an RFCOMM socket instead (BleLink._classic); same cmd()/close(), so Elm and obdd do not change. Not tried on a car yet.
 Request invariant: Elm sends AT commands (to the dongle itself), UDS 0x22 ReadDataByIdentifier from read(), OBD Mode 01
 reads from read_pid() (engine ECU, non-EV Hyundai/Kia), and from
@@ -35,6 +35,7 @@ RADIO_ON = (('mkdir', '-p', '/data/bluetooth'), ('touch', ENABLED), ('systemctl'
 RADIO_OFF = (('rm', '-f', ENABLED), ('systemctl', 'stop', 'carrot-bluetooth-radio'), ('systemctl', 'stop', 'bluetooth'))
 DISCOVER_S = 15.
 SPP_UUID = '00001101-0000-1000-8000-00805f9b34fb'  # Serial Port Profile: classic ELM327 clones
+BLE_SERVICE_UUID = '0000fff0-0000-1000-8000-00805f9b34fb'  # LE GATT service of BLE ELM327 clones (write FFF2, notify FFF1)
 
 
 def payload(resp, req):
@@ -91,8 +92,10 @@ class Elm:
     if ecu != self.header:
       self.header = None
       for command in ('ATSH%03X' % ecu, 'ATCRA%03X' % (ecu + 8)):
-        if self.link.cmd(command, 0.8).strip().upper() != 'OK':
-          raise ConnectionError('진단 대상 설정 실패')
+        # Allow the current command echo and ELM progress, never a negative or mismatched acknowledgement.
+        reply = self.link.cmd(command, 2.0)
+        if not re.fullmatch(rf'(?:{command}\s*)?(?:SEARCHING\.\.\.\s*)?OK', reply.strip().upper()):
+          raise ConnectionError(f'진단 대상 설정 실패 {command} reply={reply[:80]!r}')
       self.header = ecu
     if req == CLEAR:
       # Header changes may block. Recheck parking and the deadline immediately before sending.
@@ -179,7 +182,7 @@ class BleLink:
       if time.monotonic() > end:
         raise TimeoutError('GATT services not resolved')
       time.sleep(0.1)
-    chars = {v[GATT]['UUID'][1]: p for p, v in self.objects().items() if p.startswith(self.dev + '/') and GATT in v}
+    chars = {v[GATT]['UUID'][1].lower(): p for p, v in self.objects().items() if p.startswith(self.dev + '/') and GATT in v}
     if WRITE_UUID not in chars or NOTIFY_UUID not in chars:
       raise LookupError('not an FFF0 ELM327')
     self.write = chars[WRITE_UUID]
@@ -197,18 +200,13 @@ class BleLink:
       time.sleep(0.5)
 
   def _classic(self, status):
-    """A classic (PIN) dongle: paired on the Carrot Web Bluetooth page and offering SPP -> RFCOMM socket, True.
-
-    Why paired + SPP and nothing looser: the BLE dongle proven 12-08 is dual mode and its BR/EDR bearer failed
-    (br-connection-profile-unavailable), so any other dongle stays on the LE path. A BLE GATT dongle is never paired
-    (no pairing needed) and _discover forgets its cached entry, so it cannot land here by accident.
-    """
+    """Prefer FFF0 over RFCOMM even after a BLE dongle has bonded and BlueZ reports Paired."""
     props = next((i[DEVICE] for i in self.objects().values() if DEVICE in i and _address(i[DEVICE]) == self.mac), {})
-    if not props.get('Paired', ('b', False))[1]:
+    services = {uuid.lower() for uuid in props.get('UUIDs', ('as', []))[1]}
+    if BLE_SERVICE_UUID in services or not props.get('Paired', ('b', False))[1]:
       return False
-    if SPP_UUID not in props.get('UUIDs', ('as', []))[1]:
-      # BlueZ shows Paired before its SDP browse fills UUIDs (review 12-10). Never fall to the BLE path here: _le_only
-      # would power-cycle the radio and _discover would RemoveDevice the bond just made. The next retry looks again.
+    if SPP_UUID not in services:
+      # BlueZ may report Paired before SDP completes. Retry without cycling the radio or forgetting the device.
       raise LookupError(f'{self.mac} paired, no serial port service (SPP) yet')
     self._bredr_back()  # an earlier BLE try may have switched BR/EDR off; RFCOMM needs it
     self.name = str(props.get('Alias', ('s', ''))[1])
@@ -293,6 +291,8 @@ class BleLink:
     while b'>' not in buf:  # '>' is the ELM327 prompt: reply complete
       left = end - time.monotonic()
       if left <= 0 or not select.select([self.fd], [], [], left)[0]:
+        if text.startswith(('ATSH', 'ATCRA')):
+          raise ConnectionError(f'진단 대상 설정 실패 {text} timeout reply={buf[:80]!r}')
         break
       data = self._read()
       if not data:

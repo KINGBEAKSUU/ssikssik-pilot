@@ -109,6 +109,55 @@ def test_can_error_after_header_switch_is_retried_once():
   assert link.sent == ['ATSH7A0', 'ATCRA7A8', '22C00B', '22C00B']
 
 
+def test_header_setup_accepts_noisy_ok_and_waits_longer():
+  # GV80 12-13: ATSH/ATCRA replies are not always a bare 'OK' within 0.8 s.
+  waits = []
+
+  class NoisyLink(FakeLink):
+    def cmd(self, text, wait):
+      waits.append((text, wait))
+      if text.startswith(('ATSH', 'ATCRA')):
+        self.sent.append(text)
+        if text.startswith('ATSH'):
+          self.header = int(text[4:], 16)
+        return 'atsh7a0  ok' if text.startswith('ATSH') else 'SEARCHING... OK'
+      return super().cmd(text, wait)
+
+  link = NoisyLink(Clock(), replies={(0x7A0, '22C00B'): R0924[0x7A0, '22C00B']})
+  assert len(Elm(link).read(0x7A0, '22C00B')) == 33
+  assert [w for c, w in waits if c.startswith(('ATSH', 'ATCRA'))] == [2.0, 2.0]
+
+
+@pytest.mark.parametrize('command', ['ATSH7A0', 'ATCRA7A8'])
+@pytest.mark.parametrize('reply', ['?', 'NOT OK', 'BROKEN', 'OK ERROR', 'ATSH7E4 OK', ''])
+def test_header_setup_failure_keeps_reply_in_error(command, reply):
+  class RefusingLink(FakeLink):
+    def cmd(self, text, wait):
+      if text == command:
+        self.sent.append(text)
+        return reply
+      return super().cmd(text, wait)
+
+  link = RefusingLink(Clock())
+  elm = Elm(link)
+  elm.header = 0x7E4
+  with pytest.raises(ConnectionError, match=re.escape(f'진단 대상 설정 실패 {command} reply={reply!r}')):
+    elm.read(0x7A0, '22C00B')
+  assert link.sent[-1] == command and elm.header is None
+
+
+def test_header_timeout_with_partial_ok_does_not_issue_request(monkeypatch):
+  from openpilot.selfdrive.carrot.obd import elm327
+  link = elm327.BleLink()
+  sent = []
+  link.sock = SimpleNamespace(sendall=sent.append, recv=lambda _: b'OK\r')
+  ready = iter([[], [1], []])  # no pending reply, OK then timeout before the prompt
+  monkeypatch.setattr(elm327.select, 'select', lambda *_: (next(ready), [], []))
+  with pytest.raises(ConnectionError, match='ATSH7A0'):
+    Elm(link).read(0x7A0, '22C00B')
+  assert sent == [b'ATSH7A0\r']
+
+
 @pytest.mark.parametrize('ecu,req', [(0x7E4, '2E0101'), (0x7E4, '14FFFFFF'), (0x7E4, '1101'), (0x7E4, '22C00B\rATMA'), (0x100, '220101')])
 def test_elm_refuses_anything_but_0x22_reads(ecu, req):
   link = FakeLink(Clock())
@@ -309,6 +358,7 @@ def test_elm_mode01_payload_and_no_data():
 
 # --- classic (PIN) dongles, user 12-10: paired on the Carrot Web Bluetooth page, SPP over RFCOMM ---
 SPP = '00001101-0000-1000-8000-00805f9b34fb'
+BLE_FFF0 = '0000fff0-0000-1000-8000-00805f9b34fb'
 
 
 def classic_link(monkeypatch, props, channel=2):
@@ -358,7 +408,7 @@ def test_classic_pin_dongle_connects_over_rfcomm_and_talks_elm(monkeypatch):
 
 
 @pytest.mark.parametrize('props', [
-  {},                                                   # seen in a scan only (BLE dongles are never paired)
+  {},                                                   # seen in a scan only
   {'Paired': ('b', False), 'UUIDs': ('as', [SPP])},     # classic but not paired yet: pair with its PIN first
 ])
 def test_unpaired_dongles_stay_on_ble(monkeypatch, props):
@@ -367,6 +417,51 @@ def test_unpaired_dongles_stay_on_ble(monkeypatch, props):
   assert not link._classic(lambda s: None)
   assert made == [] and calls == [] and link.bredr_index == '0' and link.sock is None
   peer.close()
+
+
+@pytest.mark.parametrize('services', [[BLE_FFF0], [BLE_FFF0.upper()], [BLE_FFF0, SPP]])
+def test_bonded_ble_dongle_stays_on_ble(monkeypatch, services):
+  # GV80 12-13: BLE dongle (FFF0, no SPP) bonded via PIN pairing / LE bonding. Paired alone used to
+  # trap it in the classic path with 'paired, no serial port service (SPP) yet' forever.
+  props = {'Paired': ('b', True), 'UUIDs': ('as', ['00001800-0000-1000-8000-00805f9b34fb',
+                                                   '00001801-0000-1000-8000-00805f9b34fb', *services]), 'Alias': ('s', 'OBDII')}
+  link, calls, made, peer = classic_link(monkeypatch, props)
+  link.bredr_index = '0'
+  assert not link._classic(lambda s: None)
+  assert made == [] and calls == [] and link.bredr_index == '0' and link.sock is None
+  peer.close()
+
+
+def test_bonded_ble_open_preserves_remote_and_bond(monkeypatch):
+  from openpilot.selfdrive.carrot.obd import elm327
+  adapter, mac = '/org/bluez/hci0', '00:11:22:33:44:55'
+  dev = adapter + '/dongle'
+  link = elm327.BleLink(target=lambda: mac)
+  monkeypatch.setattr(elm327, 'c4_image_required', lambda: False)
+  monkeypatch.setattr(elm327, 'open_dbus_connection', lambda **kw: None)
+  commands = []
+  monkeypatch.setattr(elm327, 'sudo', lambda *args, **kw: commands.append(args) or SimpleNamespace(returncode=0))
+  link.objects = lambda: {
+    adapter: {elm327.ADAPTER: {}},
+    adapter + '/remote': {elm327.DEVICE: {'Address': ('s', '66:77:88:99:AA:BB'), 'Connected': ('b', True)}},
+    dev: {elm327.DEVICE: {'Address': ('s', mac), 'Paired': ('b', True), 'UUIDs': ('as', [BLE_FFF0]), 'RSSI': ('n', -53)}},
+    dev + '/notify': {elm327.GATT: {'UUID': ('s', elm327.NOTIFY_UUID.upper())}},
+    dev + '/write': {elm327.GATT: {'UUID': ('s', elm327.WRITE_UUID)}},
+  }
+  link.prop = lambda path, iface, name: name == 'ServicesResolved'
+  calls = []
+
+  def call(path, iface, method, *args, **kw):
+    calls.append((path, method))
+    if method == 'AcquireNotify':
+      return SimpleNamespace(to_raw_fd=lambda: 42), 23
+
+  link.call = call
+  link.open(lambda _: None)
+  assert not any(cmd[0] == 'btmgmt' for cmd in commands)
+  assert calls == [(adapter, 'SetDiscoveryFilter'), (adapter, 'StartDiscovery'), (adapter, 'StopDiscovery'),
+                   (dev, 'Connect'), (dev + '/notify', 'AcquireNotify')]
+  assert link.write == dev + '/write' and link.fd == 42
 
 
 def test_paired_dongle_without_spp_yet_never_takes_the_ble_path(monkeypatch):
