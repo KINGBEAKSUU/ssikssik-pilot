@@ -54,7 +54,7 @@ ssikssik pilot의 세부 설정은 **ssikssik Web에서 모두 확인하고 변�
 
 자동 추월과 외부 HUD는 스위치 아래에서 세부 설정을 펼칠 수 있습니다. 기능이 꺼져 있어도 값을 확인하거나 편집할 수 있습니다. 일반·인게이지 볼륨과 CPU·GPU 클럭은 각각 한 묶음으로 표시합니다.
 
-클램프, 차선 중앙 유지, ATC 사전 차로 이동 거리, 순정 내비 커브 감속, 방지턱, 엑셀톡, 경로 색상은 처음에 펼쳐져 있습니다. 제목을 누르면 각 묶음을 접거나 펼칠 수 있습니다. 엑셀톡 시작 속도와 속도 단위는 **시작·오토 → 오토크루즈**에서 함께 조절합니다.
+클램프, 차선 중앙 유지, ATC 사전 차로 이동 거리, 순정 내비 커브 감속, 방지턱, 엑셀톡은 처음에 펼쳐져 있습니다. 제목을 누르면 각 묶음을 접거나 펼칠 수 있습니다. 엑셀톡 시작 속도와 속도 단위는 **시작·오토 → 오토크루즈**에서 함께 조절합니다.
 
 ssikssik Web 설정 화면에서는 다음 기능을 사용할 수 있습니다.
 
@@ -123,7 +123,7 @@ ssikssik Web 설정 화면에서는 다음 기능을 사용할 수 있습니다.
 
 ## 전체 설정 지도
 
-ssikssik Web에는 260개 설정이 있습니다. 모든 항목은 기존 네 분류에 기능별로 나뉩니다. 차종과 장치 상태에 따라 보이는 항목은 달라집니다.
+ssikssik Web에는 256개 설정이 있습니다. 모든 항목은 기존 네 분류에 기능별로 나뉩니다. 차종과 장치 상태에 따라 보이는 항목은 달라집니다.
 
 차량 인식 후 테슬라 전용 설정과 EV4 떨림 완화는 해당 차종에서만 보입니다. 커스텀 토크 설정은 토크 제어를 사용하거나 전환할 수 있는 차에 표시합니다. 차량을 아직 확인하지 못했다면 이 항목들을 모두 표시하며 숨겨도 저장값은 유지합니다.
 
@@ -131,7 +131,7 @@ ssikssik Web에는 260개 설정이 있습니다. 모든 항목은 기존 네 �
 |---|---:|---|
 | 주행 제어 | 156 | 시작·오토, 버튼 설정, 차량 조향, 속도·감속, 크루즈·차간 |
 | 차량·하드웨어 | 40 | 차종, CAN FD, 깜빡이, 레이더, 운전자 감시, 기기 하드웨어 |
-| 화면 표시 | 34 | 정보 표시, 경로, 밝기·주행화면, 외부 HUD |
+| 화면 표시 | 30 | 정보 표시, 밝기·주행화면, 외부 HUD |
 | 시스템 | 30 | 녹화·전원, 카메라, 네트워크·지도, 사운드, 소프트웨어, 클럭, 개발자 설정 |
 
 웹의 **설정 → 디바이스 → 기기 정보**에서 Jetlink USB 상태와 젯슨 모델을 확인할 수 있습니다. USB와 모델 변경은 주차 중에 적용할 수 있습니다. C4 본체에서는 **설정 → device → Jetlink**으로 엽니다.
@@ -399,7 +399,7 @@ Bosch MRRevo14F 수신을 지원하는 버전에서 Bosch MRRevo14F 후보 차�
 <a id="display"></a>
 ## 화면 표시
 
-화면 표시에는 34개 항목이 있습니다. 외부 HUD 항목은 별도 하드웨어의 화면 구성과 출력 방식을 조정합니다.
+화면 표시에는 30개 항목이 있습니다. 외부 HUD 항목은 별도 하드웨어의 화면 구성과 출력 방식을 조정합니다.
 
 `ClusterHud`(외부 HUD 활성화)는 **본체 USB에 직접 연결한 HUD**를 켜고 끄는 설정입니다. Jetson에 연결한 HUD는 이 값이 `0`이어도 자동 실행되며, 기본적으로 시동 OFF 시 화면을 끕니다. 시동 OFF에도 표시하려면 기존 `ClusterHudDebug`의 항상 켜기를 사용합니다. 밝기·화면 구성 설정은 Jetson HUD에도 적용됩니다.
 
@@ -413,8 +413,7 @@ Jetson HUD에는 `jetSON` 아래에 Jetson 내부 센서의 최고 온도가 표
 | 중분류 | 파라미터 | 용도 |
 |---|---|---|
 | C4 주행 화면 | `NewUi`, `NewUiLeadInfo` | 주행 화면 모드와 Wayon 화면의 앞차 상대속도·거리 |
-| 정보 표시 | `ShowTpms`, `ShowDateTime`, `ShowDeviceState`, `ShowRadarInfo`, `CarrotTireTrajectory` | 차량·기기 정보와 궤적 |
-| 웹 주행 화면 | `ShowPathEnd`, `ShowLaneInfo`, `ShowPathMode`, `ShowPathColor`, `ShowPathColorCruiseOff` | 목표 차간거리, 차선, 경로 모양과 크루즈 상태별 색상 |
+| 정보 표시 | `ShowTpms`, `ShowDateTime`, `ShowDeviceState`, `ShowRadarInfo`, `ShowPathEnd`, `CarrotTireTrajectory` | 차량·기기 정보, 웹 목표 차간거리 표시와 타이어 궤적 |
 | 밝기·주행화면 | `ShowCustomBrightness`, `ScreenOn`, `ShowModelView` | 밝기, 화면 켜기·끄기, 카메라와 주행 경로 표시 |
 | 외부 HUD·기본 | `ClusterHud`, `ClusterHudBrightness`, `ClusterHudOrientation`, `ClusterHudMirror`, `ClusterHudTheme`, `ClusterNaviMapTheme`, `ClusterNaviMapType`, `ClusterNaviMapFps` | TURZX 외부 HUD, 밝기, 화면 회전, 미러링과 지도 테마 |
 | 외부 HUD·화면·카메라 | `ClusterHudEncoder`, `ClusterHudScreenMode`, `ClusterHudPanelLayout`, `ClusterHudCameraViewMode`, `ShowCameraWithCluster` | 인코더와 화면·카메라·좌우 패널 구성 |
@@ -520,7 +519,7 @@ ssikssik Vision에는 `ssikssik_settings.json` 카탈로그와 별도로 **AR �
 
 ### 비교적 쉽게 되돌릴 수 있는 설정
 
-- 화면 정보, 경로 모양·색상
+- 화면 정보, 목표 차간거리 표시
 - 밝기와 사운드
 - 즐겨찾기와 프로필
 

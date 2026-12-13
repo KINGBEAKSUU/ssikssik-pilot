@@ -213,11 +213,7 @@ def test_blind_spot_wall_color_prefers_carstate_source_fields_over_stale_packet(
 class FakeParams:
   def __init__(self):
     self.values = {
-      "ShowLaneInfo": 1,
       "ShowRadarInfo": 0,
-      "ShowPathMode": 9,
-      "ShowPathColor": 20,
-      "ShowPathColorCruiseOff": 19,
       "CarrotTireTrajectory": 1,
     }
     self.calls = []
@@ -235,16 +231,16 @@ def test_ssikssik_params_refresh_is_throttled(monkeypatch):
 
   renderer._refresh_ssikssik_params(0.0)
   assert len(params.calls) == len(params.values)
-  assert renderer._ssikssik_show_path_mode_normal == 9
+  assert renderer._ssikssik_show_radar_info == 0
 
-  params.values["ShowPathMode"] = 13
+  params.values["ShowRadarInfo"] = 3
   renderer._refresh_ssikssik_params(0.999)
   assert len(params.calls) == len(params.values)
-  assert renderer._ssikssik_show_path_mode_normal == 9
+  assert renderer._ssikssik_show_radar_info == 0
 
   renderer._refresh_ssikssik_params(1.0)
   assert len(params.calls) == 2 * len(params.values)
-  assert renderer._ssikssik_show_path_mode_normal == 13
+  assert renderer._ssikssik_show_radar_info == 3
 
 
 def test_ssikssik_params_failed_refresh_retries(monkeypatch):
@@ -254,7 +250,7 @@ def test_ssikssik_params_failed_refresh_retries(monkeypatch):
 
   def fail_once(key):
     nonlocal failed
-    if key == "ShowPathColor" and not failed:
+    if key == "CarrotTireTrajectory" and not failed:
       failed = True
       raise OSError("temporary params read failure")
     return original_get_int(key)
@@ -270,6 +266,31 @@ def test_ssikssik_params_failed_refresh_retries(monkeypatch):
 
   renderer._refresh_ssikssik_params(0.1)
   assert renderer._ssikssik_params_next_refresh_time == pytest.approx(1.1)
+
+
+@pytest.mark.parametrize("enabled, color", [(True, 12), (False, 1)])
+def test_fixed_path_uses_cached_geometry_and_cruise_color(monkeypatch, enabled, color):
+  renderer = object.__new__(model_renderer.ModelRenderer)
+  renderer._init_ssikssik()
+  assert renderer._ssikssik_show_lane_info == 1
+  renderer._path = model_renderer.ModelPoints(raw_points=np.array([[0., 0., 0.], [100., 0., 0.]], dtype=np.float32))
+  renderer._display_clock = SimpleNamespace(frames=1)
+  renderer._car_space_transform = renderer._clip_region = None
+  renderer._render_diagnostics = SimpleNamespace(call=lambda _, fn, *args: fn(*args))
+  renderer._update_path_end_ssikssik = lambda _: None
+  renderer._draw_path_end_overlay_ssikssik = lambda: None
+  renderer._draw_tire_trajectory_ssikssik = lambda _: None
+  draws = []
+  renderer._draw_complex_path_ssikssik = lambda index, braking: draws.append((index, braking))
+  monkeypatch.setattr(model_renderer.ui_state, "params", FakeParams())
+  monkeypatch.setattr(model_renderer.rl, "get_time", lambda: 0.0)
+  monkeypatch.setattr(model_renderer, "project_path", lambda points, *_: points)
+  sm = FakeSubMaster(modelV2=object(), carState=SimpleNamespace(vEgoCluster=0., brakeLights=True),
+                     selfdriveState=SimpleNamespace(enabled=enabled))
+  renderer._draw_path_ssikssik(sm)
+  assert draws == [(color, True)]
+  # Style 9 starts the two pairs of arrows at animation times 4, 7, 17 and 20.
+  np.testing.assert_allclose(renderer._path.projected_points[2:9:3, 0], [3 * 1.2**t for t in (4, 7, 17)], rtol=1e-5)
 
 
 def test_lane_draw_reuses_cached_raw_points():

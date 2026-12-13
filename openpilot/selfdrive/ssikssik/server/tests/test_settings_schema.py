@@ -178,8 +178,9 @@ def test_previous_profile_keeps_shared_settings_only(settings, monkeypatch):
   monkeypatch.setattr(setting_profiles, "get_settings_cached", lambda: (settings, *group_index(settings)))
   values = {"CruiseButtonMode": 3, "CruiseSpeed1": 90, "CruiseGapLevels": 2, "TFollowGap1": 80,
             "LeadAccelResponseTF1": 5, "LeadAccelResponse": 3, "CruiseSpeedUnitBasic": 1}
+  values.update(ShowPathEnd=0, ShowLaneInfo=2, ShowPathMode=14, ShowPathColor=3, ShowPathColorCruiseOff=5)
   profile = setting_profiles._sanitize_profile({"id": "old", "name": "기존 설정", "values": values})
-  assert profile["values"] == {"LeadAccelResponse": 3, "CruiseSpeedUnitBasic": 1}
+  assert profile["values"] == {"LeadAccelResponse": 3, "CruiseSpeedUnitBasic": 1, "ShowPathEnd": 0}
 
 
 def test_blind_spot_camera_overrides_retired(settings):
@@ -194,7 +195,12 @@ def test_web_driving_and_developer_settings(settings):
   menu = build_menu_categories(settings, by_name)
   groups = {(cat["id"], group["id"]): {k for section in group["sections"] for k in section["items"]}
             for cat in menu for group in cat["groups"]}
-  assert groups["DISPLAY", "DISP_PATH"] == {"ShowPathEnd", "ShowLaneInfo", "ShowPathMode", "ShowPathColor", "ShowPathColorCruiseOff"}
+  assert ("DISPLAY", "DISP_PATH") not in groups
+  assert "ShowPathEnd" in groups["DISPLAY", "DISP_SCREEN"]
+  assert by_name["ShowPathEnd"]["default"] == 1
+  keys = PARAMS_KEYS_PATH.read_text(encoding="utf-8")
+  for name in ("ShowLaneInfo", "ShowPathMode", "ShowPathColor", "ShowPathColorCruiseOff"):
+    assert name not in by_name and f'"{name}"' not in keys
   assert groups["SYSTEM", "SYS_DEVELOPER"] == {
     "ClusterLaneTest", "ClusterLaneTestValue", "ClusterLaneTestFrom", "ClusterLaneTestTo", "Ioniq9ClusterTest",
     "SteerAngleTest", "SpasSteerTest", "CanfdBlinkerMenuTest", "CanfdHazardTest", "CanfdAprkDiag",
@@ -1003,8 +1009,7 @@ def test_steer_ratio_rate_has_safe_catalog_and_registry_defaults(params):
 
 def test_control_overrides_land_on_parameters_that_need_them(params):
   by_name = {p["name"]: p for p in params}
-  # Range inference would make these sliders, which is why they are pinned.
-  assert by_name["ShowPathMode"]["control"] == "select"
+  # The language selector must stay a list regardless of range inference.
   assert by_name["SoundLanguageSetting"]["control"] == "select"
 
 

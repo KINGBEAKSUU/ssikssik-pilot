@@ -66,7 +66,6 @@ export function groupSettingRows(root, language) {
     [null, ["AutoNaviSpeedBumpTime", "AutoNaviSpeedBumpSpeed", "AutoNaviSpeedBumpEndDistance"],
       label("방지턱 감속", "Speed bumps", "减速带")],
     [null, ["AutoGasTokSpeed", "CruiseSpeedUnit"], label("엑셀톡", "Accelerator tap", "轻点油门")],
-    [null, ["ShowPathColor", "ShowPathColorCruiseOff"], label("경로 색상", "Path colors", "路径颜色")],
   ];
   const byName = new Map(rows.map(row => [row.dataset.settingName, row]));
   for (const [master, children, title] of features) {

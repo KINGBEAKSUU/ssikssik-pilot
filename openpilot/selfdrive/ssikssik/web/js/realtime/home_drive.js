@@ -218,12 +218,6 @@ window.HomeDrive = (() => {
   const defaultParams = {
     IsMetric: 1,
     ShowPathEnd: 0,
-    ShowLaneInfo: 2,
-    ShowPathMode: 0,
-    ShowPathColor: 13,
-    ShowPathModeLane: 0,
-    ShowPathColorLane: 13,
-    ShowPathColorCruiseOff: 19,
     ShowPathWidth: 100,
     ShowPlotMode: 0,
     ShowRadarInfo: 0,
@@ -333,7 +327,7 @@ window.HomeDrive = (() => {
     ].join("|");
   }
 
-  function overlayDataSignature(hudState, overlayState, selectedPath, pathStyle, showLaneInfo) {
+  function overlayDataSignature(hudState, overlayState, selectedPath, pathStyle) {
     const model = overlayState?.modelV2;
     const radar = overlayState?.radarState;
     const liveCalibration = overlayState?.liveCalibration;
@@ -366,17 +360,10 @@ window.HomeDrive = (() => {
       longPlan?.xState ?? "-",
       longPlan?.trafficState ?? "-",
       longPlan?.longitudinalPlanSource ?? "-",
-      showLaneInfo,
       pathStyle?.mode ?? 0,
       pathStyle?.colorIndex ?? 0,
-      paramsState.ShowPathMode,
-      paramsState.ShowPathColor,
-      paramsState.ShowPathModeLane,
-      paramsState.ShowPathColorLane,
-      paramsState.ShowPathColorCruiseOff,
       paramsState.ShowPathWidth,
       paramsState.ShowPathEnd,
-      paramsState.ShowLaneInfo,
       paramsState.ShowRadarInfo,
       paramsState.IsMetric,
     ].join("|");
@@ -1047,12 +1034,6 @@ window.HomeDrive = (() => {
     return {
       IsMetric: finiteParamNumber(source.IsMetric, fallback.IsMetric),
       ShowPathEnd: finiteParamNumber(source.ShowPathEnd, fallback.ShowPathEnd),
-      ShowLaneInfo: finiteParamNumber(source.ShowLaneInfo, fallback.ShowLaneInfo),
-      ShowPathMode: finiteParamNumber(source.ShowPathMode, fallback.ShowPathMode),
-      ShowPathColor: finiteParamNumber(source.ShowPathColor, fallback.ShowPathColor),
-      ShowPathModeLane: finiteParamNumber(source.ShowPathModeLane, fallback.ShowPathModeLane),
-      ShowPathColorLane: finiteParamNumber(source.ShowPathColorLane, fallback.ShowPathColorLane),
-      ShowPathColorCruiseOff: finiteParamNumber(source.ShowPathColorCruiseOff, fallback.ShowPathColorCruiseOff),
       ShowPathWidth: finiteParamNumber(source.ShowPathWidth, fallback.ShowPathWidth),
       ShowPlotMode: finiteParamNumber(source.ShowPlotMode, fallback.ShowPlotMode),
       ShowRadarInfo: finiteParamNumber(source.ShowRadarInfo, fallback.ShowRadarInfo),
@@ -1068,11 +1049,6 @@ window.HomeDrive = (() => {
     const hasPathKeys = (
       runtimeParams.IsMetric != null ||
       runtimeParams.ShowPathEnd != null ||
-      runtimeParams.ShowPathMode != null ||
-      runtimeParams.ShowPathColor != null ||
-      runtimeParams.ShowPathModeLane != null ||
-      runtimeParams.ShowPathColorLane != null ||
-      runtimeParams.ShowLaneInfo != null ||
       runtimeParams.ShowRadarInfo != null ||
       runtimeParams.RadarLatFactor != null ||
       runtimeParams.ShowPlotMode != null
@@ -2584,10 +2560,9 @@ window.HomeDrive = (() => {
     const liveCalibration = overlayState.liveCalibration || null;
     const roadCameraState = overlayState.roadCameraState || null;
     const cameraProfileReady = applyRoadCameraProfile(hudState?.deviceState?.deviceType, roadCameraState?.sensor);
-    const { selectedPath, pathStyle } = roadOverlayPolicy.resolve(overlayState, hudState, paramsState);
+    const { selectedPath, pathStyle } = roadOverlayPolicy.resolve(overlayState, hudState);
     const plotData = buildPlotData(overlayState, hudState);
-    const showLaneInfo = finiteNumber(paramsState.ShowLaneInfo, defaultParams.ShowLaneInfo);
-    const overlaySig = overlayDataSignature(hudState, overlayState, selectedPath, pathStyle, showLaneInfo);
+    const overlaySig = overlayDataSignature(hudState, overlayState, selectedPath, pathStyle);
     // C3 pushes plot data EVERY frame unconditionally (drawPlot.draw→updatePlotQueue).
     // Web must do the same for identical density — no signature gating.
     updatePlotHistory(plotData);
@@ -2670,22 +2645,15 @@ window.HomeDrive = (() => {
           );
         }
       } else if (model && projectionReady) {
-        if (showLaneInfo >= 1) {
-          roadOverlayGeometryRenderer.drawLaneLines(model, overlayState, hudState, transform.calibTransform);
-        }
-        if (showLaneInfo > 1) {
-          roadOverlayGeometryRenderer.drawRoadEdges(model, overlayState, transform.calibTransform);
-        }
-        if (showLaneInfo >= 0) {
-          roadOverlayGeometryRenderer.drawPath(
-            selectedPath.pathData,
-            model,
-            overlayState,
-            transform.calibTransform,
-            videoHeight,
-            pathStyle,
-          );
-        }
+        roadOverlayGeometryRenderer.drawLaneLines(model, overlayState, hudState, transform.calibTransform);
+        roadOverlayGeometryRenderer.drawPath(
+          selectedPath.pathData,
+          model,
+          overlayState,
+          transform.calibTransform,
+          videoHeight,
+          pathStyle,
+        );
         roadOverlayAuxRenderer.drawBlindspotBarriers(
           model?.position,
           overlayState,

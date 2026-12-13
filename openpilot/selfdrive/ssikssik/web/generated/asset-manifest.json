@@ -13,7 +13,7 @@
       "kind": "bundle",
       "source": "src/entries/drive.js",
       "path": "js/generated/drive.js",
-      "hash": "f22ed3b0afcba4cd5d06f05993ed90a75bcdac0a7e67b00996ceb0be8c07a97f"
+      "hash": "fcc13320707263c02d519154cebfa030cd0c55fff0920860a62935da36918e4a"
     },
     {
       "id": "drive.traverse-live",
@@ -41,7 +41,7 @@
       "kind": "bundle",
       "source": "src/entries/settings.js",
       "path": "js/generated/settings.js",
-      "hash": "3c1c716dc18907c30ebfb8f40be5f4bb18d96df0cdf00dbb837cc515a7b6e0bd"
+      "hash": "7c5f8a12d91715bac292921ebd4319cc267d9309ef62b4acd1f561180d7b6571"
     },
     {
       "id": "tools.runtime",

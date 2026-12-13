@@ -54,7 +54,7 @@ On a fresh install, `Tools > Web Settings > Layout` starts with **Area 1 full sc
 
 Expand the options below the overtaking or external HUD switch even when the feature is off. The two volumes and the CPU and GPU clocks are grouped in pairs.
 
-Clamp, lane centering, ATC lane preparation distances, stock navigation curves, speed bumps, accelerator taps and path colors start expanded. Tap a heading to collapse or expand its rows. The accelerator tap threshold and speed step are together under **Start & Auto → Auto Cruise**.
+Clamp, lane centering, ATC lane preparation distances, stock navigation curves, speed bumps and accelerator taps start expanded. Tap a heading to collapse or expand its rows. The accelerator tap threshold and speed step are together under **Start & Auto → Auto Cruise**.
 
 ssikssik Web provides:
 
@@ -123,7 +123,7 @@ Ignoring `x0.01`, `x0.001`, `cm`, `km/h`, or `%` can make a value appear one hun
 
 ## Settings map
 
-ssikssik Web lists 260 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
+ssikssik Web lists 256 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
 
 After identification, Tesla settings and EV4 shudder damping appear only on the corresponding vehicles. Custom torque settings appear on vehicles that use or can switch to torque control. These settings stay visible while identification is pending. Hiding them preserves saved values.
 
@@ -131,7 +131,7 @@ After identification, Tesla settings and EV4 shudder damping appear only on the 
 |---|---:|---|
 | Driving | 156 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
 | Vehicle & Hardware | 40 | Vehicle, CAN FD, indicators, radar, driver monitoring and device hardware |
-| Display | 34 | Information, path, brightness, driving view and external HUD |
+| Display | 30 | Information, brightness, driving view and external HUD |
 | System | 30 | Recording, power, camera, navigation, sound and software, clocks and developer settings |
 
 Open **Settings → Device → Device Info** to see Jetlink USB status and the selected Jetson model. USB and model selection are available while parked. On C4, open **Settings → Device → Jetlink**.
@@ -411,7 +411,7 @@ A saved change takes effect at the **next vehicle-parameter initialization**; it
 <a id="display"></a>
 ## Display
 
-Display contains 34 settings. External-HUD settings control the layout and output of separate display hardware.
+Display contains 30 settings. External-HUD settings control the layout and output of separate display hardware.
 
 `ClusterHud` (External HUD Display) switches a **direct USB HUD** on or off. A HUD connected to Jetson starts automatically even when this value is `0`, and normally turns its display off with ignition. Use the existing always-on `ClusterHudDebug` modes to keep it visible offroad. Brightness and layout settings also apply to the Jetson HUD.
 
@@ -425,8 +425,7 @@ With `CarrotVisionEnabled` on, the external HUD and web camera view can be used 
 | Group | Parameters | Purpose |
 |---|---|---|
 | C4 driving screen | `NewUi`, `NewUiLeadInfo` | Driving view and lead relative speed and distance in Wayon mode |
-| Information | `ShowTpms`, `ShowDateTime`, `ShowDeviceState`, `ShowRadarInfo`, `CarrotTireTrajectory` | Vehicle and device information, tire trajectory |
-| Web driving view | `ShowPathEnd`, `ShowLaneInfo`, `ShowPathMode`, `ShowPathColor`, `ShowPathColorCruiseOff` | Target following distance, lanes, path style and colors by cruise state |
+| Information | `ShowTpms`, `ShowDateTime`, `ShowDeviceState`, `ShowRadarInfo`, `ShowPathEnd`, `CarrotTireTrajectory` | Vehicle and device information, web target following distance and tire trajectory |
 | Brightness/on-road view | `ShowCustomBrightness`, `ScreenOn`, `ShowModelView` | Brightness, screen power, camera and driving path display |
 | External HUD | `ClusterHud`, `ShowCameraWithCluster`, `ClusterHudBrightness`, `ClusterHudOrientation`, and related `ClusterHud*` settings | Supported TURZX HUD layout, live brightness, screen rotation, camera, radar, and encoder options |
 

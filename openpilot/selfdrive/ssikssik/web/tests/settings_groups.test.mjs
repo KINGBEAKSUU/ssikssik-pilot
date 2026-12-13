@@ -61,7 +61,7 @@ test("clock and volume pairs start expanded with their own original settings", (
   }
 });
 
-test("the seven new sections start open and remember an independent collapse", () => {
+test("collapsible sections start open and remember an independent collapse", () => {
   for (const [group, keys] of [
     ["STEER", ["ClampMinDistLane", "ClampMinDistEdge", "ClampSteerGain", "ClampSteerAlert"]],
     ["STEER", ["LaneCenterMinSpeed", "LaneCenterThreshold", "LaneCenterGain"]],
@@ -70,7 +70,6 @@ test("the seven new sections start open and remember an independent collapse", (
       "VehicleNaviCurveSpeedFactor", "VehicleNaviCurveCtrlEnd"]],
     ["SPEED", ["AutoNaviSpeedBumpTime", "AutoNaviSpeedBumpSpeed", "AutoNaviSpeedBumpEndDistance"]],
     ["START_AUTO", ["AutoGasTokSpeed", "CruiseSpeedUnit"]],
-    ["DISP_PATH", ["ShowPathColor", "ShowPathColorCruiseOff"]],
   ]) {
     const { button, names } = renderGroup(group, keys[0]);
     assert.deepEqual(names, keys);

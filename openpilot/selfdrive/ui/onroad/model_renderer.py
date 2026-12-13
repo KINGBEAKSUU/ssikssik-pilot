@@ -425,18 +425,10 @@ class ModelRenderer(Widget):
     self._ssikssik_show_radar_info = 0
     self._ssikssik_radar_lat_factor = 0.5
 
-    self._ssikssik_show_path_mode_normal = 13
-    self._ssikssik_show_path_color_normal = 14
-    self._ssikssik_show_path_color_cruise_off = 14
-
-    self._ssikssik_show_path_mode = 13
-    self._ssikssik_show_path_color = 14
     self._ssikssik_show_path_width = 1.0
     self._ssikssik_long_active = False
     self._ssikssik_tire_trajectory = 0
 
-    self._ssikssik_path_draw_seq = 0.0
-    self._ssikssik_path_draw_seq2 = -1
     self._ssikssik_pos_t = 0.0
 
     self._ssikssik_path_x = 0
@@ -491,13 +483,9 @@ class ModelRenderer(Widget):
     if now < self._ssikssik_params_next_refresh_time:
       return
 
-    self._ssikssik_show_lane_info = ui_state.params.get_int("ShowLaneInfo")
     self._ssikssik_show_radar_info = ui_state.params.get_int("ShowRadarInfo")
     self._ssikssik_radar_lat_factor = 0.5
 
-    self._ssikssik_show_path_mode_normal = ui_state.params.get_int("ShowPathMode")
-    self._ssikssik_show_path_color_normal = ui_state.params.get_int("ShowPathColor")
-    self._ssikssik_show_path_color_cruise_off = ui_state.params.get_int("ShowPathColorCruiseOff")
     self._ssikssik_tire_trajectory = ui_state.params.get_int("CarrotTireTrajectory")
     self._ssikssik_params_next_refresh_time = now + SSIKSSIK_PARAM_REFRESH_INTERVAL
 
@@ -635,11 +623,6 @@ class ModelRenderer(Widget):
         rl.Color(255, 0, 0, 255) if brake_valid else rl.Color(255, 255, 255, 255),
         2.0,
       )
-
-  def _draw_polygon_from_xy_ssikssik(self, xs, ys, fill_color: rl.Color, brake_valid: bool, color_idx: int):
-    pts = np.column_stack((xs, ys)).astype(np.float32, copy=False)
-    self._draw_polygon_points_ssikssik(pts, fill_color, brake_valid, color_idx)
-
 
   def _draw_polygon_points_ssikssik(self, pts: np.ndarray, fill_color: rl.Color, brake_valid: bool, color_idx: int):
     pts = np.asarray(pts, dtype=np.float32)
@@ -992,7 +975,6 @@ class ModelRenderer(Widget):
       return
 
     model_position = self._path.raw_points
-    model_position = self._path.raw_points
     if model_position.shape[0] == 0:
       self._ssikssik_lane_barrier_vertices[0] = np.empty((0, 2), dtype=np.float32)
       self._ssikssik_lane_barrier_vertices[1] = np.empty((0, 2), dtype=np.float32)
@@ -1148,30 +1130,13 @@ class ModelRenderer(Widget):
           draw_text_ui_style("*", int(x), int(y), 40, rl.Color(255, 255, 255, 255), align="center", y_offset=0.0)
 
 
-  def _build_path_polygon_update_line_data2_ssikssik(self, line: np.ndarray, width_apply: float, z_off_start: float, z_off_end: float, max_idx: int, allow_invert: bool = True) -> np.ndarray:
-    points = line[:max_idx + 1]
-    points = points[points[:, 0] >= 0]
-    return project_path(points, width_apply, z_off_start, z_off_end,
-                        self._car_space_transform, self._clip_region, allow_invert)
-
-  def _build_path_polygon_update_line_data_dist_ssikssik(self, line: np.ndarray, width_apply: float, z_off_start: float, z_off_end: float, max_dist: float, allow_invert: bool = True) -> np.ndarray:
-    distances = []
-    dist = 2.0
-    while dist < max_dist:
-      distances.append(dist)
-      dist = dist + dist * 0.15
-    distances.append(max_dist)
-    return project_path(sample_path(line, distances), width_apply, z_off_start, z_off_end,
-                        self._car_space_transform, self._clip_region, allow_invert)
-
-
   def _build_path_polygon_update_line_data_dist3_ssikssik(self, sm, line: np.ndarray, width_apply: float, z_off_start: float, z_off_end: float, max_dist: float, allow_invert: bool = True) -> np.ndarray:
     distances = []
 
     car_state = sm['carState']
     v_ego_kph = float(car_state.vEgoCluster * 3.6)
 
-    dt = min(v_ego_kph * 0.01, 0.6 if self._ssikssik_show_path_mode >= 10 else 1.0)
+    dt = min(v_ego_kph * 0.01, 1.0)
     if v_ego_kph < 1.0:
       self._ssikssik_pos_t = 4.0
     elif dt < 0.2:
@@ -1183,22 +1148,10 @@ class ModelRenderer(Widget):
 
     draw_t = [self._ssikssik_pos_t]
 
-    def add_time_points(count: int, interval: float):
-      for _ in range(count):
-        t = draw_t[-1]
-        draw_t.append(t + interval - 24.0 if t + interval > 24.0 else t + interval)
-
-    if self._ssikssik_show_path_mode == 9:
-      add_time_points(1, 3.0)
-      add_time_points(1, 10.0)
-      add_time_points(1, 3.0)
-    elif self._ssikssik_show_path_mode == 10:
-      add_time_points(7, 3.0)
-    elif self._ssikssik_show_path_mode == 11:
-      add_time_points(5, 3.0)
-    elif self._ssikssik_show_path_mode == 12:
-      n = int(np.clip(v_ego_kph * 0.058 - 0.5, 0, 7))
-      add_time_points(n, 3.0)
+    # Fixed path style 9: two pairs of moving chevrons.
+    for interval in (3.0, 10.0, 3.0):
+      t = draw_t[-1] + interval
+      draw_t.append(t - 24.0 if t > 24.0 else t)
 
     def dist_function(t: float, max_distance: float) -> float:
       dist = 3.0 * pow(1.2, t)
@@ -1236,84 +1189,15 @@ class ModelRenderer(Widget):
     if not sm.valid['modelV2'] or not sm.valid['carState']:
       return False
 
+    model_position = self._path.raw_points
     if model_position.shape[0] == 0:
       return False
 
-    max_distance = np.clip(model_position[-1, 0], MIN_DRAW_DISTANCE, MAX_DRAW_DISTANCE)
-    max_distance -= 2.0
-
-    max_idx = self._get_path_length_idx(model_position[:, 0], max_distance)
+    max_distance = np.clip(model_position[-1, 0], MIN_DRAW_DISTANCE, MAX_DRAW_DISTANCE) - 2.0
     self._ssikssik_long_active = sm['selfdriveState'].enabled
-
-    self._ssikssik_show_path_mode = self._ssikssik_show_path_mode_normal
-    self._ssikssik_show_path_color = self._ssikssik_show_path_color_normal
-
-    if not self._ssikssik_long_active:
-      self._ssikssik_show_path_color = self._ssikssik_show_path_color_cruise_off
-
-    if self._ssikssik_show_path_mode == 0:
-      self._path.projected_points = self._build_path_polygon_update_line_data2_ssikssik(model_position, self._ssikssik_show_path_width, 1.22, 1.22, max_idx)
-    elif self._ssikssik_show_path_mode < 9 or self._ssikssik_show_path_mode in (13, 14, 15):
-      self._path.projected_points = self._build_path_polygon_update_line_data_dist_ssikssik(model_position, self._ssikssik_show_path_width, 1.22, 1.22, max_distance, False)
-    else:
-      self._path.projected_points = self._build_path_polygon_update_line_data_dist3_ssikssik(sm, model_position, self._ssikssik_show_path_width, 1.22, 1.22, max_distance, False)
-
+    self._path.projected_points = self._build_path_polygon_update_line_data_dist3_ssikssik(
+      sm, model_position, self._ssikssik_show_path_width, 1.22, 1.22, max_distance, False)
     return self._path.projected_points.size != 0
-
-
-  def _draw_special_modes_ssikssik(self, mode: int, color_idx: int, brake_valid: bool):
-    track_vertices = self._path.projected_points
-    track_vertices_len = len(track_vertices)
-    if track_vertices_len < 4:
-      return
-
-    g = 0.05
-    gc = 0.4
-    if mode == 13:
-      g = 0.2
-      gc = 0.10
-    elif mode == 14:
-      g = 0.45
-      gc = 0.05
-    elif mode == 15:
-      gc = g
-
-    glen = track_vertices_len // 2 - 1
-    if glen <= 0:
-      return
-
-    xp = [[0.0] * (glen * 2) for _ in range(3)]
-    yp = [[0.0] * (glen * 2) for _ in range(3)]
-
-    for i in range(glen):
-      e = track_vertices_len - i - 1
-      ge = glen * 2 - 1 - i
-      x1 = float(track_vertices[i][0])
-      y1 = float(track_vertices[i][1])
-      x2 = float(track_vertices[e][0])
-      y2 = float(track_vertices[e][1])
-
-      xp[0][i] = x1
-      yp[0][i] = y1
-      xp[0][ge] = x1 + (x2 - x1) * g
-      yp[0][ge] = y1 + (y2 - y1) * g
-
-      xp[1][i] = x1 + (x2 - x1) * (0.5 - gc)
-      yp[1][i] = y1 + (y2 - y1) * (0.5 - gc)
-      xp[1][ge] = x1 + (x2 - x1) * (0.5 + gc)
-      yp[1][ge] = y1 + (y2 - y1) * (0.5 + gc)
-
-      xp[2][i] = x1 + (x2 - x1) * (1.0 - g)
-      yp[2][i] = y1 + (y2 - y1) * (1.0 - g)
-      xp[2][ge] = x2
-      yp[2][ge] = y2
-
-    if mode in (13, 14):
-      self._draw_polygon_from_xy_ssikssik(xp[0], yp[0], self._ssikssik_colors[color_idx % 10], brake_valid, color_idx)
-    if mode in (13, 15):
-      self._draw_polygon_from_xy_ssikssik(xp[1], yp[1], self._ssikssik_colors[color_idx % 10], brake_valid, color_idx)
-    if mode in (13, 14):
-      self._draw_polygon_from_xy_ssikssik(xp[2], yp[2], self._ssikssik_colors[color_idx % 10], brake_valid, color_idx)
 
 
   def _draw_complex_path_ssikssik(self, color_idx: int, brake_valid: bool):
@@ -1322,7 +1206,6 @@ class ModelRenderer(Widget):
     if track_vertices_len < 6:
       return
 
-    color_n = 0
     for i in range(0, track_vertices_len // 2 - 1, 3):
       e = track_vertices_len - i - 1
       x = [0.0] * 6
@@ -1335,112 +1218,6 @@ class ModelRenderer(Widget):
       x[4] = float(track_vertices[e][0]); y[4] = float(track_vertices[e][1])
       x[5] = (x[1] + x[3]) / 2.0; y[5] = (y[1] + y[3]) / 2.0
       self._draw_two_quads_from_6pts_ssikssik(x, y, self._ssikssik_colors[color_idx % 10], brake_valid, color_idx)
-      color_n += 1
-      if color_n > 6:
-        color_n = 0
-
-
-  def _draw_mode1_to_6_ssikssik(self, path_draw_seq: float, path_draw_seq2: int, mode: int, color_idx: int, brake_valid: bool):
-    track_vertices = self._path.projected_points
-    track_vertices_len = len(track_vertices)
-
-    color_n = 0
-    for i in range(0, track_vertices_len // 2 - 4, 2):
-      x = [0.0] * 4
-      y = [0.0] * 4
-      x[0] = float(track_vertices[i][0]); y[0] = float(track_vertices[i][1])
-      x[1] = float(track_vertices[i + 2][0]); y[1] = float(track_vertices[i + 2][1])
-      x[2] = float(track_vertices[track_vertices_len - i - 3][0]); y[2] = float(track_vertices[track_vertices_len - i - 3][1])
-      x[3] = float(track_vertices[track_vertices_len - i - 1][0]); y[3] = float(track_vertices[track_vertices_len - i - 1][1])
-
-      draw_seg = (
-        int(path_draw_seq) == i // 2 or
-        int(path_draw_seq) == i // 2 - 2 or
-        path_draw_seq2 == i // 2 or
-        path_draw_seq2 == i // 2 - 2
-      )
-      if track_vertices_len // 2 < 8 or mode in (5, 6):
-        draw_seg = True
-
-      if draw_seg:
-        idx = color_n if mode in (2, 6) else color_idx % 10
-        self._draw_polygon_from_xy_ssikssik(x, y, self._ssikssik_colors[idx], brake_valid, color_idx)
-
-      if i > 1:
-        color_n += 1
-        if color_n > 6:
-          color_n = 0
-
-
-  def _draw_mode3_to_8_ssikssik(self, path_draw_seq: float, path_draw_seq2: int, mode: int, color_idx: int, brake_valid: bool):
-    track_vertices = self._path.projected_points
-    track_vertices_len = len(track_vertices)
-
-    color_n = 0
-    for i in range(0, track_vertices_len // 2 - 4, 2):
-      x = [0.0] * 6
-      y = [0.0] * 6
-      x[0] = float(track_vertices[i][0]); y[0] = float(track_vertices[i][1])
-      x[1] = float(track_vertices[i + 2][0]); y[1] = float(track_vertices[i + 2][1])
-      x[2] = (float(track_vertices[i + 4][0]) + float(track_vertices[track_vertices_len - i - 5][0])) / 2.0
-      y[2] = (float(track_vertices[i + 4][1]) + float(track_vertices[track_vertices_len - i - 5][1])) / 2.0
-      x[3] = float(track_vertices[track_vertices_len - i - 3][0]); y[3] = float(track_vertices[track_vertices_len - i - 3][1])
-      x[4] = float(track_vertices[track_vertices_len - i - 1][0]); y[4] = float(track_vertices[track_vertices_len - i - 1][1])
-      x[5] = (x[1] + x[3]) / 2.0; y[5] = (y[1] + y[3]) / 2.0
-
-      draw_seg = (
-        int(path_draw_seq) == i // 2 or
-        int(path_draw_seq) == i // 2 - 2 or
-        path_draw_seq2 == i // 2 or
-        path_draw_seq2 == i // 2 - 2
-      )
-      if track_vertices_len // 2 < 8 or mode in (7, 8):
-        draw_seg = True
-
-      if draw_seg:
-        idx = color_n if mode in (4, 8) else color_idx % 10
-        self._draw_two_quads_from_6pts_ssikssik(x, y, self._ssikssik_colors[idx], brake_valid, color_idx)
-
-      if i > 1:
-        color_n += 1
-        if color_n > 6:
-          color_n = 0
-
-
-  def _draw_animated_path_ssikssik(self, sm, mode: int, color_idx: int, brake_valid: bool):
-    track_vertices = self._path.projected_points
-    track_vertices_len = len(track_vertices)
-    if track_vertices_len < 8:
-      return
-
-    car_state = sm['carState']
-    accel = float(car_state.aEgo)
-    v_ego_kph = float(car_state.vEgo * 3.6)
-
-    seq = max(0.3, v_ego_kph / 100.0) * self._display_clock.frames
-    forward = True
-    if accel < -1.0:
-      forward = False
-    if accel > -0.5:
-      forward = True
-
-    max_seq = min(track_vertices_len // 4 + 3, 16)
-
-    if forward:
-      self._ssikssik_path_draw_seq += seq
-      if self._ssikssik_path_draw_seq > max_seq:
-        self._ssikssik_path_draw_seq = self._ssikssik_path_draw_seq2 if self._ssikssik_path_draw_seq2 >= 0 else 0.0
-    else:
-      self._ssikssik_path_draw_seq -= seq
-      if self._ssikssik_path_draw_seq < 0.0:
-        self._ssikssik_path_draw_seq = self._ssikssik_path_draw_seq2 if self._ssikssik_path_draw_seq2 >= 0 else float(max_seq)
-
-    self._ssikssik_path_draw_seq2 = ((int(self._ssikssik_path_draw_seq) - max_seq // 2 + max_seq) % max_seq) if max_seq > 15 else -5
-
-    if mode in (1, 2, 5, 6):
-      self._draw_mode1_to_6_ssikssik(self._ssikssik_path_draw_seq, self._ssikssik_path_draw_seq2, mode, color_idx, brake_valid)
-    else:
-      self._draw_mode3_to_8_ssikssik(self._ssikssik_path_draw_seq, self._ssikssik_path_draw_seq2, mode, color_idx, brake_valid)
 
 
   def _draw_path_ssikssik(self, sm):
@@ -1450,44 +1227,8 @@ class ModelRenderer(Widget):
 
     self._update_path_end_ssikssik(sm)
 
-    car_state = sm['carState']
-
-    brake_valid = car_state.brakeLights
-    radar_state = sm['radarState'] if sm.valid['radarState'] else None
-    lead_one = radar_state.leadOne if radar_state is not None else None
-    lp = sm['longitudinalPlan']
-    accel = lp.accels[0] if len(lp.accels) > 0 else 0.0
-
-    show_path_color = self._ssikssik_show_path_color
-    if show_path_color >= 20:
-      if self._ssikssik_long_active:
-        show_path_color = 13
-        if lead_one is not None and lead_one.status:
-          if abs(accel) < 0.5:
-            show_path_color = 12
-          elif accel >= 0.5:
-            show_path_color = 11
-          else:
-            show_path_color = 10
-      else:
-        show_path_color = 19
-
-    show_path_mode = self._ssikssik_show_path_mode
-
-    if show_path_mode == 0:
-      draw_polygon_solid(self._path.projected_points, self._ssikssik_colors[show_path_color % 10])
-      if show_path_color >= 10 or brake_valid:
-        self._draw_polygon_outline_ssikssik(
-          self._path.projected_points,
-          rl.Color(255, 0, 0, 255) if brake_valid else rl.Color(255, 255, 255, 255),
-          2.0,
-        )
-    elif 13 <= show_path_mode <= 15:
-      self._draw_special_modes_ssikssik(show_path_mode, show_path_color, brake_valid)
-    elif show_path_mode >= 9:
-      self._draw_complex_path_ssikssik(show_path_color, brake_valid)
-    else:
-      self._draw_animated_path_ssikssik(sm, show_path_mode, show_path_color, brake_valid)
+    # Keep the previous defaults: outlined yellow when active, orange otherwise.
+    self._draw_complex_path_ssikssik(12 if self._ssikssik_long_active else 1, sm['carState'].brakeLights)
 
     self._render_diagnostics.call('path_labels', self._draw_path_end_overlay_ssikssik)
     self._render_diagnostics.call('tire', self._draw_tire_trajectory_ssikssik, sm)

@@ -1,24 +1,10 @@
 import { DriveVisionHudModel } from "./hud_model.js";
 
-function finiteNumber(value, fallback = 0) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : fallback;
-}
-
-function firstFinite(values, fallback = 0) {
-  if (!Array.isArray(values)) return fallback;
-  for (const value of values) {
-    const number = Number(value);
-    if (Number.isFinite(number)) return number;
-  }
-  return fallback;
-}
-
 export function createRoadOverlayPolicy(options = {}) {
   const hudModel = options.hudModel || DriveVisionHudModel;
   if (!hudModel?.isLaneMode || !hudModel?.isLongActive) return null;
 
-  function resolve(overlayState, hudState, params = {}) {
+  function resolve(overlayState, hudState) {
     // Geometry follows the actual planner result, never the requested mode
     // alone. The HUD icon separately acknowledges requested/fallback state.
     const laneModeState = hudModel.resolveLaneModeState?.(hudState);
@@ -34,25 +20,11 @@ export function createRoadOverlayPolicy(options = {}) {
       laneMode,
     };
 
-    let mode = finiteNumber(laneMode ? params.ShowPathModeLane : params.ShowPathMode, 0);
-    let colorIndex = finiteNumber(laneMode ? params.ShowPathColorLane : params.ShowPathColor, 13);
+    // Classic overlay only. The WIP-FR renderer draws its own path and lane colors.
     const isCruiseOff = !hudModel.isLongActive(overlayState);
-
-    if (isCruiseOff) {
-      colorIndex = finiteNumber(params.ShowPathColorCruiseOff, 19);
-    } else if (colorIndex >= 20) {
-      const leadOne = overlayState?.radarState?.leadOne || {};
-      const accel = firstFinite(hudState?.longitudinalPlan?.accels, 0);
-      colorIndex = 13;
-      if (leadOne.status) {
-        if (Math.abs(accel) < 0.5) colorIndex = 12;
-        else if (accel >= 0.5) colorIndex = 11;
-        else colorIndex = 10;
-      }
-    }
-
+    const colorIndex = isCruiseOff ? 1 : 12;
     const pathStyle = {
-      mode,
+      mode: 9,
       colorIndex,
       paletteIndex: colorIndex % 10,
       emphasisStroke: colorIndex >= 10 || Boolean(hudState?.carState?.brakeLights),

@@ -33,7 +33,7 @@ test("road overlay mode follows planner output rather than request alone", () =>
   }), true);
 });
 
-test("road overlay selects matching geometry and style without mixing user intent", () => {
+test("road overlay follows the planner geometry with fixed styling even for legacy recordings", () => {
   const policy = createRoadOverlayPolicy();
   const modelPath = { x: [0, 10, 20], y: [0, 0, 0] };
   const lanePath = { x: [0, 10, 20], y: [0, 0.1, 0.2] };
@@ -46,7 +46,8 @@ test("road overlay selects matching geometry and style without mixing user inten
     ShowPathMode: 1,
     ShowPathColor: 11,
     ShowPathModeLane: 2,
-    ShowPathColorLane: 12,
+    ShowPathColorLane: 16,
+    ShowPathColorCruiseOff: 19,
   };
 
   const requestedOnly = policy.resolve(overlayState, {
@@ -55,7 +56,8 @@ test("road overlay selects matching geometry and style without mixing user inten
     controlsState: { activeLaneLine: false },
   }, params);
   assert.equal(requestedOnly.selectedPath.pathSource, "modelV2");
-  assert.equal(requestedOnly.pathStyle.mode, 1);
+  assert.equal(requestedOnly.pathStyle.mode, 9);
+  assert.equal(requestedOnly.pathStyle.colorIndex, 12);
   assert.equal(requestedOnly.pathStyle.laneMode, false);
 
   overlayState.lateralPlan.useLaneLines = true;
@@ -65,6 +67,15 @@ test("road overlay selects matching geometry and style without mixing user inten
     controlsState: { activeLaneLine: false },
   }, params);
   assert.equal(planned.selectedPath.pathSource, "lateralPlan");
-  assert.equal(planned.pathStyle.mode, 2);
+  assert.equal(planned.pathStyle.mode, 9);
+  assert.equal(planned.pathStyle.colorIndex, 12);
+  assert.equal(planned.pathStyle.emphasisStroke, true);
   assert.equal(planned.pathStyle.laneMode, true);
+
+  overlayState.carControl.longActive = false;
+  const off = policy.resolve(overlayState, {}, params);
+  assert.equal(off.pathStyle.mode, 9);
+  assert.equal(off.pathStyle.colorIndex, 1);
+  assert.equal(off.pathStyle.emphasisStroke, false);
+  assert.equal(policy.resolve(overlayState, { carState: { brakeLights: true } }).pathStyle.emphasisStroke, true);
 });
