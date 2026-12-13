@@ -1286,14 +1286,23 @@ function dashcamUploadConfirmHtml(stats) {
       <strong>${escapeHtml(sizeLabel)}</strong>
       <span>${escapeHtml(totalCountLabel)}</span>
     </div>
-  </section>`;
+  </section>
+  <div class="app-dialog__reason">
+    <label class="app-dialog__reasonTitle" for="dashcamNote">${escapeHtml(getUIText("upload_note", "Driving notes (optional)"))}</label>
+    <textarea id="dashcamNote" class="input-text app-dialog__reasonText" rows="3" maxlength="500"></textarea>
+    <label class="app-dialog__reasonAt"><input id="dashcamShare" type="checkbox" checked>
+      <span>${escapeHtml(getUIText("upload_share_week", "Create 7-day links. Anyone with a link can download that segment’s rlog (including location) and qcamera only."))}</span>
+    </label>
+  </div>`;
 }
 
 function dashcamUploadResultHtml(result) {
   const results = Array.isArray(result?.results) ? result.results : [];
   const stats = dashcamUploadStats(results);
   const failedResults = results.filter((item) => item?.ok !== true);
-  const visibleResults = results.length <= DASHCAM_UPLOAD_RESULT_VISIBLE_LIMIT
+  const hasLink = (item) => item?.ok === true && /^https:\/\/logs\.ssikssik\.synology\.me\/s\/[A-Za-z0-9_-]{43}$/.test(item.shareUrl);
+  const missingLink = result?.share && results.some((item) => item?.ok && !hasLink(item));
+  const visibleResults = result?.share || results.length <= DASHCAM_UPLOAD_RESULT_VISIBLE_LIMIT
     ? results
     : failedResults.slice(0, DASHCAM_UPLOAD_RESULT_VISIBLE_LIMIT);
   const hiddenFailureCount = Math.max(0, failedResults.length - visibleResults.length);
@@ -1305,7 +1314,9 @@ function dashcamUploadResultHtml(result) {
         : getUIText("upload_status_failed", "Failed");
       return `<div class="app-dialog__metaResult">
         <code class="app-dialog__metaCode">${escapeHtml(String(item?.segment || ""))}</code>
-        <span class="app-dialog__metaState" data-tone="${ok ? "success" : "error"}">${escapeHtml(status)}</span>
+        ${hasLink(item)
+          ? `<a class="app-dialog__metaState" data-tone="success" href="${escapeHtml(item.shareUrl)}" target="_blank" rel="noreferrer noopener">OK · Open ↗</a>`
+          : `<span class="app-dialog__metaState" data-tone="${ok ? "success" : "error"}">${escapeHtml(status)}</span>`}
       </div>`;
     })
     .join("");
@@ -1330,6 +1341,9 @@ function dashcamUploadResultHtml(result) {
       uploaded: Number(result?.uploaded || 0),
       total: Number(result?.total || 0),
     }))}</div>
+    ${result?.note ? `<div class="app-dialog__metaLine">${escapeHtml(result.note)}</div>` : ""}
+    ${result?.shareExpiresAt ? `<div class="app-dialog__metaLine">${escapeHtml(getUIText("upload_expires", "Expires {date}", { date: result.shareExpiresAt }))}</div>` : ""}
+    ${missingLink ? `<div class="app-dialog__metaLine">${escapeHtml(getUIText("upload_share_missing", "Some links are unavailable. Check the NAS receiver version."))}</div>` : ""}
     ${resultList}
     <div class="app-dialog__metaSummary">
       <span>${escapeHtml(qcameraLabel)}</span>
@@ -1634,6 +1648,8 @@ async function uploadDashcamSegments(segments, options = {}) {
     bytes: 0,
   };
   let includeAllFiles = false;
+  let note = "";
+  let share = false;
   const target = "web";
   if (options.confirm !== false) {
     const scope = await openAppDialog({
@@ -1661,13 +1677,17 @@ async function uploadDashcamSegments(segments, options = {}) {
       });
       return;
     }
-    const ok = await appConfirm("", {
+    const confirmation = appConfirm("", {
       title: getUIText("log_upload", "Upload Logs"),
       html: true,
       messageHtml: dashcamUploadConfirmHtml(uploadStats),
       confirmLabel: getUIText("upload_send", "Send"),
     });
-    if (!ok) return;
+    const noteField = document.getElementById("dashcamNote");
+    const shareField = document.getElementById("dashcamShare");
+    if (!await confirmation) return;
+    note = noteField?.value.trim() || "";
+    share = shareField?.checked === true;
   }
   const silentProgress = {
     setCancelHandler() {},
@@ -1714,7 +1734,7 @@ async function uploadDashcamSegments(segments, options = {}) {
       progress: null,
     }, targets.length);
     if (cancelRequested) throw makeDashcamUploadCanceledError();
-    const started = await postJson("/api/dashcam/upload/start", { segments: targets, includeAllFiles, target });
+    const started = await postJson("/api/dashcam/upload/start", { segments: targets, includeAllFiles, target, note, share });
     jobId = started.job_id;
     rememberDashcamUploadJob(jobId);
     if (cancelRequested) {

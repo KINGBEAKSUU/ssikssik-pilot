@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime
 from pathlib import Path
 
 from aiohttp import FormData
@@ -198,5 +199,72 @@ def test_cleanup_never_deletes_existing_openpilot_files(tmp_path: Path):
     service_app = create_app(config(tmp_path), start_cleanup=False)
     await service_app[UPLOAD_SERVICE_KEY].cleanup()
     assert existing.read_text(encoding="utf-8") == "keep"
+
+  asyncio.run(run())
+
+
+def test_expiring_links_bind_to_exact_uploads_and_never_to_a_directory(tmp_path: Path):
+  async def run():
+    cfg = config(tmp_path)
+    app = create_app(cfg, start_cleanup=False)
+    service = app[UPLOAD_SERVICE_KEY]
+    async with TestClient(TestServer(app)) as client:
+      async def put(token, segment, filename, data):
+        headers = {"Authorization": f"Bearer {token}", "X-Forwarded-For": CLIENT_IP, "X-File-Size": str(len(data))}
+        response = await client.put(f"/api/v1/upload/{DEVICE}/{segment}/{filename}", data=data, headers=headers)
+        assert response.status == 200
+
+      async def complete(token, **options):
+        headers = {"Authorization": f"Bearer {token}", "X-Forwarded-For": CLIENT_IP}
+        results = [{"segment": f"trip--{i}", "ok": i != 2, "files": [{"name": "qcamera.ts"}]} for i in range(5)]
+        response = await client.post("/api/v1/complete", headers=headers, json={"results": results, **options})
+        assert response.status == 200
+        return await response.json()
+
+      old = await session(client)
+      await put(old, "trip--1", "qcamera.ts", b"old")
+      await put(old, "trip--3", "rlog.zst", b"private")
+      assert await complete(old) == {"ok": True}
+      assert not (await complete(old, share=True))["shares"]
+
+      token = await session(client)
+      for name in ("rlog.zst", "qcamera.ts", "dcamera.hevc", "ecamera.hevc", "fcamera.hevc", "qlog.zst", "tmux.log", "rlog.txt"):
+        await put(token, "trip--0", name, name.encode())
+      await put(token, "trip--1", "rlog.bz2", b"one")
+      await put(token, "trip--2", "rlog.zst", b"failed")
+      await put(token, "trip--4", "qcamera.mp4", b"incomplete")
+      assert not (await complete(await session(client), share=True))["shares"]
+      start = int(datetime.now(UTC).timestamp())
+      result = await complete(token, share=True)
+      assert start + 604800 <= result["expiresAt"] <= int(datetime.now(UTC).timestamp()) + 604800
+      assert result["shares"].keys() == {"trip--0", "trip--1"}
+      assert not (await complete(token, share=True))["shares"]
+      link, other = ("/s/" + result["shares"][f"trip--{i}"] for i in (0, 1))
+      assert link != other
+      with service._connect() as db:
+        db.execute("DELETE FROM sessions")
+      page = await client.get(link)
+      assert page.status == 200 and page.headers["Referrer-Policy"] == "no-referrer"
+      text = await page.text()
+      assert "trip--0" in text and "trip--1" not in text and DEVICE not in text and "hevc" not in text
+      for name in ("qcamera.ts", "rlog.zst"):
+        response = await client.get(f"{link}/{name}")
+        assert response.headers["Cache-Control"] == "no-store"
+        assert response.status == 200 and await response.read() == name.encode()
+      for name in ("dcamera.hevc", "ecamera.hevc", "fcamera.hevc", "qlog.zst", "tmux.log", "rlog.txt", "rlog.bz2", "trip--1/rlog.bz2"):
+        assert (await client.get(f"{link}/{name}")).status == 404
+      assert (await client.get(f"{other}/qcamera.ts")).status == 404
+      assert (await client.get(f"/routes/TEST%20{DEVICE}/trip--0/rlog.zst")).status == 404
+      assert (await client.get("/s/" + "z" * 43)).status == 404
+      await put(await session(client), "trip--0", "rlog.zst", b"replaced")
+      assert (await client.get(f"{link}/rlog.zst")).status == 404
+      assert await (await client.get(f"{other}/rlog.bz2")).read() == b"one"
+      with service._connect() as db:
+        db.execute("UPDATE shares SET expires_at = 0")
+      assert (await client.get(other)).status == (await client.get(f"{other}/rlog.bz2")).status == 404
+      await service.cleanup()
+      with service._connect() as db:
+        assert db.execute("SELECT count(*) FROM shares").fetchone()[0] == 0
+      assert (cfg.storage_root / "routes" / f"TEST {DEVICE}" / "trip--1" / "rlog.bz2").read_bytes() == b"one"
 
   asyncio.run(run())

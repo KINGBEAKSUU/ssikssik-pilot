@@ -23,6 +23,24 @@ followed. A usable `rlog` remains required. The summary, transfer byte totals,
 and completion manifest use the selected scope. The choice is not saved for
 future uploads, and requests without `includeAllFiles: true` keep the default.
 
+## 구간별 7일 공유
+
+기존 프로젝트의 **YAML 구성**을 [File Station용 수신기](../tools/carrot_upload_server/compose.filestation.yml)로
+업데이트한 뒤 콤마에서 새 버전을 사용하세요. 기존 폴더와 볼륨, 역방향 프록시 설정을 유지하세요.
+이전 수신기에서도 업로드는 가능하지만 공유 링크는 발급되지 않습니다.
+
+1. 로그 화면에서 구간과 전송할 파일을 선택하고 필요하면 주행 상황을 500자 이내로 적습니다.
+2. 전송 확인창에서 기본으로 선택된 **7일 공유 링크 만들기**를 해제하면 NAS에만 저장됩니다.
+3. 전송 결과에서 **Open**을 누르면 그 구간의 다운로드 페이지가 열립니다.
+   **복사**는 주행 상황, 전송 시각, 차종, 동글 ID, 시리얼, 브랜치, 커밋과 구간별 결과를 복사합니다.
+   외부로 보내기 전에 기기 정보와 링크를 확인하세요.
+
+링크를 받은 사람은 로그인 없이 발급 시점부터 7일간 해당 구간에서 이번에 받은
+주행 로그와 전방 영상만 내려받을 수 있습니다. 로그에 위치와 차량 정보가,
+영상에 녹음된 소리가 포함될 수 있습니다. 만료되어도 NAS 원본과 이미 내려받은 파일은 남습니다.
+같은 이름으로 다시 업로드하면 이전 링크로 교체된 파일을 받을 수 없습니다.
+기존 파일이나 자동 진단 전송에는 링크를 발급하지 않습니다.
+
 ## API and protection policy
 
 - `GET /api/v1/health` is public and reports readiness and limits.
@@ -31,7 +49,12 @@ future uploads, and requests without `includeAllFiles: true` keep the default.
 - `PUT /api/v1/upload/{device}/{segment}/{filename}` streams one file. The
   client sends `X-File-Size`; the server writes to a temporary file, verifies
   the exact size, fsyncs it, and atomically renames it.
-- `POST /api/v1/complete` stores the completed dashcam-upload manifest.
+- `POST /api/v1/complete` stores the manifest. An explicit `share: true` returns
+  a random token for each successful segment with an rlog receipt from this
+  session, plus a common Unix expiry time. The manifest contains no tokens.
+- `GET /s/{token}` lists that segment's permitted downloads. Each
+  `GET /s/{token}/{filename}` checks expiry and file identity again. The
+  receiver stores only token hashes. Protect proxy logs that may contain URLs.
 - `POST /api/v1/tmux/upload` accepts the tmux log and optional settings file as
   multipart data.
 
@@ -45,7 +68,7 @@ The deployed defaults are:
 - 10 GiB free-space floor; existing files are never deleted automatically
 - strict device, segment, filename, file-type, and path-confinement checks
 
-Uploaded content has no public download route and is never executed.
+There is no directory listing or direct access by storage path. Uploaded files are never executed.
 Session issuance is automatic for clients with a valid device ID format.
 Any installation that can reach the server can upload.
 

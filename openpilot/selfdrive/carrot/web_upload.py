@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import time
@@ -181,7 +182,7 @@ async def upload_folder_to_web(
       if filename in seen:
         continue
       local_path = os.path.join(local_folder, filename)
-      if not os.path.isfile(local_path):
+      if not await asyncio.to_thread(os.path.isfile, local_path):
         raise RuntimeError(f"upload file not found: {filename}")
       seen.add(filename)
       entries.append(filename)
@@ -194,7 +195,7 @@ async def upload_folder_to_web(
     for filename in entries:
       local_path = os.path.join(local_folder, filename)
       url = api_url(base_url, "upload", directory, remote_path, filename)
-      file_size = os.path.getsize(local_path)
+      file_size = await asyncio.to_thread(os.path.getsize, local_path)
       sent = 0
 
       async def send_file(
@@ -207,10 +208,10 @@ async def upload_folder_to_web(
         if on_progress:
           on_progress(upload_name, sent, upload_size, 0)
         check_cancel()
-        with open(path, "rb") as f:
+        with await asyncio.to_thread(open, path, "rb") as f:
           while True:
             check_cancel()
-            chunk = f.read(1024 * 1024)
+            chunk = await asyncio.to_thread(f.read, 1024 * 1024)
             if not chunk:
               break
             sent += len(chunk)
@@ -260,7 +261,13 @@ async def send_web_upload_complete(base_url: str, token: str, payload: dict[str,
       ) as resp:
         text = await resp.text()
         if 200 <= resp.status < 300:
-          return {"ok": True, "status": resp.status}
+          body = json.loads(text)
+          if not isinstance(body, dict) or body.get("ok") is not True:
+            return {"ok": False, "status": resp.status, "error": "invalid upload completion"}
+          result = {"ok": True, "status": resp.status}
+          if payload.get("share") and isinstance(body.get("shares"), dict):
+            result.update(shares=body["shares"], expiresAt=body.get("expiresAt"))
+          return result
         return {"ok": False, "status": resp.status, "error": text[:300]}
   except Exception as e:
     return {"ok": False, "error": str(e)}

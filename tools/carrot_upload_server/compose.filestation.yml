@@ -181,6 +181,7 @@ services:
         import secrets
         import shutil
         import sqlite3
+        import stat
         import time
         from collections import defaultdict, deque
         from dataclasses import dataclass
@@ -191,6 +192,14 @@ services:
         from aiohttp import web
 
 
+        SHARE_TTL = 7 * 24 * 60 * 60
+        SHARE_FILES = ("rlog.zst", "rlog.bz2", "rlog", "qcamera.ts", "qcamera.mp4")
+        PRIVATE_HEADERS = {
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+          "X-Robots-Tag": "noindex, nofollow",
+        }
         GIB = 1024 * 1024 * 1024
         MIB = 1024 * 1024
         DEVICE_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$$")
@@ -279,6 +288,21 @@ services:
                   expires_at INTEGER NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
+                CREATE TABLE IF NOT EXISTS receipts (
+                  session_hash TEXT REFERENCES sessions(token_hash) ON DELETE CASCADE,
+                  segment TEXT NOT NULL,
+                  filename TEXT NOT NULL,
+                  identity TEXT NOT NULL,
+                  PRIMARY KEY (session_hash, segment, filename)
+                );
+                CREATE TABLE IF NOT EXISTS shares (
+                  token_hash TEXT PRIMARY KEY,
+                  folder TEXT NOT NULL,
+                  segment TEXT NOT NULL,
+                  files TEXT NOT NULL,
+                  expires_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS shares_expiry ON shares(expires_at);
                 CREATE TABLE IF NOT EXISTS daily_usage (
                   usage_day TEXT NOT NULL,
                   scope TEXT NOT NULL,
@@ -569,9 +593,15 @@ services:
                   output.write(chunk)
                 output.flush()
                 os.fsync(output.fileno())
-              if written != expected:
-                raise web.HTTPBadRequest(text=f"file size mismatch: expected {expected}, received {written}")
-              os.replace(temp, target)
+                if written != expected:
+                  raise web.HTTPBadRequest(text=f"file size mismatch: expected {expected}, received {written}")
+                os.replace(temp, target)
+                if written and filename in SHARE_FILES:
+                  # Bind the receipt to our open descriptor, never a client-supplied path or existing sibling.
+                  identity = self._identity(os.fstat(output.fileno()))
+                  with self._connect() as connection:
+                    connection.execute("INSERT OR REPLACE INTO receipts VALUES (?, ?, ?, ?)",
+                                       (session["token_hash"], segment, filename, identity))
               await self._finish_reservation(device, session["source_ip"], reservation_day, reserved, written)
               reservation_created = False
               return web.json_response({"ok": True, "size": written})
@@ -581,6 +611,83 @@ services:
               if reservation_created:
                 await self._finish_reservation(device, session["source_ip"], reservation_day, reserved, 0)
               await self._leave_upload(device)
+
+          @staticmethod
+          def _identity(info: os.stat_result) -> str:
+            return f"{info.st_dev}:{info.st_ino}:{info.st_size}:{info.st_mtime_ns}:{info.st_ctime_ns}"
+
+          def _issue_shares(self, session: sqlite3.Row, results: list) -> dict[str, Any]:
+            segments = {r["segment"] for r in results if isinstance(r, dict) and r.get("ok") is True and isinstance(r.get("segment"), str)}
+            folder = self._storage_directory(session)
+            expires = int(datetime.now(UTC).timestamp()) + SHARE_TTL
+            tokens = {}
+            with self._connect() as connection:
+              connection.execute("BEGIN IMMEDIATE")
+              receipts: dict[str, dict[str, str]] = defaultdict(dict)
+              for row in connection.execute("SELECT * FROM receipts WHERE session_hash = ?", (session["token_hash"],)):
+                if row["segment"] in segments:
+                  receipts[row["segment"]][row["filename"]] = row["identity"]
+              for segment, files in receipts.items():
+                if not any(name.startswith("rlog") for name in files):
+                  continue
+                token = secrets.token_urlsafe(32)
+                connection.execute("INSERT INTO shares VALUES (?, ?, ?, ?, ?)",
+                                   (self._token_hash(token), folder, segment, json.dumps(files), expires))
+                tokens[segment] = token
+              connection.execute("DELETE FROM receipts WHERE session_hash = ?", (session["token_hash"],))
+            return {"ok": True, "shares": tokens, "expiresAt": expires}
+
+          async def shared_segment(self, request: web.Request) -> web.StreamResponse:
+            token = request.match_info["token"]
+            if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+              raise web.HTTPNotFound()
+            with self._connect() as connection:
+              row = connection.execute("SELECT * FROM shares WHERE token_hash = ? AND expires_at > ?",
+                                       (self._token_hash(token), int(datetime.now(UTC).timestamp()))).fetchone()
+            if not row:
+              raise web.HTTPNotFound(text="만료되었거나 유효하지 않은 공유 링크입니다.")
+            files = json.loads(row["files"])
+            segment = row["segment"]
+            name = request.match_info.get("filename")
+            if name is None:
+              expires = datetime.fromtimestamp(row["expires_at"], KST).strftime("%Y-%m-%d %H:%M:%S")
+              links = "".join(
+                f'<a href="/s/{token}/{file}" download>{"주행 로그" if file.startswith("rlog") else "전방 영상"} · {file} ↓</a>'
+                for file in SHARE_FILES if file in files
+              )
+              # Segment names are restricted to SEGMENT_RE at upload.
+              page = f"""<!doctype html><html lang="ko"><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>ssikssik pilot · 주행 구간</title><style>
+        body{{background:#10151c;color:#eef5ff;font:16px/1.6 system-ui;margin:10vh auto;padding:24px;max-width:30rem}}
+        b{{color:#79dbce}}h1{{font-size:1.4rem;overflow-wrap:anywhere}}p{{color:#afbed0;font-size:.9rem}}
+        a{{display:block;background:#243449;padding:16px 20px;margin:12px 0;border-radius:12px;color:white;text-decoration:none}}
+        a:hover,a:focus{{background:#305477}}</style>
+        <main><b>ssikssik pilot</b><h1>{segment}</h1>{links}<p>{expires} (한국 시간)까지 다운로드할 수 있습니다.</p></main></html>"""
+              return web.Response(text=page, content_type="text/html",
+                                  headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"})
+
+            if name not in SHARE_FILES or name not in files:
+              raise web.HTTPNotFound()
+            path = self.config.storage_root / "routes" / row["folder"] / segment / name
+            try:
+              source = await asyncio.to_thread(open, path, "rb", opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW | os.O_NONBLOCK))
+            except OSError as exc:
+              raise web.HTTPNotFound() from exc
+            with source:
+              info = os.fstat(source.fileno())
+              if not stat.S_ISREG(info.st_mode) or self._identity(info) != files[name]:
+                raise web.HTTPNotFound(text="공유한 원본 파일이 변경되었습니다.")
+              response = web.StreamResponse(headers={
+                **PRIVATE_HEADERS, "Content-Type": "application/octet-stream",
+                "Content-Disposition": f'attachment; filename="{name}"', "Content-Length": str(info.st_size),
+              })
+              await response.prepare(request)
+              if request.method != "HEAD":
+                while chunk := await asyncio.to_thread(source.read, MIB):
+                  await response.write(chunk)
+              await response.write_eof()
+              return response
 
           async def complete(self, request: web.Request) -> web.Response:
             session = await self.authenticate(request, purposes={"dashcam"})
@@ -617,6 +724,10 @@ services:
                 session["device_id"], session["source_ip"], reservation_day, len(encoded), len(encoded),
               )
               reserved = False
+              if body.get("share") is True and isinstance(body.get("results"), list):
+                return web.json_response(self._issue_shares(session, body["results"]))
+              with self._connect() as connection:
+                connection.execute("DELETE FROM receipts WHERE session_hash = ?", (session["token_hash"],))
               return web.json_response({"ok": True})
             finally:
               temp.unlink(missing_ok=True)
@@ -698,6 +809,7 @@ services:
             oldest_usage_day = (datetime.now(UTC) - timedelta(days=2)).strftime("%Y-%m-%d")
             async with self._db_lock:
               with self._connect() as connection:
+                connection.execute("DELETE FROM shares WHERE expires_at <= ?", (now,))
                 expired = connection.execute("DELETE FROM sessions WHERE expires_at < ?", (now,)).rowcount
                 usage = connection.execute("DELETE FROM daily_usage WHERE usage_day < ?", (oldest_usage_day,)).rowcount
             return {"sessions": expired, "usageRows": usage}
@@ -740,9 +852,8 @@ services:
           except Exception:
             logging.exception("unhandled upload request error")
             response = web.json_response({"ok": False, "error": "internal server error"}, status=500)
-          response.headers["Cache-Control"] = "no-store"
-          response.headers["X-Content-Type-Options"] = "nosniff"
-          response.headers["Referrer-Policy"] = "no-referrer"
+          if not response.prepared:
+            response.headers.update(PRIVATE_HEADERS)
           return response
 
 
@@ -750,6 +861,8 @@ services:
           service = UploadService(config or Config.from_env())
           app = web.Application(client_max_size=service.config.max_file_bytes + MIB, middlewares=[security_headers])
           app[UPLOAD_SERVICE_KEY] = service
+          app.router.add_get("/s/{token}", service.shared_segment)
+          app.router.add_get("/s/{token}/{filename}", service.shared_segment)
           app.router.add_get("/api/v1/health", service.health)
           app.router.add_post("/api/v1/session", service.create_session)
           app.router.add_put("/api/v1/upload/{device}/{segment}/{filename}", service.upload_file)
@@ -766,12 +879,13 @@ services:
             create_app(),
             host=os.environ.get("CARROT_UPLOAD_HOST", "0.0.0.0"),
             port=_env_int("CARROT_UPLOAD_PORT", 8080, 1),
-            access_log_format='%a %t "%r" %s %b %Tf',
+            access_log_format='%a %t %s %b %Tf',
           )
 
 
         if __name__ == "__main__":
           main()
+
 volumes:
   packages: {}
   receiver_state: {}

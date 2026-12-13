@@ -3,6 +3,7 @@ import mimetypes
 import os
 import threading
 import time
+from typing import Any
 from urllib.parse import quote
 
 from aiohttp import web
@@ -105,6 +106,15 @@ async def request_upload_segments(request: web.Request) -> tuple[list[str], bool
   if incomplete:
     raise web.HTTPConflict(text=f"segment is still recording or incomplete: {incomplete[0]}")
   return segments, include_all_files
+
+
+async def request_upload_sharing(request: web.Request) -> dict[str, Any]:
+  body = await request.json()
+  note = body.get("note", "")
+  share = body.get("share", False)
+  if not isinstance(note, str) or len(note) > 500 or not isinstance(share, bool):
+    raise web.HTTPBadRequest(text="invalid upload note or sharing option")
+  return {"note": note.strip(), "share": share}
 
 
 async def request_upload_target(request: web.Request) -> str:
@@ -470,7 +480,7 @@ async def api_dashcam_download(request: web.Request) -> web.StreamResponse:
   }
   for name in allowed.get(kind, ()):
     path = os.path.join(segment_path, name)
-    if os.path.isfile(path):
+    if await asyncio.to_thread(os.path.isfile, path):
       mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
       return web.FileResponse(
         path,
@@ -509,7 +519,9 @@ async def api_dashcam_upload_summary(request: web.Request) -> web.Response:
 async def api_dashcam_upload(request: web.Request) -> web.Response:
   try:
     segments, include_all_files = await request_upload_segments(request)
-    return web.json_response(await upload_jobs.run_upload_segments(segments, include_all_files=include_all_files))
+    options = await request_upload_sharing(request)
+    result = await upload_jobs.run_upload_segments(segments, include_all_files=include_all_files, **options)
+    return web.json_response(result, headers={"Cache-Control": "no-store"})
   except web.HTTPException as e:
     return web.json_response({"ok": False, "error": e.text or e.reason}, status=e.status)
   except Exception as e:
@@ -528,7 +540,8 @@ async def api_dashcam_upload_start(request: web.Request) -> web.Response:
         "job_id": running.get("id"),
         "job": upload_jobs.snapshot(running),
       }, status=409)
-    job = upload_jobs.create_job(segments, include_all_files=include_all_files, target=target)
+    options = await request_upload_sharing(request)
+    job = upload_jobs.create_job(segments, include_all_files=include_all_files, target=target, **options)
     upload_jobs.start_job(job)
     return web.json_response({"ok": True, "job_id": job["id"], "status": job["status"]})
   except web.HTTPException as e:
@@ -563,7 +576,7 @@ async def api_dashcam_upload_job(request: web.Request) -> web.Response:
   job = upload_jobs.jobs().get(job_id)
   if not job:
     return web.json_response({"ok": False, "error": "job not found"}, status=404)
-  return web.json_response(upload_jobs.snapshot(job))
+  return web.json_response(upload_jobs.snapshot(job), headers={"Cache-Control": "no-store"})
 
 
 async def api_dashcam_upload_cancel(request: web.Request) -> web.Response:

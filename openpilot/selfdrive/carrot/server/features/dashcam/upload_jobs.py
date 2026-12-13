@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import time
 import uuid
 from collections import deque
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from openpilot.selfdrive.carrot.web_upload import (
@@ -21,6 +22,7 @@ from .catalog import segment_file_summary
 from .paths import route_name, segment_dir, segment_index
 
 
+KST = timezone(timedelta(hours=9))
 UPLOAD_JOB_KEEP_COUNT = 12
 UPLOAD_JOB_MAX_LOG_CHARS = 60000
 UPLOAD_JOB_STALE_SECONDS = 30 * 60
@@ -281,7 +283,9 @@ def prune() -> None:
     _jobs.pop(old["id"], None)
 
 
-def create_job(segments: list[str], *, include_all_files: bool = False, target: str = "web") -> dict[str, Any]:
+def create_job(
+  segments: list[str], *, include_all_files: bool = False, target: str = "web", note: str = "", share: bool = False,
+) -> dict[str, Any]:
   job_id = uuid.uuid4().hex[:12]
   now = time.time()  # noqa: TID251
   job = {
@@ -289,6 +293,8 @@ def create_job(segments: list[str], *, include_all_files: bool = False, target: 
     "action": "dashcam_upload",
     "segments": list(segments),
     "include_all_files": include_all_files,
+    "note": note,
+    "share": share,
     "target": target,
     "status": "running",
     "log": "",
@@ -337,6 +343,7 @@ def start_job(job: dict[str, Any]) -> asyncio.Task:
 
 async def run_upload_segments(
   segments: list[str], job: dict[str, Any] | None = None, *, include_all_files: bool = False, target: str = "web",
+  note: str = "", share: bool = False,
 ) -> dict[str, Any]:
   if target != "web":
     raise ValueError("Only the ssikssik NAS is available")
@@ -344,9 +351,9 @@ async def run_upload_segments(
   device_id = upload_device_id(meta)
   base_url = DEFAULT_WEB_UPLOAD_URL
   car_selected = meta.get("carName") or "none"
-  storage_directory = f"{car_selected} {device_id}".strip()
+  folder = re.sub(r"[^A-Za-z0-9_. -]+", "_", car_selected).strip(" .")[:96] or "none"
   token = await create_web_upload_session(base_url, meta, "dashcam")
-  remote_base_path = f"{base_url}/routes/{storage_directory}/".replace("\\", "/")
+  remote_base_path = f"logs/routes/{folder} {device_id}/"
   total = len(segments)
   results: list[Any] = [None] * total  # filled by index so order matches input
 
@@ -567,7 +574,7 @@ async def run_upload_segments(
   ensure_not_canceled(job)
   results = [r for r in results if r is not None]
   ok_count = sum(1 for item in results if item["ok"])
-  uploaded_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+  uploaded_at = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST")
   response_payload = {
     "ok": ok_count == len(results),
     "uploaded": ok_count,
@@ -575,12 +582,13 @@ async def run_upload_segments(
     "uploadedAt": uploaded_at,
     "target": target,
     "deviceId": device_id,
+    "note": note,
+    "share": share,
     "remoteBasePath": remote_base_path,
     "meta": meta,
     "results": results,
     "message": f"{ok_count}/{len(results)} uploaded",
   }
-  response_payload["shareText"] = upload.upload_share_text(response_payload)
 
   if job:
     progress(
@@ -594,11 +602,21 @@ async def run_upload_segments(
       phase_total=1,
     )
   ensure_not_canceled(job)
-  response_payload["webComplete"] = await send_web_upload_complete(
-    base_url,
-    token,
-    response_payload,
-  )
+  completion = await send_web_upload_complete(base_url, token, response_payload)
+  tokens = completion.pop("shares", {})
+  expires = completion.pop("expiresAt", None)
+  response_payload["webComplete"] = completion
+  try:
+    expiry = datetime.fromtimestamp(expires, KST) if isinstance(expires, int) and expires > 0 else None
+  except (OSError, OverflowError, ValueError):
+    expiry = None
+  if share and completion.get("ok") and expiry:
+    for item in results:
+      key = tokens.get(item["segment"])
+      if item["ok"] and isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9_-]{43}", key):
+        item["shareUrl"] = f"{base_url}/s/{key}"
+        response_payload["shareExpiresAt"] = expiry.strftime("%Y-%m-%d %H:%M:%S KST")
+  response_payload["shareText"] = upload.upload_share_text(response_payload)
   if job:
     progress(
       job,
@@ -617,17 +635,18 @@ async def run_job(job: dict[str, Any]) -> None:
   try:
     result = await run_upload_segments(
       list(job.get("segments") or []), job, include_all_files=bool(job.get("include_all_files")),
-      target=job.get("target") or "web",
+      target=job.get("target") or "web", note=job.get("note", ""), share=job.get("share", False),
     )
     finish(job, ok=bool(result.get("ok")), result=result)
   except UploadCanceled as exc:
     results = list(job.get("partial_results") or [])
-    uploaded_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    uploaded_at = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST")
     ok_count = sum(1 for item in results if item.get("ok"))
     total = len(job.get("segments") or [])
     result = {
       "ok": False,
       "canceled": True,
+      "note": job.get("note", ""),
       "uploaded": ok_count,
       "total": total,
       "uploadedAt": uploaded_at,

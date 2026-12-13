@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from aiohttp import web
+from aiohttp.test_utils import TestServer
 
 from openpilot.selfdrive.carrot import web_upload
 from openpilot.selfdrive.carrot.server.features.dashcam import catalog
@@ -47,7 +48,7 @@ def test_dashcam_upload_request_rejects_non_boolean_scope(value):
 def test_dashcam_upload_endpoints_preserve_scope(monkeypatch, tmp_path, include_all_files):
   class Request:
     async def json(self):
-      return {"segments": ["route--0"], "includeAllFiles": include_all_files}
+      return {"segments": ["route--0"], "includeAllFiles": include_all_files, "note": " 주행 ", "share": True}
 
   for name in ("qcamera.ts", "rlog.zst", "ecamera.hevc", "fcamera.hevc"):
     (tmp_path / name).write_bytes(b"data")
@@ -60,7 +61,8 @@ def test_dashcam_upload_endpoints_preserve_scope(monkeypatch, tmp_path, include_
   assert [item["name"] for item in summary["files"]] == expected
   assert summary["totalSize"] == len(expected) * 4
 
-  async def fake_run(segments, *, include_all_files=False):
+  async def fake_run(segments, *, include_all_files=False, note="", share=False):
+    assert note == "주행" and share
     return {"segments": segments, "includeAllFiles": include_all_files}
 
   monkeypatch.setattr(upload_jobs, "run_upload_segments", fake_run)
@@ -76,6 +78,7 @@ def test_dashcam_upload_endpoints_preserve_scope(monkeypatch, tmp_path, include_
     assert response.status == 200
     assert started[0]["include_all_files"] is include_all_files
     assert started[0]["segments"] == ["route--0"]
+    assert started[0]["note"] == "주행" and started[0]["share"]
   finally:
     for job in started:
       upload_jobs.jobs().pop(job["id"], None)
@@ -278,65 +281,71 @@ def test_web_api_url_quotes_every_path_component():
   ) == "https://upload.example/api/v1/upload/car%20name%2Fid/route%7C0/qlog.zst"
 
 
-def test_dashcam_upload_report_links_public_segment_and_quotes_storage_directory():
+@pytest.mark.parametrize("body", [{"share": "false"}, {"share": 1}, {"note": 1}, {"note": "a" * 501}])
+def test_invalid_sharing_options(body):
+  class Request:
+    async def json(self):
+      return body
+
+  with pytest.raises(web.HTTPBadRequest):
+    asyncio.run(routes.request_upload_sharing(Request()))
+
+
+def test_report_never_falls_back_to_open_folders_or_foreign_links():
   payload = {
-    "uploadedAt": "2026-07-23 11:17:18",
-    "remoteBasePath": "https://upload.example/routes/HYUNDAI_IONIQ_5_PE 8b06424f3adf2bd3/",
-    "meta": {
-      "carName": "HYUNDAI_IONIQ_5_PE",
-      "dongleId": "8b06424f3adf2bd3",
-      "commit": "79a2a542",
-    },
-    "results": [{
-      "segment": "00000cfb--69588de3d7--10",
-      "route": "00000cfb--69588de3d7",
-      "segmentIndex": 10,
-      "ok": True,
-      "remotePath": "https://upload.example/routes/HYUNDAI_IONIQ_5_PE 8b06424f3adf2bd3/00000cfb--69588de3d7--10",
-    }],
+    "share": True,
+    "results": [
+      {"segment": "drive--0", "ok": True, "remotePath": "https://example.org/routes/drive--0"},
+      {"segment": "drive--1", "ok": True, "shareUrl": "https://example.org/s/" + "a" * 43},
+      {"segment": "drive--2", "ok": False, "shareUrl": web_upload.DEFAULT_WEB_UPLOAD_URL + "/s/" + "b" * 43},
+    ],
   }
-
-  report = dashcam_upload_report.upload_share_text(payload)
-  assert "HYUNDAI_IONIQ_5_PE%208b06424f3adf2bd3" in report
-  assert "[00000cfb--69588de3d7--10 OK · Open](https://upload.example/routes/" in report
-  assert "### Open & Analyze" not in report
+  text = dashcam_upload_report.upload_share_text(payload)
+  assert "https://" not in text and "Open" not in text
+  assert text.count("공유 링크 미발급") == 2 and "drive--2 FAILED" in text
 
 
-def test_dashcam_upload_report_adds_one_slice_link_for_consecutive_segments():
-  base = "https://upload.example/routes/TEST CAR 0123456789abcdef"
-  results = [
-    {
-      "segment": f"00000cfb--69588de3d7--{index}",
-      "route": "00000cfb--69588de3d7",
-      "segmentIndex": index,
-      "ok": True,
-      "remotePath": f"{base}/00000cfb--69588de3d7--{index}",
-    }
-    for index in (10, 11, 12)
-  ]
+def test_dashcam_share_report_end_to_end(monkeypatch, tmp_path):
+  from tools.carrot_upload_server.server import Config, create_app  # noqa: TID251 - standalone receiver lives outside openpilot.tools
 
-  report = dashcam_upload_report.upload_share_text({"remoteBasePath": f"{base}/", "results": results})
-  assert "### Open & Analyze" in report
-  assert "Segments 10–12 (3 logs) · Web/Video/Tools" in report
-  assert "https://upload.example/routes/TEST%20CAR%200123456789abcdef/00000cfb--69588de3d7--10:13" in report
-  assert report.count(" OK · Open]") == 3
+  segments = [f"00000cfb--69588de3d7--{i}" for i in (10, 11)]
+  for segment in segments:
+    directory = tmp_path / segment
+    directory.mkdir()
+    for name in ("rlog.zst", "qcamera.ts", "fcamera.hevc"):
+      (directory / name).write_bytes(f"{segment} {name}".encode())
+  monkeypatch.setattr(upload_jobs, "segment_dir", lambda segment: str(tmp_path / segment))
+  monkeypatch.setattr(upload, "current_upload_metadata", lambda: {
+    "carName": "TEST", "dongleId": "0123456789abcdef", "serial": "12345678",
+    "commit": "79a2a542", "branch": "main", "commitDate": "2026-12-12 08:10:00",
+  })
 
+  async def run():
+    config = Config(storage_root=tmp_path / "logs", db_path=tmp_path / "db" / "uploads.db", min_free_bytes=0)
+    async with TestServer(create_app(config, start_cleanup=False)) as server:
+      api_url = web_upload.api_url
+      monkeypatch.setattr(web_upload, "api_url", lambda base, *parts: api_url(str(server.make_url("/")), *parts))
+      job = upload_jobs.create_job(segments, include_all_files=True, note="완만한 코너\n2차로", share=True)
+      try:
+        await upload_jobs.run_job(job)
+        result = job["result"]
+        assert result["ok"], result
+        text = result["shareText"]
+        assert text.startswith("완만한 코너\n2차로\n\n# ssikssik pilot Dashcam Upload")
+        assert "https://github.com/ssikssik/ssikssik-pilot/commit/79a2a542" in text
+        assert "Branch: main" in text and "Serial: 12345678" in text
+        assert "Expires:" in text and "(7일)" in text and "KST" in text
+        assert text.count("OK · Open") == 2 and "Open & Analyze" not in text
+        links = {item["shareUrl"] for item in result["results"]}
+        assert len(links) == 2 and all(link in text for link in links)
+        assert all(dashcam_upload_report.SHARE_URL.fullmatch(link) for link in links)
+        assert "shares" not in result["webComplete"]
+        manifest = next((tmp_path / "db" / "manifests").rglob("*.json")).read_text()
+        assert "shareUrl" not in manifest and "완만한 코너" in manifest
+      finally:
+        upload_jobs.jobs().pop(job["id"], None)
 
-def test_dashcam_upload_report_does_not_merge_nonconsecutive_segments():
-  base = "https://upload.example/routes/TEST CAR 0123456789abcdef"
-  results = [
-    {
-      "segment": f"00000cfb--69588de3d7--{index}",
-      "route": "00000cfb--69588de3d7",
-      "segmentIndex": index,
-      "ok": True,
-      "remotePath": f"{base}/00000cfb--69588de3d7--{index}",
-    }
-    for index in (10, 12)
-  ]
-
-  report = dashcam_upload_report.upload_share_text({"remoteBasePath": f"{base}/", "results": results})
-  assert "### Open & Analyze" not in report
+  asyncio.run(run())
 
 
 @pytest.mark.parametrize("include_all_files", [False, True])
