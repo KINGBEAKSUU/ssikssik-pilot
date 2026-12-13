@@ -6,20 +6,22 @@ import pytest
 
 from opendbc.can import CANPacker
 from opendbc.car import Bus, gen_empty_fingerprint
-from opendbc.car.hyundai import carstate, hyundaicanfd, interface
+from opendbc.car.hyundai import carstate, hyundaicanfd, interface, radar_interface
 from opendbc.car.hyundai.radar_interface import CORNER_OBJECT_241_ADDRS
 from opendbc.car.hyundai.values import CAR, HyundaiExtFlags
 
 
-def _setup(monkeypatch, mode=1, car=CAR.GENESIS_GV80, *, bus=1, last_size=24):
+def _setup(monkeypatch, mode=1, car=CAR.GENESIS_GV80, *, bus=1, last_size=24, camera180=False):
   params = Mock()
   params.get_int.side_effect = lambda key: mode if key == "EnableCornerRadar" else 0
   params.get_bool.return_value = False
   params.get.return_value = repr({i: [] for i in range(-4, 8)})
-  for module in (carstate, hyundaicanfd, interface):
+  for module in (carstate, hyundaicanfd, interface, radar_interface):
     monkeypatch.setattr(module, "Params", lambda: params)
   fp = gen_empty_fingerprint()
   fp[bus] = dict.fromkeys(CORNER_OBJECT_241_ADDRS, 24)
+  if camera180:
+    fp[bus].update(dict.fromkeys(range(0x180, 0x185), 32))
   fp[0][0x1BA] = 24
   if last_size:
     fp[bus][0x287] = last_size
@@ -141,7 +143,6 @@ def test_no_data_and_clock_reset(monkeypatch):
 
 
 def test_disabled_and_missing_dbc(monkeypatch, tmp_path):
-  from opendbc.car.hyundai import radar_interface
   assert _read(_setup(monkeypatch, mode=0), 1000, _frame(x=-4)) == (False, False)
   monkeypatch.setattr(radar_interface, "DBC_PATH", str(tmp_path))
   pair = _setup(monkeypatch)
@@ -265,3 +266,29 @@ def test_duplicate_timestamp_cannot_restore_a_cleared_object(monkeypatch):
   assert _read(pair, 1000, _frame(x=-4)) == (True, False)
   assert _read(pair, 1050, _frame(obj=0)) == (False, False)
   assert _read(pair, 1050, _frame(x=-4)) == (False, False)
+
+
+@pytest.mark.parametrize("mode", [0, 1, 2])
+@pytest.mark.parametrize("last_size", [24, 0, 32])
+def test_gv80_camera_180_frames_do_not_enable_corner180(monkeypatch, mode, last_size):
+  pair = _setup(monkeypatch, mode, last_size=last_size, camera180=True)
+  cs, parsers = pair
+  assert not cs.CP.extFlags & HyundaiExtFlags.CORNER_RADAR_OBJECTS_180
+  assert radar_interface.RadarInterface(cs.CP).rcp_corner_objects_180 is None
+  assert bool(cs.CP.extFlags & HyundaiExtFlags.CORNER_RADAR_OBJECTS_241) == (last_size == 24)
+  assert (Bus.radar in parsers) == (last_size == 24 and mode > 0)
+
+  # Both the front and rear OEM indications at 6.5 m must survive even with no raw target.
+  cs.adrv_0x1ea = defaultdict(float, {"LF_DETECT_DISTANCE": 6.5, "RR_DETECT_DISTANCE": 6.5})
+  assert _read(pair, 1000, _frame(obj=0)) == (True, True)
+  cs.adrv_0x1ea.update(LF_DETECT_DISTANCE=7.0, RR_DETECT_DISTANCE=7.0)
+  assert _read(pair, 1050, _frame(obj=0)) == (False, False)
+  assert _read(pair, 1100, _frame(x=-4)) == (Bus.radar in parsers, False)
+
+
+@pytest.mark.parametrize("car", [CAR.HYUNDAI_IONIQ_5, CAR.KIA_EV4])
+def test_other_platforms_keep_corner180(monkeypatch, car):
+  cs, _ = _setup(monkeypatch, car=car, camera180=True)
+  assert cs.CP.extFlags & HyundaiExtFlags.CORNER_RADAR_OBJECTS_180
+  assert not cs.CP.extFlags & HyundaiExtFlags.CORNER_RADAR_OBJECTS_241
+  assert radar_interface.RadarInterface(cs.CP).rcp_corner_objects_180 is not None
