@@ -1042,7 +1042,7 @@ function updateToolsRunningState(labels, snapshot) {
   });
 }
 
-async function runTool(action, payload) {
+async function runTool(action, payload, onProgress) {
   const queuedAhead = toolsRunQueueLength;
   toolsRunQueueLength += 1;
   const runQueued = async () => {
@@ -1052,7 +1052,7 @@ async function runTool(action, payload) {
       toolsLogNotice(getUIText("tool_queued_detail", "Queued: {command}", { command: commandPreview }), { label: "queue" });
     }
     try {
-      return await runToolNow(action, payload);
+      return await runToolNow(action, payload, onProgress);
     } finally {
       toolsRunQueueLength = Math.max(0, toolsRunQueueLength - 1);
     }
@@ -1062,7 +1062,7 @@ async function runTool(action, payload) {
   return queuedRun;
 }
 
-async function runToolNow(action, payload) {
+async function runToolNow(action, payload, onProgress) {
   const labels = getActionLabel(action);
   const runToken = ++activeToolRunToken;
   const commandPreview = getToolCommandPreview(action, payload || {});
@@ -1071,8 +1071,13 @@ async function runToolNow(action, payload) {
     : null;
 
   try {
-    toolsMetaSet(labels.running);
-    toolsProgressSet(null, { active: true, indeterminate: true });
+    if (onProgress) {
+      // A preceding tool's delayed cleanup no longer owns the page progress bar.
+      toolsProgressSet(null, { active: false });
+    } else {
+      toolsMetaSet(labels.running);
+      toolsProgressSet(null, { active: true, indeterminate: true });
+    }
 
     const started = await postJson("/api/tools/start", { action, ...(payload || {}) });
     const jobId = started.job_id;
@@ -1099,7 +1104,8 @@ async function runToolNow(action, payload) {
       pulseToolsLogPanel();
 
       if (!snapshot.done) {
-        updateToolsRunningState(labels, snapshot);
+        if (onProgress) onProgress(snapshot);
+        else updateToolsRunningState(labels, snapshot);
         await waitMs(320);
         continue;
       }
@@ -1114,11 +1120,13 @@ async function runToolNow(action, payload) {
       }
 
       toolsMetaSet(labels.done);
-      toolsProgressSet(100, { active: true, indeterminate: false });
+      if (!onProgress) {
+        toolsProgressSet(100, { active: true, indeterminate: false });
+        window.setTimeout(() => {
+          if (activeToolRunToken === runToken) toolsProgressSet(null, { active: false });
+        }, 900);
+      }
       refreshToolsNotificationJobs().catch(() => {});
-      window.setTimeout(() => {
-        if (activeToolRunToken === runToken) toolsProgressSet(null, { active: false });
-      }, 900);
       return result;
     }
 
@@ -1129,6 +1137,7 @@ async function runToolNow(action, payload) {
 }
 
 function didGitPullUpdate(result) {
+  if (typeof result?.update_summary?.updated === "boolean") return result.update_summary.updated;
   const body = normalizeToolsOutText(result?.out || result?.log || "");
   if (!body) return false;
   const lower = body.toLowerCase();
@@ -1346,15 +1355,22 @@ function initToolsPage() {
     bindToolsDeviceInfoCopy(document, dialog.imeiCopyText);
   });
 
-  async function pullUpdate() {
-    const action = document.getElementById("btnGitPullAction");
-    if (action.disabled) return;
-    action.disabled = true;
+  async function pullUpdate(onProgress) {
+    const result = await runTool("git_pull", {}, onProgress);
+    // A metadata refresh failure must not turn a completed pull into a retry.
+    await Promise.allSettled([refreshToolsMetaInfo(), refreshGitPullStatus({ force: true })]);
+    return didGitPullUpdate(result);
+  }
+
+  const pullAction = document.getElementById("btnGitPullAction");
+  bindOnce("btnGitPull", () => {
+    if (!pullAction.disabled) openGitPreview(pullUpdate, progress => runTool("reboot", {}, progress), showError);
+  });
+  bindOnce("btnGitPullAction", async () => {
+    if (pullAction.disabled) return;
+    pullAction.disabled = true;
     try {
-      const result = await runTool("git_pull");
-      await refreshToolsMetaInfo();
-      await refreshGitPullStatus({ force: true });
-      if (!didGitPullUpdate(result)) return;
+      if (!await pullUpdate()) return;
       if (await appConfirm(UI_STRINGS[LANG].confirm_reboot || "Reboot now?", {
         title: UI_STRINGS[LANG].reboot || "Reboot",
       })) {
@@ -1363,12 +1379,9 @@ function initToolsPage() {
     } catch (e) {
       showError("git_pull", e);
     } finally {
-      action.disabled = false;
+      pullAction.disabled = false;
     }
-  }
-
-  bindOnce("btnGitPull", () => openGitPreview(pullUpdate));
-  bindOnce("btnGitPullAction", pullUpdate);
+  });
 
   bindOnce("btnGitSync", async () => {
     if (!await appConfirm(UI_STRINGS[LANG].git_sync_confirm || "Run git sync?", { title: "git sync" })) return;

@@ -60,6 +60,25 @@
   font-weight: 600;
 }
 
+#gitPreviewUpdate {
+  flex: none;
+  padding: 14px 16px;
+  border-radius: var(--tl-radius);
+  background: var(--tl-card);
+}
+#gitPreviewUpdate.is-error strong { color: var(--tl-danger); }
+#gitPreviewDetail {
+  margin-top: 4px;
+  color: var(--tl-ink2);
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  max-height: 16dvh;
+  overflow-y: auto;
+}
+#gitPreviewProgress { margin: 12px 0 0; }
+#gitPreviewProgress .tools-progress__bar { background: var(--tl-accent); }
+
 .git-preview footer {
   display: flex;
   justify-content: flex-end;

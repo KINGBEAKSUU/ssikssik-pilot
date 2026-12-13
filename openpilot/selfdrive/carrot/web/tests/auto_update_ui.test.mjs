@@ -59,10 +59,10 @@ test("only the commit label previews updates, and both Get actions run the same 
   const action = { disabled: false };
   const calls = [];
   let confirmPull;
-  const start = toolsRuntimeSource.indexOf("async function pullUpdate()");
+  const start = toolsRuntimeSource.indexOf("async function pullUpdate(");
   const end = toolsRuntimeSource.indexOf('bindOnce("btnGitSync"', start);
   const bind = new Function("document", "bindOnce", "openGitPreview", "runTool", "refreshToolsMetaInfo",
-    "refreshGitPullStatus", "didGitPullUpdate", toolsRuntimeSource.slice(start, end));
+    "refreshGitPullStatus", "didGitPullUpdate", "showError", toolsRuntimeSource.slice(start, end));
   bind({ getElementById: () => action }, (id, fn) => buttons.set(id, fn),
     (confirm) => { calls.push("preview"); confirmPull = confirm; },
     (name) => calls.push(name), () => {}, () => {}, () => false);
@@ -74,4 +74,80 @@ test("only the commit label previews updates, and both Get actions run the same 
   await confirmPull();
   assert.deepEqual(calls, ["git_pull", "preview", "git_pull"]);
   assert.equal(action.disabled, false);
+});
+
+test("preview keeps progress, errors and reboot consent in the original dialog", async t => {
+  const { openGitPreview } = await import("../src/features/tools/git_preview.js");
+  const elements = new Map();
+  const node = () => ({
+    classList: { toggle() {}, remove() {}, add() {} },
+    parentElement: {}, firstElementChild: { style: {} },
+    append() {}, replaceChildren() {}, focus() {},
+    showModal() { this.open = true; }, close() { this.open = false; },
+  });
+  const get = name => {
+    if (!elements.has(name)) elements.set(name, node());
+    return elements.get(name);
+  };
+  const globals = {
+    document: { createElement: node, getElementById: get },
+    getUIText: (_, fallback) => fallback,
+    getActionLabel: action => ({ running: action, done: action + " done", failed: action + " failed" }),
+    getJson: async () => ({ state: "ok", behind: 1, commits: [{ hash: "abcd123", subject: "Update" }] }),
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    const old = globalThis[key];
+    globalThis[key] = value;
+    t.after(() => { if (old === undefined) delete globalThis[key]; else globalThis[key] = old; });
+  }
+  const dialog = get("gitPreview"), pull = get("gitPreviewPull"), cancel = get("gitPreviewCancel");
+  let pulls = 0, reboots = 0, finish;
+  const errors = [];
+  const open = async () => {
+    openGitPreview(report => {
+      pulls++;
+      report({ progress: 50, step_current: 1 });
+      return new Promise(resolve => { finish = resolve; });
+    }, async () => {
+      if (++reboots === 1) throw new Error("offline");
+    }, action => errors.push(action));
+    await Promise.resolve();
+  };
+
+  await open();
+  const pending = pull.onclick();
+  await pull.onclick();
+  assert.equal(pulls, 1);
+  assert.ok(dialog.open && cancel.disabled && pull.disabled);
+  assert.equal(get("gitPreviewProgress").firstElementChild.style.width, "50%");
+  finish(true);
+  await pending;
+  assert.equal(reboots, 0);
+  assert.equal(pull.textContent, "Reboot");
+  assert.equal(cancel.textContent, "Later");
+  cancel.onclick();
+  assert.ok(!dialog.open);
+  assert.equal(reboots, 0);
+
+  await open();
+  const second = pull.onclick();
+  finish(true);
+  await second;
+  await pull.onclick();
+  assert.deepEqual(errors, ["reboot"]);
+  assert.equal(get("gitPreviewDetail").textContent, "offline");
+  assert.equal(pull.textContent, "Reboot");
+  await pull.onclick();
+  assert.equal(pulls, 2);
+  assert.equal(reboots, 2);
+  assert.ok(dialog.open && pull.hidden);
+  cancel.onclick();
+
+  await open();
+  const current = pull.onclick();
+  finish(false);
+  await current;
+  assert.equal(get("gitPreviewMessage").textContent, "Up to date");
+  assert.ok(dialog.open && pull.hidden);
+  assert.equal(reboots, 2);
 });

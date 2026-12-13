@@ -47,7 +47,7 @@ function commitRow(commit) {
   };
 }
 
-export function openGitPreview(pullUpdate) {
+export function openGitPreview(pullUpdate, reboot, showError) {
   const dialog = document.getElementById("gitPreview");
   if (dialog.open) return;
   const status = document.getElementById("gitPreviewStatus");
@@ -103,16 +103,72 @@ export function openGitPreview(pullUpdate) {
   list.replaceChildren();
   more.hidden = true;
   more.onclick = load;
+  const update = document.getElementById("gitPreviewUpdate");
+  const message = document.getElementById("gitPreviewMessage");
+  const detail = document.getElementById("gitPreviewDetail");
+  const progress = document.getElementById("gitPreviewProgress");
+  let busy = false;
+  update.hidden = true;
+  cancel.disabled = false;
   cancel.textContent = getUIText("cancel", "Cancel");
   cancel.onclick = () => dialog.close();
+  dialog.oncancel = event => { if (busy) event.preventDefault(); };
+  pull.hidden = false;
   pull.textContent = getUIText("tools_pull_action", "Get");
-  pull.onclick = () => {
-    dialog.close();
-    pullUpdate();
-  };
+  pull.onclick = () => run("git_pull");
   dialog.showModal();
   list.parentElement.scrollTop = 0;
   load();
+
+  async function run(action) {
+    if (busy || pull.disabled) return;
+    busy = true;
+    const pulling = action === "git_pull";
+    const labels = getActionLabel(action);
+    cancel.disabled = pull.disabled = true;
+    more.hidden = detail.hidden = true;
+    update.hidden = progress.hidden = false;
+    update.classList.remove("is-error");
+    const report = (snapshot = {}) => {
+      const percent = Number(snapshot.progress);
+      const measured = percent > 0 && percent < 100;
+      const phase = pulling && snapshot.step_current ? getUIText("tools_pull_applying", "Applying update…") : labels.running;
+      message.textContent = measured ? phase + " " + Math.round(percent) + "%" : phase;
+      progress.classList.toggle("is-indeterminate", !measured);
+      progress.firstElementChild.style.width = measured ? percent + "%" : "";
+    };
+    report();
+    try {
+      const updated = pulling ? await pullUpdate(report) : await reboot(report);
+      if (pulling && updated) {
+        message.textContent = labels.done;
+        detail.textContent = getUIText("confirm_reboot", "Reboot now?");
+        detail.hidden = false;
+        cancel.textContent = getUIText("tools_preview_later", "Later");
+        pull.textContent = getUIText("reboot", "Reboot");
+        pull.onclick = () => run("reboot");
+        pull.disabled = false;
+      } else {
+        message.textContent = pulling ? getUIText("tools_update_current", "Up to date") : labels.done;
+        cancel.textContent = getUIText("tools_preview_close", "Close");
+        pull.hidden = true;
+      }
+    } catch (error) {
+      update.classList.add("is-error");
+      message.textContent = labels.failed;
+      detail.textContent = error.message || String(error);
+      detail.hidden = false;
+      cancel.textContent = getUIText("tools_preview_close", "Close");
+      pull.textContent = pulling ? getUIText("tools_preview_retry", "Retry") : getUIText("reboot", "Reboot");
+      pull.disabled = false;
+      showError(action, error);
+    } finally {
+      progress.hidden = true;
+      busy = false;
+      cancel.disabled = false;
+      cancel.focus({ preventScroll: true });
+    }
+  }
 }
 
 export async function openGitHistory({ commits, current_commit: current }, status, branch) {
