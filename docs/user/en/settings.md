@@ -129,8 +129,8 @@ After identification, Tesla settings and EV4 shudder damping appear only on the 
 
 | Category | Settings | Contents |
 |---|---:|---|
-| Driving | 158 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
-| Vehicle & Hardware | 38 | Vehicle, CAN FD, radar, driver monitoring and device hardware |
+| Driving | 156 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
+| Vehicle & Hardware | 40 | Vehicle, CAN FD, indicators, radar, driver monitoring and device hardware |
 | Display | 34 | Information, path, brightness, driving view and external HUD |
 | System | 30 | Recording, power, camera, navigation, sound and software, clocks and developer settings |
 
@@ -150,7 +150,7 @@ ssikssik and stock navigation share the existing general ATC values. Previous vN
 
 ## Driving control
 
-The Driving category contains 158 settings. Change one item at a time.
+The Driving category contains 156 settings. Change one item at a time.
 
 <a id="start-auto"></a>
 ### Startup and auto — 9 settings; Tesla — 6 settings
@@ -353,11 +353,11 @@ See [Radar tracks and corner radar](radar.md) before changing radar modes.
 
 **Cluster CAN Direct Send** (`HyundaiCanfdClusterDirectTx`) compares the original direct-send method on Hyundai/Kia/Genesis CAN-FD CameraSCC vehicles with intermittent cluster warnings. It defaults to OFF for every vehicle; enable it manually on an affected vehicle. Reboot the device after changing it. Updated Panda firmware supporting this setting is required. Resolution of vehicle warnings has not been validated.
 
-### Indicator Control
+### Indicators
 
 Manual lane-change detection retains an established approach when valid width returns within 0.15s of the last valid observation. The output stage uses the detector’s lane-admission decision. [Detailed behavior](lane-change.md)
 
-Settings > Vehicle & Hardware > Indicator Control contains Automatic Indication, Output Device and Lever Behavior. Automatic Indication contains `AutoBlinkerControl`, `ManualLaneChangeIndicator`, `ManualTurnIndicator`, `ModelDesireIndicator` and `ModelPathIndicator`. Output Device contains `CanfdBlinkerKick` and `CanfdBlinkerKickMode`. Lever Behavior contains `BlinkerLatchedTurn` and `LaneChangeLeverWait`.
+Settings > Vehicle & Hardware > Indicators contains Automatic Indicators, Lane Change Indicator Output and Lever Behavior. Automatic Indicators contains `AutoBlinkerControl`, `ManualLaneChangeIndicator`, `ManualTurnIndicator`, `ModelDesireIndicator` and `ModelPathIndicator`. Lane Change Indicator Output contains `CanfdBlinkerKick`, `CanfdBlinkerKickMode`, `CanfdBlinkerKickModelMode` and `CanfdBlinkerSpas2Only`. Lever Behavior contains `BlinkerLatchedTurn` and `LaneChangeLeverWait`.
 
 **Panda/SPAS Indicator Output** (`CanfdBlinkerKick`) transmits requests from the common indication policy through Panda. It supports camera-SCC CAN-FD with ECAN SPAS 0x165 (24 bytes), 0x16A (32 bytes) and stalk 0x3C1 or 0x417 (8 bytes each), without a model-name restriction. Manual lane changes, manual turns, model observations, navigation turns and voice lane changes use the existing common settings for starting, holding and ending indication. Physical lever input and stale inputs stop transmission. An ended request requires a new request to restart.
 
@@ -564,7 +564,7 @@ camera supplies 20fps. Reduced processing overhead does not establish sustained
 
 ## Automatic turn signals (supported vehicles)
 
-`AutoBlinkerControl` — Settings > Driving > Steering > Lane Change (Auto Turn). Default: 0. Currently limited to the Ioniq 5 PE, Jetson and PEAK USB-CAN/B1 profile on carrot-wip. Cruise CANCEL stops automatic indicator requests and releases an automatic hold. Parking maneuvers no longer trigger an indication until SET/RES or +/− clears the cruise cancel state. The stock lever and explicit Bluetooth indicator buttons remain available.
+`AutoBlinkerControl` — Settings > Vehicle & Hardware > Indicators > Automatic Indicators. Default: 0. Currently limited to the Ioniq 5 PE, Jetson and PEAK USB-CAN/B1 profile on carrot-wip. Cruise CANCEL stops automatic indicator requests and releases an automatic hold. Parking maneuvers no longer trigger an indication until SET/RES or +/− clears the cruise cancel state. The stock lever and explicit Bluetooth indicator buttons remain available.
 
 ATC indication starts at audioTurn and persists through stops. A fresh cue can start at a full stop in Drive when lateral permission remains valid and steering is fault-free. After the receiver confirms send completion, both lamps staying off for 1.5 seconds permits one recovery attempt per turn, including an initially unlit request. Driver cancellation, communication failure or an unconfirmed send forbids retry. A fresh opposite-turn cue waits at most three seconds for physical completion of the preceding turn.
 
