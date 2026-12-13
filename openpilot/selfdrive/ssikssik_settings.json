@@ -1417,7 +1417,7 @@
     {
       "group": "조향토크",
       "name": "LateralTorqueKpV",
-      "title": "_LateralTorqueKp*0.01",
+      "title": "조향 비례 계수(Kp)",
       "descr": "조향 비례 계수(오차가 클수록 강하게 반응) \n\n 140 권장",
       "egroup": "LAT_TQ",
       "etitle": "_LateralTorqueKp*0.01",
@@ -1433,7 +1433,7 @@
     {
       "group": "조향토크",
       "name": "LateralTorqueKiV",
-      "title": "_LateralTorqueKi*0.01",
+      "title": "조향 적분 계수(Ki)",
       "descr": "조향 누적 오차 보정 \n\n 20 권장",
       "egroup": "LAT_TQ",
       "etitle": "_LateralTorqueKi*0.01",
@@ -1449,7 +1449,7 @@
     {
       "group": "조향토크",
       "name": "LateralTorqueKf",
-      "title": "_LateralTorqueKf*0.01",
+      "title": "조향 선행 보정 계수(Kf)",
       "descr": "조향 예측 기반 보정 \n\n 85 권장",
       "egroup": "LAT_TQ",
       "etitle": "_LateralTorqueKf*0.001",
@@ -1465,7 +1465,7 @@
     {
       "group": "조향토크",
       "name": "LateralTorqueKd",
-      "title": "_LateralTorqueKd*0.01",
+      "title": "조향 미분 계수(Kd)",
       "descr": "조향 미분 계수(급격한 변화에 저항) \n\n 0 권장",
       "egroup": "LAT_TQ",
       "etitle": "_LateralTorqueKd*0.01",
