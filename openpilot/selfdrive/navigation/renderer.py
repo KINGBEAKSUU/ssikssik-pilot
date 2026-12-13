@@ -104,6 +104,7 @@ class RenderResult:
   complete: bool  # every tile covering the view was present
   route_present: bool = False
   road_distance: float = math.inf  # meters from the ego to the nearest drawn road centerline
+  roads_visible: bool = False
 
   @property
   def valid(self) -> bool:
@@ -297,11 +298,12 @@ class MapRenderer:
           draw_segments(image, starts[chosen], ends[chosen], (widths[chosen] + CUT_WIDTH) / 2, BACKGROUND,
                         overlay=True, caps=~caps[chosen])
         draw_segments(image, starts[chosen], ends[chosen], widths[chosen] / 2, ROAD_INTENSITY)
+    roads_visible = bool(image.any())  # Test before adding route and ego marker.
     route_present = route is not None and len(route) >= 2
     if route_present:
       draw_line(image, project(mercator(route), position), ROUTE_INTENSITY, ROUTE_WIDTH, overlay=True)
     draw_vehicle(image, ego)
-    return RenderResult(image, complete, route_present, road_distance)
+    return RenderResult(image, complete, route_present, road_distance, roads_visible)
 
 
 def nearest_distance(point: np.ndarray, starts: np.ndarray, ends: np.ndarray) -> float:

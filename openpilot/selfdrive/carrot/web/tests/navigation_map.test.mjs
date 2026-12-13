@@ -81,3 +81,18 @@ test("network failure displays a localized connection message", async () => {
   assert.equal(p.element("mapStatus").hidden, false);
   assert.match(p.element("mapStatus").textContent, /차량과의 연결/);
 });
+
+test("area is a preview only and transitions to a matched route or missing GPS", async () => {
+  const p = await page(["area", "ready", "area", "position"].map(reason => ({ status: 200, reason })), "ko");
+  assert.equal(p.element("map").hidden, false);
+  assert.match(p.element("pipelineStatus").textContent, /주변 지도/);
+  assert.equal(p.element("pipelineStatus").dataset.ready, "false");
+  await p.next();
+  assert.equal(p.element("pipelineStatus").dataset.ready, "true");
+  assert.equal(p.element("map").src, "blob:2");
+  await p.next();
+  await p.next();
+  assert.equal(p.element("map").hidden, true);
+  assert.match(p.element("mapStatus").textContent, /GPS/);
+  assert.deepEqual(p.revoked, ["blob:1", "blob:2", "blob:3"]);
+});

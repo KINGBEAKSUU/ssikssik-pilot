@@ -76,6 +76,30 @@ def next_render_interval(cpu, valid, missing_branch, experimental):
   return max(.2 if experimental and missing_branch else 1., interval)
 
 
+def stock_area_requested(sm, now, tracker, enabled, display, stock_mode):
+  """Allow a display-only map for stock guidance, including EV4 off-route 0x02."""
+  if not display or not enabled or tracker is not None:
+    return False
+  if stock_mode:
+    return True  # stock_navi_map_active already checked route ownership
+  if not all(sm.valid[k] and 0 <= now - sm.recv_time[k] < .5 for k in ('carState', 'carrotMan')):
+    return False
+  cs, cm = sm['carState'], sm['carrotMan']
+  return (cs.canValid and cs.vehicleNaviTurnSource == 1 and cs.vehicleNaviTurnDisplayType == 0x02 and
+          cm.vehicleNaviAvailable and not cm.externalRouteActive and cm.nGoPosDist <= 0 and cm.nGoPosTime <= 0 and
+          not (sm.alive['carrotNavi'] and sm.valid['carrotNavi'] and sm['carrotNavi'].connected))
+
+
+def area_preview(renderer, gps):
+  # Do not snap the marker to a nearby street or invent a route across a gap.
+  result = renderer.render(Position(gps.latitude, gps.longitude, gps.bearing))
+  if not result.complete:
+    return None, 'tiles'
+  if not result.roads_visible:
+    return None, 'no_roads'
+  return result.image, 'area'
+
+
 def main():
   from openpilot.selfdrive.navigation.tiles import RemoteTiles
   from openpilot.selfdrive.navigation.mapbox_tiles import MapboxTiles
@@ -101,7 +125,9 @@ def main():
   server.create_buffers_with_sizes(VisionStreamType.VISION_STREAM_MAP, 4, SIZE, SIZE, SIZE * SIZE, SIZE, SIZE * SIZE)
   server.start_listener()
   params = Params()
-  demand_checked, demand = 0., False
+  demand_checked, demand, display = 0., False, False
+  area_retry_at = area_failures = 0
+  experimental = False
   car_heading, route_align = True, True
   vehicle_navi_route_drive = False
   mapbox_token = ''
@@ -130,8 +156,8 @@ def main():
       fresh_tbt = sm.valid['navInstructionCarrot'] and 0 <= now - sm.recv_time['navInstructionCarrot'] < 2.
       # Navigation without usable position/instruction immediately publishes black.
       if now >= demand_checked:
-        demand = (params.get_bool('UsbGpuActive') or n16_map_active(params) or
-                  params.get_int('ClusterHudScreenMode') == 7 or preview_fresh(WEB_DEMAND_PATH))
+        display = params.get_int('ClusterHudScreenMode') == 7 or preview_fresh(WEB_DEMAND_PATH)
+        demand = display or params.get_bool('UsbGpuActive') or n16_map_active(params)
         try:
           raw_heading = params.get('MapCarHeading')
           heading_mode = raw_heading.decode('utf-8').strip() if isinstance(raw_heading, (bytes, bytearray)) else (str(raw_heading).strip() if raw_heading is not None else '2')
@@ -154,10 +180,12 @@ def main():
           synthesizer.reset()
           if token != mapbox_token:
             map_failures = 0
+          area_retry_at = area_failures = 0
           retry_at = next_render = 0.
           mapbox_token = token
         demand_checked = now + 1.
       stock_navi_mode = stock_navi_map_active(sm, route_id, tracker, fresh_tbt, vehicle_navi_route_drive)
+      area = stock_area_requested(sm, now, tracker, vehicle_navi_route_drive, display, stock_navi_mode)
       if not stock_navi_mode:
         synthesizer.reset()
       ready = demand and (tracker is not None or stock_navi_mode) and gps is not None and fresh_tbt
@@ -180,7 +208,7 @@ def main():
             archive = renderer = None
             synthesizer.reset()
           retry_at = time.monotonic() + delay
-      if now >= next_render or (was_ready and not ready):
+      if now >= next_render or was_ready != ready:
         started, cpu_started = time.monotonic(), time.process_time()
         image.fill(0)
         valid = False
@@ -252,7 +280,31 @@ def main():
           event.navMissingBranch.turnInfo = missing_branch
           pm.send('navMissingBranch', event)
         if finished >= next_preview:
-          write_preview(image, reason=reason)
+          # VisionIPC and navMissingBranch have already received the original frame.
+          # Keep preview retry timers separate from route retries.
+          preview, status = None, reason
+          if area and reason in ('route', 'route_match'):
+            if gps is None:
+              status = 'position'
+            elif finished < max(retry_at, area_retry_at):
+              status = 'tiles'
+            else:
+              try:
+                if renderer is None:
+                  archive = MapboxTiles(mapbox_token) if mapbox_token else PMTiles(RemoteTiles())
+                  archive_created = finished
+                  renderer = MapRenderer(archive)
+                preview, status = area_preview(renderer, gps)
+                area_failures = 0
+              except (OSError, ValueError, RuntimeError) as exc:
+                status = 'tiles'
+                area_failures += 1
+                delay, _ = map_retry_policy(exc, area_failures)
+                area_retry_at = time.monotonic() + delay
+                cloudlog.warning(f'mapsd: area preview unavailable ({type(exc).__name__})')
+              if preview is not None and time.monotonic() - started >= .5:
+                preview, status = None, 'slow'
+          write_preview(image if preview is None else preview, reason=status)
           next_preview = finished + .5
         diagnostics.record(render_ms=(finished - started) * 1000, cpu_ms=cpu * 1000,
                            context={'map_valid': valid, 'route_points': rendered_route_points, 'interval': render_interval(cpu),

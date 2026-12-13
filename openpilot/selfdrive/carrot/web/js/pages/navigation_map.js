@@ -114,13 +114,14 @@
     position: tr("현재 GPS 위치를 기다리는 중입니다.", "Waiting for a current GPS position."),
     instruction: tr("현재 경로의 안내를 기다리는 중입니다.", "Waiting for current route instructions."),
     route_position: tr("현재 위치가 안내 경로에서 벗어나 있습니다.", "Current position is away from the route."),
+    no_roads: tr("현재 위치 주변에 표시할 도로가 없습니다.", "No roads are available around this position."),
     route_match: tr("순정 내비 안내에 맞는 주변 도로를 확인하고 있습니다.", "Matching stock navigation guidance to nearby map roads."),
     slow: tr("지도 로딩 중입니다. 잠시 기다려 주세요.", "Loading map data. Please wait."),
     offline: tr("지도 상태를 받지 못했습니다. 차량과의 연결을 확인하세요.", "Unable to read map status. Check your connection to the vehicle."),
   };
 
   let imageUrl;
-  function showMap(next, message) {
+  function showMap(next, message, area = false) {
     if (next) $("map").src = next;
     else $("map").removeAttribute("src");
     if (imageUrl) URL.revokeObjectURL(imageUrl);
@@ -128,9 +129,10 @@
     $("map").hidden = !next;
     $("mapStatus").hidden = Boolean(next);
     if ($("mapStatus").textContent !== message) $("mapStatus").textContent = message;
-    const status = next ? tr("경로 지도 표시 중", "Route map available") : tr("경로 지도 대기 중", "Waiting for route map");
+    const status = area ? tr("주변 지도 표시 중 · 순정 경로 확인 중", "Nearby roads · Waiting for stock route")
+      : next ? tr("경로 지도 표시 중", "Route map available") : tr("경로 지도 대기 중", "Waiting for route map");
     if ($("pipelineStatus").textContent !== status) $("pipelineStatus").textContent = status;
-    $("pipelineStatus").dataset.ready = String(Boolean(next));
+    $("pipelineStatus").dataset.ready = String(Boolean(next) && !area);
     $("pipelineReason").hidden = Boolean(next);
   }
 
@@ -144,8 +146,8 @@
         const response = await fetch("/api/navigation/map.png", { cache: "no-store" });
         if (response.status !== 200 && response.status !== 204) throw new Error("Map unavailable");
         const reason = response.headers.get("X-Nav-Map-Status");
-        if (response.status === 200 && reason === "ready") {
-          showMap(URL.createObjectURL(await response.blob()), "");
+        if (response.status === 200 && (reason === "ready" || reason === "area")) {
+          showMap(URL.createObjectURL(await response.blob()), "", reason === "area");
         } else {
           showMap(null, reasons[reason] || reasons.waiting);
         }

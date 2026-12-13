@@ -59,7 +59,7 @@ def test_navigation_page_is_served():
 
 
 @pytest.mark.parametrize('fresh,reason,ready', [
-  (True, 'route', False), (True, 'position', False), (True, 'ready', True), (False, 'ready', False),
+  (True, 'route', False), (True, 'area', False), (True, 'position', False), (True, 'ready', True), (False, 'ready', False),
 ])
 def test_destination_requires_usable_preview(monkeypatch, fresh, reason, ready):
   monkeypatch.setattr(navigation, 'get_param_value', lambda key, default: default)
