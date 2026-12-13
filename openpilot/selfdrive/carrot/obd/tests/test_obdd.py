@@ -109,6 +109,38 @@ def test_can_error_after_header_switch_is_retried_once():
   assert link.sent == ['ATSH7A0', 'ATCRA7A8', '22C00B', '22C00B']
 
 
+def test_header_setup_accepts_noisy_ok_and_waits_longer():
+  # GV80 12-13: ATSH/ATCRA replies are not always a bare 'OK' within 0.8 s.
+  waits = []
+
+  class NoisyLink(FakeLink):
+    def cmd(self, text, wait):
+      waits.append((text, wait))
+      if text.startswith(('ATSH', 'ATCRA')):
+        self.sent.append(text)
+        if text.startswith('ATSH'):
+          self.header = int(text[4:], 16)
+        return 'ok' if text.startswith('ATSH') else 'SEARCHING... OK'
+      return super().cmd(text, wait)
+
+  link = NoisyLink(Clock(), replies={(0x7A0, '22C00B'): R0924[0x7A0, '22C00B']})
+  assert len(Elm(link).read(0x7A0, '22C00B')) == 33
+  assert [w for c, w in waits if c.startswith(('ATSH', 'ATCRA'))] == [2.0, 2.0]
+
+
+def test_header_setup_failure_keeps_reply_in_error():
+  class RefusingLink(FakeLink):
+    def cmd(self, text, wait):
+      if text.startswith('ATSH'):
+        self.sent.append(text)
+        return '?'
+      return super().cmd(text, wait)
+
+  link = RefusingLink(Clock())
+  with pytest.raises(ConnectionError, match=r"진단 대상 설정 실패 ATSH7A0 reply='\?'"):
+    Elm(link).read(0x7A0, '22C00B')
+
+
 @pytest.mark.parametrize('ecu,req', [(0x7E4, '2E0101'), (0x7E4, '14FFFFFF'), (0x7E4, '1101'), (0x7E4, '22C00B\rATMA'), (0x100, '220101')])
 def test_elm_refuses_anything_but_0x22_reads(ecu, req):
   link = FakeLink(Clock())
@@ -309,6 +341,7 @@ def test_elm_mode01_payload_and_no_data():
 
 # --- classic (PIN) dongles, user 12-10: paired on the Carrot Web Bluetooth page, SPP over RFCOMM ---
 SPP = '00001101-0000-1000-8000-00805f9b34fb'
+BLE_FFF0 = '0000fff0-0000-1000-8000-00805f9b34fb'
 
 
 def classic_link(monkeypatch, props, channel=2):
@@ -362,6 +395,18 @@ def test_classic_pin_dongle_connects_over_rfcomm_and_talks_elm(monkeypatch):
   {'Paired': ('b', False), 'UUIDs': ('as', [SPP])},     # classic but not paired yet: pair with its PIN first
 ])
 def test_unpaired_dongles_stay_on_ble(monkeypatch, props):
+  link, calls, made, peer = classic_link(monkeypatch, props)
+  link.bredr_index = '0'
+  assert not link._classic(lambda s: None)
+  assert made == [] and calls == [] and link.bredr_index == '0' and link.sock is None
+  peer.close()
+
+
+def test_bonded_ble_dongle_stays_on_ble(monkeypatch):
+  # GV80 12-13: BLE dongle (FFF0, no SPP) bonded via PIN pairing / LE bonding. Paired alone used to
+  # trap it in the classic path with 'paired, no serial port service (SPP) yet' forever.
+  props = {'Paired': ('b', True), 'UUIDs': ('as', ['00001800-0000-1000-8000-00805f9b34fb',
+                                                   '00001801-0000-1000-8000-00805f9b34fb', BLE_FFF0]), 'Alias': ('s', 'OBDII')}
   link, calls, made, peer = classic_link(monkeypatch, props)
   link.bredr_index = '0'
   assert not link._classic(lambda s: None)

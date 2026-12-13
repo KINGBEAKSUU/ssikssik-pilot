@@ -35,6 +35,7 @@ RADIO_ON = (('mkdir', '-p', '/data/bluetooth'), ('touch', ENABLED), ('systemctl'
 RADIO_OFF = (('rm', '-f', ENABLED), ('systemctl', 'stop', 'carrot-bluetooth-radio'), ('systemctl', 'stop', 'bluetooth'))
 DISCOVER_S = 15.
 SPP_UUID = '00001101-0000-1000-8000-00805f9b34fb'  # Serial Port Profile: classic ELM327 clones
+BLE_SERVICE_UUID = '0000fff0-0000-1000-8000-00805f9b34fb'  # LE GATT service of BLE ELM327 clones (write FFF2, notify FFF1)
 
 
 def payload(resp, req):
@@ -91,8 +92,11 @@ class Elm:
     if ecu != self.header:
       self.header = None
       for command in ('ATSH%03X' % ecu, 'ATCRA%03X' % (ecu + 8)):
-        if self.link.cmd(command, 0.8).strip().upper() != 'OK':
-          raise ConnectionError('진단 대상 설정 실패')
+        # Real dongle (GV80, 12-13): the reply is not always a bare 'OK' and can take over 0.8 s;
+        # a strict equality check dropped the link with '진단 대상 설정 실패' on every poll.
+        reply = self.link.cmd(command, 2.0)
+        if 'OK' not in reply.upper():
+          raise ConnectionError(f'진단 대상 설정 실패 {command} reply={reply!r}')
       self.header = ecu
     if req == CLEAR:
       # Header changes may block. Recheck parking and the deadline immediately before sending.
@@ -200,10 +204,14 @@ class BleLink:
     """A classic (PIN) dongle: paired on the Carrot Web Bluetooth page and offering SPP -> RFCOMM socket, True.
 
     Why paired + SPP and nothing looser: the BLE dongle proven 12-08 is dual mode and its BR/EDR bearer failed
-    (br-connection-profile-unavailable), so any other dongle stays on the LE path. A BLE GATT dongle is never paired
-    (no pairing needed) and _discover forgets its cached entry, so it cannot land here by accident.
+    (br-connection-profile-unavailable), so any other dongle stays on the LE path. A BLE GATT dongle needs no pairing,
+    but it can still end up bonded: PIN-pairing it on the Bluetooth page, or bonding during an LE connection
+    (GV80, 12-13: OBDII dongle, UUIDs 1800/1801/FFF0 and no SPP, Paired yes). Paired alone must therefore not
+    force the classic path; a dongle advertising the FFF0 GATT service stays on LE however it got bonded.
     """
     props = next((i[DEVICE] for i in self.objects().values() if DEVICE in i and _address(i[DEVICE]) == self.mac), {})
+    if BLE_SERVICE_UUID in props.get('UUIDs', ('as', []))[1]:
+      return False
     if not props.get('Paired', ('b', False))[1]:
       return False
     if SPP_UUID not in props.get('UUIDs', ('as', []))[1]:
