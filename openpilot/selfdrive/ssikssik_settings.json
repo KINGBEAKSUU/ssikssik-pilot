@@ -2218,7 +2218,7 @@
     {
       "group": "조향일반",
       "name": "AutoTurnMapChange",
-      "title": "ATC Helper 맵전환",
+      "title": "ATC 작동 시 자동 지도 전환",
       "descr": "ATC 작동시 자동맵전환",
       "egroup": "LATSET",
       "etitle": "ATC Helper Map display",
@@ -2694,7 +2694,7 @@
     {
       "group": "시작",
       "name": "RecordRoadCam",
-      "title": "RoadCam녹화",
+      "title": "전방 카메라 녹화",
       "descr": "저장소에 비디오 녹화\n0:녹화안함,1:일반카메라\n2:일반카메라+광각카메라",
       "egroup": "START",
       "etitle": "Record RoadCam",
@@ -3952,7 +3952,7 @@
     {
       "group": "개발자 설정",
       "name": "CanfdBlinkerMenuTest",
-      "title": "CANFD(HDA1·HDA2) Kick Turnlight 명령",
+      "title": "CAN FD 방향지시등 명령 시험(HDA1·HDA2)",
       "descr": "「Kick Turnlight 자동」이 이 차에서 되는지 미리 보는 시험입니다(CAN-FD).\n1: 왼쪽\n2: 오른쪽\n주의: 켜 둔 동안 주차보조·어라운드뷰가 멈출 수 있습니다. 끝나면 0으로 돌리세요.",
       "egroup": "Developer settings",
       "etitle": "CANFD(HDA1·HDA2) Kick Turnlight command",
@@ -4000,7 +4000,7 @@
     {
       "group": "개발자 설정",
       "name": "PalisadeBlinkerTest",
-      "title": "CAN(CGW1) Turnlight 상태 P단 3초",
+      "title": "CAN(CGW1) 방향지시등 상태 시험(P단 3초)",
       "descr": "P단 정차 중 깜빡이 신호를 3초 보내 보는 시험입니다(CGW1 일반 CAN 차만).\n1/2: 왼쪽/오른쪽 · 3/4: + 램프 상태 신호\n주의: 계기판만 켜지고 바깥 램프는 안 켜지는 차가 있습니다.",
       "egroup": "Developer settings",
       "etitle": "CAN(CGW1) Turnlight state, P 3 s",
@@ -4032,7 +4032,7 @@
     {
       "group": "시작",
       "name": "CanfdDebug",
-      "title": "CANFD Debug",
+      "title": "CAN FD 디버그",
       "descr": "",
       "egroup": "START",
       "etitle": "CANFD Debug",
