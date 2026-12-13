@@ -1369,7 +1369,7 @@
     {
       "group": "조향토크",
       "name": "LateralTorqueCustom",
-      "title": "_LateralTorqueCustom",
+      "title": "사용자 지정 조향 토크 사용",
       "descr": "커스텀 토크 사용\n (TorqueAccelFactor, FrictionFactor 사용을 위해서 켜기)",
       "egroup": "LAT_TQ",
       "etitle": "_LateralTorqueCustom",
@@ -1385,7 +1385,7 @@
     {
       "group": "조향토크",
       "name": "LateralTorqueAccelFactor",
-      "title": "_LateralTorqueAccelFactor*0.001",
+      "title": "조향 토크 횡가속도 계수",
       "descr": "낮을수록 토크가 강해지다가 어느순간 약해짐 \n 가장 강한 지점의 값 사용",
       "egroup": "LAT_TQ",
       "etitle": "_LateralTorqueAccelFactor*0.001",
@@ -1401,7 +1401,7 @@
     {
       "group": "조향토크",
       "name": "LateralTorqueFriction",
-      "title": "_LateralTorqueFriction*0.001",
+      "title": "조향 마찰 보정 계수",
       "descr": "높을수록 미세조향이 많아짐 \n\n 0~50 권장",
       "egroup": "LAT_TQ",
       "etitle": "_LateralTorqueFriction*0.001",
