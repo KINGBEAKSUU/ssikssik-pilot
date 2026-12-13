@@ -43,6 +43,30 @@ def checkout(tmp_path, branch="carrot-wip"):
   return seed, remote, device
 
 
+def test_pending_commits_preview_only_reads_incoming_history(tmp_path, monkeypatch):
+  from openpilot.selfdrive.carrot.server.services import git_status
+
+  seed, remote, device = checkout(tmp_path, "main")
+  git(seed, "commit", "--allow-empty", "-qm", "웹 설정 <변경>", "-m", "첫 줄\n\n다음 줄\t상세")
+  git(seed, "push", str(remote), "main")
+  git(device, "fetch", "origin")
+  git(device, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "local only")
+  before = git(device, "rev-parse", "HEAD")
+  status = {"state": "ok", "behind": 2, "head": before, "target_head": git(device, "rev-parse", "origin/main")}
+  monkeypatch.setattr(git_status, "REPO_DIR", str(device))
+
+  commits = asyncio.run(git_status.pending_commits(status))
+  assert [item["subject"] for item in commits] == ["웹 설정 <변경>", "update"]
+  assert commits[0]["body"] == "첫 줄\n\n다음 줄\t상세"
+  assert status["target_head"].startswith(commits[0]["hash"])
+  assert commits[1]["body"] == ""
+  assert asyncio.run(git_status.pending_commits(status, 1)) == commits[1:]
+  assert asyncio.run(git_status.pending_commits(status, 2)) == []
+  assert asyncio.run(git_status.pending_commits({"state": "busy"})) == []
+  assert git(device, "rev-parse", "HEAD") == before
+  assert (device / "version.txt").read_text() == "old\n"
+
+
 @pytest.mark.parametrize("branch", ["carrot-wip", "carrot-cinque-terre", "carrot-bmr_v6"])
 def test_migrated_fetch_and_upstream_repaired_without_switching_model(tmp_path, branch):
   _, remote, device = checkout(tmp_path, branch)

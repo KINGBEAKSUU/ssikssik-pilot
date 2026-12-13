@@ -51,3 +51,27 @@ test("Git contention shows waiting without a false error or up-to-date badge", (
   render({ state: "ok", behind: 0, auto_update: { status: "idle" } });
   assert.equal(elements.get("gitPullBadge").dataset.state, "current");
 });
+
+test("only the commit label previews updates, and both Get actions run the same pull", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /<button id="btnGitPull"[^>]*aria-controls="gitPreview"[^>]*>[\s\S]*?<\/button>\s*<button id="btnGitPullAction"/);
+  const buttons = new Map();
+  const action = { disabled: false };
+  const calls = [];
+  let confirmPull;
+  const start = toolsRuntimeSource.indexOf("async function pullUpdate()");
+  const end = toolsRuntimeSource.indexOf('bindOnce("btnGitSync"', start);
+  const bind = new Function("document", "bindOnce", "openGitPreview", "runTool", "refreshToolsMetaInfo",
+    "refreshGitPullStatus", "didGitPullUpdate", toolsRuntimeSource.slice(start, end));
+  bind({ getElementById: () => action }, (id, fn) => buttons.set(id, fn),
+    (confirm) => { calls.push("preview"); confirmPull = confirm; },
+    (name) => calls.push(name), () => {}, () => {}, () => false);
+
+  await buttons.get("btnGitPullAction")();
+  assert.deepEqual(calls, ["git_pull"]);
+  await buttons.get("btnGitPull")();
+  assert.deepEqual(calls, ["git_pull", "preview"]);
+  await confirmPull();
+  assert.deepEqual(calls, ["git_pull", "preview", "git_pull"]);
+  assert.equal(action.disabled, false);
+});

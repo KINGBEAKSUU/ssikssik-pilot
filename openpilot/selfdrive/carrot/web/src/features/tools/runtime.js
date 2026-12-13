@@ -1,4 +1,5 @@
 import { localVoice } from "./local_voice.js";
+import { openGitPreview } from "./git_preview.js";
 import { openAssistantDialog } from "./assistant.js";
 "use strict";
 
@@ -1343,7 +1344,10 @@ function initToolsPage() {
     bindToolsDeviceInfoCopy(document, dialog.imeiCopyText);
   });
 
-  bindOnce("btnGitPull", async () => {
+  async function pullUpdate() {
+    const action = document.getElementById("btnGitPullAction");
+    if (action.disabled) return;
+    action.disabled = true;
     try {
       const result = await runTool("git_pull");
       await refreshToolsMetaInfo();
@@ -1356,8 +1360,13 @@ function initToolsPage() {
       }
     } catch (e) {
       showError("git_pull", e);
+    } finally {
+      action.disabled = false;
     }
-  });
+  }
+
+  bindOnce("btnGitPull", () => openGitPreview(pullUpdate));
+  bindOnce("btnGitPullAction", pullUpdate);
 
   bindOnce("btnGitSync", async () => {
     if (!await appConfirm(UI_STRINGS[LANG].git_sync_confirm || "Run git sync?", { title: "git sync" })) return;

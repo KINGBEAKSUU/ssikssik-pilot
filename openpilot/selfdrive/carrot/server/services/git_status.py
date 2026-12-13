@@ -170,6 +170,25 @@ async def get_git_status(force: bool = False) -> dict[str, Any]:
     return dict(_cache)
 
 
+async def pending_commits(status: dict[str, Any], offset: int = 0) -> list[dict[str, str]]:
+  """Read a page from the same two revisions that produced the pending count."""
+  if status.get("state") != "ok" or not 0 <= offset < status.get("behind", 0):
+    return []
+  revisions = f"{status['head']}..{status['target_head']}"
+  rc, log = await _git(["log", "--no-color", "--no-show-signature", "-z", "--format=%h%x00%cs%x00%s%x00%b",
+                        "--max-count=30", f"--skip={offset}", revisions, "--"])
+  if rc:
+    return []
+
+  # NUL separators keep multiline messages and tabs intact.
+  fields = log.split("\0")
+  commits = []
+  for i in range(0, len(fields) - 3, 4):
+    sha, date, subject, body = fields[i:i + 4]
+    commits.append({"hash": sha, "date": date, "subject": subject, "body": body.strip()})
+  return commits
+
+
 def clear_git_status_cache() -> None:
   global _cache
   _cache = None

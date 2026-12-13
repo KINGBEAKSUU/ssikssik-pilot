@@ -340,16 +340,31 @@
           </section>
         </dialog>
 
+        <dialog id="gitPreview" class="tools-sheet git-preview" aria-labelledby="gitPreviewTitle">
+          <header>
+            <h2 id="gitPreviewTitle"></h2>
+            <div id="gitPreviewStatus" role="status"></div>
+          </header>
+          <div class="git-preview__scroll">
+            <ol id="gitPreviewList"></ol>
+            <button id="gitPreviewMore" type="button" hidden></button>
+          </div>
+          <footer>
+            <button id="gitPreviewCancel" type="button" autofocus></button>
+            <button id="gitPreviewPull" type="button" disabled></button>
+          </footer>
+        </dialog>
+
         <section class="tools-section" data-tools-section="update" aria-labelledby="gitCommandsTitle">
           <h3 id="gitCommandsTitle" class="tools-section__title">Update</h3>
           <div class="tools-card tools-list">
-            <button id="btnGitPull" class="btn git-pull-btn tools-row tools-row--lead" type="button">
-              <span class="tools-row__main">
+            <div class="tools-row--lead">
+              <button id="btnGitPull" class="git-pull-btn tools-row__main" type="button" aria-haspopup="dialog" aria-controls="gitPreview">
                 <span class="tools-row__head"><span id="btnGitPullLabel" class="tools-row__label">git pull</span> <span id="gitPullBadge" class="git-pull-btn__badge" hidden aria-label="pending commits">0</span></span>
                 <small id="btnGitPullSub" class="tools-row__sub"></small>
-              </span>
-              <span id="btnGitPullAction" class="tools-row__pill">Get</span>
-            </button>
+              </button>
+              <button id="btnGitPullAction" class="tools-row__pill" type="button">Get</button>
+            </div>
             <div id="gitPullNotes" class="git-pull-notes" hidden aria-live="polite"></div>
             <button id="btnGitSync" class="btn tools-row" type="button">git sync</button>
             <button id="btnGitLog" class="btn tools-row" type="button">git log</button>

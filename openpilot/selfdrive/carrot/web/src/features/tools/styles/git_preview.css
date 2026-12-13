@@ -1,0 +1,68 @@
+.git-preview[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+#gitPreviewStatus {
+  margin-top: 6px;
+  color: var(--tl-ink2);
+  font-size: 14px;
+}
+
+.git-preview__scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--tl-radius);
+  background: var(--tl-card);
+}
+
+.git-preview ol {
+  list-style: none;
+  margin: 0;
+  padding: 0 16px;
+}
+
+.git-preview li { padding: 16px 0; line-height: 1.45; }
+.git-preview li + li { border-top: 1px solid var(--tl-line); }
+.git-preview strong { font-size: 16px; font-weight: 650; }
+.git-preview summary {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tl-ink2);
+  cursor: pointer;
+}
+.git-preview p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  font-size: 14px;
+  color: var(--tl-ink2);
+}
+.git-preview small {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--tl-ink2);
+  font-variant-numeric: tabular-nums;
+}
+
+.git-preview footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.git-preview footer button,
+#gitPreviewMore {
+  padding: 0 22px;
+  min-height: 44px;
+  border-radius: 999px;
+  color: var(--tl-ink);
+  background: var(--tl-fill);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+#gitPreviewMore { width: 100%; border-radius: 0; font-size: 14px; }
+#gitPreviewPull { background: var(--tl-ink); color: var(--tl-card); }

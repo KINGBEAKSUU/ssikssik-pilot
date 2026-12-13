@@ -5,7 +5,7 @@ import uuid
 from aiohttp import web
 
 from ...services.git_state import read_auto_update_state
-from ...services.git_status import get_git_status
+from ...services.git_status import get_git_status, pending_commits
 from ...services.device_info import get_tools_device_info
 from . import jobs
 from .actions import validate_action
@@ -124,6 +124,12 @@ async def api_tools_git_status(request: web.Request) -> web.Response:
     for name in ("force", "refresh")
   )
   status = await get_git_status(force=force)
+  if request.query.get("preview") == "1":
+    try:
+      offset = int(request.query.get("offset", "0"))
+    except ValueError:
+      return web.json_response({"ok": False, "error": "Invalid offset"}, status=400)
+    status["commits"] = await pending_commits(status, offset)
   return web.json_response({"ok": True, **status, "auto_update": read_auto_update_state()})
 
 

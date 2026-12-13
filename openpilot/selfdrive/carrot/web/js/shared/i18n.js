@@ -273,7 +273,10 @@ function renderUIText() {
   setText("btnSysCmdRun", getUIText("tools_command_run", "Run"));
   const sysCmdInputEl = document.getElementById("sysCmdInput");
   if (sysCmdInputEl) sysCmdInputEl.placeholder = getUIText("tools_command_placeholder", "Type a command");
-  setText("btnGitPullLabel", getUIText("tools_git_pull", "Get update"));
+  setText("btnGitPullAction", getUIText("tools_pull_action", "Get"));
+  const updateState = document.getElementById("gitPullBadge")?.dataset.state;
+  const updateKeys = { updates: "tools_new_commits", error: "tools_update_error", current: "tools_update_current" };
+  setText("btnGitPullLabel", getUIText(updateKeys[updateState] || "tools_update_checking", "Checking for updates"));
   setText("btnGitSync", getUIText("tools_git_sync", "Sync"));
   setText("btnGitLog", getUIText("tools_git_log", "Change log"));
   setText("btnGitReset", getUIText("tools_git_reset", "Discard local changes (git reset)"));
