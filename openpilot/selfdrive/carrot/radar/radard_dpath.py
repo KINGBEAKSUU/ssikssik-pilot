@@ -12,7 +12,7 @@ from openpilot.common.realtime import Priority, config_realtime_process
 from openpilot.common.runtime_diagnostics import RuntimeDiagnostics
 from openpilot.selfdrive.carrot.radar_motion.native import BACKEND as MOTION_BACKEND
 from openpilot.common.swaglog import cloudlog
-from opendbc.car.hyundai.values import HyundaiExtFlags
+from opendbc.car.hyundai.values import CAR, HyundaiExtFlags
 from openpilot.selfdrive.carrot.radar import effective_radar_track_mode
 from openpilot.selfdrive.carrot.radar_motion.coordinates import device_yaw_to_radar
 from openpilot.selfdrive.carrot.radar_motion.timing import front_radar_distance_delay_s
@@ -109,11 +109,10 @@ class DPathRadarD:
       CP.radarUnavailable,
       params.get_int("EnableRadarTracks"),
     )
+    prefer_corner = corner_radar_enabled(CP, params.get_int("EnableCornerRadar"))
+    self.ev4_corner = prefer_corner and CP.carFingerprint == CAR.KIA_EV4 and bool(CP.extFlags & HyundaiExtFlags.CORNER_RADAR_OBJECTS_235)
     self.controller = DPathRadarController(
-      prefer_corner_radar=corner_radar_enabled(
-        CP,
-        params.get_int("EnableCornerRadar"),
-      ),
+      prefer_corner_radar=prefer_corner,
       enable_radar_tracks=enable_radar_tracks,
       cut_in_sensitivity=PRODUCTION_CUT_IN_SENSITIVITY,
       front_radar_measurement_delay_s=front_radar_distance_delay_s(CP),
@@ -148,6 +147,7 @@ class DPathRadarD:
       model=sm["modelV2"],
       yaw_rate_rad_s=_yaw_rate(sm["livePose"]),
       radar_to_model_time_s=model_time_s - radar_time_s,
+      ev4_corner_ns=sm.logMonoTime["liveTracks"] if self.ev4_corner else None,
     )
     self.radar_state.leadOne = output.lead_one or empty_lead()
     self.radar_state.leadTwo = output.lead_two or empty_lead()

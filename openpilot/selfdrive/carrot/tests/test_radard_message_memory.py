@@ -1,5 +1,6 @@
 """Exercise the production publisher with real Cap'n Proto arenas, without IPC."""
 import ast
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -35,7 +36,7 @@ def load_publisher(source=None):
     event.init(service)
     return event
 
-  namespace = {'log': log, 'messaging': SimpleNamespace(new_message=new_message)}
+  namespace = {'time': time, 'log': log, 'messaging': SimpleNamespace(new_message=new_message)}
   exec(compile(ast.fix_missing_locations(ast.Module(body=body, type_ignores=[])), str(path), 'exec'), namespace)
   return namespace['DPathRadarD'], namespace['empty_lead']
 
@@ -54,12 +55,31 @@ class Inputs(dict):
 def publisher_fixture(source=None):
   cls, empty_lead = load_publisher(source)
   radar = cls.__new__(cls)
-  output = SimpleNamespace(**{field: [] for field in LIST_FIELDS.values()},
+  output = SimpleNamespace(closing_merge=False, **{field: [] for field in LIST_FIELDS.values()},
                            **{field: None for field in LEAD_FIELDS.values()})
+  radar.load_shed = SimpleNamespace(active=False, update=lambda now: False)
+  radar.ev4_corner = False
   radar.controller = SimpleNamespace(update=lambda **kwargs: output)
   radar.radar_state = log.RadarState.new_message()
   radar.radar_state_valid = False
   return radar, output, Inputs(), car.RadarData.new_message(), empty_lead
+
+
+@pytest.mark.parametrize('enabled', (False, True))
+def test_ev4_confirmation_uses_live_tracks_time(enabled):
+  radar, output, sm, rr, _ = publisher_fixture()
+  radar.ev4_corner = enabled
+  calls = []
+
+  def capture(**kwargs):
+    calls.append(kwargs["ev4_corner_ns"])
+    return output
+
+  radar.controller.update = capture
+  for _ in range(2):
+    sm.logMonoTime["modelV2"] += 50_000_000
+    radar.update(sm, rr)
+  assert calls == [sm.logMonoTime["liveTracks"] if enabled else None] * 2
 
 
 @pytest.mark.parametrize('count', (0, 1, 16))

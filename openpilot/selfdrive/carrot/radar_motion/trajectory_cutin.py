@@ -215,6 +215,8 @@ class _TrackState:
   front_track_id: int | None = None
   minimum_d_rel: float = math.inf
   last_seen_s: float = -math.inf
+  last_corner_ns: int = 0
+  corner_observed_s: float | None = None
   cutin_since_s: float | None = None
   cutin_until_s: float = -math.inf
   risk_since_s: float | None = None
@@ -230,6 +232,8 @@ class _TrackState:
     self.front_observations.clear()
     self.front_track_id = None
     self.minimum_d_rel = math.inf
+    self.last_corner_ns = 0
+    self.corner_observed_s = None
     self.cutin_since_s = None
     self.cutin_until_s = -math.inf
     self.risk_since_s = None
@@ -441,6 +445,7 @@ def _update_latch(
   risk: bool,
   confirmation_s: float,
   hold_s: float,
+  corroborated: bool = False,
 ) -> bool:
   since_name = "risk_since_s" if risk else "cutin_since_s"
   until_name = "risk_until_s" if risk else "cutin_until_s"
@@ -449,8 +454,12 @@ def _update_latch(
     if since is None:
       since = time_s
       setattr(state, since_name, since)
-    if time_s - since + 1e-6 >= confirmation_s:
-      setattr(state, until_name, time_s + hold_s)
+    # EV4 needs another scan unless the front radar independently confirms
+    # the entry. Reusing a scan never extends its hold on the model clock.
+    observed_s = state.corner_observed_s
+    supported = observed_s is None or observed_s > since or (corroborated and observed_s == time_s)
+    if supported and time_s - since + 1e-6 >= confirmation_s:
+      setattr(state, until_name, (time_s if observed_s is None else observed_s) + hold_s)
   else:
     setattr(state, since_name, None)
   return time_s <= getattr(state, until_name)
@@ -528,6 +537,7 @@ class TrajectoryCutInDetector:
     *,
     yaw_rate_rad_s: float = 0.0,
     vision_required_front: bool = False,
+    ev4_corner_ns: int | None = None,
     primary_lead: Mapping[str, Any] | None = None,
     cross_sensor_matches: Mapping[
       tuple[str, int], RadarPointSnapshot
@@ -552,6 +562,9 @@ class TrajectoryCutInDetector:
     seen: set[tuple[str, int]] = set()
     estimates: list[TrajectoryCutInEstimate] = []
     for point in points:
+      corner_ns = ev4_corner_ns if point.source == "corner235" else None
+      if corner_ns is not None and (corner_ns <= 0 or abs(time_s - corner_ns * 1e-9) > MAX_OBSERVATION_GAP_S):
+        continue
       unconfirmed_front = (
         point.source == "frontRadar"
         and point.d_rel > 0.8
@@ -610,9 +623,15 @@ class TrajectoryCutInDetector:
       if state is None:
         state = _TrackState(self._new_continuity_id())
         self._tracks[key] = state
-      elif not self._continuous(state, point, time_s):
+      elif not self._continuous(state, point, time_s) or (
+        corner_ns is not None and state.last_corner_ns and
+        not 0 <= corner_ns - state.last_corner_ns <= MAX_OBSERVATION_GAP_S * 1e9
+      ):
         state.reset(self._new_continuity_id())
 
+      if corner_ns is not None and corner_ns > state.last_corner_ns:
+        state.last_corner_ns = corner_ns
+        state.corner_observed_s = time_s
       state.observations.append(_Observation(
         time_s=time_s,
         d_rel=point.d_rel,
@@ -1425,10 +1444,10 @@ class TrajectoryCutInDetector:
         else corner_entry or paired_close_entry or close_direct_entry or vision_bracket_supported or radar_pair_entry
         )
       )
+      corroborated = paired_close_entry or paired_body_entry or front_history_supported
       cutin_confirmation_s = (
         0.0
-        if paired_close_entry or paired_body_entry
-        or front_history_supported
+        if corroborated
         else max(0.0, (
           CUTIN_CURRENT_OVERLAP_CONFIRMATION_S
           if current_overlap
@@ -1456,6 +1475,7 @@ class TrajectoryCutInDetector:
         raw_cutin,
         risk=False,
         confirmation_s=cutin_confirmation_s,
+        corroborated=corroborated,
         hold_s=CUTIN_HOLD_S,
       )
       trajectory_reversed = (

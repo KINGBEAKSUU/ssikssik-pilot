@@ -14,7 +14,7 @@ from opendbc.car.hyundai.navi_speedcam import SpeedcamPolicy
 from opendbc.car.hyundai.navi_turn import NaviTurn
 from opendbc.car.hyundai.section_average import SectionAverage
 from opendbc.car.hyundai.steering_touch import HyundaiSteeringTouch
-from opendbc.car.hyundai.rear_gap import tbt_bsd_inputs
+from opendbc.car.hyundai.rear_gap import ev4_rear_targets, tbt_bsd_inputs
 from opendbc.car.hyundai.canfd_signals import SteeringRateSign, ev4_drive_power_estimate, ev4_lane_position, ev4_mainline_lane_count, fresh_values, front_bsd
 from opendbc.car.hyundai.lane_line_time import lane_line_time
 from opendbc.car.hyundai.vehicle_gps import VehicleGPS, register_vehicle_gps
@@ -3798,14 +3798,16 @@ class CarState(CarStateBase):
 
       ret.leftLongDist = self.lf_distance = corner_max("LF_DETECT_DISTANCE")
       ret.rightLongDist = self.rf_distance = corner_max("RF_DETECT_DISTANCE")
-      self.lr_distance = corner_max("LR_DETECT_DISTANCE")
-      self.rr_distance = corner_max("RR_DETECT_DISTANCE")
       ret.leftLatDist = corner_max("LF_DETECT_LATERAL")
       ret.rightLatDist = corner_max("RF_DETECT_LATERAL")
-      ret.leftRearLongDist = self.lr_distance
-      ret.rightRearLongDist = self.rr_distance
-      ret.leftRearLatDist = corner_max("LR_DETECT_LATERAL")
-      ret.rightRearLatDist = corner_max("RR_DETECT_LATERAL")
+      if self.CP.carFingerprint == CAR.KIA_EV4:
+        ev4_rear_targets(cp_cam, now, self.adrv_0x1ea, self.ccnc_0x162, ret)
+        self.lr_distance, self.rr_distance = ret.leftRearLongDist, ret.rightRearLongDist
+      else:
+        ret.leftRearLongDist = self.lr_distance = corner_max("LR_DETECT_DISTANCE")
+        ret.rightRearLongDist = self.rr_distance = corner_max("RR_DETECT_DISTANCE")
+        ret.leftRearLatDist = corner_max("LR_DETECT_LATERAL")
+        ret.rightRearLatDist = corner_max("RR_DETECT_LATERAL")
       corner = True
     if corner:
       raw_corner_radar_enabled = (

@@ -1,4 +1,4 @@
-"""Rear observations for the optional TBT indicator trigger, not a TTC estimate."""
+"""Fresh rear display observations and OEM blind-spot inputs."""
 
 import math
 from opendbc.car.hyundai.canfd_signals import front_bsd
@@ -21,6 +21,39 @@ def _fresh(parser, name, address, size, now):
   return (not parser.bus_timeout and stamp > 0 and
           0 <= now - stamp <= REAR_INPUT_MAX_AGE_NS and
           len(parser.dat.get(address, b"")) == size)
+
+
+def ev4_rear_targets(camera, now, adrv, ccnc, ret):
+  """Pair range and lateral position from the same nearest valid display slot."""
+  sources = []
+  for name, values in (("ADRV_0x1ea", adrv), ("CCNC_0x162", ccnc)):
+    if values is None:
+      continue
+    address, states = REAR_SOURCES[name]
+    if _fresh(camera, name, address, 32, now):
+      sources.append((values, states))
+    else:
+      # A lost channel must not clear either side or feed a frozen TTC history.
+      ret.leftBlindspot = ret.rightBlindspot = True
+
+  for side in ("LR", "RR"):
+    distance = lateral = 0.0
+    blocked = False
+    for values, states in sources:
+      state = values[f"{side}_DETECT"]
+      d = values[f"{side}_DETECT_DISTANCE"]
+      if state == 0 and d == 0:
+        continue
+      if state not in states or not 0 < d <= 25.0:
+        blocked = True
+      elif not distance or d < distance:
+        distance, lateral = d, values[f"{side}_DETECT_LATERAL"]
+    if side == "LR":
+      ret.leftRearLongDist, ret.leftRearLatDist = distance, lateral
+      ret.leftBlindspot |= blocked
+    else:
+      ret.rightRearLongDist, ret.rightRearLatDist = distance, lateral
+      ret.rightBlindspot |= blocked
 
 
 def rear_distance_blocks(values, side, detected_states):

@@ -9,6 +9,8 @@ from openpilot.selfdrive.carrot.radar_motion.predictor import (
 from openpilot.selfdrive.carrot.radar_motion.trajectory_cutin import (
   FRONT_LATERAL_CONFIDENCE_MIN,
   TrajectoryCutInDetector,
+  _TrackState,
+  _update_latch,
   front_lateral_motion_confidence,
   front_lateral_noise_floor_m,
   prediction_horizon_s,
@@ -81,6 +83,59 @@ def corner_series(
     )[0]
   assert estimate is not None
   return estimate
+
+
+def ev4_entry(detector, index, stamp):
+  corner = point(1200, "corner235", 12.0 - 0.2 * index, 3.0 - 0.1 * index, yv_rel=-0.8)
+  front = point(48, "frontRadar", corner.d_rel, corner.y_rel)
+  return detector.update(
+    1 + index * 0.1, 10.0, (corner,), PATH, MODEL, ev4_corner_ns=stamp,
+    cross_sensor_matches={(corner.source, corner.track_id): front},
+  )
+
+
+@pytest.mark.parametrize("risk", (False, True))
+def test_ev4_repeated_scan_cannot_extend_hold(risk):
+  state = _TrackState(1, corner_observed_s=1.0)
+  options = dict(risk=risk, confirmation_s=0.05, hold_s=0.1)
+  assert not _update_latch(state, 1.0, True, **options)
+  assert not _update_latch(state, 1.05, True, **options)
+  state.corner_observed_s = 1.10
+  assert _update_latch(state, 1.10, True, **options)
+  assert _update_latch(state, 1.16, True, **options)
+  assert not _update_latch(state, 1.22, True, **options)
+
+
+def test_ev4_preserves_corroborated_close_entry_on_fresh_scan():
+  state = _TrackState(1, corner_observed_s=1.0)
+  options = dict(risk=False, confirmation_s=0.0, hold_s=0.1, corroborated=True)
+  assert _update_latch(state, 1.0, True, **options)
+  assert not _update_latch(state, 1.12, True, **options)
+
+
+def test_ev4_model_reprojection_requires_a_second_radar_scan():
+  detector = TrajectoryCutInDetector(3)
+  for i in range(5):
+    first = ev4_entry(detector, i, 1_000_000_000 + i * 100_000_000)[0]
+  assert first.raw_cutin and not first.confirmed_cutin
+  repeated = ev4_entry(detector, 5, 1_400_000_000)[0]
+  assert repeated.raw_cutin and not repeated.confirmed_cutin
+  assert ev4_entry(detector, 6, 1_600_000_000)[0].confirmed_cutin
+
+
+@pytest.mark.parametrize("stamp", (1_550_000_000, 1_850_000_000))
+def test_ev4_rewind_or_publication_gap_resets_both_holds(stamp):
+  detector = TrajectoryCutInDetector(3)
+  for i in range(7):
+    previous = ev4_entry(detector, i, 1_000_000_000 + i * 100_000_000)[0]
+  assert previous.confirmed_cutin and previous.predecel_risk
+  result = ev4_entry(detector, 7, stamp)[0]
+  assert not result.confirmed_cutin and not result.predecel_risk
+
+
+@pytest.mark.parametrize("stamp", (0, 700_000_000, 1_300_000_000))
+def test_ev4_rejects_missing_or_out_of_window_publication(stamp):
+  assert not ev4_entry(TrajectoryCutInDetector(3), 0, stamp)
 
 
 def test_low_speed_prediction_looks_farther_ahead() -> None:

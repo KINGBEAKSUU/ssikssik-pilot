@@ -35,6 +35,9 @@ RADAR_START_ADDR_CANFD3 = 0x400
 RADAR_MSG_COUNT3 = 30
 CORNER_OBJECT_235_START_ADDR = 0x235
 CORNER_OBJECT_235_MSG_COUNT = 20
+# EV4 reports at ~33 Hz. Allow the observed batching jitter, never an old
+# measurement just because the other 19 addresses keep reporting.
+EV4_CORNER_MAX_AGE_NS = 70_000_000
 CORNER_OBJECT_235_TRACK_ID_OFFSET = 200
 CORNER_OBJECT_235_DBC = 'hyundai_canfd_corner_radar_235_generated'
 CORNER_OBJECT_180_START_ADDR = 0x180
@@ -220,7 +223,11 @@ def get_corner_object_can_parser(CP, enabled):
 
   CAN = CanBus(CP)
   messages = [(f"CORNER_RADAR_235_OBJECTS_{addr:x}", 33) for addr in range(CORNER_OBJECT_235_START_ADDR, CORNER_OBJECT_235_START_ADDR + CORNER_OBJECT_235_MSG_COUNT)]
-  return CANParser(CORNER_OBJECT_235_DBC, messages, CAN.ACAN)
+  parser = CANParser(CORNER_OBJECT_235_DBC, messages, CAN.ACAN)
+  if CP.carFingerprint == CAR.KIA_EV4:
+    for state in parser.message_states.values():
+      state.enforce_size = True
+  return parser
 
 def get_corner_object_180_can_parser(CP, enabled):
   if not enabled or not (CP.flags & HyundaiFlags.CANFD):
@@ -626,6 +633,8 @@ class RadarInterface(RadarInterfaceBase):
       self.radar_required_msg_count, self.radar_group4,
     )
     self.rcp_corner_objects = get_corner_object_can_parser(CP, self.corner_object_tracks)
+    self.ev4_corner = self.rcp_corner_objects is not None and CP.carFingerprint == CAR.KIA_EV4
+    self.ev4_corner_published_ns = 0
     self.rcp_corner_objects_180 = get_corner_object_180_can_parser(CP, self.corner_object_180_tracks)
     self.rcp_corner_objects_430 = get_corner_object_430_can_parser(CP, self.corner_object_430_tracks)
     # Enabling raw radar tracks on legacy CAN disables the stock SCC11 stream on
@@ -815,7 +824,7 @@ class RadarInterface(RadarInterfaceBase):
     if self.rcp_corner_objects is not None:
       vls_c = self.rcp_corner_objects.update(can_strings)
       self.updated_corner_objects.update(vls_c)
-      corner_ready = self.trigger_msg_corner_objects in self.updated_corner_objects
+      corner_ready = self.trigger_msg_corner_objects in (vls_c if self.ev4_corner else self.updated_corner_objects)
 
     corner_180_ready = False
     if self.rcp_corner_objects_180 is not None:
@@ -835,7 +844,7 @@ class RadarInterface(RadarInterfaceBase):
       self._update(self.updated_tracks)
       self.updated_tracks.clear()
 
-    if corner_ready:
+    if corner_ready and not self.ev4_corner:
       self._update_corner_objects(self.updated_corner_objects)
       self.corner_object_missed_updates = 0
       self.updated_corner_objects.clear()
@@ -858,11 +867,17 @@ class RadarInterface(RadarInterfaceBase):
       # Mode 1 consumes frontRadar; optional SCC reception cannot gate its clock.
       publish_ready = self.frame % 5 == 0
     if not publish_ready:
+      # Preserve intermediate slot handoffs at the radar's own cadence.
+      # Accumulate split scans until publication, without exporting old slots.
+      if self.ev4_corner and corner_ready:
+        self._update_corner_objects(self.updated_corner_objects, track_only=True)
       return None
 
     if self.rcp_scc is not None:
       self._update_scc(self.updated_scc)
-    if self.rcp_corner_objects is not None:
+    if self.ev4_corner:
+      self._update_corner_objects(self.updated_corner_objects)
+    elif self.rcp_corner_objects is not None:
       if self.updated_corner_objects:
         self._update_corner_objects(self.updated_corner_objects)
         self.corner_object_missed_updates = 0
@@ -1027,9 +1042,19 @@ class RadarInterface(RadarInterfaceBase):
 
         t_id += 1
 
-  def _update_corner_objects(self, updated_messages):
+  def _update_corner_objects(self, updated_messages, *, track_only=False):
     if self.rcp_corner_objects is None:
       return
+
+    parser = self.rcp_corner_objects
+    if self.ev4_corner:
+      now = parser._last_update_nanos
+      previous = self.ev4_corner_published_ns
+      if not track_only:
+        self.ev4_corner_published_ns = now
+      if now <= previous:
+        self._clear_corner_objects()
+        return
 
     if not updated_messages:
       self._clear_corner_objects()
@@ -1037,8 +1062,12 @@ class RadarInterface(RadarInterfaceBase):
 
     candidates = []
     for slot, addr in enumerate(range(CORNER_OBJECT_235_START_ADDR, CORNER_OBJECT_235_START_ADDR + CORNER_OBJECT_235_MSG_COUNT)):
+      if self.ev4_corner:
+        stamp = parser.ts_nanos[addr]["OBJ_OBJECT_ID"]
+        if addr not in updated_messages or stamp <= previous or not 0 <= now - stamp <= EV4_CORNER_MAX_AGE_NS:
+          continue
       t_id = CORNER_OBJECT_235_TRACK_ID_OFFSET + slot
-      msg = self.rcp_corner_objects.vl[f"CORNER_RADAR_235_OBJECTS_{addr:x}"]
+      msg = parser.vl[addr]
 
       d_rel = msg["OBJ_REL_POS_X"]
       y_rel = msg["OBJ_REL_POS_Y"]
@@ -1055,6 +1084,9 @@ class RadarInterface(RadarInterfaceBase):
       candidates.append((t_id, int(msg["OBJ_OBJECT_ID"]), int(msg["OBJ_AGE"]), int(msg["OBJ_QUAL_LEVEL"]),
                          d_rel, y_rel, v_rel, yv_rel, a_rel))
 
+    if track_only:
+      self.corner_object_track_ids.get_track_ids("corner235", deduplicate_corner_candidates(candidates))
+      return
     self._apply_corner_objects("corner235", candidates,
                                range(CORNER_OBJECT_235_TRACK_ID_OFFSET,
                                      CORNER_OBJECT_235_TRACK_ID_OFFSET + CORNER_OBJECT_235_MSG_COUNT))

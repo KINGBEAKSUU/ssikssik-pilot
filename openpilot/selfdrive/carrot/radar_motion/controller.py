@@ -1111,6 +1111,8 @@ class DPathRadarController:
     model: Any,
     yaw_rate_rad_s: float = 0.0,
     radar_to_model_time_s: float = 0.0,
+    *,
+    ev4_corner_ns: int | None = None,
   ) -> DPathRadarOutput:
     path = _model_path(model)
     if len(path) < 2:
@@ -1288,6 +1290,7 @@ class DPathRadarController:
       model,
       yaw_rate_rad_s=yaw_rate_rad_s,
       vision_required_front=self.motion_sensor == "corner",
+      ev4_corner_ns=ev4_corner_ns,
       primary_lead=lead_one,
       cross_sensor_matches=front_kinematic_matches,
     )
