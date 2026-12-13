@@ -99,10 +99,7 @@ const WEB_SETTINGS_GROUPS = [
             paramName: "ClusterNaviMapType",
             titleKey: "web_navi_map_type",
             descKey: "web_navi_map_type_desc",
-            options: [
-              { value: "0", labelKey: "web_navi_map_type_normal" },
-              { value: "1", labelKey: "web_navi_map_type_satellite" },
-            ],
+            control: "toggle",
           },
           {
             id: "carrot_navi_map_theme",

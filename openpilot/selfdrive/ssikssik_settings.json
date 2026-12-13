@@ -4080,33 +4080,19 @@
     {
       "group": "레이더설정",
       "name": "RadarTrackFlip",
-      "title": "레이더 좌우 반전",
-      "descr": "전방 레이더 트랙의 좌우 방향을 보정합니다.\n0: 정상(기본값)\n1: 좌우 위치와 횡속도 반전\nSCC·코너레이더·비전에는 적용하지 않습니다. 선행차 선택과 레이더 표시 모두에 적용됩니다. 차종별 자동 반전은 없으며, 실제 좌우 불일치를 확인한 차량에서만 선택하세요. 변경 후 차량을 재시동하거나 기기를 재부팅하세요.",
+      "title": "레이더 좌우 반전 사용",
+      "descr": "전방 레이더 트랙의 좌우 방향을 보정합니다.\n켜면 좌우 위치와 횡속도를 반전합니다. 끄면 원래 방향을 유지합니다.\nSCC·코너레이더·비전에는 적용하지 않습니다. 선행차 선택과 레이더 표시 모두에 적용됩니다. 차종별 자동 반전은 없으며, 실제 좌우 불일치를 확인한 차량에서만 켜세요. 변경 후 차량을 재시동하거나 기기를 재부팅하세요.",
       "egroup": "RADAR",
-      "etitle": "Swap radar left and right",
-      "edescr": "Corrects the lateral orientation of front radar tracks.\n0: Normal (default)\n1: Invert lateral position and velocity\nDoes not apply to SCC, corner radar or vision. Affects both lead selection and radar display. No vehicle is inverted automatically; select only after confirming a left/right mismatch. Restart the vehicle or reboot the device after changing this setting.",
+      "etitle": "Invert radar left and right",
+      "edescr": "Corrects the lateral orientation of front radar tracks.\nWhen enabled, lateral position and velocity are inverted.\nDoes not apply to SCC, corner radar or vision. Affects both lead selection and radar display. No vehicle is inverted automatically. Enable only after confirming a left/right mismatch. Restart the vehicle or reboot the device after changing this setting.",
       "cgroup": "雷达设置",
-      "ctitle": "雷达左右反转",
-      "cdescr": "校正前雷达轨迹的左右方向。\n0：正常（默认）\n1：反转横向位置和横向速度\n不适用于 SCC、角雷达或视觉。同时影响前车选择和雷达显示。不按车型自动反转；仅在确认左右不一致后选择。更改后请重新启动车辆或设备。",
+      "ctitle": "启用雷达左右反转",
+      "cdescr": "校正前雷达轨迹的左右方向。\n开启后反转横向位置和横向速度，关闭时保持原方向。\n不适用于 SCC、角雷达或视觉。同时影响前车选择和雷达显示。不按车型自动反转；仅在确认左右不一致后开启。更改后请重新启动车辆或设备。",
       "min": 0,
       "max": 1,
       "default": 0,
       "unit": 1,
-      "control": "select",
-      "options": {
-        "ko": [
-          "정상",
-          "좌우 반전"
-        ],
-        "en": [
-          "Normal",
-          "Invert left/right"
-        ],
-        "zh": [
-          "正常",
-          "左右反转"
-        ]
-      },
+      "control": "toggle",
       "risk": "high"
     },
     {
@@ -5281,33 +5267,19 @@
     {
       "group": "외부 HUD",
       "name": "ClusterNaviMapType",
-      "title": "클러스터 내비 지도 종류",
-      "descr": "0: 일반 지도\n1: 위성 지도\n변경하면 외부 내비가 자동으로 다시 연결됩니다.",
+      "title": "위성 지도 사용",
+      "descr": "켜면 위성 지도, 끄면 일반 지도를 표시합니다. 변경하면 외부 내비가 자동으로 다시 연결됩니다.",
       "egroup": "CLUSTER HUD",
-      "etitle": "Cluster navigation map type",
-      "edescr": "0: Normal map\n1: Satellite map\nThe external navigation app reconnects automatically when changed.",
+      "etitle": "Use satellite map",
+      "edescr": "Turn on for a satellite map or off for a standard map. The external navigation app reconnects automatically when changed.",
       "cgroup": "外部 HUD",
-      "ctitle": "仪表盘导航地图类型",
-      "cdescr": "0: 普通地图\n1: 卫星地图\n更改后外部导航应用会自动重新连接。",
+      "ctitle": "使用卫星地图",
+      "cdescr": "开启时显示卫星地图，关闭时显示普通地图。更改后外部导航应用会自动重新连接。",
       "min": 0,
       "max": 1,
       "default": 0,
       "unit": 1,
-      "control": "select",
-      "options": {
-        "ko": [
-          "일반 지도",
-          "위성 지도"
-        ],
-        "en": [
-          "Normal map",
-          "Satellite map"
-        ],
-        "zh": [
-          "普通地图",
-          "卫星地图"
-        ]
-      }
+      "control": "toggle"
     },
     {
       "group": "외부 HUD",
@@ -5413,33 +5385,19 @@
     {
       "group": "외부 HUD",
       "name": "ClusterHudRadarDisplay",
-      "title": "외부 HUD 레이더 표시 옵션",
-      "descr": "0: 기본(가까운 레이더 포인트 병합)\n1: 상세(레이더 포인트 병합 안함)",
+      "title": "외부 HUD 레이더 상세 표시",
+      "descr": "켜면 레이더 포인트를 각각 표시하고, 끄면 가까운 포인트를 합쳐서 표시합니다.",
       "egroup": "CLUSTER HUD",
-      "etitle": "External HUD radar display options",
-      "edescr": "0: Default (merge nearby radar points)\n1: Detail (raw radar points)",
+      "etitle": "Show detailed radar points on external HUD",
+      "edescr": "Turn on to show individual radar points or off to merge nearby points.",
       "cgroup": "外部 HUD",
-      "ctitle": "外部 HUD 雷达显示选项",
-      "cdescr": "0: 默认(合并相近雷达点)\n1: 详细(不合并雷达点)",
+      "ctitle": "在外部 HUD 显示雷达详细信息",
+      "cdescr": "开启时分别显示各雷达点，关闭时合并显示相近的雷达点。",
       "min": 0,
       "max": 1,
       "default": 0,
       "unit": 1,
-      "control": "select",
-      "options": {
-        "ko": [
-          "기본",
-          "상세"
-        ],
-        "en": [
-          "Standard",
-          "Detailed"
-        ],
-        "zh": [
-          "标准",
-          "详细"
-        ]
-      }
+      "control": "toggle"
     },
     {
       "group": "외부 HUD",

@@ -12,12 +12,14 @@ function normalizedFields(item) {
     && field.paramName
     && typeof field?.titleKey === "string"
     && field.titleKey
-    && Array.isArray(field?.options)
-    && field.options.length > 0
-    && field.options.every((option) => (
-      typeof option?.value === "string"
-      && typeof option?.labelKey === "string"
-      && option.labelKey
+    && (field.control === "toggle" || (
+      Array.isArray(field.options)
+      && field.options.length > 0
+      && field.options.every((option) => (
+        typeof option?.value === "string"
+        && typeof option?.labelKey === "string"
+        && option.labelKey
+      ))
     ))
   ));
 }
@@ -29,26 +31,28 @@ function text(key) {
 function renderField(field) {
   const title = text(field.titleKey);
   const desc = field.descKey ? text(field.descKey) : "";
-  const options = field.options.map((option) => `
-    <option value="${escapeHtml(option.value)}">${escapeHtml(text(option.labelKey))}</option>
-  `).join("");
+  const toggle = field.control === "toggle";
+  const attrs = `data-param-name="${escapeHtml(field.paramName)}" aria-label="${escapeHtml(title)}" disabled`;
+  const control = toggle ? `
+    <span class="c-switch c-switch--sm">
+      <input class="c-switch__input" type="checkbox" ${attrs} />
+      <span class="c-switch__track" aria-hidden="true"></span>
+    </span>` : `
+    <select class="web-settings-select" ${attrs}>
+      <option value="" hidden>—</option>
+      ${field.options.map((option) => `
+        <option value="${escapeHtml(option.value)}">${escapeHtml(text(option.labelKey))}</option>
+      `).join("")}
+    </select>`;
   return `
-    <label class="web-settings-row web-settings-row--select" data-web-param-setting="${escapeHtml(field.id)}">
+    <label class="web-settings-row web-settings-row--${toggle ? "toggle" : "select"}" data-web-param-setting="${escapeHtml(field.id)}">
       <span class="web-settings-row__copy">
         <span class="web-settings-row__title-line">
           <span class="web-settings-row__title">${escapeHtml(title)}</span>
         </span>
         ${desc ? `<span class="web-settings-row__desc">${escapeHtml(desc)}</span>` : ""}
       </span>
-      <select
-        class="web-settings-select"
-        data-param-name="${escapeHtml(field.paramName)}"
-        aria-label="${escapeHtml(title)}"
-        disabled
-      >
-        <option value="" hidden>—</option>
-        ${options}
-      </select>
+      ${control}
     </label>`;
 }
 
@@ -87,41 +91,43 @@ globalThis.WebSettingsComponents.register(COMPONENT_NAME, {
     for (const container of containers) {
       if (container.dataset.bound === "1") continue;
       container.dataset.bound = "1";
-      const rows = [...container.querySelectorAll("[data-web-param-setting]")];
-      const selects = rows
-        .map((row) => row.querySelector("select[data-param-name]"))
-        .filter(Boolean);
-      const names = [...new Set(selects.map((select) => select.dataset.paramName).filter(Boolean))];
-
+      const controls = [...container.querySelectorAll("[data-param-name]")];
+      const names = [...new Set(controls.map((control) => control.dataset.paramName))];
+      let values;
       try {
-        const values = await readParamValues(names);
-        selects.forEach((select) => {
-          const current = String(values?.[select.dataset.paramName] ?? "");
-          select.value = [...select.options].some((option) => option.value === current) ? current : "";
-          select.disabled = false;
-        });
+        values = await readParamValues(names);
       } catch (error) {
         showError(error);
         continue;
       }
 
-      selects.forEach((select) => {
-        select.addEventListener("change", async () => {
-          const previous = select.dataset.committedValue ?? select.value;
-          const next = select.value;
-          select.disabled = true;
+      for (const control of controls) {
+        const name = control.dataset.paramName;
+        const toggle = control.type === "checkbox";
+        const current = String(values?.[name] ?? "");
+        if (toggle) {
+          if (current !== "0" && current !== "1") continue;
+          control.checked = current === "1";
+        } else {
+          control.value = [...control.options].some((option) => option.value === current) ? current : "";
+        }
+        let committed = toggle ? control.checked : control.value;
+        control.disabled = false;
+        control.addEventListener("change", async () => {
+          const next = toggle ? control.checked : control.value;
+          control.disabled = true;
           try {
-            await writeParamValue(select.dataset.paramName, next);
-            select.dataset.committedValue = next;
+            await writeParamValue(name, toggle ? Number(next) : next);
+            committed = next;
           } catch (error) {
-            select.value = previous;
+            if (toggle) control.checked = committed;
+            else control.value = committed;
             showError(error);
           } finally {
-            select.disabled = false;
+            control.disabled = false;
           }
         });
-        select.dataset.committedValue = select.value;
-      });
+      }
     }
   },
 });

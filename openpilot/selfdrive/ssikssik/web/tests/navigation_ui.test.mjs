@@ -19,10 +19,41 @@ test("ssikssik Navi settings expose tap fullscreen and every supported map theme
   const items = navigationItems();
   assert.ok(items.some((item) => item.id === "carrot_navi_fullscreen_on_tap"));
 
-  const theme = items
-    .find((item) => item.id === "carrot_navi_map_appearance")
-    ?.fields.find((field) => field.paramName === "ClusterNaviMapTheme");
+  const { fields } = items.find((item) => item.id === "carrot_navi_map_appearance");
+  assert.equal(fields.find((field) => field.paramName === "ClusterNaviMapType").control, "toggle");
+  const theme = fields.find((field) => field.paramName === "ClusterNaviMapTheme");
   assert.deepEqual(theme?.options.map((option) => option.value), ["0", "1", "2"]);
+});
+
+test("satellite map switch writes 0/1 and rolls back a failed save", async (t) => {
+  let component;
+  const writes = [];
+  globalThis.WebSettingsComponents = { register: (_, definition) => { component = definition; } };
+  globalThis.bulkGet = async () => ({ ClusterNaviMapType: "1" });
+  globalThis.setParam = async (key, value) => {
+    writes.push([key, value]);
+    if (value === 1) throw new Error("save failed");
+  };
+  t.after(() => {
+    delete globalThis.WebSettingsComponents;
+    delete globalThis.bulkGet;
+    delete globalThis.setParam;
+  });
+  await import("../src/features/tools/web_settings/param_selects.js");
+  const input = {
+    type: "checkbox", dataset: { paramName: "ClusterNaviMapType" }, disabled: true,
+    addEventListener(event, callback) { this[event] = callback; },
+  };
+  const container = { dataset: {}, querySelectorAll: () => [input] };
+  await component.bind({ querySelectorAll: () => [container] });
+  assert.equal(input.checked, true);
+  input.checked = false;
+  await input.change();
+  input.checked = true;
+  await input.change();
+  assert.deepEqual(writes, [["ClusterNaviMapType", 0], ["ClusterNaviMapType", 1]]);
+  assert.equal(input.checked, false);
+  assert.equal(input.disabled, false);
 });
 
 test("current maneuver prefers the full native card and uses compact only as fallback", () => {
