@@ -5,7 +5,7 @@ import numpy as np
 from openpilot.cereal import car
 from openpilot.common.constants import CV
 from openpilot.selfdrive.ssikssik.ssikssik_man_input import get_ssikssik_man
-from openpilot.selfdrive.ssikssik.cruise_gap import cruise_gap_levels, next_gap_personality, supported_gap_levels
+from openpilot.selfdrive.ssikssik.cruise_gap import next_gap_personality, supported_gap_levels
 from openpilot.selfdrive.ssikssik.bluetooth.model import BLUETOOTH_CANCEL, CommandReader, REMOTE_BUTTONS
 from openpilot.selfdrive.ssikssik.assistant_speed import AssistantSpeed
 from openpilot.selfdrive.car.toyota_pcm_speed import ToyotaPcmSetSpeedSync
@@ -189,9 +189,8 @@ class VCruiseSsikssik:
 
     self.v_ego_kph_set = 0
     self._cruise_speed_min, self._cruise_speed_max = 5, 161
-    self._cruise_speed_unit = 10
+    self._gas_tap_unit = 10
     self._cruise_speed_unit_basic = 1
-    self._cruise_button_mode = 2
     self._cancel_button_mode = 0
     self._lfa_button_mode = 0
     self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
@@ -290,11 +289,10 @@ class VCruiseSsikssik:
 
 
       self.speed_from_pcm = self.params.get_int("SpeedFromPCM")
-      self._cruise_speed_unit = self.params.get_int("CruiseSpeedUnit")
+      self._gas_tap_unit = self.params.get_int("CruiseSpeedUnit")
       self._cruise_button_long_delay = self.params.get_int("CruiseButtonLongDelay")
       self._cruise_speed_unit_basic = self.params.get_int("CruiseSpeedUnitBasic")
       self._paddle_mode = self.params.get_int("PaddleMode")
-      self._cruise_button_mode = self.params.get_int("CruiseButtonMode")
       self._cancel_button_mode = self.params.get_int("CancelButtonMode")
       self._lfa_button_mode = self.params.get_int("LfaButtonMode")
       self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
@@ -302,17 +300,6 @@ class VCruiseSsikssik:
       self.autoRoadSpeedOnEngage = self.params.get_bool("AutoRoadSpeedOnEngage")
       self.autoNaviSpeedSafetyFactor = self.params.get_float("AutoNaviSpeedSafetyFactor") * 0.01
       self.cruiseOnDist = self.params.get_float("CruiseOnDist") * 0.01
-      cruiseSpeed1 = self.params.get_float("CruiseSpeed1") * unit_factor
-      cruiseSpeed2 = self.params.get_float("CruiseSpeed2") * unit_factor
-      cruiseSpeed3 = self.params.get_float("CruiseSpeed3") * unit_factor
-      cruiseSpeed4 = self.params.get_float("CruiseSpeed4") * unit_factor
-      cruiseSpeed5 = self.params.get_float("CruiseSpeed5") * unit_factor
-      if cruiseSpeed1 <= 0:
-        if self.autoRoadSpeedLimitOffset < 0:
-          cruiseSpeed1 = self.nRoadLimitSpeed * self.autoNaviSpeedSafetyFactor
-        else:
-          cruiseSpeed1 = self.nRoadLimitSpeed + self.autoRoadSpeedLimitOffset
-      self._cruise_speed_table = [cruiseSpeed1, cruiseSpeed2, cruiseSpeed3, cruiseSpeed4, cruiseSpeed5]
 
   def _update_ssikssik_man(self, sm):
     ssikssik_man = get_ssikssik_man(sm)
@@ -492,8 +479,6 @@ class VCruiseSsikssik:
     if remote in REMOTE_BUTTONS:
       buttonEvents = [ButtonEvent.new_message(type=remote, pressed=True), ButtonEvent.new_message(type=remote, pressed=False)]
 
-    SPEED_UP_UNIT = self._cruise_speed_unit_basic
-    SPEED_DOWN_UNIT = self._cruise_speed_unit if self._cruise_button_mode in [1, 2, 3] else self._cruise_speed_unit_basic
     is_metric = self.is_metric
 
     # long press tracking
@@ -534,11 +519,10 @@ class VCruiseSsikssik:
           button_kph = self._long_button_speed(button_kph, bt)
           button_type = bt
         elif not self.long_pressed:
+          unit = self._cruise_speed_unit_basic if is_metric else self._cruise_speed_unit_basic * CV.MPH_TO_KPH
           if bt == ButtonType.accelCruise:
-            unit = SPEED_UP_UNIT if is_metric else SPEED_UP_UNIT * CV.MPH_TO_KPH
             button_kph = math.ceil((button_kph + 0.01) / unit) * unit
           elif bt == ButtonType.decelCruise:
-            unit = SPEED_DOWN_UNIT if is_metric else SPEED_DOWN_UNIT * CV.MPH_TO_KPH
             button_kph = math.floor((button_kph - 0.01) / unit) * unit
           button_type = bt
         self.long_pressed = False
@@ -627,7 +611,7 @@ class VCruiseSsikssik:
                  self.ssikssik_cmd_index_last == self.ssikssik_cmd_index)
       voice_speed = self.assistant_speed.read(allowed=allowed, current=v_cruise_kph, minimum=minimum, maximum=self._cruise_speed_max,
                                              gap_state=lambda: (self.params.get_int('LongitudinalPersonality') + 1,
-                                               cruise_gap_levels(self.params.get_int('CruiseGapLevels'), self.params.get_int('LongitudinalPersonalityMax'))))
+                                               supported_gap_levels(self.params.get_int('LongitudinalPersonalityMax'))))
       return voice_speed
     except (OSError, ValueError, TypeError):
       return None
@@ -727,10 +711,7 @@ class VCruiseSsikssik:
           # Once cruise is already active, RES/+ is a speed adjustment. Stale resume or
           # initialization state must not consume the first press without changing speed.
           self._v_cruise_kph_at_brake = 0
-          if self._cruise_button_mode == 0:
-            v_cruise_kph = button_kph
-          else:
-            v_cruise_kph = self._v_cruise_desired(CS, v_cruise_kph)
+          v_cruise_kph = button_kph
         self._cruise_speed_initialized = True
         self.ssikssik_cruise_active = False
 
@@ -749,30 +730,17 @@ class VCruiseSsikssik:
           # 11-05 §46). Off: the current speed, as carrot-wip (Palisade owner 11-14 wanted that back)
           road_limit = self._live_road_limit(CS) if self.autoRoadSpeedOnEngage else 0
           v_cruise_kph = road_limit if road_limit > 0 else max(self.v_ego_kph_set, self._cruise_speed_min)
-        elif self.v_ego_kph_set > v_cruise_kph + 2 and self._cruise_button_mode in [2, 3]:
-          v_cruise_kph = max(self.v_ego_kph_set, self._cruise_speed_min)
-        elif self._cruise_button_mode in [0, 1]:
-          v_cruise_kph = button_kph
-        elif self.v_ego_kph_set < 1.0:
-          self.ssikssik_cruise_active = True
-        elif self.v_ego_kph_set > self._cruise_speed_min and v_cruise_kph > self.v_ego_kph_set:
-          v_cruise_kph = self.v_ego_kph_set
         else:
-          #self._cruise_control(-2, -1, "Cruise off (decelCruise)")
-          self.ssikssik_cruise_active = True
-          #self.events.append(EventName.audioPrompt)
+          v_cruise_kph = button_kph
         self._v_cruise_kph_at_brake = 0
         self._cruise_speed_initialized = True
 
       elif button_type == ButtonType.gapAdjustCruise:
-        longitudinalPersonalityMax = supported_gap_levels(self.params.get_int("LongitudinalPersonalityMax"))
-        gap_levels = cruise_gap_levels(self.params.get_int("CruiseGapLevels"), longitudinalPersonalityMax)
-        if not self.CP.openpilotLongitudinalControl:
-          gap_levels = longitudinalPersonalityMax
-        if remote == 'gapAdjustCruise' or CS.pcmCruiseGap == 0 or gap_levels < longitudinalPersonalityMax:
+        gap_levels = supported_gap_levels(self.params.get_int("LongitudinalPersonalityMax"))
+        if remote == 'gapAdjustCruise' or CS.pcmCruiseGap == 0:
           personality = next_gap_personality(self.params.get_int('LongitudinalPersonality'), gap_levels)
         else:
-          personality = int(np.clip(CS.pcmCruiseGap - 1, 0, longitudinalPersonalityMax - 1))
+          personality = int(np.clip(CS.pcmCruiseGap - 1, 0, gap_levels - 1))
         self.params.put_int_nonblocking('LongitudinalPersonality', personality)
         #self.events.append(EventName.personalityChanged)
       elif button_type == ButtonType.lfaButton:
@@ -854,19 +822,11 @@ class VCruiseSsikssik:
   #   v_ego, tbt_distance, tbt_speed,
   #   nRoadLimitSpeed, vTurnSpeed
   #   gasPressed, brakePressed, standstill
-  def _v_cruise_desired(self, CS, v_cruise_kph):
-    if self._cruise_button_mode == 3:
-      for speed in self._cruise_speed_table:
-        if v_cruise_kph < speed:
-          v_cruise_kph = speed
-          break
-      else:
-        v_cruise_kph = ((v_cruise_kph // self._cruise_speed_unit) + 1) * self._cruise_speed_unit
-
-    elif v_cruise_kph < 30: #self.nRoadLimitSpeed:
+  def _gas_tap_speed(self, v_cruise_kph):
+    if v_cruise_kph < 30:
       v_cruise_kph = 30 #self.nRoadLimitSpeed
     else:
-      for speed in range (40, 160, self._cruise_speed_unit):
+      for speed in range(40, 160, self._gas_tap_unit):
         if v_cruise_kph < speed:
           v_cruise_kph = speed
           break
@@ -1008,7 +968,7 @@ class VCruiseSsikssik:
         if self.v_ego_kph_set > v_cruise_kph:
           v_cruise_kph = self.v_ego_kph_set
       else:
-        v_cruise_kph = self._v_cruise_desired(CS, v_cruise_kph)
+        v_cruise_kph = self._gas_tap_speed(v_cruise_kph)
     elif self._gas_pressed_count == -1:
       if 0 < self.d_rel < CS.vEgo * 0.8:
         if CS.vEgo < 1.0:

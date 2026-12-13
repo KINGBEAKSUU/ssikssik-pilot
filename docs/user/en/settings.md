@@ -112,7 +112,6 @@ A catalog default is not a recommended tune for every vehicle. Vehicle tuning, e
 
 | Display example | Stored value | Effective value |
 |---|---:|---:|
-| `TFollowGap1 x0.01s` | `110` | 1.10 seconds |
 | `SteerActuatorDelay` | `30` | 0.30 seconds |
 | `LateralTorqueAccelFactor x0.001` | `2500` | 2.500 |
 | `StopDistanceCarrot` | `600` | 6.00 m (600 cm) base value |
@@ -122,14 +121,14 @@ Ignoring `x0.01`, `x0.001`, `cm`, `km/h`, or `%` can make a value appear one hun
 
 ## Settings map
 
-ssikssik Web lists 278 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
+ssikssik Web lists 263 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
 
 | Category | Settings | Contents |
 |---|---:|---|
-| Driving | 175 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
-| Vehicle & Hardware | 54 | Vehicle, CAN FD, radar, driver monitoring and device hardware |
-| Display | 36 | Information, path, brightness, driving view and external HUD |
-| System | 13 | Recording, power, camera, navigation, sound and software |
+| Driving | 159 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
+| Vehicle & Hardware | 41 | Vehicle, CAN FD, radar, driver monitoring and device hardware |
+| Display | 35 | Information, path, brightness, driving view and external HUD |
+| System | 28 | Recording, power, camera, navigation, sound and software, clocks and developer settings |
 
 Open **Settings → Device → Device Info** to see Jetlink USB status and the selected Jetson model. USB and model selection are available while parked. On C4, open **Settings → Device → Jetlink**.
 
@@ -140,13 +139,13 @@ Open **Driving → ATC · vNAVI**.
 | Menu | Settings |
 |---|---|
 | Auto Turn and Lane Change | `AutoTurnControl`, `AutoTurnControlSpeedTurn`, `AutoTurnControlTurnEnd`, `AutoTurnMapChange`, `AutoTurnControlHighwaySpeed`, `AtcPreLaneChange`, `AtcPreLaneChangeDistance`, `AtcCityPreLaneChangeDistance`; `AutoTurnControlRightLaneChange` remains in the `AutoTurnControl` detail screen |
-| Stock Navigation | `VehicleNaviRouteDrive`, `VehicleNaviForkShadow`, `UseHiPass` |
+| Stock Navigation | `VehicleNaviRouteDrive`, `UseHiPass` |
 
 ssikssik and stock navigation share the existing general ATC values. Previous vNAVI overrides remain stored but are ignored. Ordinary lane-change torque, delay, lane-line and BSD settings remain under **Driving → Steering → Lane Change**. See [ATC behavior and limits](lane-change.md).
 
 ## Driving control
 
-The Driving category contains 175 settings. Change one item at a time.
+The Driving category contains 159 settings. Change one item at a time.
 
 <a id="start-auto"></a>
 ### Startup and auto — 9 settings; Tesla — 6 settings
@@ -168,18 +167,17 @@ The Driving category contains 175 settings. Change one item at a time.
 - `TeslaAutoSpeedLimit`: default OFF; full restart required. ON permits automatic speed-wheel adjustment toward the vehicle DAS limit with extension CAN and alpha longitudinal; OFF removes automatic wheel output, not manual scrolling. Previously implicit activation now requires opting in. Adjustment continues during navigation/ssikssik speed control; existing navigation slowdown limits still constrain the actual driving target. See [automatic cruise set speed](tesla.md#automatic-cruise-speed).
 - `DisableMinSteerSpeed` is vehicle-specific and relates to low-speed steering restrictions on SMDPS-equipped cars.
 
-### Buttons and presets — 15 settings
+### Button settings — 9 settings
 
 Select a section title for the code-based state machine, units, and application conditions.
 
 | Section | Parameters | Purpose |
 |---|---|---|
-| [Button modes](buttons-presets.md#button-modes) | `CruiseButtonMode`, `CancelButtonMode`, `LfaButtonMode`, `PaddleMode` | Cruise, cancel, LFA, and paddle-button behavior |
-| [Speed units](buttons-presets.md#speed-units) | `CruiseSpeedUnit`, `CruiseSpeedUnitBasic`, `CruiseButtonLongDelay` | Short/long-press increments and long-press timing |
+| [Button modes](buttons-presets.md#button-modes) | `CancelButtonMode`, `LfaButtonMode`, `PaddleMode` | Cancel, LFA and paddle behavior |
+| [Speed units](buttons-presets.md#speed-units) | `CruiseSpeedUnit`, `CruiseSpeedUnitBasic`, `CruiseButtonLongDelay` | Accelerator tap step, button speed step and long-press delay |
 | [Button-message tests](buttons-presets.md#button-spam) | `CruiseButtonTest1`, `CruiseButtonTest2`, `CruiseButtonTest3` | Values used to synchronize the stock SCC set speed |
-| [Speed presets](buttons-presets.md#speed-presets) | `CruiseSpeed1` through `CruiseSpeed5` | Speed table used by custom mode 3 |
 
-The result depends heavily on whether the car uses stock SCC and which button message the vehicle accepts. Diagnose unexpected behavior with the normal `CruiseButtonMode=0` behavior first.
+Cruise buttons use standard operation. A short press of + or − uses the cruise button step. Accelerator taps have a separate step.
 
 Volkswagen's separate `SET` button sets current speed and `RES` restores the previous set speed, while `+`/`-` follow the button mode, speed units, and long-press setting. Manual engagement with openpilot longitudinal control remains tied to the physical `SET`/`RES` buttons.
 
@@ -292,8 +290,8 @@ Stock-navigation curve deceleration and junction acceleration assistance default
 | [Driving mode](cruise-gap.md#driving-mode) | `MyDrivingMode`, `MyDrivingModeAuto` | Eco, safe, normal, high-speed modes and automatic selection |
 | [Stopping and restarting](cruise-gap.md#stop-resume) | `StopDistanceCarrot`, `StoppingAccel`, `VEgoStopping`, `AChangeCostStarting` | Stop position, stop entry, and restart behavior |
 | [Longitudinal tuning](cruise-gap.md#longitudinal-tuning) | `LongTuningKpV`, `LongTuningKiV`, `LongTuningKf`, `LongActuatorDelay` | Ray EV Comma Pedal applies saved gains; other Hyundai/Kia/Genesis fix/hide `100/0/100`; Toyota/Lexus fix/hide `0/0/100`; VW MEB, including ID.4, applies saved gains |
-| [Following gap](cruise-gap.md#following-gap) | `TFollowGap1` through `TFollowGap4`, `DynamicTFollowLC`, `SpeedTFFactor`, `TFollowDecelBoost` | Gap times, lane-change relief using selected leads, and deceleration margin (default 0%) |
-| [Following responsiveness](cruise-gap.md#lead-response) | `LeadAccelResponse`, `LeadAccelResponseTF1`–`LeadAccelResponseTF4` | Lead-start, acceleration and approach response at every following-distance level |
+| [Following gap](cruise-gap.md#following-gap) | `DynamicTFollowLC`, `SpeedTFFactor`, `TFollowDecelBoost` | Lane-change, speed and deceleration adjustments |
+| [Following response](cruise-gap.md#lead-response) | `LeadAccelResponse` | One response for all gap levels |
 | Lead-2 predictive assist | `Lead2PreDecelEnable` | Limits reacceleration and temporarily increases the time gap when the second vehicle ahead slows down. Off by default. |
 | [ssikssik cruise](cruise-gap.md#carrot-cruise) | `CruiseEcoControl`, `CruiseCoastingPercent`, `CarrotCruiseDecel`, `CarrotCruiseAtcDecel` | Economy control, coasting margin with a fixed entry reference (default 0%: existing control), and cruise deceleration limits |
 
@@ -301,15 +299,14 @@ The [base acceleration curve](cruise-gap.md#acceleration-table) is fixed. Earlie
 
 `MyDrivingMode` is `1` eco, `2` safe, `3` normal, or `4` high speed. High-speed mode ignores traffic-light control and increases acceleration tendency, so read its behavior before selecting it.
 
-Eco caps lead response at 2 and Safe at 3; Normal and High retain the selected value. Caps follow common/gap-specific selection and never raise lower choices or 0. Eco ×1.1 and Safe ×1.2 TF multipliers remain, with gradual release of mode allowance. Automatic selection uses Safe for stopping approaches and sustained slow following. Outside a stopping approach, lead acceleration above 1.0 m/s² for about 0.5 seconds restores Normal/Eco; otherwise, it requires three seconds of flow recovery or four seconds with no lead at 15 km/h or above.
+Eco caps lead response at 2 and Safe at 3; Normal and High retain the selected value. Caps apply to the common setting and never raise lower choices or 0. Eco ×1.1 and Safe ×1.2 TF multipliers remain, with gradual release of mode allowance. Automatic selection uses Safe for stopping approaches and sustained slow following. Outside a stopping approach, lead acceleration above 1.0 m/s² for about 0.5 seconds restores Normal/Eco; otherwise, it requires three seconds of flow recovery or four seconds with no lead at 15 km/h or above.
 
-`CruiseGapLevels` (Gap cycle levels) limits button cycling to 2 through the vehicle-supported maximum, which is the default. 2 uses TF1 and TF2; 3 uses TF1 through TF3. It applies on the next gap-button press and preserves unused TF and following responsiveness values. Applies with openpilot longitudinal control.
+The gap button uses the three or four levels supported by the vehicle. Base times are 1.10, 1.20, 1.40 and 1.60 seconds. Previous cycle, time and gap-specific response settings no longer apply.
 
-`TFollowGap1` through `TFollowGap4` are stored in hundredths of a second. Lower values reduce the time gap. Use `LeadAccelResponse` for acceleration response: levels 1–3 are gradual, 4 is quick, and 5 retains maximum response. Braking-onset distance is not separately remembered to enlarge the gap.
 
 `LeadAccelResponse`: Adjusts how the car follows a lead vehicle as it starts or speeds up. Lower levels close the gap more gradually; higher levels follow more quickly. Level 0 turns off the acceleration boost, and level 5 is the most responsive test setting. See [Following responsiveness](cruise-gap.md#lead-response) for details. Extra-headroom hold conditions apply up to 1.2 times TF distance (speed × TF + stopping distance), ease progressively from 1.2 to 1.5 times, and no longer pause recovery at or above 1.5 times regardless of lead speed.
 
-`SpeedTFFactor` applies a linear speed multiplier to the selected base TF: 10 is unchanged; 20 doubles it at 100 km/h. `LeadAccelResponseTF1`–`TF4` use the common response at -1 and a gap-specific response at 0–5. Levels 4–5 retain speed TF. The driving-screen bar shows the dynamically adjusted following target in metres.
+`SpeedTFFactor` applies a linear speed multiplier to the selected base TF: 10 is unchanged; 20 doubles it at 100 km/h. Levels 4–5 retain speed TF. The driving-screen bar shows the dynamically adjusted following target in metres.
 
 Deceleration preview operates independently of the response level. During active control, remaining correction releases progressively when relative acceleration eases or the lead switches between radar and vision or disappears. Accelerator or brake intervention and longitudinal control exit clear it immediately.
 
@@ -333,7 +330,7 @@ These settings describe the car, harness, and device hardware configuration. Do 
 | Group | Parameters | Purpose |
 |---|---|---|
 | Hyundai/Kia | `HyundaiCameraSCC`, `IsLdwsCar`, `HapticFeedbackWhenSpeedCamera` | SCC connection, LDWS behavior, and speed-event haptics |
-| CAN FD/HDA | `CanfdHDA2`, `HyundaiCanfdClusterDirectTx`, `CanfdDebug`, `HDPuse`, `ClusterLaneTest`, `ClusterLaneTestValue` | HDA2 selection, cluster direct send, CAN FD diagnostics, HDP, and a cluster display test |
+| CAN FD/HDA | `CanfdHDA2`, `HyundaiCanfdClusterDirectTx`, `HDPuse`, `CcncLaneTypeDetection` | Vehicle communication and lane detection |
 | Radar | `EnableRadarTracks`, `RadarTrackFlip`, `EnableCornerRadar`, `SsikssikRadarMode`, `SsikssikRadarCutInSensitivity` | SCC radar, front-track orientation, corner radar, and ssikssik Radar processing and cut-in sensitivity |
 | Driver monitoring | `DriverMonitoringEnabled` (search only), `DriverMonitoringMode`, `CarrotVisionEnabled`, `MuteDoor`, `MuteSeatbelt` | Driver monitoring and selected vehicle alerts |
 | Vehicle assistance | `MaxAngleFrames`, `SpeedFromPCM` | Steering-angle frames and stock-SCC speed control |
@@ -411,7 +408,7 @@ A saved change takes effect at the **next vehicle-parameter initialization**; it
 <a id="display"></a>
 ## Display
 
-Display contains 36 settings. External-HUD settings control the layout and output of separate display hardware.
+Display contains 35 settings. External-HUD settings control the layout and output of separate display hardware.
 
 `ClusterHud` (External HUD Display) switches a **direct USB HUD** on or off. A HUD connected to Jetson starts automatically even when this value is `0`, and normally turns its display off with ignition. Use the existing always-on `ClusterHudDebug` modes to keep it visible offroad. Brightness and layout settings also apply to the Jetson HUD.
 
@@ -425,8 +422,8 @@ With `CarrotVisionEnabled` on, the external HUD and web camera view can be used 
 | Group | Parameters | Purpose |
 |---|---|---|
 | C4 driving screen | `NewUi`, `NewUiLeadInfo` | Driving view and lead relative speed and distance in Wayon mode |
-| Information | `ShowTpms`, `ShowDateTime`, `ShowPathEnd`, `ShowDeviceState`, `ShowLaneInfo`, `ShowRadarInfo`, `ShowPlotMode` | Debug, tire, time, lane, radar, and route information |
-| Path | `ShowPathMode`, `ShowPathColor`, `ShowPathColorCruiseOff` | Path shape and color by driving state |
+| Information | `ShowTpms`, `ShowDateTime`, `ShowDeviceState`, `ShowRadarInfo`, `ShowPlotMode`, `CarrotTireTrajectory` | Vehicle and device information, tire trajectory |
+| Web driving view | `ShowPathEnd`, `ShowLaneInfo`, `ShowPathMode`, `ShowPathColor`, `ShowPathColorCruiseOff` | Target following distance, lanes, path style and colors by cruise state |
 | Brightness/on-road view | `ShowCustomBrightness`, `ScreenOn`, `ShowModelView`, `ShowCameraWithCluster` | Brightness, C4 screen on/off, camera/model composition, and the on-device camera while the external HUD is connected |
 | External HUD | `ClusterHud`, `ClusterHudBrightness`, `ClusterHudOrientation`, and related `ClusterHud*` settings | Supported TURZX HUD layout, live brightness, screen rotation, camera, radar, and encoder options |
 
@@ -502,13 +499,14 @@ The Replay event timeline also identifies ssikssik Navi connection and route-ses
 <a id="system"></a>
 ## System
 
-The 13 system settings cover recording, power, cameras, network, maps, sound, software and clock limits.
+System includes 28 settings covering recording, power, cameras, network, maps, sound, software, clock limits and developer settings.
 
 | Group | Parameters | Purpose |
 |---|---|---|
 | Recording and power | `RecordRoadCam`, `MaxTimeOffroadMin` | Road-camera storage and delayed shutdown |
 | Network and map | `HotspotOnBoot`, `MapboxStyle` | Boot hotspot and map background style |
 | Performance | `CpuClockMode`, `GpuClockMode` | CPU and GPU clock limits |
+| Developer settings | Cluster, steering, lamp and parking ECU connection tests | CAN diagnostics, stock navigation fork logging and external HUD debug |
 | Sound | `SoundLanguageSetting`, `SoundVolumeAdjust`, `SoundVolumeAdjustEngage` | Prompt language and volume |
 | Software | `SoftwareMenu` | ssikssik Web software-menu availability |
 

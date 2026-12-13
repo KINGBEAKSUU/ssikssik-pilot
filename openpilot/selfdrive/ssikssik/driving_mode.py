@@ -18,7 +18,7 @@ class DrivingMode(Enum):
 
 
 def get_mode_lead_response(requested: int, mode: DrivingMode) -> int:
-  """Resolve the gap override first; modes may soften, never increase, that choice."""
+  """Modes may soften the common response but never increase it."""
   ceiling = {DrivingMode.Eco: 2, DrivingMode.Safe: 3}.get(mode, 5)
   return max(0, min(int(requested), ceiling))
 

@@ -16,7 +16,6 @@ from openpilot.selfdrive.ssikssik.server.services.settings import (
   current_vehicle_settings_context,
   filter_settings_catalog_for_brand,
   group_index,
-  with_vehicle_gap_limits,
 )
 
 SETTINGS_PATH = Path(__file__).resolve().parents[3] / "ssikssik_settings.json"
@@ -131,42 +130,40 @@ async def test_legacy_sound_catalog_exposes_and_saves_zero(tmp_path, monkeypatch
     assert param_service._mem_store[name] == "0"
 
 
-@pytest.mark.parametrize("maximum", (3, 4))
-def test_gap_cycle_catalog_uses_vehicle_maximum_without_mutating_cache(settings, maximum):
-  groups, by_name, groups_list = group_index(settings)
-  original = by_name["CruiseGapLevels"]
-  data, adapted_groups, adapted_names, _ = with_vehicle_gap_limits((settings, groups, by_name, groups_list), maximum)
-  selected = adapted_names["CruiseGapLevels"]
-  assert (selected["min"], selected["max"], selected["default"]) == (2, maximum, maximum)
-  assert all(len(options) == maximum - 1 for options in selected["options"].values())
-  from openpilot.selfdrive.ssikssik.server.services.params import clamp_numeric
-  assert clamp_numeric(4, selected) == maximum
-  assert clamp_numeric(1, selected) == 2
-  assert next(p for p in data["params"] if p["name"] == "CruiseGapLevels") is selected
-  assert next(p for p in adapted_groups[selected["group"]] if p["name"] == "CruiseGapLevels") is selected
-  assert (original["max"], original["default"]) == (4, 4)
-  assert all(len(options) == 3 for options in original["options"].values())
+def test_general_buttons_and_single_following_response(settings):
+  _, by_name, _ = group_index(settings)
+  keys = PARAMS_KEYS_PATH.read_text(encoding="utf-8")
+  retired = ["CruiseButtonMode", "CruiseGapLevels", *(f"CruiseSpeed{i}" for i in range(1, 6)),
+             *(f"{name}{i}" for name in ("TFollowGap", "LeadAccelResponseTF") for i in range(1, 5))]
+  for name in retired:
+    assert name not in by_name and f'"{name}"' not in keys
+  assert {"CruiseSpeedUnit", "CruiseSpeedUnitBasic", "CruiseButtonLongDelay", "LeadAccelResponse"} <= by_name.keys()
+  assert by_name["LeadAccelResponse"]["title"] == "추종 반응"
+  assert '{"ShowPathEnd", {PERSISTENT, INT, "1"}}' in keys
 
 
-@pytest.mark.parametrize("maximum,stored,expected", ((3, 4, 3), (4, 4, 4), (3, 2, 2), (4, 3, 3), (3, 0, 3)))
-def test_gap_cycle_read_matches_vehicle_limit(monkeypatch, maximum, stored, expected):
-  from openpilot.selfdrive.ssikssik.server.services import params as service
-  class FakeParams:
-    def get_int(self, key):
-      return maximum
-  monkeypatch.setattr(service, "HAS_PARAMS", True)
-  monkeypatch.setattr(service, "Params", FakeParams)
-  monkeypatch.setattr(service, "_read_param_value", lambda params, name, default: stored)
-  assert service.get_param_values(["CruiseGapLevels"], {"CruiseGapLevels": maximum}) == {"CruiseGapLevels": expected}
+def test_previous_profile_keeps_shared_settings_only(settings, monkeypatch):
+  from openpilot.selfdrive.ssikssik.server.services import setting_profiles
+  monkeypatch.setattr(setting_profiles, "get_settings_cached", lambda: (settings, *group_index(settings)))
+  values = {"CruiseButtonMode": 3, "CruiseSpeed1": 90, "CruiseGapLevels": 2, "TFollowGap1": 80,
+            "LeadAccelResponseTF1": 5, "LeadAccelResponse": 3, "CruiseSpeedUnitBasic": 1}
+  profile = setting_profiles._sanitize_profile({"id": "old", "name": "기존 설정", "values": values})
+  assert profile["values"] == {"LeadAccelResponse": 3, "CruiseSpeedUnitBasic": 1}
 
 
-def test_gap_cycle_setting_is_registered_and_in_gap_menu(settings):
-  assert '{"CruiseGapLevels", {PERSISTENT, INT, "4"}}' in PARAMS_KEYS_PATH.read_text(encoding="utf-8")
-  groups, by_name, _ = group_index(settings)
-  categories = build_menu_categories(settings, by_name)
-  section = next(section for category in categories for group in category["groups"] for section in group["sections"]
-                 if "TFollowGap1" in section["items"])
-  assert section["items"].index("CruiseGapLevels") < section["items"].index("TFollowGap1")
+def test_web_driving_and_developer_settings(settings):
+  _, by_name, _ = group_index(settings)
+  menu = build_menu_categories(settings, by_name)
+  groups = {(cat["id"], group["id"]): {k for section in group["sections"] for k in section["items"]}
+            for cat in menu for group in cat["groups"]}
+  assert groups["DISPLAY", "DISP_PATH"] == {"ShowPathEnd", "ShowLaneInfo", "ShowPathMode", "ShowPathColor", "ShowPathColorCruiseOff"}
+  assert groups["SYSTEM", "SYS_DEVELOPER"] == {
+    "ClusterLaneTest", "ClusterLaneTestValue", "ClusterLaneTestFrom", "ClusterLaneTestTo", "Ioniq9ClusterTest",
+    "SteerAngleTest", "SpasSteerTest", "CanfdBlinkerMenuTest", "CanfdHazardTest", "CanfdAprkDiag",
+    "PalisadeBlinkerTest", "BlinkerStalkTest", "CanfdDebug", "VehicleNaviForkShadow", "ClusterHudDebug",
+  }
+  assert "CanfdBlinkerSpas2Only" in groups["VEHICLE", "VEH_INDICATORS"]
+  assert "SpasSteerAssist" in groups["VEHICLE", "LAB_TEST"]
 
 
 def test_rear_camera_hold_uses_meter_values_and_persistent_default(settings, params):
@@ -568,7 +565,7 @@ def test_atc_has_one_shared_control_group_and_stock_route_switches(settings):
     "AutoTurnMapChange", "AtcPreLaneChange", "AtcPreLaneChangeDistance", "AtcCityPreLaneChangeDistance",
   }
   assert by_name["AutoTurnControlRightLaneChange"]["detail_parent"] == "AutoTurnControl"
-  assert general["count"] == 11
+  assert general["count"] == 10
   assert "UseHiPass" in tbt["items"]
   assert "UseHiPass" not in lane_change["items"]
   assert by_name["UseHiPass"]["default"] == 0

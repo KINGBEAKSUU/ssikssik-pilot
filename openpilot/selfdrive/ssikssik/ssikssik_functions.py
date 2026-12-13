@@ -9,7 +9,7 @@ from openpilot.common.constants import CV
 from openpilot.common.filter_simple import MyMovingAverage
 from openpilot.selfdrive.ssikssik.ssikssik_man_input import LANE_CHANGE_BOOST_HOLD_S, get_ssikssik_man
 from openpilot.selfdrive.ssikssik.t_follow import (
-  get_t_follow_mode_factor, get_t_follow_mode_max, get_speed_t_follow_factor, get_lead_response_for_gap, ramp_t_follow,
+  get_t_follow_mode_factor, get_t_follow_mode_max, get_speed_t_follow_factor, ramp_t_follow,
   ramp_mode_t_follow_factor,
 )
 from openpilot.selfdrive.ssikssik.radar_motion.lane_change_gap import LaneChangeGapPlan, LaneChangeGapTracker
@@ -218,14 +218,8 @@ class SsikssikPlanner:
     self.mySafeFactor = 1.0
     self.myTFollowFactor = 1.0
 
-    self.tFollowGap1 = 1.1
-    self.tFollowGap2 = 1.3
-    self.tFollowGap3 = 1.45
-    self.tFollowGap4 = 1.6
-
     self.leadAccelResponse = 0
     self.leadAccelResponseBase = 0
-    self.leadAccelResponseTF = [-1] * 4
     self.dynamicTFollowLC = 1.0
     self.speedTFFactor = 10
     self.tFollowDecelBoost = 0.0
@@ -283,12 +277,7 @@ class SsikssikPlanner:
       self.myHighModeFactor = 1.2 #float(self.params.get_int("MyHighModeFactor")) / 100.
       self.trafficLightDetectMode = self.params.get_int("TrafficLightDetectMode") # 0: None, 1:Stop, 2:Stop&Go
     elif self.params_count == 20:
-      self.tFollowGap1 = self.params.get_float("TFollowGap1") / 100.
-      self.tFollowGap2 = self.params.get_float("TFollowGap2") / 100.
-      self.tFollowGap3 = self.params.get_float("TFollowGap3") / 100.
-      self.tFollowGap4 = self.params.get_float("TFollowGap4") / 100.
       self.leadAccelResponseBase = int(np.clip(self.params.get_int("LeadAccelResponse"), 0, 5))
-      self.leadAccelResponseTF = [int(np.clip(self.params.get_int(f"LeadAccelResponseTF{i}"), -1, 5)) for i in range(1, 5)]
       self.dynamicTFollowLC = self.params.get_float("DynamicTFollowLC") / 100.
       self.lane_change_fast_accel = self.params.get_bool("LaneChangeFastAccel")
       try:
@@ -336,16 +325,16 @@ class SsikssikPlanner:
   def _get_base_t_follow(self, personality, v_ego):
     if personality == log.LongitudinalPersonality.moreRelaxed:
       self.jerk_factor = 1.0
-      tf_base = self.tFollowGap4
+      tf_base = 1.60
     elif personality == log.LongitudinalPersonality.relaxed:
       self.jerk_factor = 1.0
-      tf_base = self.tFollowGap3
+      tf_base = 1.40
     elif personality == log.LongitudinalPersonality.standard:
       self.jerk_factor = 0.7
-      tf_base = self.tFollowGap2
+      tf_base = 1.20
     elif personality == log.LongitudinalPersonality.aggressive:
       self.jerk_factor = 0.5
-      tf_base = self.tFollowGap1
+      tf_base = 1.10
     else:
       raise NotImplementedError("Longitudinal personality not supported")
     return float(tf_base)
@@ -367,7 +356,7 @@ class SsikssikPlanner:
 
 
   def _clip_t_follow(self, t_follow):
-    # The selected, speed-scaled baseline can exceed every configured static gap.
+    # The selected, speed-scaled baseline can exceed every fixed base gap.
     # Preserve the deceleration hold when speed (and its multiplier) falls.
     tf_max = max(self._tf_mode_target, self._tf_decel_base)
     tf_max = get_t_follow_mode_max(tf_max, 1.0, self._tf_decel_extra)
@@ -762,9 +751,7 @@ class SsikssikPlanner:
         self.stopping_count = 0
     self._params_update()
     self._update_driving_mode(sm)
-    self.leadAccelResponse = get_mode_lead_response(get_lead_response_for_gap(
-      self.leadAccelResponseBase, self.leadAccelResponseTF, sm['selfdriveState'].personality,
-    ), self.myDrivingMode)
+    self.leadAccelResponse = get_mode_lead_response(self.leadAccelResponseBase, self.myDrivingMode)
     self._update_model_desire(sm)
 
     self.events = Events()

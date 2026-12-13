@@ -244,7 +244,7 @@ SSID·비밀번호 변경 때문에 SD카드를 꺼낼 필요는 없습니다. P
 
 - [분석용 대시캠 로그 전송](dashcam-log-sharing.md)
 - [설정 이해하기](settings.md)
-- [버튼·프리셋](buttons-presets.md)
+- [버튼 설정](buttons-presets.md)
 - [속도·감속](speed-deceleration.md)
 - [크루즈·차간거리](cruise-gap.md)
 - [레이더트랙·코너레이더](radar.md)

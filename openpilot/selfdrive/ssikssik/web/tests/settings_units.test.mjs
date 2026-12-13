@@ -13,9 +13,9 @@ function fn(name, indent = "") {
   return page.slice(start, page.indexOf(`\n${indent}}`, start) + indent.length + 2);
 }
 
-test("fixed-unit settings convert, existing selected-unit cruise presets do not convert twice", () => {
+test("fixed-unit settings convert, existing selected-unit cruise steps do not convert twice", () => {
   assert.equal(settingUnits(item("AutoNaviSpeedBumpSpeed"), false).format(35), "21.75mph");
-  for (const name of ["CruiseSpeed1", "CruiseSpeed5", "CruiseSpeedUnit", "AutoGasTokSpeed"]) {
+  for (const name of ["CruiseSpeedUnitBasic", "CruiseSpeedUnit", "AutoGasTokSpeed"]) {
     assert.equal(settingUnits(item(name), false).format(30), "30mph", name);
     assert.equal(settingUnits(item(name), true).format(30), "30km/h", name);
   }
@@ -61,5 +61,5 @@ test("history, defaults and profile rows format raw values through the same conv
     getSettingUnits: (p) => settingUnits(item(p.name), false) });
   vm.runInContext(fn("formatSettingDisplayValue"), context);
   assert.equal(context.formatSettingDisplayValue({ name: "AutoNaviSpeedBumpSpeed" }, 35), "21.75mph");
-  assert.equal(context.formatSettingDisplayValue({ name: "CruiseSpeed3" }, 65), "65mph");
+  assert.equal(context.formatSettingDisplayValue({ name: "CruiseSpeedUnitBasic" }, 65), "65mph");
 });

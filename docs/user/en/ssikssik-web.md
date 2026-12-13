@@ -246,7 +246,7 @@ If only video is missing, check whether another browser owns the stream, whether
 
 - [Sending Dashcam Logs for Analysis](dashcam-log-sharing.md)
 - [Understanding Settings](settings.md)
-- [Buttons and Presets](buttons-presets.md)
+- [Button settings](buttons-presets.md)
 - [Speed and Deceleration](speed-deceleration.md)
 - [Cruise and Following Gap](cruise-gap.md)
 - [Radar Tracks and Corner Radar](radar.md)

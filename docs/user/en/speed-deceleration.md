@@ -11,9 +11,9 @@ Shared camera and speed bump settings are under **Settings → Driving → Speed
 
 ### Speed and distance units
 
-Turn off **Use Metric System (IsMetric)** in Device settings to show speed settings, presets, defaults, popular values and change history in mph. Distance settings use ft, or mi for settings with a longer distance range. Numeric entry and +/− adjustments use the displayed unit. Examples explicitly labeled km/h, cm or m in descriptions retain those reference units.
+Turn off **Use Metric System (IsMetric)** in Device settings to show speed settings, defaults, popular values and change history in mph. Distance settings use ft, or mi for settings with a longer distance range. Numeric entry and +/− adjustments use the displayed unit. Examples explicitly labeled km/h, cm or m in descriptions retain those reference units.
 
-Existing saved values and profiles are not migrated. Settings already interpreted in the selected speed unit, including cruise presets and button increments, keep their numeric values with the correct label. Settings stored in fixed km/h, cm or m are converted in the editor; entries are rounded to the existing integer storage precision and the resulting value is shown. Confirming an unchanged entry does not rewrite it.
+Existing saved values and profiles are not migrated. Settings already interpreted in the selected speed unit, including cruise button increments, keep their numeric values with the correct label. Settings stored in fixed km/h, cm or m are converted in the editor; entries are rounded to the existing integer storage precision and the resulting value is shown. Confirming an unchanged entry does not rewrite it.
 
 Holding cruise +/− moves to the next/previous 10 km/h boundary in metric mode or 10 mph boundary in imperial mode. Existing acceleration, minimum/maximum speed and section-control relock conditions still apply.
 
@@ -231,7 +231,7 @@ With an active, valid road limit of at least 30 km/h:
 | `0` | Use the limit as received |
 | `5` | Use 5 km/h above the limit |
 
-`-1` is not a global off switch. `CruiseSpeed1=0` and `AutoRoadSpeedAdjust=-1` use a negative offset as the condition for a separate safety-factor calculation.
+`-1` is not a global off switch. `AutoRoadSpeedAdjust=-1` uses a negative offset as the condition for a separate safety-factor calculation.
 
 ### `AutoSpeedUptoRoadSpeedLimit`
 

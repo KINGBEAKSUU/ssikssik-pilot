@@ -52,7 +52,7 @@ Modes set maximum acceleration, braking allowance and base time gap, and cap the
 | 3 | Normal | ×1.0 | ×1.0 | ×1.0 | Selected value |
 | 4 | High | ×1.2 | ×1.0 | ×1.0 | Selected value |
 
-The gap-specific `LeadAccelResponseTF1`–`TF4` choice or common `LeadAccelResponse` is resolved before the mode cap. A selected 5 becomes 3 in Safe or 2 in Eco, while lower choices such as 1 and 0 are never raised. The same caps apply in manual modes, without changing stored settings.
+Eco caps the common response at 2 and Safe caps it at 3. Lower selections and zero are never increased.
 
 A smaller `comfort_brake` increases the calculated stopping-distance term. Every response level retains user TF, `SpeedTFFactor` and the mode gap multiplier; temporary gap-recovery headroom and deceleration allowance remain separate.
 
@@ -184,26 +184,14 @@ On vehicles with adjustable gains, tune delay first only if acceleration and bra
 <a id="following-gap"></a>
 ## 5. Following gap
 
-### Gap cycle levels
+The gap button and voice commands use the vehicle’s three or four supported levels. Fixed base times replace stored cycle lengths and time values. When the car reports a stock gap selection, the physical button follows that selection.
 
-`CruiseGapLevels` sets how many levels the gap button cycles through. The minimum is 2; the maximum and default are the vehicle-supported count. Four-level vehicles offer 2–4, and three-level vehicles offer 2–3.
-
-- 2 levels: TF1↔TF2.
-- 3 levels: TF1→TF3→TF2→TF1.
-- 4 levels: the existing TF1→TF4→TF3→TF2→TF1 sequence.
-
-Changes apply on the next gap-button press. If the current level is outside the new range, the first press selects the configured maximum. Unused TF and gap-specific following responsiveness values are preserved. Holding the gap button still changes driving mode. This applies with openpilot longitudinal control; stock ACC retains its own levels.
-
-### Four base time gaps
-
-Multiply stored values by 0.01 seconds. All four range from 40 to 300 in steps of 5.
-
-| Longitudinal personality | Setting | Catalog default | Time |
-|---|---|---:|---:|
-| aggressive | `TFollowGap1` | 110 | 1.10 s |
-| standard | `TFollowGap2` | 120 | 1.20 s |
-| relaxed | `TFollowGap3` | 140 | 1.40 s |
-| moreRelaxed | `TFollowGap4` | 160 | 1.60 s |
+| Level | Base time |
+|---|---:|
+| 1 | 1.10 s |
+| 2 | 1.20 s |
+| 3 | 1.40 s |
+| 4 | 1.60 s |
 
 Hyundai/Kia configurations can expose all four personalities. Other vehicles can be limited to three. A time gap is not a fixed distance: at 100 km/h, 1.20 seconds is about 33 m before braking-distance and fixed-distance terms are included.
 
@@ -222,9 +210,9 @@ Increases the selected base TF linearly with speed. Range `10–30`, default `10
 - `20`: 1.0× when stopped, 1.5× at 50 km/h, 2.0× at 100 km/h and 3.0× at 200 km/h.
 - Higher values give a longer TF at the same speed. Following responsiveness is unchanged.
 
-With base TF 0.50 seconds and setting 20, TF is 0.50/0.75/1.00 seconds at 0/50/100 km/h. Driving-mode and deceleration adjustments follow. The speed-adjusted result is not clipped to the largest TF1–4 setting or the former two-second cap.
+With base TF 1.20 seconds and setting 20, TF is 1.20/1.80/2.40 seconds at 0/50/100 km/h. Driving-mode and deceleration adjustments follow. The speed-adjusted result can exceed both the longest base time of 1.60 seconds and the former two-second cap.
 
-The former `EnableSpeedTF` setting is removed; its value is not converted to the new multiplier. The new setting starts with no speed adjustment. Existing base TF and common following responsiveness values are retained.
+The former `EnableSpeedTF` setting is removed; its value is not converted to the new multiplier. The new setting starts with no speed adjustment. Existing common following responsiveness values are retained.
 
 ### Target following-distance marker
 
@@ -266,20 +254,9 @@ For a clean baseline, use `SpeedTFFactor=10`, `DynamicTFollowLC=100`, `MyDriving
 
 Use `LeadAccelResponse` to adjust response to a lead starting, accelerating or being approached. Its range is 0–5; the default 0 disables acceleration boost and recovers extra TF most slowly.
 
-### `LeadAccelResponseTF1`–`LeadAccelResponseTF4`
+### `LeadAccelResponse` · Following response
 
-Assigns following responsiveness to each cruise-gap level. Range `-1–5`; the default `-1` is displayed as **Use common**.
-
-Changing the cruise-gap level with the button while driving applies that gap's response. Switching gaps does not change the saved common value.
-
-- `-1`: use the common `LeadAccelResponse` value.
-- `0–5`: use this value at this gap. `0` is an explicit override, not inheritance.
-
-For example, set TF1 and TF2 to 50 and their responses to 5 and 3. Both use the same base following time, while the button changes response. The selected response controls both acceleration boost and recovery of extra headroom. A response-level change reinitializes headroom under the new response. The speed multiplier applies to every gap.
-
-### `LeadAccelResponse` · Common value
-
-Sets lead-start and acceleration response for gaps configured to use the common value. Levels 1–3 soften small changes and response near the target gap; level 4 is quick and level 5 retains the immediate maximum response. The selected TF remains the reference; a separate lead-jerk adjustment no longer expands or shrinks TF.
+The same response applies at every gap level. Levels 1–3 soften small changes and response near the target gap; level 4 is quick and level 5 retains the immediate maximum response. The selected TF remains the reference; a separate lead-jerk adjustment no longer expands or shrinks TF.
 
 The table below describes the **effective response level after the mode cap**, not necessarily the stored choice.
 

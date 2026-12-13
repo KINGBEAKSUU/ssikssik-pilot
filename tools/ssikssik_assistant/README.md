@@ -120,7 +120,7 @@ and all account grants associated with that web connection.
 
 Relay 0.8.0 adds gap_set (1–4), gap_min and gap_max through the existing
 driving grant and longitudinal controller admission. The device resolves the
-maximum using CruiseGapLevels and LongitudinalPersonalityMax. The stored
+maximum using LongitudinalPersonalityMax. The stored
 LongitudinalPersonality index is level minus one. An asynchronous write is
 observed for up to 0.5 seconds without repeating it; speed and pedal targets
 are unaffected. Stock longitudinal control follows the existing unsupported gate.

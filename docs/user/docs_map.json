@@ -78,7 +78,7 @@
     {
       "id": "cruise-buttons-and-shared-control",
       "enforcement": "advisory",
-      "description": "크루즈 버튼, 속도 프리셋과 공용 크루즈 동작",
+      "description": "크루즈 버튼, 속도 단위와 공용 크루즈 동작",
       "code_paths": [
         "openpilot/selfdrive/car/cruise.py",
         "opendbc_repo/opendbc/car/hyundai/carcontroller.py"

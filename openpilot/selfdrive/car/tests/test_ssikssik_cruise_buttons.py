@@ -5,7 +5,7 @@ import pytest
 
 from openpilot.cereal import car
 from openpilot.selfdrive.car.cruise import ButtonType, VCruiseSsikssik, is_hold_interlock_active
-from openpilot.selfdrive.ssikssik.cruise_gap import cruise_gap_levels
+from openpilot.selfdrive.ssikssik.cruise_gap import supported_gap_levels
 from openpilot.selfdrive.ssikssik.bluetooth.model import BLUETOOTH_CANCEL
 from openpilot.common.constants import CV
 
@@ -22,7 +22,7 @@ def test_long_press_snaps_in_selected_unit_without_conversion_drift(metric, spee
   assert helper._long_button_speed(speed * factor, button) == pytest.approx(target * factor)
 
 
-def make_cruise_helper(button_kph, cruise_button_mode, ssikssik_cruise_active, cruise_enabled,
+def make_cruise_helper(button_kph, ssikssik_cruise_active, cruise_enabled,
                        cruise_speed_initialized=True, cruise_speed_at_brake=0):
   helper = VCruiseSsikssik.__new__(VCruiseSsikssik)
   helper.bluetooth_commands = SimpleNamespace(read=lambda **kwargs: None)
@@ -47,8 +47,7 @@ def make_cruise_helper(button_kph, cruise_button_mode, ssikssik_cruise_active, c
   helper._cruise_ready = False
   helper._v_cruise_kph_at_brake = cruise_speed_at_brake
   helper._cruise_speed_initialized = cruise_speed_initialized
-  helper._cruise_button_mode = cruise_button_mode
-  helper._cruise_speed_unit = 10
+  helper._gas_tap_unit = 10
   helper._cruise_speed_min = 5
   helper._paddle_mode = 0
   helper.v_ego_kph_set = 70
@@ -64,11 +63,9 @@ def make_cruise_helper(button_kph, cruise_button_mode, ssikssik_cruise_active, c
   return helper, CS, CC
 
 
-@pytest.mark.parametrize("cruise_button_mode, button_kph", [(0, 81), (2, 81)])
-def test_accel_exits_ssikssik_cruise_without_increasing_speed(cruise_button_mode, button_kph):
+def test_accel_exits_ssikssik_cruise_without_increasing_speed():
   helper, CS, CC = make_cruise_helper(
-    button_kph,
-    cruise_button_mode,
+    81,
     ssikssik_cruise_active=True,
     cruise_enabled=True,
     cruise_speed_initialized=False,
@@ -80,19 +77,17 @@ def test_accel_exits_ssikssik_cruise_without_increasing_speed(cruise_button_mode
   assert helper._v_cruise_kph_at_brake == 0
 
 
-@pytest.mark.parametrize("cruise_button_mode, expected_speed", [(0, 81), (2, 90)])
 @pytest.mark.parametrize("helper_state", ["resume_speed", "uninitialized"])
-def test_accel_always_increases_speed_while_cruise_is_on(cruise_button_mode, expected_speed, helper_state):
+def test_accel_always_increases_speed_while_cruise_is_on(helper_state):
   helper, CS, CC = make_cruise_helper(
     81,
-    cruise_button_mode,
     ssikssik_cruise_active=False,
     cruise_enabled=True,
     cruise_speed_initialized=helper_state != "uninitialized",
     cruise_speed_at_brake=95 if helper_state == "resume_speed" else 0,
   )
 
-  assert helper._update_cruise_buttons(CS, CC, 80) == expected_speed
+  assert helper._update_cruise_buttons(CS, CC, 80) == 81
   assert helper._cruise_speed_initialized
   assert helper._v_cruise_kph_at_brake == 0
 
@@ -101,7 +96,6 @@ def test_accel_always_increases_speed_while_cruise_is_on(cruise_button_mode, exp
 def test_accel_restores_at_least_brake_speed_while_cruise_is_off(cruise_speed_at_brake, expected_speed):
   helper, CS, CC = make_cruise_helper(
     81,
-    cruise_button_mode=0,
     ssikssik_cruise_active=False,
     cruise_enabled=False,
     cruise_speed_at_brake=cruise_speed_at_brake,
@@ -118,22 +112,21 @@ def test_accel_restores_at_least_brake_speed_while_cruise_is_off(cruise_speed_at
   (False, 50, False, 5),    # option off
 ])
 def test_resume_engage_starts_at_the_road_limit(enabled_option, road_limit, initialized, expected):
-  helper, CS, CC = make_cruise_helper(81, 0, ssikssik_cruise_active=False, cruise_enabled=False, cruise_speed_initialized=initialized)
+  helper, CS, CC = make_cruise_helper(81, ssikssik_cruise_active=False, cruise_enabled=False, cruise_speed_initialized=initialized)
   helper.v_ego_kph_set = 0
   helper.autoRoadSpeedOnEngage, helper.nRoadLimitSpeed = enabled_option, road_limit
   assert helper._update_cruise_buttons(CS, CC, 80) == expected
 
 
-@pytest.mark.parametrize("cruise_button_mode", [0, 2])
-def test_accel_keeps_initialized_speed_without_brake_snapshot_while_cruise_is_off(cruise_button_mode):
-  helper, CS, CC = make_cruise_helper(81, cruise_button_mode, ssikssik_cruise_active=False, cruise_enabled=False)
+def test_accel_keeps_initialized_speed_without_brake_snapshot_while_cruise_is_off():
+  helper, CS, CC = make_cruise_helper(81, ssikssik_cruise_active=False, cruise_enabled=False)
 
   assert helper._update_cruise_buttons(CS, CC, 80) == 80
 
 
 @pytest.mark.parametrize(('action', 'expected'), [('accelCruise', 81), ('decelCruise', 79)])
 def test_bluetooth_uses_cruise_button_steps(action, expected):
-  helper, CS, CC = make_cruise_helper(81, 0, False, True)
+  helper, CS, CC = make_cruise_helper(81, False, True)
   helper._prepare_buttons = VCruiseSsikssik._prepare_buttons.__get__(helper)
   helper.button_cnt = 0
   helper.button_long_time = 50
@@ -153,7 +146,7 @@ def test_bluetooth_uses_cruise_button_steps(action, expected):
 
 @pytest.mark.parametrize('block', ['can', 'available', 'gear', 'button', 'held'])
 def test_bluetooth_does_not_override_vehicle_button_or_gate(block):
-  helper, CS, CC = make_cruise_helper(81, 0, False, True)
+  helper, CS, CC = make_cruise_helper(81, False, True)
   helper.button_cnt = int(block == 'held')
   CS.canValid = block != 'can'
   CS.cruiseState.available = block != 'available'
@@ -167,7 +160,7 @@ def test_bluetooth_does_not_override_vehicle_button_or_gate(block):
 
 
 def test_bluetooth_paddle_decel_uses_ready_path_independent_of_physical_paddle_mode():
-  helper, CS, CC = make_cruise_helper(80, 0, False, True)
+  helper, CS, CC = make_cruise_helper(80, False, True)
   helper.button_cnt = 0
   helper._prepare_buttons = lambda *args: (80, 0, False)
   helper.bluetooth_commands = SimpleNamespace(read=lambda allowed: 'paddleDecel' if allowed else None)
@@ -182,7 +175,7 @@ def test_bluetooth_paddle_decel_uses_ready_path_independent_of_physical_paddle_m
 
 
 def test_bluetooth_gap_cycles_even_with_pcm_gap():
-  helper, CS, CC = make_cruise_helper(80, 0, False, True)
+  helper, CS, CC = make_cruise_helper(80, False, True)
   helper.button_cnt = 0
   helper._prepare_buttons = lambda *args: (80, ButtonType.gapAdjustCruise, False)
   helper.bluetooth_commands = SimpleNamespace(read=lambda allowed: 'gapAdjustCruise' if allowed else None)
@@ -198,7 +191,7 @@ def test_bluetooth_gap_cycles_even_with_pcm_gap():
 
 @pytest.mark.parametrize('initial', [False, True])
 def test_bluetooth_ssikssik_cruise_enters_existing_mode_without_toggling_or_speed_change(initial):
-  helper, CS, CC = make_cruise_helper(80, 0, initial, True)
+  helper, CS, CC = make_cruise_helper(80, initial, True)
   helper.button_cnt = 0
   helper._prepare_buttons = lambda *args: (80, 0, False)
   helper.bluetooth_commands = SimpleNamespace(read=lambda allowed: 'carrotCruise' if allowed else None)
@@ -213,7 +206,7 @@ def test_bluetooth_ssikssik_cruise_enters_existing_mode_without_toggling_or_spee
 
 
 def make_remote_helper(action, enabled=False):
-  helper, CS, CC = make_cruise_helper(80, 0, False, enabled)
+  helper, CS, CC = make_cruise_helper(80, False, enabled)
   helper._prepare_buttons = VCruiseSsikssik._prepare_buttons.__get__(helper)
   helper.button_long_time = helper._cruise_button_long_delay = 50
   helper.long_pressed = False
@@ -227,11 +220,25 @@ def make_remote_helper(action, enabled=False):
   return helper, CS, CC
 
 
+@pytest.mark.parametrize("old_mode", [0, 1, 2, 3])
+@pytest.mark.parametrize("action,expected", [("accelCruise", 84), ("decelCruise", 82)])
+def test_short_press_always_uses_basic_step_and_ignores_legacy_modes(old_mode, action, expected):
+  helper, CS, CC = make_remote_helper(action, enabled=True)
+  helper.frame = 0
+  values = {"CruiseButtonMode": old_mode, "CruiseSpeedUnit": 10, "CruiseSpeedUnitBasic": 1, "CruiseSpeed1": 110,
+            "CruiseButtonLongDelay": 40}
+  helper.params = SimpleNamespace(get_int=lambda name: values.get(name, 0), get_float=lambda name: values.get(name, 0),
+                                  get_bool=lambda name: False)
+  helper.update_params(True)
+  assert helper._update_cruise_buttons(CS, CC, 83) == expected
+  assert helper._gas_tap_speed(83) == 90
+  assert not helper.ssikssik_cruise_active
+
+
 @pytest.mark.parametrize('physical', ['setCruise', 'resumeCruise', 'accelCruise', 'decelCruise'])
 @pytest.mark.parametrize('enabled', [False, True])
-@pytest.mark.parametrize('mode', [0, 2])
 @pytest.mark.parametrize('long_press', [False, True])
-def test_vw_set_resume_are_distinct_from_speed_adjustment(physical, enabled, mode, long_press):
+def test_vw_set_resume_are_distinct_from_speed_adjustment(physical, enabled, long_press):
   from opendbc.car.volkswagen.carstate import CarState
   from opendbc.car.volkswagen.values import CAR
 
@@ -243,7 +250,6 @@ def test_vw_set_resume_are_distinct_from_speed_adjustment(physical, enabled, mod
     cp.vl.setdefault(button.can_addr, {})[button.can_msg] = 0
   source = next(button for button in buttons if button.event_type == getattr(ButtonType, physical))
   helper, CS, CC = make_remote_helper(None, enabled=enabled)
-  helper._cruise_button_mode = mode
   helper._v_cruise_kph_at_brake = 95
   helper._cruise_speed_initialized = False
   helper._cruise_cancel_state = True
@@ -264,10 +270,8 @@ def test_vw_set_resume_are_distinct_from_speed_adjustment(physical, enabled, mod
     expected = 90 if increase else 70
   elif not enabled:
     expected = 95 if increase else 70
-  elif mode == 0:
-    expected = 81 if increase else 79
   else:
-    expected = 90 if increase else 70
+    expected = 81 if increase else 79
   assert speed == expected
   assert helper._v_cruise_kph_at_brake == 0
   assert not helper._cruise_cancel_state
@@ -296,6 +300,21 @@ def test_dedicated_resume_restores_saved_speed_without_increment(enabled, initia
   assert helper._v_cruise_kph_at_brake == 0
 
 
+@pytest.mark.parametrize("old_mode", [0, 1, 2, 3])
+@pytest.mark.parametrize("action,expected", [("accelCruise", 84), ("decelCruise", 82)])
+def test_short_press_always_uses_basic_step_and_ignores_legacy_modes(old_mode, action, expected):
+  helper, CS, CC = make_remote_helper(action, enabled=True)
+  helper.frame = 0
+  values = {"CruiseButtonMode": old_mode, "CruiseSpeedUnit": 10, "CruiseSpeedUnitBasic": 1, "CruiseSpeed1": 110,
+            "CruiseButtonLongDelay": 40}
+  helper.params = SimpleNamespace(get_int=lambda name: values.get(name, 0), get_float=lambda name: values.get(name, 0),
+                                  get_bool=lambda name: False)
+  helper.update_params(True)
+  assert helper._update_cruise_buttons(CS, CC, 83) == expected
+  assert helper._gas_tap_speed(83) == 90
+  assert not helper.ssikssik_cruise_active
+
+
 @pytest.mark.parametrize('physical', ['setCruise', 'resumeCruise'])
 def test_dedicated_set_resume_hold_is_one_action_on_release(physical):
   helper, CS, CC = make_remote_helper(None, enabled=True)
@@ -310,6 +329,21 @@ def test_dedicated_set_resume_hold_is_one_action_on_release(physical):
   CS.buttonEvents = [{'type': physical, 'pressed': False}]
   assert helper._update_cruise_buttons(CS, CC, speed) == (70 if physical == 'setCruise' else 95)
   assert helper.button_cnt == 0
+
+
+@pytest.mark.parametrize("old_mode", [0, 1, 2, 3])
+@pytest.mark.parametrize("action,expected", [("accelCruise", 84), ("decelCruise", 82)])
+def test_short_press_always_uses_basic_step_and_ignores_legacy_modes(old_mode, action, expected):
+  helper, CS, CC = make_remote_helper(action, enabled=True)
+  helper.frame = 0
+  values = {"CruiseButtonMode": old_mode, "CruiseSpeedUnit": 10, "CruiseSpeedUnitBasic": 1, "CruiseSpeed1": 110,
+            "CruiseButtonLongDelay": 40}
+  helper.params = SimpleNamespace(get_int=lambda name: values.get(name, 0), get_float=lambda name: values.get(name, 0),
+                                  get_bool=lambda name: False)
+  helper.update_params(True)
+  assert helper._update_cruise_buttons(CS, CC, 83) == expected
+  assert helper._gas_tap_speed(83) == 90
+  assert not helper.ssikssik_cruise_active
 
 
 @pytest.mark.parametrize('physical', ['setCruise', 'resumeCruise'])
@@ -683,47 +717,31 @@ def test_cruise_hold_interlock_sources(brake_hold_active, parking_brake, active)
   assert is_hold_interlock_active(CS) is active
 
 
-@pytest.mark.parametrize("maximum,requested,expected", [
-  (4, 4, 4), (3, 4, 3), (4, 2, 2), (3, 2, 2), (4, 3, 3),
-  (3, 0, 3), (4, 0, 4), (0, 4, 3), (4, 99, 4), (3, 1, 2),
-])
-def test_gap_cycle_limits(maximum, requested, expected):
-  assert cruise_gap_levels(requested, maximum) == expected
+@pytest.mark.parametrize("maximum,expected", [(3, 3), (4, 4), (0, 3), (5, 3)])
+def test_gap_cycle_limits(maximum, expected):
+  assert supported_gap_levels(maximum) == expected
 
 
-@pytest.mark.parametrize("maximum,requested,pcm_gap,expected", [
-  (4, 2, 0, [1, 0, 1, 0]),
-  (4, 2, 4, [1, 0, 1, 0]),
-  (4, 3, 4, [2, 1, 0, 2]),
-  (3, 2, 3, [1, 0, 1, 0]),
-  (4, 4, 0, [3, 2, 1, 0]),
-  (3, 4, 0, [2, 1, 0, 2]),
-])
-def test_gap_button_cycles_selected_levels(maximum, requested, pcm_gap, expected):
-  helper, CS, CC = make_cruise_helper(80, 0, False, True)
+@pytest.mark.parametrize("maximum,expected", [(4, [3, 2, 1, 0]), (3, [2, 1, 0, 2])])
+def test_gap_button_cycles_all_vehicle_levels(maximum, expected):
+  helper, CS, CC = make_cruise_helper(80, False, True)
   helper._prepare_buttons = lambda CS, speed, remote=None: (speed, ButtonType.gapAdjustCruise, False)
-  helper.CP = SimpleNamespace(openpilotLongitudinalControl=True)
-  values = {"LongitudinalPersonalityMax": maximum, "CruiseGapLevels": requested, "LongitudinalPersonality": 0}
+  values = {"LongitudinalPersonalityMax": maximum, "CruiseGapLevels": 2, "LongitudinalPersonality": 0}
   helper.params = SimpleNamespace(get_int=values.__getitem__, put_int_nonblocking=values.__setitem__)
-  CS.pcmCruiseGap = pcm_gap
+  CS.pcmCruiseGap = 0
   for personality in expected:
     assert helper._update_cruise_buttons(CS, CC, 80) == 80
     assert values["LongitudinalPersonality"] == personality
-  assert values["CruiseGapLevels"] == requested
 
 
-@pytest.mark.parametrize("openpilot_long,requested,pcm_gap,current,expected", [
-  (True, 2, 4, 3, 1),  # Reducing from TF4 enters TF2 on the next press.
-  (True, 4, 3, 0, 2),  # Default preserves the vehicle-reported gap.
-  (False, 2, 4, 0, 3),  # Stock ACC owns its gap cycle.
-  (False, 2, 0, 0, 3),
-  (True, 4, 9, 0, 3),  # Invalid OEM values cannot create an invalid enum.
+@pytest.mark.parametrize("openpilot_long,maximum,pcm_gap,expected", [
+  (True, 4, 4, 3), (True, 4, 3, 2), (False, 4, 4, 3), (False, 4, 0, 3), (True, 4, 9, 3), (True, 3, 4, 2),
 ])
-def test_gap_button_reduction_and_oem_gap(openpilot_long, requested, pcm_gap, current, expected):
-  helper, CS, CC = make_cruise_helper(80, 0, False, True)
+def test_gap_button_preserves_vehicle_reported_gap(openpilot_long, maximum, pcm_gap, expected):
+  helper, CS, CC = make_cruise_helper(80, False, True)
   helper._prepare_buttons = lambda CS, speed, remote=None: (speed, ButtonType.gapAdjustCruise, False)
   helper.CP = SimpleNamespace(openpilotLongitudinalControl=openpilot_long)
-  values = {"LongitudinalPersonalityMax": 4, "CruiseGapLevels": requested, "LongitudinalPersonality": current}
+  values = {"LongitudinalPersonalityMax": maximum, "LongitudinalPersonality": 0}
   helper.params = SimpleNamespace(get_int=values.__getitem__, put_int_nonblocking=values.__setitem__)
   CS.pcmCruiseGap = pcm_gap
   helper._update_cruise_buttons(CS, CC, 80)
@@ -731,7 +749,7 @@ def test_gap_button_reduction_and_oem_gap(openpilot_long, requested, pcm_gap, cu
 
 
 def test_gap_long_press_still_changes_driving_mode():
-  helper, CS, CC = make_cruise_helper(80, 0, False, True)
+  helper, CS, CC = make_cruise_helper(80, False, True)
   helper._prepare_buttons = lambda CS, speed, remote=None: (speed, ButtonType.gapAdjustCruise, True)
   values = {"MyDrivingMode": 4, "LongitudinalPersonality": 1}
   helper.params = SimpleNamespace(get_int=values.__getitem__, put_int_nonblocking=values.__setitem__)
@@ -740,7 +758,7 @@ def test_gap_long_press_still_changes_driving_mode():
 
 
 def make_paddle_stop_helper(v_ego, x_state=2, d_rel=0., v_rel=0., resume=0):
-  helper, CS, CC = make_cruise_helper(30, 0, False, True)
+  helper, CS, CC = make_cruise_helper(30, False, True)
   del helper._update_cruise_state  # the real one, not the button-test stub
   helper._paddle_decel_active = resume == 0
   helper._paddle_resume_kph, helper._paddle_resume_cnt = resume, 0
@@ -795,7 +813,7 @@ def test_paddle_stop_restores_set_speed_when_the_light_turns_green_before_stoppi
   (0, 50, 50),    # nothing used yet this drive: the road limit as before
 ])
 def test_resume_engage_returns_to_last_engaged_speed(last, road_limit, expected):
-  helper, CS, CC = make_cruise_helper(81, 0, ssikssik_cruise_active=False, cruise_enabled=False, cruise_speed_initialized=False)
+  helper, CS, CC = make_cruise_helper(81, ssikssik_cruise_active=False, cruise_enabled=False, cruise_speed_initialized=False)
   helper.v_ego_kph_set = 0
   helper.autoRoadSpeedOnEngage, helper.nRoadLimitSpeed, helper._last_engaged_kph = True, road_limit, last
   assert helper._update_cruise_buttons(CS, CC, 5) == expected
@@ -808,7 +826,7 @@ def test_resume_engage_returns_to_last_engaged_speed(last, road_limit, expected)
   (45, 0, 45),
 ])
 def test_set_engage_starts_at_the_road_limit(v_ego, road_limit, expected):
-  helper, CS, CC = make_cruise_helper(81, 0, ssikssik_cruise_active=False, cruise_enabled=False)
+  helper, CS, CC = make_cruise_helper(81, ssikssik_cruise_active=False, cruise_enabled=False)
   helper._prepare_buttons = lambda CS, v_cruise_kph, remote=None: (v_cruise_kph, ButtonType.decelCruise, False)
   helper.v_ego_kph_set, helper.nRoadLimitSpeed, helper._last_engaged_kph = v_ego, road_limit, 64
   helper.autoRoadSpeedOnEngage = True
@@ -818,7 +836,7 @@ def test_set_engage_starts_at_the_road_limit(v_ego, road_limit, expected):
 @pytest.mark.parametrize("v_ego, expected", [(80, 80), (0, 5)])
 def test_set_engage_without_the_option_starts_at_the_current_speed(v_ego, expected):
   # AutoRoadSpeedOnEngage off (default): SET- engages at the current speed like carrot-wip, a known limit or not
-  helper, CS, CC = make_cruise_helper(81, 0, ssikssik_cruise_active=False, cruise_enabled=False)
+  helper, CS, CC = make_cruise_helper(81, ssikssik_cruise_active=False, cruise_enabled=False)
   helper._prepare_buttons = lambda CS, v_cruise_kph, remote=None: (v_cruise_kph, ButtonType.decelCruise, False)
   helper.v_ego_kph_set, helper.nRoadLimitSpeed, helper._last_engaged_kph = v_ego, 60, 64
   assert helper._update_cruise_buttons(CS, CC, 64) == expected
@@ -826,7 +844,7 @@ def test_set_engage_without_the_option_starts_at_the_current_speed(v_ego, expect
 
 @pytest.mark.parametrize("frame, cancel_latched, requested", [(50, False, True), (51, False, False), (50, True, False)])
 def test_stock_cruise_adopt_engages_at_the_stock_set_speed(frame, cancel_latched, requested):
-  helper, CS, CC = make_cruise_helper(70, 0, ssikssik_cruise_active=False, cruise_enabled=False)
+  helper, CS, CC = make_cruise_helper(70, ssikssik_cruise_active=False, cruise_enabled=False)
   helper.autoCruiseControl = 0  # restart hand-over does not depend on automatic engage settings
   helper._cruise_cancel_state = cancel_latched  # a cancel given since the restart blocks the hand-over
   helper.frame, helper.stock_adopt_kph = frame, 87.
@@ -835,7 +853,7 @@ def test_stock_cruise_adopt_engages_at_the_stock_set_speed(frame, cancel_latched
 
 
 def test_stock_cruise_adopt_respects_interlocks_and_stops_once_engaged():
-  helper, CS, CC = make_cruise_helper(70, 0, ssikssik_cruise_active=False, cruise_enabled=False)
+  helper, CS, CC = make_cruise_helper(70, ssikssik_cruise_active=False, cruise_enabled=False)
   helper.frame, helper.stock_adopt_kph = 50, 87.
   helper._steering_interlock_active = True
   helper._adopt_stock_cruise(CC, 70)
@@ -846,7 +864,7 @@ def test_stock_cruise_adopt_respects_interlocks_and_stops_once_engaged():
 
 
 def paddle_helper(cruise_enabled=True, highway=False):
-  helper, CS, CC = make_cruise_helper(70, 0, ssikssik_cruise_active=False, cruise_enabled=cruise_enabled)
+  helper, CS, CC = make_cruise_helper(70, ssikssik_cruise_active=False, cruise_enabled=cruise_enabled)
   helper._paddle_mode, helper._paddle_highway, helper._paddle_resume_kph = 2, highway, 0
   return helper, CS, CC
 
@@ -896,10 +914,12 @@ class CardSM(dict):  # card's SubMaster: carrotNavi but no carState (card publis
     self.recv_time = {'carrotNavi': now}
 
 
-@pytest.mark.parametrize('category,hda,ignored', [(None, True, True), (None, False, False), (8, True, False)])
-def test_paddle_motorway_falls_back_to_hda_only_when_ssikssik_navi_cannot_say(category, hda, ignored):
+@pytest.mark.parametrize('category,hda,valid,ignored', [
+  (None, True, True, True), (None, True, False, False), (None, False, True, False), (8, True, True, False),
+])
+def test_paddle_motorway_falls_back_to_hda_only_when_ssikssik_navi_cannot_say(category, hda, valid, ignored):
   helper, _, CC = paddle_helper()
-  CS = car.CarState(cruiseState={"standstill": False}, gearShifter="drive", naviMotorway=hda)
+  CS = car.CarState(cruiseState={"standstill": False}, gearShifter="drive", canValid=valid, naviMotorway=hda)
   helper.v_cruise_kph, helper.frame = 70, 0
   helper.update_params = lambda is_metric: None
   helper._update_ssikssik_man = lambda sm: None
@@ -940,7 +960,7 @@ def test_road_speed_follow_mode_stays_off_without_auto_speed_up():
   (False, 0, 100),  # every source quiet: the kept 60 is stale, so the current speed (was 60 from 100 km/h)
 ])
 def test_set_engage_ignores_a_stale_road_limit(live, car_limit, expected):
-  helper, CS, CC = make_cruise_helper(81, 0, ssikssik_cruise_active=False, cruise_enabled=False)
+  helper, CS, CC = make_cruise_helper(81, ssikssik_cruise_active=False, cruise_enabled=False)
   helper._prepare_buttons = lambda CS, v_cruise_kph, remote=None: (v_cruise_kph, ButtonType.decelCruise, False)
   helper.v_ego_kph_set, helper.nRoadLimitSpeed, helper._road_limit_live = 100, 60, live
   helper.autoRoadSpeedOnEngage = True
@@ -950,7 +970,7 @@ def test_set_engage_ignores_a_stale_road_limit(live, car_limit, expected):
 
 @pytest.mark.parametrize("live, expected", [(True, 50), (False, 5)])
 def test_resume_engage_ignores_a_stale_road_limit(live, expected):
-  helper, CS, CC = make_cruise_helper(81, 0, ssikssik_cruise_active=False, cruise_enabled=False, cruise_speed_initialized=False)
+  helper, CS, CC = make_cruise_helper(81, ssikssik_cruise_active=False, cruise_enabled=False, cruise_speed_initialized=False)
   helper.v_ego_kph_set = 0
   helper.autoRoadSpeedOnEngage, helper.nRoadLimitSpeed, helper._road_limit_live = True, 50, live
   assert helper._update_cruise_buttons(CS, CC, 80) == expected

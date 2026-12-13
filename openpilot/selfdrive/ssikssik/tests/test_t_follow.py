@@ -9,7 +9,7 @@ from openpilot.selfdrive.ssikssik.ssikssik_functions import (
   get_mode_lead_response,
 )
 from openpilot.selfdrive.ssikssik.t_follow import (
-  get_t_follow_mode_factor, get_t_follow_mode_max, get_speed_t_follow_factor, get_lead_response_for_gap, ramp_t_follow,
+  get_t_follow_mode_factor, get_t_follow_mode_max, get_speed_t_follow_factor, ramp_t_follow,
 )
 
 
@@ -36,14 +36,13 @@ def test_gap_reduction_remains_immediate():
 
 @pytest.mark.parametrize("lane_change", [True, False])
 def test_gap_stays_at_baseline_without_dynamic_jerk_adjustment(lane_change):
-  planner = _speed_tf_planner(0, 1.3)
+  planner = _speed_tf_planner(0, 1.2)
   planner.speedTFFactor = 10
   planner.myTFollowFactor = 1.0
-  planner.tFollowGap1 = planner.tFollowGap2 = planner.tFollowGap3 = planner.tFollowGap4 = 1.3
   planner.lane_change_active = lane_change
   for _ in range(100):
-    assert planner.get_T_FOLLOW(v_ego=15., a_ego=0.) == pytest.approx(1.3)
-    assert planner.t_follow_last == pytest.approx(1.3)
+    assert planner.get_T_FOLLOW(v_ego=15., a_ego=0.) == pytest.approx(1.2)
+    assert planner.t_follow_last == pytest.approx(1.2)
 
 
 @pytest.mark.parametrize("boost", [5, 20, 50, 100])
@@ -51,8 +50,6 @@ def test_decel_boost_is_added_once_even_in_sustained_braking(boost):
   planner = _speed_tf_planner(0, 1.2)
   planner.speedTFFactor = 10
   planner.myTFollowFactor = 1.
-  planner.tFollowGap2 = 1.2
-  planner.tFollowGap4 = 1.8
   planner.tFollowDecelBoost = boost / 100.
   values = [planner.get_T_FOLLOW(v_ego=15., a_ego=-1.) for _ in range(200)]
   assert max(values) == pytest.approx(1.2 + .25 * boost / 100.)
@@ -63,8 +60,6 @@ def test_boost_release_does_not_drop_target_gap_in_one_cycle():
   planner = _speed_tf_planner(0, 1.2)
   planner.speedTFFactor = 10
   planner.myTFollowFactor = 1.
-  planner.tFollowGap2 = 1.2
-  planner.tFollowGap4 = 1.8
   planner.tFollowDecelBoost = 1.
   for _ in range(100):
     before = planner.get_T_FOLLOW(v_ego=15., a_ego=-1.)
@@ -128,35 +123,27 @@ def test_automatic_driving_mode_mapping(auto_mode, congested, expected):
 def test_safe_t_follow_does_not_compound_during_repeated_deceleration():
   planner = SsikssikPlanner.__new__(SsikssikPlanner)
   planner.speedTFFactor = 10
-  planner.tFollowGap1 = 0.5
-  planner.tFollowGap2 = 0.6
-  planner.tFollowGap3 = 0.8
-  planner.tFollowGap4 = 1.2
   planner.tFollowDecelBoost = 0.0
   planner.leadAccelResponse = 0
   planner.myDrivingMode = DrivingMode.Safe
   planner.myTFollowFactor = 1.2
   planner._tf_decel_extra = 0.0
-  planner._tf_applied = 0.72
-  planner._tf_decel_base = 0.72
+  planner._tf_applied = 1.44
+  planner._tf_decel_base = 1.44
   planner._tf_mode_factor = None
-  planner._tf_base_last = 0.72
-  planner.t_follow_last = 0.72
+  planner._tf_base_last = 1.44
+  planner.t_follow_last = 1.44
 
   values = [
     planner.get_T_FOLLOW(log.LongitudinalPersonality.standard, v_ego=10.0, a_ego=-1.0)
     for _ in range(100)
   ]
-  assert values == pytest.approx([0.72] * 100)
+  assert values == pytest.approx([1.44] * 100)
 
 
 def _speed_tf_planner(lead_accel_response: int, applied_t_follow: float) -> SsikssikPlanner:
   planner = SsikssikPlanner.__new__(SsikssikPlanner)
   planner.speedTFFactor = 10
-  planner.tFollowGap1 = 0.4
-  planner.tFollowGap2 = 0.6
-  planner.tFollowGap3 = 0.8
-  planner.tFollowGap4 = 1.2
   planner.tFollowDecelBoost = 0.0
   planner.leadAccelResponse = lead_accel_response
   planner.myDrivingMode = DrivingMode.Safe
@@ -180,8 +167,8 @@ def test_speed_factor_is_linear_and_normalized_at_zero(setting, speed, expected)
 
 
 @pytest.mark.parametrize("personality,base", [
-  (log.LongitudinalPersonality.aggressive, .4), (log.LongitudinalPersonality.standard, .6),
-  (log.LongitudinalPersonality.relaxed, .8), (log.LongitudinalPersonality.moreRelaxed, 1.2),
+  (log.LongitudinalPersonality.aggressive, 1.1), (log.LongitudinalPersonality.standard, 1.2),
+  (log.LongitudinalPersonality.relaxed, 1.4), (log.LongitudinalPersonality.moreRelaxed, 1.6),
 ])
 @pytest.mark.parametrize("level", range(6))
 @pytest.mark.parametrize("setting,speed", [(10, 100.), (20, 50.), (20, 100.), (20, 200.)])
@@ -192,38 +179,26 @@ def test_every_response_keeps_selected_tf_speed_factor_and_mode(personality, bas
   assert planner.get_T_FOLLOW(personality, v_ego=speed / 3.6) == pytest.approx(expected)
 
 
-def test_speed_multiplier_survives_equal_configured_gaps_and_old_two_second_cap():
-  planner = _speed_tf_planner(5, 3.0)
+def test_speed_multiplier_survives_old_two_second_cap():
+  planner = _speed_tf_planner(5, 2.4)
   planner.myTFollowFactor = 1.
   planner.speedTFFactor = 20
-  planner.tFollowGap1 = planner.tFollowGap2 = planner.tFollowGap3 = planner.tFollowGap4 = 1.5
-  assert planner.get_T_FOLLOW(v_ego=100 / 3.6) == pytest.approx(3.)
+  assert planner.get_T_FOLLOW(v_ego=100 / 3.6) == pytest.approx(2.4)
 
 
 def test_deceleration_holds_speed_scaled_gap_without_compounding():
-  planner = _speed_tf_planner(5, 1.44)
+  planner = _speed_tf_planner(5, 2.88)
   planner.speedTFFactor = 20
   planner.get_T_FOLLOW(v_ego=100 / 3.6)
   for _ in range(100):
-    assert planner.get_T_FOLLOW(v_ego=50 / 3.6, a_ego=-1.) == pytest.approx(1.44)
-  assert planner.get_T_FOLLOW(v_ego=50 / 3.6) == pytest.approx(1.08)
+    assert planner.get_T_FOLLOW(v_ego=50 / 3.6, a_ego=-1.) == pytest.approx(2.88)
+  assert planner.get_T_FOLLOW(v_ego=50 / 3.6) == pytest.approx(2.16)
 
 
 @pytest.mark.parametrize("common", range(6))
-@pytest.mark.parametrize("gap", range(4))
-def test_gap_response_inherits_common_including_zero(common, gap):
-  assert get_lead_response_for_gap(common, [-1] * 4, gap) == common
-
-
-def test_equal_tf_can_use_different_responses_and_zero_is_an_override():
-  overrides = [5, 3, 0, -1]
-  assert [get_lead_response_for_gap(4, overrides, gap) for gap in range(4)] == [5, 3, 0, 4]
-  assert get_lead_response_for_gap(2, overrides, 3) == 2
-
-
 @pytest.mark.parametrize('mode,ceiling', [(DrivingMode.Eco, 2), (DrivingMode.Safe, 3),
                                         (DrivingMode.Normal, 5), (DrivingMode.High, 5)])
-def test_actual_update_resolves_response_after_refresh_on_every_gap_change(mode, ceiling):
+def test_actual_update_resolves_response_after_refresh_on_every_gap_change(mode, ceiling, common):
   import ast
   from pathlib import Path
   from types import SimpleNamespace
@@ -239,19 +214,19 @@ def test_actual_update_resolves_response_after_refresh_on_every_gap_change(mode,
   end = next(i for i, node in enumerate(update.body)
              if isinstance(node, ast.Assign) and any(ast.unparse(target) == 'self.leadAccelResponse' for target in node.targets))
   update.body = update.body[start:end + 1]
-  namespace = {'get_lead_response_for_gap': get_lead_response_for_gap, 'get_mode_lead_response': get_mode_lead_response}
+  namespace = {'get_mode_lead_response': get_mode_lead_response}
   exec(compile(ast.Module(body=[update], type_ignores=[]), str(source), 'exec'), namespace)
   planner = SimpleNamespace(leadAccelResponseBase=0, leadAccelResponseTF=[5, 3, 0, -1], myDrivingMode=mode)
   planner._update_driving_mode = lambda sm: None
-  planner._params_update = lambda: setattr(planner, 'leadAccelResponseBase', 4)
+  planner._params_update = lambda: setattr(planner, 'leadAccelResponseBase', common)
   event = log.Event.new_message()
   state = event.init('selfdriveState')
-  for gap, expected in [('aggressive', 5), ('standard', 3), ('relaxed', 0), ('moreRelaxed', 4), ('aggressive', 5)]:
+  for gap in ('aggressive', 'standard', 'relaxed', 'moreRelaxed', 'aggressive'):
     state.personality = gap
     namespace['update'](planner, {'selfdriveState': state}, 100., 'acc')
-    assert planner.leadAccelResponse == min(expected, ceiling)
+    assert planner.leadAccelResponse == min(common, ceiling)
     assert planner.leadAccelResponseTF == [5, 3, 0, -1]
-    assert planner.leadAccelResponseBase == 4
+    assert planner.leadAccelResponseBase == common
 
 
 @pytest.mark.parametrize("personality", list(log.LongitudinalPersonality.schema.enumerants.values()))
@@ -266,23 +241,20 @@ def test_modes_share_the_same_baseline_jerk_cost(personality):
 
 
 def test_mode_margin_releases_slowly_without_delaying_manual_gap_reduction():
-  planner = _speed_tf_planner(3, 1.2)
-  planner.tFollowGap1 = .5
-  planner.tFollowGap2 = 1.
-  assert planner.get_T_FOLLOW(v_ego=10.) == pytest.approx(1.2)
+  planner = _speed_tf_planner(3, 1.44)
+  assert planner.get_T_FOLLOW(v_ego=10.) == pytest.approx(1.44)
   planner.myTFollowFactor = 1.
   first = planner.get_T_FOLLOW(v_ego=10.)
-  assert first == pytest.approx(1.1975)
+  assert first == pytest.approx(1.2 * 1.1975)
   # User requests a smaller gap: only the mode multiplier retains its tail.
-  assert planner.get_T_FOLLOW(log.LongitudinalPersonality.aggressive, v_ego=10.) == pytest.approx(.5 * 1.195)
+  assert planner.get_T_FOLLOW(log.LongitudinalPersonality.aggressive, v_ego=10.) == pytest.approx(1.1 * 1.195)
   for _ in range(80):
     final = planner.get_T_FOLLOW(log.LongitudinalPersonality.aggressive, v_ego=10.)
-  assert final == pytest.approx(.5)
+  assert final == pytest.approx(1.1)
 
 
 def test_safe_reentry_during_mode_release_does_not_compound_margin():
-  planner = _speed_tf_planner(3, 1.2)
-  planner.tFollowGap2 = 1.
+  planner = _speed_tf_planner(3, 1.44)
   planner.get_T_FOLLOW(v_ego=10.)
   for _ in range(5):
     planner.myTFollowFactor = 1.
@@ -291,8 +263,8 @@ def test_safe_reentry_during_mode_release_does_not_compound_margin():
     planner.myTFollowFactor = 1.2
     for _ in range(20):
       value = planner.get_T_FOLLOW(v_ego=10.)
-      assert value <= 1.2 + 1e-9
-    assert value == pytest.approx(1.2)
+      assert value <= 1.44 + 1e-9
+    assert value == pytest.approx(1.44)
 
 
 @pytest.mark.parametrize('automatic,base_mode', [(1, DrivingMode.Normal), (2, DrivingMode.Eco)])

@@ -14,12 +14,6 @@ def get_speed_t_follow_factor(setting: int, speed_kph: float) -> float:
   return 1.0 + (factor_at_100 - 1.0) * max(0.0, speed_kph) / 100.0
 
 
-def get_lead_response_for_gap(common: int, overrides, gap_index: int) -> int:
-  gap_index = int(getattr(gap_index, 'raw', gap_index))
-  value = overrides[gap_index]
-  return int(min(5, max(0, common if value < 0 else value)))
-
-
 def get_t_follow_mode_max(configured_max: float, mode_factor: float, decel_extra: float) -> float:
   """The caller supplies the speed-scaled maximum, including any held baseline."""
   return float(configured_max * max(1.0, mode_factor) + max(0.0, decel_extra))

@@ -245,8 +245,8 @@ def test_registered_key_and_lab_menu():
     elif isinstance(value, list):
       for child in value:
         yield from objects(child)
-  lab = next(o for o in objects(catalog) if o.get('id') == 'LAB_BLINKER_TEST')
-  assert lab['ko'].startswith('Joongyu Lab')
+  lab = next(o for o in objects(catalog) if o.get('id') == 'SYS_DEVELOPER')
+  assert lab['ko'] == '개발자 설정'
   assert any(KEY in o.get('params', ()) for o in objects(lab))
   setting = next(o for o in objects(catalog) if o.get('name') == KEY)
   assert setting['group'] == 'Joongyu Lab' and setting['default'] == 0

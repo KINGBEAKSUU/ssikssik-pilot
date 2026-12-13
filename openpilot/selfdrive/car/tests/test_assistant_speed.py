@@ -46,7 +46,7 @@ def test_absolute_and_decrease_apply_once_without_engagement(voice, action, valu
 ])
 def test_gap_command_through_cruise_helper_preserves_speed_and_lateral(voice, action, value, limit, target):
   helper, root = voice
-  helper.params.values.update(LongitudinalPersonality=1, LongitudinalPersonalityMax=limit, CruiseGapLevels=0)
+  helper.params.values.update(LongitudinalPersonality=1, LongitudinalPersonalityMax=limit)
   helper._lat_enabled = False
   cs = make_cs()
   request(root, action, value)
@@ -59,17 +59,17 @@ def test_gap_command_through_cruise_helper_preserves_speed_and_lateral(voice, ac
   assert step(helper, cs, state(cs)) == 83
 
 
-def test_gap_max_uses_reduced_button_cycle_and_out_of_range_is_rejected(voice):
+def test_gap_max_uses_vehicle_limit_and_ignores_retired_cycle(voice):
   helper, root = voice
-  helper.params.values.update(LongitudinalPersonality=0, LongitudinalPersonalityMax=4, CruiseGapLevels=2)
+  helper.params.values.update(LongitudinalPersonality=0, LongitudinalPersonalityMax=3, CruiseGapLevels=2)
   cs = make_cs()
   request(root, 'gap_max')
   assert step(helper, cs, state(cs)) == 83
-  assert helper.params.get_int('LongitudinalPersonality') == 1
-  atomic_json(root / 'request.json', {'id': 'b' * 43, 'time': time.monotonic(), 'action': 'gap_set', 'value': 3})
+  assert helper.params.get_int('LongitudinalPersonality') == 2
+  atomic_json(root / 'request.json', {'id': 'b' * 43, 'time': time.monotonic(), 'action': 'gap_set', 'value': 4})
   assert step(helper, cs, state(cs)) == 83
   assert read_json(root / 'result.json')['reason'] == 'gap_out_of_range'
-  assert helper.params.get_int('LongitudinalPersonality') == 1
+  assert helper.params.get_int('LongitudinalPersonality') == 2
 
 
 def test_speed_up_uses_remote_res_behavior_without_lateral_enable(voice):
