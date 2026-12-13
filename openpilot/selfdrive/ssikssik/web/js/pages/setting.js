@@ -848,7 +848,7 @@ function settingIsMetric() {
 
 function getSettingUnits(p) {
   const item = findSettingItemByName(String(p?.name || "").trim())?.item || p;
-  return ssikssikSettingsRuntime.units.settingUnits(item, settingIsMetric());
+  return ssikssikSettingsRuntime.units.settingUnits(item, settingIsMetric(), LANG);
 }
 
 function getSettingDisplayUnit(name) { return getSettingUnits({ name }).unit; }
@@ -899,8 +899,10 @@ function normalizeSettingNumericValue(raw, p, previous = null) {
 }
 
 function formatSettingDisplayValue(p, value) {
-  if (Number(value) === 0 && p?.zero_label) {
-    return p.zero_label[LANG] || p.zero_label.en;
+  if (Number(value) === 0) {
+    // History and live updates sometimes pass only the setting name.
+    const zero = p?.zero_label || findSettingItemByName(p?.name)?.item?.zero_label;
+    if (zero) return zero[LANG] || zero.en;
   }
   if (String(p?.name || "") === "SoundLanguageSetting") {
     return getSoundLanguageSettingOptionLabel(value);
@@ -908,6 +910,12 @@ function formatSettingDisplayValue(p, value) {
   const declaredOptionLabel = getDeclaredSettingOptionLabel(p?.name, value);
   if (declaredOptionLabel !== null) return declaredOptionLabel;
   return getSettingUnits(p).format(value);
+}
+
+function formatSettingRangeMin(item) {
+  // Keep the numeric input boundary visible when zero has a special meaning.
+  if (item?.display_decimals && item.zero_label && item.min === 0) return getSettingUnits(item).format(0);
+  return formatSettingDisplayValue(item, item?.min);
 }
 
 function formatSettingRangeMeta(p) {
@@ -918,15 +926,12 @@ function formatSettingRangeMeta(p) {
     return `${getUIText("default_value", "Default")}: ${formatSettingDisplayValue(p, p.default)}`;
   }
   // One short line (user request 2026-11-26: "the values should be visible at a glance"), was min=…, max=…, default=…
-  return `${getUIText("setting_range", "Range")} ${formatSettingDisplayValue(p, p?.min)}~${formatSettingDisplayValue(p, p?.max)}`
+  return `${getUIText("setting_range", "Range")} ${formatSettingRangeMin(p)}~${formatSettingDisplayValue(p, p?.max)}`
     + ` · ${getUIText("setting_default_short", "Default")} ${formatSettingDisplayValue(p, p?.default)}`;
 }
 
-// Settings list, third pass (user request 2026-11-26: "it still doesn't read at a glance", "ugly, looks like AI slop,
-// mind the UX"). A list row is a line of a spec sheet: the title on the left, the current value on the right, and
-// for a changed value its default under it. Nothing else: no description, key, range or per-row buttons. Tapping a
-// row opens the value sheet, which holds the row's own control (moved in while open), the range with its default,
-// the reset, the description and a link to the detail screen. Switches stay in the row.
+// Rows show the current value. The value sheet contains the default, range and reset.
+// Switches stay in the row.
 
 // Kept until the page reloads (not stored): a filter left on from an earlier visit would look like missing settings.
 let settingChangedOnly = false;
@@ -1193,12 +1198,13 @@ function openSettingSheet(options) {
     const values = [1, 5, 10].filter((v) => UNIT_CYCLE.includes(v));
     if (!values.includes(current) && UNIT_CYCLE.includes(current)) values.push(current);
     values.sort((a, b) => a - b);
+    const stepUnits = getSettingUnits(item);
     const buttons = values.map((value) => {
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = "setting-sheet__step";
       chip.setAttribute("role", "radio");
-      chip.textContent = String(value);
+      chip.textContent = item.display_decimals ? stepUnits.number(value) : String(value);
       chip.onclick = () => {
         const index = UNIT_CYCLE.indexOf(value);
         if (index < 0) return;
@@ -1222,7 +1228,7 @@ function openSettingSheet(options) {
   const ruler = sheet.querySelector(".setting-sheet__ruler");
   if (controlKind === "stepper") {
     const range = Number.isFinite(Number(item.min)) && Number.isFinite(Number(item.max))
-      ? `${formatSettingDisplayValue(item, item.min)}–${formatSettingDisplayValue(item, item.max)}`
+      ? `${formatSettingRangeMin(item)}–${formatSettingDisplayValue(item, item.max)}`
       : "";
     meta.textContent = [defaultLabel, range].filter(Boolean).join(" · ");
     ruler.hidden = false;
@@ -1362,8 +1368,7 @@ function markSettingChanged(row, value) {
   syncSettingListToolbar(row.closest?.("[data-setting-list]"));
 }
 
-// Catalog titles carry their default in brackets ("가속도설정 1 : 10km/h(160)"). The list shows "기본 160" under a
-// changed value, so a bracket that is exactly the default is dropped there; anything else in brackets stays.
+// Older catalogs can still include the default in parentheses.
 function settingListTitle(item, title) {
   const text = String(title || "");
   if (!item || item.default === undefined || item.default === null) return text;
@@ -1430,14 +1435,8 @@ function decorateSettingFavoritesButton(button) {
     const shown = document.createElement("span");
     shown.className = "setting-fav__v";
     shown.textContent = item ? formatSettingRowValue(item, value) : String(value ?? "");
-    const note = document.createElement("span");
-    note.className = "setting-fav__d";
-    const changed = isSettingItemChanged(item, value);
-    chip.classList.toggle("is-changed", changed);
-    note.textContent = changed
-      ? `${getUIText("setting_default_short", "Default")} ${formatSettingRowValue(item, item.default)}`
-      : getUIText("setting_group_default", "Default");
-    chip.append(label, shown, note);
+    chip.classList.toggle("is-changed", isSettingItemChanged(item, value));
+    chip.append(label, shown);
     return chip;
   });
   strip.replaceChildren(...chips);
@@ -1737,7 +1736,10 @@ function getSettingUnitValue(name) {
 }
 
 function setSettingUnitButtonLabel(button, name) {
-  if (button) button.textContent = "x" + getSettingUnitValue(name);
+  if (!button) return;
+  const item = findSettingItemByName(name)?.item;
+  const step = getSettingUnitValue(name);
+  button.textContent = item?.display_decimals ? getSettingUnits(item).number(step) : "x" + step;
 }
 
 function cycleSettingUnitValue(name) {
@@ -3514,9 +3516,7 @@ async function renderItems(group, options = {}) {
     } else {
       const rowValue = document.createElement("div");
       rowValue.className = "setting-row-value";
-      rowValue.innerHTML = `<span class="setting-row-value__text"></span>
-        <span class="setting-row-value__default">${escapeHtml(getUIText("setting_default_short", "Default"))}
-          ${escapeHtml(formatSettingRowValue(p, p.default))}</span>`;
+      rowValue.innerHTML = '<span class="setting-row-value__text"></span>';
       top.appendChild(rowValue);
       const holder = document.createElement("div");
       holder.className = "setting-row-ctrl-holder";

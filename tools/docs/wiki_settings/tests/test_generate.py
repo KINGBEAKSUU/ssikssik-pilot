@@ -79,6 +79,12 @@ def write_catalog(root, payload):
 
 
 class WikiSettingsGeneratorTest(unittest.TestCase):
+  def test_scaled_seconds_keep_raw_setting_values(self):
+    raw = dict(param("Delay", default=30), display_unit="timeSec", display_decimals=2)
+    self.assertEqual(GENERATOR._format_value(raw, raw["default"], "ko"), "`0.30s`")
+    self.assertEqual(GENERATOR._format_value(raw, 1, "en"), "`0.01s`")
+    self.assertEqual(raw["default"], 30)
+
   def test_current_catalog_generates_all_settings_and_valid_markdown(self):
     result = GENERATOR.generate(
       GENERATOR.DEFAULT_CATALOG,

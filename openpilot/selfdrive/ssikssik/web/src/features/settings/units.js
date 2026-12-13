@@ -8,10 +8,14 @@ export function isMetricValue(value) {
   return value == null || ![false, 0, "0", "false", "False"].includes(value);
 }
 
-export function settingUnits(item = {}, metric = true) {
+export function settingUnits(item = {}, metric = true, language = "en") {
   const type = item.display_unit || "raw";
   let unit = DISPLAY_UNITS[type] || "";
-  let scale = 1;
+  // Fixed-point settings store integers. A raw increment of 1 is one last-place digit.
+  const decimals = item.display_decimals || 0;
+  const quantum = 1 / (10 ** decimals);
+  let scale = quantum;
+  if (decimals && type === "timeSec") unit = ({ ko: "초", zh: "秒" })[language] || unit;
   let precision = 4;
   if (!metric) {
     if (type === "speedKph") { unit = "mph"; scale = 1 / 1.609344; precision = 2; }
@@ -25,10 +29,14 @@ export function settingUnits(item = {}, metric = true) {
   const sentinel = (value) => (item.unit_sentinels || []).includes(Number(value));
   const toDisplay = (value) => sentinel(value) ? Number(value) : Number(value) * scale;
   const toRaw = (value) => sentinel(value) ? Number(value) : Number(value) / scale;
-  const number = (value) => scale === 1 ? String(value) : String(Number(toDisplay(value).toFixed(precision)));
+  const number = (value) => {
+    if (sentinel(value) || scale === 1) return String(value);
+    if (decimals) return toDisplay(value).toFixed(decimals);
+    return String(Number(toDisplay(value).toFixed(precision)));
+  };
   return Object.freeze({
     unit, scale, toDisplay, toRaw, number,
-    step: unit === "mi" ? 0.01 : 1,
+    step: unit === "mi" ? 0.01 : quantum,
     format: (value) => sentinel(value) ? String(value) : `${number(value)}${unit}`,
   });
 }

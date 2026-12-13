@@ -477,6 +477,7 @@ def _semantic_facts(raw: dict[str, Any]) -> dict[str, Any]:
     "max": raw.get("max"),
     "unit": raw.get("unit"),
     "displayUnit": raw.get("display_unit", "raw"),
+    **({"displayDecimals": raw["display_decimals"]} if "display_decimals" in raw else {}),
     "options": raw.get("options"),
     "risk": raw.get("risk"),
   }
@@ -506,6 +507,8 @@ def _format_value(raw: dict[str, Any], value: Any, locale: str) -> str:
       if 0 <= int_index < len(labels):
         return f"{labels[int_index]} (`{value}`)"
   unit = DISPLAY_UNITS.get(raw.get("display_unit", "raw"), "")
+  if decimals := raw.get("display_decimals"):
+    value = f"{value / 10**decimals:.{decimals}f}"
   return f"`{value}{unit}`"
 
 
@@ -550,7 +553,8 @@ def _render_setting(
       f"{_format_value(raw, raw['max'], locale)}"
     )
   if isinstance(raw.get("unit"), (int, float)) and kind not in {"toggle", "text"}:
-    overview.append(f"- **{labels['step']}:** `{raw['unit']}`")
+    step = _format_value(raw, raw["unit"], locale) if raw.get("display_decimals") else f"`{raw['unit']}`"
+    overview.append(f"- **{labels['step']}:** {step}")
   display_unit = DISPLAY_UNITS.get(raw.get("display_unit", "raw"), "")
   if display_unit:
     overview.append(f"- **{labels['unit']}:** `{display_unit}`")

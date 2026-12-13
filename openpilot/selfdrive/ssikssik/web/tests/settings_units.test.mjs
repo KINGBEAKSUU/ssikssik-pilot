@@ -63,3 +63,52 @@ test("history, defaults and profile rows format raw values through the same conv
   assert.equal(context.formatSettingDisplayValue({ name: "AutoNaviSpeedBumpSpeed" }, 35), "21.75mph");
   assert.equal(context.formatSettingDisplayValue({ name: "CruiseSpeedUnitBasic" }, 65), "65mph");
 });
+
+test("steering uses seconds and ratios in the editor and integers in storage", () => {
+  const entries = [
+    ["SteerActuatorDelay", "조향 반응 지연", 30, "0.30초", 0.01],
+    ["LatSmoothSec", "조향 부드러움", 13, "0.13초", 0.01],
+    ["CustomSR", "사용자 조향비", 150, "15.0", 0.1],
+    ["SteerRatioRate", "실시간 조향비 배율", 100, "100%", 1],
+    ["SteerRatioHighSpeedRate", "고속 조향비 배율", 100, "100%", 1],
+  ];
+  for (const [name, title, raw, label, step] of entries) {
+    const p = item(name);
+    assert.equal(p.title, title);
+    for (const metric of [true, false]) {
+      const units = settingUnits(p, metric, "ko");
+      assert.equal(units.format(raw), label);
+      assert.equal(units.step, step);
+      for (let v = p.min; v <= p.max; v++) {
+        assert.equal(Math.round(units.toRaw(units.number(v))), v);
+        assert.equal(Math.round(units.toRaw(units.toDisplay(v) + step)), v + 1);
+      }
+    }
+  }
+  assert.equal(settingUnits(item("SteerActuatorDelay")).format(30), "0.30s");
+});
+
+test("zero overrides survive live updates and numerical entry shows the actual bounds", () => {
+  const context = vm.createContext({
+    LANG: "ko", getDeclaredSettingOptionLabel: () => null,
+    findSettingItemByName: (name) => ({ item: item(name) }),
+    getSettingUnits: (p) => settingUnits(item(p.name), true, "ko"),
+  });
+  vm.runInContext(fn("formatSettingDisplayValue") + "\n" + fn("formatSettingRangeMin"), context);
+  for (const [name, label, minimum] of [["SteerActuatorDelay", "자동 학습", "0.00초"], ["CustomSR", "자동", "0.0"]]) {
+    assert.equal(context.formatSettingDisplayValue({ name }, "0"), label);
+    assert.equal(context.formatSettingDisplayValue(item(name), 0), label);
+    assert.equal(context.formatSettingRangeMin(item(name)), minimum);
+  }
+});
+
+test("titles omit default numbers without losing CAN IDs or changing deferred button settings", () => {
+  for (const p of catalog.params) {
+    if (/^CruiseButtonTest[123]$/.test(p.name)) continue;
+    for (const title of [p.title, p.etitle, p.ctitle]) {
+      if (title) assert.doesNotMatch(title, /\(-?\d+(?:\.\d+)?\s*(?:%|초|秒|厘米|cm|s|km\/h)?\)/i, p.name);
+    }
+  }
+  assert.match(item("CanfdHazardTest").title, /0x1ea/);
+  assert.match(item("CruiseButtonTest1").title, /\(8\)/);
+});

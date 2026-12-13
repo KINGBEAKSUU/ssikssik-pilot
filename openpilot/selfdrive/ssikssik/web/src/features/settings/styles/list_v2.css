@@ -1,7 +1,7 @@
 /* Settings in the 2026-11-27 design (user approved the mockup: "이걸로 가자"). Calm and typographic: groups are
    tiles that say how many settings they hold and how many were changed; a group is a card of rows with the name on
-   the left and the value on the right; only a value that differs from its default takes the carrot accent, with
-   its default beneath it. A row opens the value sheet (big value, − and +, a ruler with the default marked).
+   the left and the current value on the right. Changed values use the accent color.
+   A row opens the value sheet with the default and reset action.
    Loaded last, so these rules win over the older row styles; the detail screen keeps the older layout. */
 
 .page--setting,
@@ -368,14 +368,6 @@
   color: var(--set-accent);
 }
 
-.page--setting .setting-fav__d {
-  margin-top: 6px;
-  color: var(--set-ink3);
-  font-size: 12px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
 /* category labels */
 .page--setting :is(#ssikssikTabContent #groupList, #deviceGroupList) > .setting-category-divider {
   display: flex;
@@ -683,22 +675,9 @@
   text-overflow: ellipsis;
 }
 
-.page--setting :is(#settingScreenItems, #settingInlineSearchResults) .setting-row-value__default {
-  display: none;
-  color: var(--set-ink3);
-  font-size: 12px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .page--setting :is(#settingScreenItems, #settingInlineSearchResults) .setting.setting--row.is-changed .setting-row-value__text {
   color: var(--set-accent);
   font-weight: 650;
-}
-
-.page--setting :is(#settingScreenItems, #settingInlineSearchResults) .setting.setting--row.is-changed .setting-row-value__default {
-  display: block;
 }
 
 .page--setting :is(#settingScreenItems, #settingInlineSearchResults) .setting.setting--row .setting-actions,
