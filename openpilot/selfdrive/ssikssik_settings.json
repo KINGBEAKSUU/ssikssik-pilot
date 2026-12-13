@@ -1481,7 +1481,7 @@
     {
       "group": "조향토크",
       "name": "CustomSteerMax",
-      "title": "_CustomSteerMax",
+      "title": "최대 조향 토크",
       "descr": "최대조향토크 \n 270/384/409 중 오류가 안나는 가장 큰 값 사용",
       "egroup": "LAT_TQ",
       "etitle": "_CustomSteerMax",
@@ -1497,7 +1497,7 @@
     {
       "group": "조향토크",
       "name": "CustomSteerDeltaUp",
-      "title": "_CustomSteerDeltaUp",
+      "title": "조향 토크 증가 한도",
       "descr": "(토크차량) \n 높을수록 핸들 감는속도 빨라짐",
       "egroup": "LAT_TQ",
       "etitle": "_CustomSteerDeltaUp",
@@ -1513,7 +1513,7 @@
     {
       "group": "조향토크",
       "name": "CustomSteerDeltaDown",
-      "title": "_CustomSteerDeltaDown",
+      "title": "조향 토크 감소 한도",
       "descr": "(토크차량) \n 높을수록 핸들 푸는속도 빨라짐",
       "egroup": "LAT_TQ",
       "etitle": "_CustomSteerDeltaDown",
@@ -1529,7 +1529,7 @@
     {
       "group": "조향토크",
       "name": "CustomSteerDeltaUpLC",
-      "title": "_CustomSteerDeltaUpLC",
+      "title": "차로 변경 시 조향 토크 증가 한도",
       "descr": "(토크차량) \n 차선변경 시 일시적용 SteerDeltaUp",
       "egroup": "LAT_TQ",
       "etitle": "_CustomSteerDeltaUpLC",
@@ -1545,7 +1545,7 @@
     {
       "group": "조향토크",
       "name": "CustomSteerDeltaDownLC",
-      "title": "_CustomSteerDeltaDownLC",
+      "title": "차로 변경 시 조향 토크 감소 한도",
       "descr": "(토크차량) \n 차선변경 시 일시적용 SteerDeltaDown",
       "egroup": "LAT_TQ",
       "etitle": "_CustomSteerDeltaDownLC",
