@@ -1,5 +1,7 @@
 import pyray as rl
 
+BADGE_SCALE = 0.90
+
 JETLINK_COLORS = {
   'joining': rl.Color(255, 255, 0, 230),
   'ready': rl.Color(255, 255, 255, 210),
@@ -10,9 +12,9 @@ JETLINK_COLORS = {
 
 
 def draw_jetlink_badge(wordmark: rl.Texture, color: rl.Color, right: float, bottom: float) -> rl.Rectangle:
-  # Both wordmarks use Wanted Sans SemiBold at 4x on matching 246 x 87 canvases.
-  wordmark_scale = 0.25
-  scale = 0.85
+  # All wordmarks use Wanted Sans SemiBold at 4x on matching 246 x 87 canvases.
+  wordmark_scale = 0.25 * BADGE_SCALE
+  scale = 0.85 * BADGE_SCALE
   pad_x, pad_y = 10 * scale, 5 * scale
   width = wordmark.width * wordmark_scale + 2 * pad_x
   height = wordmark.height * wordmark_scale + 2 * pad_y

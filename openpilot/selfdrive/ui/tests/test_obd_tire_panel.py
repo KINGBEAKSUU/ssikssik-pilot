@@ -195,7 +195,7 @@ def test_pack_voltage_and_power_on_top(helpers):
   assert helpers.obd_side_rows([], 0, NOW, math.nan, 0.0, math.nan) == []  # 0 V is no reading
 
 
-@pytest.mark.parametrize("height", [0, 40, 74])
+@pytest.mark.parametrize("height", [0, 37, 68])
 def test_obd_rows_fit_between_the_ball_and_corner_badges(helpers, height):
   for count in range(1, 7):
     start, pitch, size = helpers.obd_side_layout(240, height, count)
