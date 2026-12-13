@@ -635,12 +635,22 @@
   white-space: normal;
 }
 
+/* Keep the trial label visible next to the warning badge and switch on narrow screens. */
+.page--setting .setting--row:is(
+  [data-setting-name="ManualLaneChangeIndicator"],
+  [data-setting-name="ManualTurnIndicator"],
+  [data-setting-name="ModelDesireIndicator"],
+  [data-setting-name="ModelPathIndicator"]
+) {
+  --setting-title-lines: 3;
+}
+
 .page--setting :is(#settingScreenItems, #settingInlineSearchResults) .setting.setting--row .title .setting-marquee__content {
   display: -webkit-box;
   min-width: 0;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: var(--setting-title-lines, 2);
+  line-clamp: var(--setting-title-lines, 2);
   overflow: hidden;
   animation: none;
   transform: none;
