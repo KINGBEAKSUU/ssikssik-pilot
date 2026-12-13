@@ -162,3 +162,26 @@ test("curve preview is editable in tenths of a second while stop and start keep 
     assert.equal(settingUnits(p).step, 1);
   }
 });
+
+test("yaw, lane change, navigation deceleration and actuator delay use physical units in the editor", () => {
+  const entries = [
+    ["CameraYawTrimDeg", "카메라 좌우 각도 보정", "0.00°", "-0.12", -12, "-0.12°"],
+    ["LaneChangeDelay", "차로 변경 지연 시간", "0.0초", "1.0", 10, "1.0초"],
+    ["AutoNaviSpeedDecelRate", "과속카메라·방지턱 감속도", "1.20m/s²", "1.35", 135, "1.35m/s²"],
+    ["LongActuatorDelay", "가감속 반응 지연", "0.20초", "0.25", 25, "0.25초"],
+  ];
+  for (const [name, title, label, input, stored, expected] of entries) {
+    const p = item(name);
+    assert.equal(p.title, title);
+    for (const metric of [true, false]) {
+      const units = settingUnits(p, metric, "ko");
+      assert.equal(units.format(p.default), label);
+      assert.equal(units.format(stored), expected);
+      assert.equal(Math.round(units.toRaw(input)), stored);
+      for (let raw = p.min; raw <= p.max; raw++) {
+        assert.equal(Math.round(units.toRaw(units.number(raw))), raw, name);
+        assert.equal(Math.round(units.toRaw(units.toDisplay(raw) + units.step)), raw + 1, name);
+      }
+    }
+  }
+});

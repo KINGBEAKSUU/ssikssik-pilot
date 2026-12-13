@@ -1332,8 +1332,8 @@
     {
       "group": "조향일반",
       "name": "CameraYawTrimDeg",
-      "title": "카메라YAW보정*0.01deg",
-      "descr": "카메라 좌우(YAW) 값을 미세조정(+: 오른쪽)",
+      "title": "카메라 좌우 각도 보정",
+      "descr": "카메라가 바라보는 방향을 미세하게 보정합니다. 오른쪽은 양수, 왼쪽은 음수로 입력합니다.",
       "egroup": "LAT",
       "etitle": "Camera YAW Correction",
       "edescr": "Fine tunes camera yaw alignment.(+: right)",
@@ -1343,7 +1343,9 @@
       "min": -200,
       "max": 200,
       "default": 0,
-      "unit": 1
+      "unit": 1,
+      "display_unit": "degree",
+      "display_decimals": 2
     },
     {
       "group": "조향토크",
@@ -1973,18 +1975,20 @@
     {
       "group": "주행튜닝",
       "name": "LongActuatorDelay",
-      "title": "LongActuatorDelayx0.01",
-      "descr": "롱컨 지연값(높을수록 미리 가감속) \n\n HKG: 20으로 설정 권장",
+      "title": "가감속 반응 지연",
+      "descr": "차량이 가속·감속 요청에 반응하는 데 걸리는 시간을 보상합니다. 시간이 길수록 가감속을 더 일찍 준비합니다. 현대·기아·제네시스 권장값은 0.20초입니다.",
       "egroup": "LONG",
-      "etitle": "LongActuatorDelayx0.01",
-      "edescr": "Longitudinal Delay Value (Higher values lead to earlier acceleration/deceleration) — HKG: 20 Recommeded",
+      "etitle": "Acceleration and braking response delay",
+      "edescr": "A longer delay compensates for acceleration and braking response earlier. Recommended for Hyundai, Kia and Genesis vehicles: 0.20 s.",
       "cgroup": "纵向控制",
-      "ctitle": "纵向执行器延迟x0.01",
-      "cdescr": "纵向延迟值 (值越高越早开始加减速) — HKG: 推荐 20",
+      "ctitle": "加减速响应延迟",
+      "cdescr": "数值越高，越早补偿加减速响应延迟。现代、起亚和捷尼赛思的建议值为 0.20 秒。",
       "min": 0,
       "max": 200,
       "default": 20,
-      "unit": 5
+      "unit": 5,
+      "display_unit": "timeSec",
+      "display_decimals": 2
     },
     {
       "group": "주행튜닝",
@@ -3544,18 +3548,20 @@
     {
       "group": "조향일반",
       "name": "LaneChangeDelay",
-      "title": "차선변경 지연시간x0.1s",
-      "descr": "방향지시등을 켜고 설정시간 후 차선변경합니다.",
+      "title": "차로 변경 지연 시간",
+      "descr": "방향지시등을 켠 뒤 차로 변경을 시도하기까지 기다리는 시간입니다.",
       "egroup": "LAT",
-      "etitle": "LaneChange delayx0.1s",
+      "etitle": "Lane change delay",
       "edescr": "Changes lanes after the set time once the turn signal is activated",
       "cgroup": "转向",
-      "ctitle": "变道延迟 x0.1s",
+      "ctitle": "变道延迟",
       "cdescr": "开启转向灯后在设定时间后变道",
       "min": 0,
       "max": 100,
       "default": 0,
-      "unit": 10
+      "unit": 10,
+      "display_unit": "timeSec",
+      "display_decimals": 1
     },
     {
       "group": "조향일반",
@@ -4885,18 +4891,20 @@
     {
       "group": "감속제어",
       "name": "AutoNaviSpeedDecelRate",
-      "title": "과속카메라 감속율 x0.01m/s^2",
-      "descr": "카메라·방지턱 접근 시 감속 곡선 계산에 직접 사용하는 값입니다. 순정·외부 내비 모두 고정 2초 선행 보정이나 감속률 80% 보정을 추가하지 않습니다. 저장값에 0.01m/s²를 곱하며 120은 1.2m/s²입니다. 낮추면 더 먼 거리에서 감속을 시작하고, 높이면 더 가까이서 시작합니다. 기존에 저장된 설정은 업데이트만으로 바뀌지 않습니다.",
+      "title": "과속카메라·방지턱 감속도",
+      "descr": "카메라·방지턱 접근 시 감속 곡선 계산에 직접 사용하는 값입니다. 순정·외부 내비 모두 고정 2초 선행 보정이나 감속률 80% 보정을 추가하지 않습니다. 감속도는 m/s² 단위로 입력합니다. 낮추면 더 먼 거리에서 감속을 시작하고, 높이면 더 가까이서 시작합니다. 기존에 저장된 설정은 업데이트만으로 바뀌지 않습니다.",
       "egroup": "SPEED",
-      "etitle": "NaviSpeedDecelRate 0.01m/s^2x",
-      "edescr": "Used directly to calculate the approach curve for cameras and speed bumps. Neither stock nor external navigation adds a fixed two-second lead or scales this rate to 80%. The stored value is multiplied by 0.01 m/s², so 120 means 1.2 m/s². Lower values start slowing farther away; higher values start closer. Updating the software does not change an existing saved setting.",
+      "etitle": "Speed camera and speed bump deceleration",
+      "edescr": "Used directly to calculate the approach curve for cameras and speed bumps. Neither stock nor external navigation adds a fixed two-second lead or scales this rate to 80%. Enter the deceleration in m/s². Lower values start slowing farther away; higher values start closer. Updating the software does not change an existing saved setting.",
       "cgroup": "速度控制",
-      "ctitle": "导航减速效率 0.01m/s^2x",
-      "cdescr": "直接用于计算接近摄像头和减速带时的减速曲线。原车及外部导航均不额外增加固定两秒提前量，也不将此值缩减为80%。存储值乘以 0.01 m/s²，120 表示 1.2 m/s²。数值越低，开始减速的距离越远；数值越高，开始减速的距离越近。软件更新不会更改已保存的设置。",
+      "ctitle": "测速摄像头和减速带减速度",
+      "cdescr": "直接用于计算接近摄像头和减速带时的减速曲线。原车及外部导航均不额外增加固定两秒提前量，也不将此值缩减为80%。以 m/s² 为单位输入减速度。数值越低，开始减速的距离越远；数值越高，开始减速的距离越近。软件更新不会更改已保存的设置。",
       "min": 50,
       "max": 300,
       "default": 120,
-      "unit": 10
+      "unit": 10,
+      "display_unit": "acceleration",
+      "display_decimals": 2
     },
     {
       "group": "감속제어",

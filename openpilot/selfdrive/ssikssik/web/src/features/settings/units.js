@@ -1,7 +1,7 @@
 // Conversion is confined to the editor. Profiles, history and API values stay raw.
 export const DISPLAY_UNITS = Object.freeze({
   raw: "", speedKph: "km/h", speedSelected: "km/h", distanceCm: "cm", distanceM: "m",
-  timeSec: "s", timeMs: "ms", timeMin: "min", percent: "%", degree: "deg", acceleration: "m/s²",
+  timeSec: "s", timeMs: "ms", timeMin: "min", percent: "%", degree: "°", acceleration: "m/s²",
 });
 
 export function isMetricValue(value) {
