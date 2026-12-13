@@ -21,6 +21,7 @@ from jeepney import DBusAddress, new_method_call
 from jeepney.io.blocking import open_dbus_connection
 from jeepney.wrappers import DBusErrorResponse, unwrap_msg
 
+from openpilot.selfdrive.carrot.bluetooth.support import c4_image_required
 from openpilot.selfdrive.carrot.obd.diag import CLEAR, check, parse
 
 WRITE_UUID = '0000fff2-0000-1000-8000-00805f9b34fb'
@@ -151,17 +152,22 @@ class BleLink:
     if not self.mac:  # nothing picked yet: leave the radio alone, but hand back BR/EDR an earlier BLE pick switched off
       self._bredr_back()  # (Delete, then pair a PIN dongle on the same drive: its scan and pairing need BR/EDR)
       raise LookupError('no dongle selected')
+    if c4_image_required():
+      raise OSError('콤마 4 블루투스 지원 OS가 필요합니다.')
     status('radio')
     self.radio_changed |= sudo('test', '-f', ENABLED).returncode != 0
     for c in RADIO_ON:  # idempotent; also restarts the radio service if it died
-      r = sudo(*c, timeout=20.)
+      r = sudo(*c, timeout=65. if c[0] == 'systemctl' else 20.)
       if r.returncode:
         raise OSError(f'radio: {r.stderr.strip()[:60]}')
     self.conn = open_dbus_connection(bus='SYSTEM', enable_fds=True)
     adapter = self._adapter()
     if self._classic(status):
       return
-    self._le_only(adapter)
+    # Switching the entire controller to LE-only drops classic remotes and breaks reconnection.
+    # On a shared adapter use the existing LE discovery filter without cycling the radio.
+    if not self._shared_adapter(adapter):
+      self._le_only(adapter)
     self.dev = self._find(connected=True) or self._discover(adapter, status)
     with suppress(Exception):
       self.name = str(self.prop(self.dev, DEVICE, 'Alias'))
@@ -223,6 +229,14 @@ class BleLink:
       for c in (('power', 'off'), ('bredr', 'on'), ('power', 'on')):
         sudo('btmgmt', '--index', self.bredr_index, *c, timeout=3.)
       self.bredr_index = None
+
+  def _shared_adapter(self, adapter):
+    for path, interfaces in self.objects().items():
+      device = interfaces.get(DEVICE)
+      if path.startswith(adapter + '/') and device and _address(device) != self.mac:
+        if any(device.get(key, ('b', False))[1] for key in ('Connected', 'Paired', 'Trusted')):
+          return True
+    return False
 
   def _le_only(self, adapter):
     # The dongle is dual mode and BlueZ 5.72 tried BR/EDR first, failing with br-connection-profile-unavailable (car,

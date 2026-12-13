@@ -107,10 +107,13 @@ class Bluez:
     if self.pair_task and not self.pair_task.done():
       raise ValueError('pairing already in progress')
     path = await self.locate(mac)
-    if not self.agent_registered:
-      owner_request = new_method_call(DBusAddress('/org/freedesktop/DBus', bus_name='org.freedesktop.DBus',
-        interface='org.freedesktop.DBus'), 'GetNameOwner', 's', ('org.bluez',))
-      self.owner = unwrap_msg(await asyncio.wait_for(self.router.send_and_get_reply(owner_request), 5))[0]
+    owner_request = new_method_call(DBusAddress('/org/freedesktop/DBus', bus_name='org.freedesktop.DBus',
+      interface='org.freedesktop.DBus'), 'GetNameOwner', 's', ('org.bluez',))
+    owner = unwrap_msg(await asyncio.wait_for(self.router.send_and_get_reply(owner_request), 5))[0]
+    # obdd can restart BlueZ without restarting the web server. Agent registrations belong to the old owner.
+    if not self.agent_registered or self.owner != owner:
+      self.agent_registered = False
+      self.owner = owner
       await self.call('/org/bluez', 'org.bluez.AgentManager1', 'RegisterAgent', 'os', (AGENT, 'NoInputNoOutput' if headless else 'KeyboardDisplay'))
       self.agent_registered = True
     self.target = path

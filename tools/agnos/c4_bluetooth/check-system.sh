@@ -3,14 +3,16 @@
 set -euo pipefail
 root=$(realpath "${1:?mounted copy of the system image}")
 [[ "$root" != / && "$(cat "$root/VERSION")" == 20.8 ]]
-grep -Fxq VARIANT=20.8-ssikssik-bt1 "$root/etc/ssikssik-bluetooth-release"
-for bin in /usr/libexec/bluetooth/bluetoothd /usr/bin/btattach /usr/bin/bluetoothctl /usr/bin/hciconfig /usr/sbin/rfkill; do
+grep -Fxq VARIANT=20.8-ssikssik-bt2 "$root/etc/ssikssik-bluetooth-release"
+for bin in /usr/libexec/bluetooth/bluetoothd /usr/bin/btattach /usr/bin/bluetoothctl /usr/bin/hciconfig /usr/bin/btmgmt /usr/bin/sdptool /usr/sbin/rfkill; do
   [[ -x "$root$bin" ]]
   libs=$(chroot "$root" /usr/bin/ldd "$bin")
   if grep -q 'not found' <<<"$libs"; then echo "$libs" >&2; exit 1; fi
 done
 chroot "$root" /usr/libexec/bluetooth/bluetoothd --version
 chroot "$root" /usr/bin/btattach --version
+chroot "$root" /usr/bin/btmgmt --version
+chroot "$root" /usr/local/venv/bin/python -B -c 'import socket; print("RFCOMM", socket.AF_BLUETOOTH, socket.BTPROTO_RFCOMM)'
 chroot "$root" /usr/bin/bluetoothctl --version
 chroot "$root" /usr/sbin/rfkill --version
 chroot "$root" /usr/local/venv/bin/python -B -c 'import jeepney; print("D-Bus client", jeepney.__version__)'

@@ -45,10 +45,10 @@ def main():
     check(header == candidate_header, 'stock boot parameters')
     pos = kernel.index(b'IKCFG_ST') + 8
     config = zlib.decompress(kernel[pos:], wbits=31).decode().splitlines()
-    for feature in ('BT', 'BT_BREDR', 'BT_LE', 'BT_HIDP', 'BT_HCIUART', 'BT_HCIUART_H4', 'BT_HCIUART_QCA',
+    for feature in ('BT', 'BT_BREDR', 'BT_RFCOMM', 'BT_LE', 'BT_HIDP', 'BT_HCIUART', 'BT_HCIUART_H4', 'BT_HCIUART_QCA',
                     'MSM_BT_POWER', 'BTFM_SLIM_WCN3990', 'UHID', 'HIDRAW', 'INPUT_EVDEV', 'CRYPTO_ECDH', 'CRYPTO_CCM'):
       check('CONFIG_' + feature + '=y' in config, feature)
-    for feature in ('BT_BNEP', 'BT_RFCOMM'):
+    for feature in ('BT_BNEP', 'BT_RFCOMM_TTY'):
       check('# CONFIG_' + feature + ' is not set' in config, feature)
     path = work / 'board.dtb'
 

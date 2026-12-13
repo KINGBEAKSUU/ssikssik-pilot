@@ -1,0 +1,26 @@
+[
+  {
+    "name": "boot",
+    "url": "https://github.com/ssikssik/ssikssik-pilot/releases/download/agnos-20.8-ssikssik-bt2/boot.img.xz",
+    "hash": "971fc66414cf79b122f53528e50b7cfbd07b0dfaa4a19a7d69738d1dad1d5bf1",
+    "hash_raw": "971fc66414cf79b122f53528e50b7cfbd07b0dfaa4a19a7d69738d1dad1d5bf1",
+    "size": 44644352,
+    "compressed_size": 13386576,
+    "compressed_hash": "41f77df8c8320969492335eb06252617f8f2e54e8c296273730201a8758b4483",
+    "sparse": false,
+    "full_check": true,
+    "has_ab": true
+  },
+  {
+    "name": "system",
+    "url": "https://github.com/ssikssik/ssikssik-pilot/releases/download/agnos-20.8-ssikssik-bt2/system.img.xz",
+    "hash": "74316307de3813a7fc71f08e4ed3ed4fd4ff0faf4a4f1dfb4357dca9de44beb3",
+    "hash_raw": "c3959f0416b4b4d1ce6ce89f3c74ed243d47d6802fee85ba60293ba50e457000",
+    "size": 2147483648,
+    "compressed_size": 426639432,
+    "compressed_hash": "cb0255bd7defd9dfc7a1c855d18aba4db2ddbf682248e48934780e9783023410",
+    "sparse": true,
+    "full_check": false,
+    "has_ab": true
+  }
+]

@@ -7,6 +7,7 @@ from aiohttp import web
 
 from openpilot.selfdrive.carrot.bluetooth.b1_monitor import ENROLLMENT, SETUP, Monitor, compatible
 from openpilot.selfdrive.carrot.bluetooth.bluez import Bluez, radio_enabled
+from openpilot.selfdrive.carrot.bluetooth.support import c4_image_required
 from openpilot.selfdrive.carrot.bluetooth.model import CONFIG_PATH, RUNTIME, ACTIONS, DEFAULT_MAPPING, address, atomic_json, config, read_json, validate_config
 
 CLIENT = web.AppKey('bluetooth', Bluez)
@@ -53,11 +54,14 @@ def cancel_pending(mac):
 
 
 async def status(request):
-  result = {'runtime': runtime(), 'config': config(), 'actions': ACTIONS, 'defaults': DEFAULT_MAPPING,
-            'radioEnabled': await radio_enabled(), 'obd': {'address': obd_dongle()}}
+  required = c4_image_required()
+  result = {'runtime': runtime(), 'imageRequired': required, 'config': config(), 'actions': ACTIONS, 'defaults': DEFAULT_MAPPING,
+            'radioEnabled': not required and await radio_enabled(), 'obd': {'address': obd_dongle()}}
   try:
     result['b1'] = {'address': read_json(ENROLLMENT, {}).get('address'), 'state': request.app[B1].state,
                     'firmware': request.app[B1].firmware_state}
+    if not result['radioEnabled']:
+      return web.json_response(dict(result, available=False, devices=[], adapters=[]))
     result.update(await request.app[CLIENT].snapshot())
     result['available'] = True
   except Exception as exc:
@@ -81,6 +85,8 @@ async def mutate(request):
     operation = request.match_info['operation']
     async with request.app[LOCK]:
       guard(request)
+      if operation in ('radio', 'scan', 'pair', 'connect', 'obd-select', 'b1-register') and c4_image_required():
+        raise web.HTTPConflict(text='콤마 4 블루투스 지원 OS가 필요합니다.')
       if operation == 'b1-register':
         mac = address(body.get('address'))
         devices = (await client.snapshot())['devices']
@@ -150,6 +156,7 @@ async def mutate(request):
         if type(body.get('enabled')) is not bool:
           raise ValueError('enabled must be boolean')
         await client.close()
+        # Radio startup includes firmware attach and HCI initialization. The unit allows 60 seconds.
         commands = ([['sudo', '-n', 'mkdir', '-p', '/data/bluetooth'],
                      ['sudo', '-n', 'touch', '/data/bluetooth/ENABLED'],
                      ['sudo', '-n', 'systemctl', 'start', 'carrot-bluetooth-radio']] if body['enabled'] else
@@ -159,7 +166,7 @@ async def mutate(request):
         for command in commands:
           process = await asyncio.create_subprocess_exec(*command, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
           try:
-            _, error = await asyncio.wait_for(process.communicate(), 20)
+            _, error = await asyncio.wait_for(process.communicate(), 65 if command[2:4] == ['systemctl', 'start'] else 20)
           except TimeoutError:
             process.kill()
             await process.wait()

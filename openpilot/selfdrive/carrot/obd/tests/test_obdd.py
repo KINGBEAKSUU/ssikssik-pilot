@@ -390,3 +390,20 @@ def test_no_pick_hands_back_bredr_an_earlier_ble_pick_switched_off(monkeypatch):
     link.open(lambda s: None)
   assert calls == [('btmgmt', '--index', '0', c, v) for c, v in (('power', 'off'), ('bredr', 'on'), ('power', 'on'))]
   assert link.bredr_index is None
+
+
+@pytest.mark.parametrize('flag', ['Paired', 'Trusted', 'Connected'])
+def test_ble_does_not_cycle_shared_controller(flag):
+  from openpilot.selfdrive.carrot.obd.elm327 import BleLink, DEVICE
+  link = BleLink()
+  link.mac = '00:00:00:00:00:01'
+  adapter = '/org/bluez/hci0'
+  def entry(mac, value):
+    return {DEVICE: {'Address': ('s', mac), flag: ('b', value)}}
+  other = '00:00:00:00:00:02'
+  objects = {adapter + '/dongle': entry(link.mac, True), adapter + '/seen': entry(other, False),
+             '/org/bluez/hci1/remote': entry(other, True)}
+  link.objects = lambda: objects
+  assert not link._shared_adapter(adapter)
+  objects[adapter + '/seen'] = entry(other, True)
+  assert link._shared_adapter(adapter)

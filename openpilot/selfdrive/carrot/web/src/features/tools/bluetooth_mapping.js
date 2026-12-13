@@ -44,3 +44,11 @@ export function gestureOptions(device) {
   return device.gestures || Object.fromEntries(["double", "long"].map(kind =>
     [kind, Object.entries(device.mapping || {}).some(([key, action]) => key.endsWith(`@${kind}`) && action !== "none")]));
 }
+
+export function radioStatus(state) {
+  if (state?.imageRequired) return "needsImage";
+  if (!state?.radioEnabled) return "radioOff";
+  const adapter = state.adapters?.find(a => a.powered);
+  if (!state.available || !adapter) return "unavailable";
+  return adapter.discovering ? "scanning" : "ready";
+}

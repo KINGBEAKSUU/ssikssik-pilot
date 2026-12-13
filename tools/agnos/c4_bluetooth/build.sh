@@ -38,7 +38,7 @@ sum 11a56a334f6e1f7847f8cb44355edbf5126a44b0a4f3f2f65b009844258f020d bluetooth.p
   cd sources/agnos-kernel-sdm845
   git apply --check "$work/bluetooth.patch"
   git apply "$work/bluetooth.patch"
-  scripts/config --file arch/arm64/configs/tici_defconfig --disable BT_RFCOMM
+  scripts/config --file arch/arm64/configs/tici_defconfig --enable BT_RFCOMM --disable BT_RFCOMM_TTY
 )
 (
   cd sources

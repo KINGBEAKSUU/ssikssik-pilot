@@ -6,7 +6,7 @@ pkg=$(realpath "${2:?directory with extracted arm64 debs}")
 here=$(cd "$(dirname "$0")" && pwd)
 [[ "$root" != / && "$(cat "$root/VERSION")" == 20.8 ]]
 mountpoint -q "$root"
-for path in usr/libexec/bluetooth/bluetoothd usr/bin/btattach usr/bin/bluetoothctl usr/bin/hciconfig usr/sbin/rfkill; do
+for path in usr/libexec/bluetooth/bluetoothd usr/bin/btattach usr/bin/bluetoothctl usr/bin/hciconfig usr/bin/btmgmt usr/bin/sdptool usr/sbin/rfkill; do
   install -D -m 0755 "$pkg/$path" "$root/$path"
 done
 for path in usr/share/doc/bluez/copyright usr/share/doc/rfkill/copyright; do

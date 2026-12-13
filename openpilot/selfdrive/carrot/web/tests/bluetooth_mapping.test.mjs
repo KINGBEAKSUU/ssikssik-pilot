@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bluetoothDeviceName, groupBluetoothDevices, mappingButtons, gestureToken, splitGesture, learnEvents, BUTTON_ACTIONS, REMOTE_ACTIONS, gestureOptions } from "../src/features/tools/bluetooth_mapping.js";
+import { radioStatus, bluetoothDeviceName, groupBluetoothDevices, mappingButtons, gestureToken, splitGesture, learnEvents, BUTTON_ACTIONS, REMOTE_ACTIONS, gestureOptions } from "../src/features/tools/bluetooth_mapping.js";
 
 test("physical indicators and optional gestures preserve independent mappings", () => {
   assert.ok(REMOTE_ACTIONS.includes("blinkerLeft"));
@@ -57,4 +57,13 @@ test("Bluetooth keeps unnamed devices discoverable without repeating the MAC as 
   const devices = [{ address: "01" }, { address: "AA:BB:CC:DD:EE:FF", name: " aa-bb-cc-dd-ee-ff " }];
   assert.equal(bluetoothDeviceName(devices[1]), "");
   assert.deepEqual(groupBluetoothDevices(devices), { saved: [], nearby: [], unknown: devices });
+});
+
+test("Bluetooth setup distinguishes absent OS support from a powered-down radio", () => {
+  const live = { radioEnabled: true, available: true };
+  assert.equal(radioStatus({ imageRequired: true, radioEnabled: false }), "needsImage");
+  assert.equal(radioStatus({ radioEnabled: false }), "radioOff");
+  assert.equal(radioStatus({ ...live, adapters: [{ powered: false }] }), "unavailable");
+  assert.equal(radioStatus({ ...live, adapters: [{ powered: true }] }), "ready");
+  assert.equal(radioStatus({ ...live, adapters: [{ powered: true, discovering: true }] }), "scanning");
 });

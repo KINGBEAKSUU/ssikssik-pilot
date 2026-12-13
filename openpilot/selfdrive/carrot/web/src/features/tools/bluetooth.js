@@ -1,7 +1,8 @@
-import { bluetoothDeviceName, groupBluetoothDevices, mappingButtons, gestureToken, splitGesture, learnEvents, REMOTE_ACTIONS, gestureOptions } from "./bluetooth_mapping.js";
+import { radioStatus, bluetoothDeviceName, groupBluetoothDevices, mappingButtons, gestureToken, splitGesture, learnEvents, REMOTE_ACTIONS, gestureOptions } from "./bluetooth_mapping.js";
 
 const WORDS = {
   ko: {
+    radioOff: "블루투스 꺼짐", needsImage: "콤마 4 블루투스 지원 OS가 필요합니다.", imageGuide: "설치 안내",
     tile: "블루투스", caption: "정차하고 크루즈를 끈 상태에서 바꿀 수 있어요.", radioRow: "블루투스",
     savedDevices: "등록한 장치", nearby: "주변 장치", scanBtn: "검색", scanNow: "검색 중…", settings: "입력 설정",
     helpTitle: "도움말", keyHelp: "버튼 동작 도움말", confirmCode: "장치에 표시된 번호와 일치하는지 확인하세요.",
@@ -46,6 +47,7 @@ const WORDS = {
     keyPrefix: "키", swipePrefix: "스와이프", tapPrefix: "터치",
   },
   en: {
+    radioOff: "Bluetooth off", needsImage: "This comma four needs a Bluetooth-enabled OS.", imageGuide: "Installation guide",
     tile: "Bluetooth", caption: "Change these while stopped with cruise off.", radioRow: "Bluetooth",
     savedDevices: "Saved devices", nearby: "Nearby devices", scanBtn: "Scan", scanNow: "Scanning…", settings: "Input setup",
     helpTitle: "Help", keyHelp: "About buttons", confirmCode: "Check that the code matches the one on your device.",
@@ -90,6 +92,7 @@ const WORDS = {
     keyPrefix: "Key", swipePrefix: "Swipe", tapPrefix: "Tap",
   },
   zh: {
+    radioOff: "蓝牙已关闭", needsImage: "这台 comma 4 需要支持蓝牙的系统。", imageGuide: "安装指南",
     tile: "蓝牙", caption: "请在停车并关闭巡航后设置。", radioRow: "蓝牙",
     savedDevices: "已保存的设备", nearby: "附近设备", scanBtn: "搜索", scanNow: "搜索中…", settings: "输入设置",
     helpTitle: "帮助", keyHelp: "按键操作帮助", confirmCode: "请核对设备上显示的数字。",
@@ -198,7 +201,10 @@ async function run(action) {
   finally { busy = false; lock(); }
 }
 function lock() {
-  dialog?.querySelectorAll('[data-mutation="true"]').forEach(e => { e.disabled = busy || !state?.runtime?.stationary || e.dataset.gestureDisabled === "true"; });
+  dialog?.querySelectorAll('[data-mutation="true"]').forEach(e => {
+    const blocked = (e.dataset.bt === "radio" && state?.imageRequired) || (e.dataset.bt === "scan" && radioStatus(state) !== "ready");
+    e.disabled = busy || !state?.runtime?.stationary || blocked || e.dataset.gestureDisabled === "true";
+  });
 }
 function selectDevice(device) {
   if (dirty) { part("error").textContent = t("unsaved"); return; }
@@ -358,8 +364,9 @@ async function refresh() {
   const sheet = dialog, next = await api();
   if (dialog !== sheet || !sheet.open) return;
   state = next;
-  const adapter = state.adapters?.[0], scanning = state.adapters?.some(a => a.discovering);
-  part("meta").textContent = [adapter?.name, state.available ? t(scanning ? "scanning" : "ready") : t("unavailable")].filter(Boolean).join(" · ");
+  const mode = radioStatus(state), scanning = mode === "scanning";
+  part("meta").textContent = t(mode);
+  part("imageGuide").hidden = !state.imageRequired;
   part("status").textContent = state.runtime.stationary ? "" : t("blocked");
   const radio = part("radio");
   radio.dataset.state = state.radioEnabled ? "on" : "off"; radio.setAttribute("aria-checked", String(!!state.radioEnabled));
@@ -412,7 +419,10 @@ function open() {
   const radio = element("button", null, "bt-row bt-row--switch"); radio.type = "button"; radio.dataset.bt = "radio"; radio.dataset.mutation = "true";
   radio.setAttribute("role", "switch"); radio.append(element("span", t("radioRow"), "bt-row__label"));
   radio.onclick = () => run(() => api("radio", { enabled: !state.radioEnabled }));
-  radioCard.append(radio);
+  const guide = element("a", t("imageGuide"), "bt-row");
+  guide.href = "https://github.com/ssikssik/ssikssik-pilot/tree/main/tools/agnos/c4_bluetooth";
+  guide.target = "_blank"; guide.rel = "noopener noreferrer"; guide.dataset.bt = "imageGuide"; guide.hidden = true;
+  radioCard.append(radio, guide);
   const b1 = element("div", null, "bt-row");
   const b1Forget = link("b1Forget", () => api("b1-forget"), true);
   b1.append(region("b1Status", "span", "bt-row__sub"), b1Forget);
