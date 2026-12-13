@@ -9,9 +9,9 @@ RUN useradd --create-home --uid 10001 carrot \
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir --requirement requirements.txt
-COPY --chown=carrot:carrot __init__.py server.py ./
+COPY --chown=carrot:carrot __init__.py server.py clips.py clip_viewer.html ./
 RUN chmod 0755 /app \
-    && chmod 0644 /app/__init__.py /app/server.py
+    && chmod 0644 /app/__init__.py /app/server.py /app/clips.py /app/clip_viewer.html
 
 USER carrot
 EXPOSE 8080

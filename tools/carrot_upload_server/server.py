@@ -20,6 +20,11 @@ from typing import Any
 
 from aiohttp import web
 
+if __package__:
+  from .clips import ClipService
+else:
+  from clips import ClipService
+
 
 SHARE_TTL = 7 * 24 * 60 * 60
 SHARE_FILES = ("rlog.zst", "rlog.bz2", "rlog", "qcamera.ts", "qcamera.mp4")
@@ -93,6 +98,7 @@ class UploadService:
     self._session_issues: dict[str, deque[float]] = defaultdict(deque)
     self._trusted_proxies = tuple(ipaddress.ip_network(value) for value in config.trusted_proxy_networks)
     self._init_db()
+    self.clips = ClipService(self, SHARE_TTL)
 
   def _connect(self) -> sqlite3.Connection:
     connection = sqlite3.connect(self.config.db_path, timeout=30)
@@ -381,6 +387,7 @@ class UploadService:
     return web.json_response({
       "ok": ready,
       "service": "carrot-upload",
+      "clipSharing": True,
       "dailyQuotaBytes": self.config.daily_device_quota,
       "maxFileBytes": self.config.max_file_bytes,
       "bandwidthLimit": None,
@@ -518,12 +525,30 @@ a:hover,a:focus{{background:#305477}}</style>
       await response.write_eof()
       return response
 
+  def _write_report(self, session: sqlite3.Row, stamp: str, meta: dict) -> None:
+    # A private File Station note for this batch. Only include segments received in this upload.
+    with self._connect() as db:
+      segments = [r[0] for r in db.execute("SELECT DISTINCT segment FROM receipts WHERE session_hash=? ORDER BY segment",
+                                         (session["token_hash"],))]
+    if not segments:
+      return
+    report = {"segments": segments, "branch": session["git_branch"]}
+    for key in ("reason", "reasonTags", "reasonSegment", "reasonOffset", "reasonEpoch", "commit"):
+      if isinstance(meta.get(key), str):
+        report[key] = meta[key][:500]
+    directory = self._path("reports", self._storage_directory(session))
+    directory.mkdir(parents=True, exist_ok=True)
+    with (directory / f"{stamp}.json").open("x", encoding="utf-8") as output:
+      json.dump(report, output, ensure_ascii=False, indent=2)
+
   async def complete(self, request: web.Request) -> web.Response:
     session = await self.authenticate(request, purposes={"dashcam"})
     body = await self._json_body(request, 512 * 1024)
     if not isinstance(body, dict):
       raise web.HTTPBadRequest(text="JSON object is required")
-    meta = body.get("meta") if isinstance(body, dict) else {}
+    meta = body.get("meta") or {}
+    if not isinstance(meta, dict):
+      raise web.HTTPBadRequest(text="invalid upload metadata")
     meta_device = str((meta or {}).get("dongleId") or "").strip()
     if meta_device.lower() in {"", "unknown", "none"}:
       meta_device = ""
@@ -553,6 +578,8 @@ a:hover,a:focus{{background:#305477}}</style>
         session["device_id"], session["source_ip"], reservation_day, len(encoded), len(encoded),
       )
       reserved = False
+      if any(meta.get(k) for k in ("reason", "reasonTags", "reasonSegment")):
+        self._write_report(session, stamp, meta)
       if body.get("share") is True and isinstance(body.get("results"), list):
         return web.json_response(self._issue_shares(session, body["results"]))
       with self._connect() as connection:
@@ -632,6 +659,7 @@ a:hover,a:focus{{background:#305477}}</style>
       await self._leave_upload(device)
 
   async def cleanup(self) -> dict[str, int]:
+    self.clips.cleanup()
     # The DSM root already contains historical FTP uploads and source folders.
     # Never scan or delete that tree. Only discard expired session/quota state.
     now = int(datetime.now(UTC).timestamp())
@@ -690,6 +718,7 @@ def create_app(config: Config | None = None, *, start_cleanup: bool = True) -> w
   service = UploadService(config or Config.from_env())
   app = web.Application(client_max_size=service.config.max_file_bytes + MIB, middlewares=[security_headers])
   app[UPLOAD_SERVICE_KEY] = service
+  service.clips.register(app)
   app.router.add_get("/s/{token}", service.shared_segment)
   app.router.add_get("/s/{token}/{filename}", service.shared_segment)
   app.router.add_get("/api/v1/health", service.health)

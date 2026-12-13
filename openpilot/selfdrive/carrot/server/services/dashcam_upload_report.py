@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from openpilot.selfdrive.carrot.web_upload import DEFAULT_WEB_UPLOAD_URL
@@ -24,6 +25,19 @@ def upload_message_lines(payload: dict[str, Any], max_results: int | None = None
   visible_items = result_items if max_results is None else result_items[:max_results]
   note = str(payload.get("note") or "").strip()
   lines = [note, ""] if note else []
+  labels = {"steer": "조향", "brake": "감속·제동", "accel": "가속", "disengage": "해제·경고", "navdy": "나브디", "screen": "화면", "other": "기타"}
+  tags = [labels[tag] for tag in meta.get("reasonTags", "").split(",") if tag in labels]
+  if tags:
+    lines.insert(0, " · ".join(tags))
+  if meta.get("reasonSegment"):
+    minute, second = divmod(int(meta["reasonOffset"]), 60)
+    moment = f'{meta["reasonSegment"]} +{minute}:{second:02d}'
+    if meta.get("reasonEpoch"):
+      clock = datetime.fromtimestamp(int(meta["reasonEpoch"]), timezone(timedelta(hours=9)))
+      moment += f" ({clock:%Y-%m-%d %H:%M:%S} KST)"
+    lines += [f"문제 시각 {moment}", ""]
+  if lines and lines[-1]:
+    lines.append("")
   lines += [
     "# ssikssik pilot Dashcam Upload",
     "### Upload",

@@ -36,7 +36,10 @@ def test_direct_mount_and_standalone_server():
     compile(service["command"][3], name, "exec")
   # Compose expands each pair of dollar signs to one literal dollar sign.
   assert APP["command"][4].replace("$$", "$") == (ROOT / "server.py").read_text(encoding="utf-8")
-  assert (ROOT / "requirements.txt").read_text().strip() in SERVICES["dependencies"]["command"][3]
+  for i, source in enumerate(("clips.py", "clip_viewer.html"), start=5):
+    assert APP["command"][i].replace("$$", "$") == (ROOT / source).read_text(encoding="utf-8")
+  for line in (ROOT / "requirements.txt").read_text().splitlines():
+    assert line in SERVICES["dependencies"]["command"][3]
 
 
 def launch_probe(folder, monkeypatch, uid=1037):
@@ -47,7 +50,7 @@ def launch_probe(folder, monkeypatch, uid=1037):
 
   with monkeypatch.context() as patch:
     patch.setenv("CARROT_UPLOAD_ROOT", str(folder))
-    patch.setattr(sys, "argv", ["-c", "steps.append(('serve',))"])
+    patch.setattr(sys, "argv", ["-c", "steps.append(('serve',))", "", ""])
     patch.setattr(sys, "path", sys.path.copy())
     patch.setattr(signal, "signal", lambda *_: None)
     patch.setattr(os, "getresuid", lambda: (uid,) * 3, raising=False)
@@ -55,6 +58,7 @@ def launch_probe(folder, monkeypatch, uid=1037):
       patch.setattr(os, name, fake_os(name))
     real_stat = Path.stat
     patch.setattr(Path, "stat", lambda p, **kw: SimpleNamespace(st_uid=uid, st_gid=100) if p == folder else real_stat(p, **kw))
+    patch.setitem(sys.modules, "clips", None)
     exec(APP["command"][3], {"steps": steps})
   return steps
 

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>구간 공유 · ssikssik pilot</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101113;color:#f7f7f8;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(960px,100%);margin:auto;padding:20px clamp(14px,3vw,30px) 36px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{font-weight:780;letter-spacing:-.03em}header span{color:#ff934b}small,#note,footer{color:#b9babe}small{font-weight:500}
+h1{font-size:clamp(19px,3vw,27px);letter-spacing:-.04em;margin:20px 0 6px;overflow-wrap:anywhere}
+#note{margin:0 0 16px;overflow-wrap:anywhere;white-space:pre-line}
+figure{position:relative;margin:0 0 12px;overflow:hidden;background:black;border-radius:15px}
+video,canvas{display:block;width:100%}#overlay{position:absolute;inset:0;height:100%;pointer-events:none}
+button{border:1px solid #45474c;border-radius:14px;background:#222428;color:inherit;font:inherit;font-size:13px;font-weight:650;padding:8px 13px;cursor:pointer}
+button[aria-pressed=true]{background:#3d2b1e;border-color:#ff934b;color:#ffad70}
+#metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #33353a;background:#1c1d21;border-radius:16px;gap:15px 8px;padding:16px;margin:14px 0 10px}
+#metrics b{display:block;font-size:clamp(18px,3vw,26px);line-height:1.3}
+#plot{height:108px;touch-action:none;cursor:crosshair}#clock{font-size:14px}
+#hint,footer{font-size:12px;color:#aaaeb6;margin:10px 0}
+#alert{color:#ffd09f;font-size:14px}section[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<header><div><span>ssikssik</span> pilot</div><small>구간 공유</small></header>
+<h1 id="title">영상을 불러오는 중…</h1><p id="note"></p>
+<section hidden id="view">
+<figure><video controls playsinline preload="auto"></video><canvas id="overlay"></canvas></figure>
+<div class="row"><strong id="clock"></strong><button id="toggle" aria-pressed="true">모델 경로</button></div>
+<div id="metrics"></div><div id="alert"></div>
+<canvas id="plot" aria-label="핸들 각도와 모델 의도, 제어 목표의 변화"></canvas>
+<p id="hint">그래프를 누르거나 드래그하면 그 시점으로 이동합니다.</p>
+<footer></footer>
+</section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const video = document.querySelector("video"), overlay = $("overlay"), chart = $("plot");
+const base = location.pathname + "/";
+const fields = [
+  ["v","속도"," km/h","#f5f5f5",3.6,0],["torqueDriver","운전자 토크"," Nm","#f5f5f5",1,1],["torqueCmd","제어 토크","","#f5f5f5",1,2],
+  ["angle","핸들 각도","°","#ff9b59",1,1],["angleModel","모델 의도","°","#68dfc1",1,1],["anglePlan","제어 목표","°","#98b9ff",1,1]
+];
+const meters = fields.map(([,title,,color]) => {
+  const cell=document.createElement("div"), label=document.createElement("small"), value=document.createElement("b");
+  label.textContent=title; label.style.color=value.style.color=color;
+  cell.append(label,value); $("metrics").append(cell); return value;
+});
+function show(data){
+  $("title").textContent=data.title || "공유한 주행 구간";
+  $("note").textContent=data.note;
+  $("view").hidden=false;
+  const {frames,fps,series,paths,camera,rpy}=data, duration=frames/fps;
+  const [width,height,focal,mount]=camera;
+  const [roll,pitch,yaw]=rpy;
+  const cos=Math.cos, sin=Math.sin;
+  overlay.width=width; overlay.height=height;
+  const ctx=overlay.getContext("2d"), graph=chart.getContext("2d");
+  const degrees=fields.slice(3);
+  const limit=Math.max(5,...degrees.flatMap(([key])=>(series[key]||[]).map(x=>Math.abs(x||0))));
+  const background=document.createElement("canvas");
+  function resize(){
+    const scale=Math.min(devicePixelRatio||1,3);
+    const w=chart.width=background.width=Math.round(chart.clientWidth*scale);
+    const h=chart.height=background.height=Math.round(chart.clientHeight*scale);
+    const g=background.getContext("2d");
+    g.strokeStyle="#393b40"; g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.stroke();
+    for(const [key,,,color] of degrees){
+      g.strokeStyle=color;g.lineWidth=1.6*scale;g.beginPath();
+      let gap=true;
+      (series[key]||[]).forEach((v,i)=>{
+        if(v==null){gap=true;return;}
+        const x=i*w/(frames-1),y=h*(0.5-0.45*v/limit);
+        if(gap)g.moveTo(x,y);else g.lineTo(x,y);gap=false;
+      });
+      g.stroke();
+    }
+    draw(video.currentTime);
+  }
+  function path(frame){
+    ctx.clearRect(0,0,width,height);
+    if(!frame||$("toggle").getAttribute("aria-pressed")!=="true")return;
+    const [xs,ys,zs]=frame;
+    ctx.beginPath();
+    for(let j=0;j<xs.length;j++){
+      const x=xs[j]/10,y=ys[j]/100,z=zs[j]/100+mount;
+      const a=cos(pitch)*x+sin(pitch)*(sin(roll)*y+cos(roll)*z),b=cos(roll)*y-sin(roll)*z;
+      const depth=cos(yaw)*a-sin(yaw)*b;
+      if(depth<2||!Number.isFinite(depth))continue;
+      const u=width/2+focal*(sin(yaw)*a+cos(yaw)*b)/depth;
+      const v=height/2+focal*(-sin(pitch)*x+cos(pitch)*(sin(roll)*y+cos(roll)*z))/depth;
+      ctx.lineTo(u,v);
+    }
+    ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="#091c23a6";ctx.lineWidth=width/110;ctx.stroke();
+    ctx.strokeStyle="#68dfc1";ctx.lineWidth=width/180;ctx.stroke();
+  }
+  function draw(t){
+    const i=Math.max(0,Math.min(frames-1,Math.floor(t*fps+0.0001)));
+    fields.forEach(([key,,unit,,factor,precision],j)=>{
+      const value=series[key]?.[i];
+      meters[j].textContent=value==null?"—":(value*factor).toFixed(precision)+unit;
+    });
+    $("clock").textContent=t.toFixed(2)+" / "+duration.toFixed(2)+"초";
+    const flags=series.flags?.[i]||0;
+    $("alert").textContent=[flags&1?"주행 보조 활성":"",flags&8?"운전자 조향":"",flags&32?"브레이크":"",flags&16?"가속 페달":""].filter(Boolean).join(" · ");
+    path(paths[i]);
+    graph.clearRect(0,0,chart.width,chart.height);graph.drawImage(background,0,0);
+    graph.fillStyle="#fff";graph.fillRect(i*(chart.width-3)/(frames-1),0,3,chart.height);
+  }
+  function seek(e){
+    const box=chart.getBoundingClientRect();
+    video.currentTime=Math.min(duration-1/fps,Math.max(0,(e.clientX-box.left)/box.width*duration));
+    draw(video.currentTime);
+  }
+  chart.onpointerdown=e=>{chart.setPointerCapture(e.pointerId);seek(e)};
+  chart.onpointermove=e=>{if(chart.hasPointerCapture(e.pointerId))seek(e)};
+  $("toggle").onclick=()=>{$("toggle").setAttribute("aria-pressed",String($("toggle").getAttribute("aria-pressed")!=="true"));draw(video.currentTime)};
+  window.addEventListener("resize",resize);resize();
+  video.onseeked=video.onpause=()=>draw(video.currentTime);
+  if(video.requestVideoFrameCallback){
+    const step=(_,frame)=>{draw(frame.mediaTime);video.requestVideoFrameCallback(step)};
+    video.requestVideoFrameCallback(step);
+  }else video.ontimeupdate=()=>draw(video.currentTime);
+  video.onerror=()=>{$("alert").textContent="영상을 열 수 없습니다. 공유 기간이나 연결 상태를 확인해 주세요."};
+  video.src=base+"video.mp4";
+}
+(async()=>{
+  const res=await fetch(base+"data.json",{cache:"no-store",credentials:"omit"});
+  if(!res.ok)throw new Error();
+  const expires=new Date(Number(res.headers.get("X-Clip-Expires"))*1000);
+  document.querySelector("footer").textContent="공유 만료  "+expires.toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})+" (한국 시간)";
+  show(await res.json());
+})().catch(()=>{$("title").textContent="공유한 구간을 열 수 없습니다."});
+</script>
+</body></html>

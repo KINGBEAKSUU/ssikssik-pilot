@@ -285,11 +285,13 @@ def prune() -> None:
 
 def create_job(
   segments: list[str], *, include_all_files: bool = False, target: str = "web", note: str = "", share: bool = False,
+  reason_meta: dict[str, str] | None = None,
 ) -> dict[str, Any]:
   job_id = uuid.uuid4().hex[:12]
   now = time.time()  # noqa: TID251
   job = {
     "id": job_id,
+    "reason_meta": reason_meta,
     "action": "dashcam_upload",
     "segments": list(segments),
     "include_all_files": include_all_files,
@@ -344,10 +346,11 @@ def start_job(job: dict[str, Any]) -> asyncio.Task:
 async def run_upload_segments(
   segments: list[str], job: dict[str, Any] | None = None, *, include_all_files: bool = False, target: str = "web",
   note: str = "", share: bool = False,
+  reason_meta: dict[str, str] | None = None,
 ) -> dict[str, Any]:
   if target != "web":
     raise ValueError("Only the ssikssik NAS is available")
-  meta = upload.current_upload_metadata()
+  meta = upload.current_upload_metadata() | (reason_meta or {})
   device_id = upload_device_id(meta)
   base_url = DEFAULT_WEB_UPLOAD_URL
   car_selected = meta.get("carName") or "none"
@@ -635,6 +638,7 @@ async def run_job(job: dict[str, Any]) -> None:
   try:
     result = await run_upload_segments(
       list(job.get("segments") or []), job, include_all_files=bool(job.get("include_all_files")),
+      reason_meta=job.get("reason_meta"),
       target=job.get("target") or "web", note=job.get("note", ""), share=job.get("share", False),
     )
     finish(job, ok=bool(result.get("ok")), result=result)

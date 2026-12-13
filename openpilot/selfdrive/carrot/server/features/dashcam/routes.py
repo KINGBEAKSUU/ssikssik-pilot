@@ -108,13 +108,20 @@ async def request_upload_segments(request: web.Request) -> tuple[list[str], bool
   return segments, include_all_files
 
 
-async def request_upload_sharing(request: web.Request) -> dict[str, Any]:
+async def request_upload_sharing(request: web.Request, segments: list[str]) -> dict[str, Any]:
   body = await request.json()
   note = body.get("note", "")
   share = body.get("share", False)
   if not isinstance(note, str) or len(note) > 500 or not isinstance(share, bool):
     raise web.HTTPBadRequest(text="invalid upload note or sharing option")
-  return {"note": note.strip(), "share": share}
+  try:
+    reason = upload.upload_reason_meta(body.get("reason"), segments)
+  except ValueError as e:
+    raise web.HTTPBadRequest(text=str(e)) from e
+  options = {"note": reason.get("reason", note.strip()), "share": share}
+  if reason:
+    options["reason_meta"] = reason
+  return options
 
 
 async def request_upload_target(request: web.Request) -> str:
@@ -509,7 +516,7 @@ async def api_dashcam_upload_summary(request: web.Request) -> web.Response:
         "totalSize": total_size,
         "totalSizeLabel": file_size_label(total_size),
       })
-    return web.json_response({"ok": True, "summaries": summaries})
+    return web.json_response({"ok": True, "summaries": summaries, "reasonSupported": True})
   except web.HTTPException as e:
     return web.json_response({"ok": False, "error": e.text or e.reason}, status=e.status)
   except Exception as e:
@@ -519,7 +526,7 @@ async def api_dashcam_upload_summary(request: web.Request) -> web.Response:
 async def api_dashcam_upload(request: web.Request) -> web.Response:
   try:
     segments, include_all_files = await request_upload_segments(request)
-    options = await request_upload_sharing(request)
+    options = await request_upload_sharing(request, segments)
     result = await upload_jobs.run_upload_segments(segments, include_all_files=include_all_files, **options)
     return web.json_response(result, headers={"Cache-Control": "no-store"})
   except web.HTTPException as e:
@@ -540,7 +547,7 @@ async def api_dashcam_upload_start(request: web.Request) -> web.Response:
         "job_id": running.get("id"),
         "job": upload_jobs.snapshot(running),
       }, status=409)
-    options = await request_upload_sharing(request)
+    options = await request_upload_sharing(request, segments)
     job = upload_jobs.create_job(segments, include_all_files=include_all_files, target=target, **options)
     upload_jobs.start_job(job)
     return web.json_response({"ok": True, "job_id": job["id"], "status": job["status"]})

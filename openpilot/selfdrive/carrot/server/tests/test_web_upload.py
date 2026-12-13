@@ -288,7 +288,7 @@ def test_invalid_sharing_options(body):
       return body
 
   with pytest.raises(web.HTTPBadRequest):
-    asyncio.run(routes.request_upload_sharing(Request()))
+    asyncio.run(routes.request_upload_sharing(Request(), ["route--0"]))
 
 
 def test_report_never_falls_back_to_open_folders_or_foreign_links():
@@ -325,13 +325,21 @@ def test_dashcam_share_report_end_to_end(monkeypatch, tmp_path):
     async with TestServer(create_app(config, start_cleanup=False)) as server:
       api_url = web_upload.api_url
       monkeypatch.setattr(web_upload, "api_url", lambda base, *parts: api_url(str(server.make_url("/")), *parts))
-      job = upload_jobs.create_job(segments, include_all_files=True, note="완만한 코너\n2차로", share=True)
+      class Request:
+        async def json(self):
+          return {"share": True, "reason": {"tags": ["steer", "screen", "steer", "unknown"], "text": "완만한 코너 2차로",
+                                          "at": {"segment": segments[0], "offset": 12, "epoch": 1795000000}}}
+
+      options = await routes.request_upload_sharing(Request(), segments)
+      job = upload_jobs.create_job(segments, include_all_files=True, **options)
       try:
         await upload_jobs.run_job(job)
         result = job["result"]
         assert result["ok"], result
         text = result["shareText"]
-        assert text.startswith("완만한 코너\n2차로\n\n# ssikssik pilot Dashcam Upload")
+        assert text.startswith("조향 · 화면\n완만한 코너 2차로")
+        assert f"문제 시각 {segments[0]} +0:12" in text
+        assert "# ssikssik pilot Dashcam Upload" in text
         assert "https://github.com/ssikssik/ssikssik-pilot/commit/79a2a542" in text
         assert "Branch: main" in text and "Serial: 12345678" in text
         assert "Expires:" in text and "(7일)" in text and "KST" in text
@@ -342,6 +350,10 @@ def test_dashcam_share_report_end_to_end(monkeypatch, tmp_path):
         assert "shares" not in result["webComplete"]
         manifest = next((tmp_path / "db" / "manifests").rglob("*.json")).read_text()
         assert "shareUrl" not in manifest and "완만한 코너" in manifest
+        assert json.loads(manifest)["meta"]["reasonTags"] == "steer,screen"
+        report = json.loads(next((tmp_path / "logs" / "reports").rglob("*.json")).read_text())
+        assert report["reasonTags"] == "steer,screen" and report["reasonOffset"] == "12"
+        assert report["segments"] == segments and "shareUrl" not in report
       finally:
         upload_jobs.jobs().pop(job["id"], None)
 

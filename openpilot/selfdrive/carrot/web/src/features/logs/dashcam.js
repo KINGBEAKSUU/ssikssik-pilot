@@ -25,6 +25,8 @@ import {
   dashcamUploadProgressState,
 } from "./upload_progress.js";
 import { dashcamUploadStats } from "./upload_summary.js";
+import { bindUploadReasonForm, uploadProblemAt, uploadReasonFormHtml } from "./upload_reason.js";
+import { openClipShareSheet } from "./share_clip.js";
 
 // Logs page — Dashcam tab.
 // Route + segment virtual listing, FFmpeg thumb/preview lazy load,
@@ -99,6 +101,22 @@ function dashcamSegmentIndex(segment) {
   const parts = String(segment || "").split("--");
   const n = Number.parseInt(parts[parts.length - 1] || "0", 10);
   return Number.isFinite(n) ? n : 0;
+}
+
+// The segment right after `segment` when it is on the device. The route list holds segment names a page at a time, so
+// the one after the last loaded name is looked up: segment numbers rise with their place in the route, so it is within
+// a few places of its number (fewer when earlier segments were deleted).
+async function dashcamNextSegmentOnDevice(route, segment) {
+  const number = dashcamSegmentIndex(segment) + 1;
+  const want = `${route}--${number}`;
+  const span = 16;
+  const offset = Math.max(0, number - span + 1);
+  try {
+    const json = await getJson(`/api/dashcam/segments/${encodeURIComponent(route)}?offset=${offset}&limit=${span}&sort=asc`);
+    return (Array.isArray(json?.segments) ? json.segments : []).includes(want) ? want : "";
+  } catch {
+    return "";
+  }
 }
 
 function dashcamRouteTitle(route) {
@@ -1179,6 +1197,12 @@ function openDashcamPlayer(route, segment) {
   const time = dashcamSegmentTime(entry, segment);
   const endEpoch = Number(time?.endEpoch || 0);
   const initialSubtitle = formatDashcamTimeRange(time?.startEpoch, endEpoch);
+  // The route list can be replaced while the player is open (segments loaded later): take a segment's time from the
+  // newest entry for the route, then from the one the player opened with (Codex review 2026-12-04).
+  const sendSegmentTime = (target) => {
+    const latest = (dashcamState.routes || []).find((item) => item.route === route);
+    return (latest && dashcamSegmentTime(latest, target)) || dashcamSegmentTime(entry, target);
+  };
   const playerController = openLogsVideoPlayer(
     `${dashcamRouteTitle(route)} · ${getUIText("segment_label", "Segment")} ${dashcamSegmentIndex(segment)}`,
     dashcamApiPath("video", segment),
@@ -1197,11 +1221,43 @@ function openDashcamPlayer(route, segment) {
         if (!Number.isFinite(seconds) || seconds <= 0 || targetEndEpoch <= 0) return targetSubtitle;
         return formatDashcamTimeRange(targetEndEpoch - seconds, targetEndEpoch);
       },
-      onSegmentSend: (target) => uploadDashcamSegments([target], {
+      onSegmentSend: (target, { currentTime, duration } = {}) => uploadDashcamSegments([target], {
         showProgress: true,
         showResult: true,
         showSuccessToast: false,
+        problemAt: uploadProblemAt(target, currentTime, duration, sendSegmentTime(target)),
       }),
+      onSegmentShare: async (target, { currentTime, duration, isCurrent, segments } = {}) => {
+        // A range may run on into the next segment when that one is on the device and directly follows. Neither the
+        // route list nor the player's list may have loaded its name yet (they come a page at a time): then ask the device.
+        const knownNext = () => {
+          const latest = (dashcamState.routes || []).find((item) => item.route === route) || entry;
+          const playerList = typeof segments === "function" ? segments() : [];
+          const known = mergeDashcamSegments(mergeDashcamSegments(dashcamSegmentsForRoute(latest), orderedSegments, "asc"),
+            Array.isArray(playerList) ? playerList : [], "asc");
+          return known.find((name) => dashcamSegmentIndex(name) === dashcamSegmentIndex(target) + 1) || "";
+        };
+        let next = knownNext();
+        if (!next) {
+          // a list that finished loading during the lookup may have it when the lookup did not
+          next = await dashcamNextSegmentOnDevice(route, target) || knownNext();
+          // The viewer closed the player or moved to another segment meanwhile: no sheet for the old one.
+          if (typeof isCurrent === "function" && !isCurrent()) return undefined;
+        }
+        const latest = (dashcamState.routes || []).find((item) => item.route === route) || entry;
+        return openClipShareSheet({
+          segment: target,
+          nextSegment: next,
+          currentTime,
+          duration,
+          titleFor: (start, end) => {
+            const time = dashcamSegmentTime(latest, target) || dashcamSegmentTime(entry, target);
+            const base = Number(time?.startEpoch || 0);
+            return base > 0 ? formatDashcamTimeRange(base + start, base + end) : "";
+          },
+          host: document.fullscreenElement || document.webkitFullscreenElement || document.body,
+        });
+      },
       onSegmentMenu: (target, { close } = {}) => {
         return showDashcamSegmentMenu(route, target, { activePlayerClose: close });
       },
@@ -1286,14 +1342,13 @@ function dashcamUploadConfirmHtml(stats) {
       <strong>${escapeHtml(sizeLabel)}</strong>
       <span>${escapeHtml(totalCountLabel)}</span>
     </div>
-  </section>
-  <div class="app-dialog__reason">
-    <label class="app-dialog__reasonTitle" for="dashcamNote">${escapeHtml(getUIText("upload_note", "Driving notes (optional)"))}</label>
-    <textarea id="dashcamNote" class="input-text app-dialog__reasonText" rows="3" maxlength="500"></textarea>
-    <label class="app-dialog__reasonAt"><input id="dashcamShare" type="checkbox" checked>
+  </section>`;
+}
+
+function shareOptionHtml() {
+  return `<label class="app-dialog__reasonAt"><input id="dashcamShare" type="checkbox" checked>
       <span>${escapeHtml(getUIText("upload_share_week", "Create 7-day links. Anyone with a link can download that segment’s rlog (including location) and qcamera only."))}</span>
-    </label>
-  </div>`;
+    </label>`;
 }
 
 function dashcamUploadResultHtml(result) {
@@ -1648,10 +1703,11 @@ async function uploadDashcamSegments(segments, options = {}) {
     bytes: 0,
   };
   let includeAllFiles = false;
-  let note = "";
-  let share = false;
   const target = "web";
+  let share = false;
+  let reason = null;
   if (options.confirm !== false) {
+    let reasonSupported = false;
     const scope = await openAppDialog({
       mode: "choice",
       title: getUIText("log_upload", "Upload Logs"),
@@ -1670,6 +1726,7 @@ async function uploadDashcamSegments(segments, options = {}) {
         throw new Error(getUIText("upload_summary_unavailable", "Upload information is unavailable."));
       }
       uploadStats = dashcamUploadStats(summary.summaries);
+      reasonSupported = summary.reasonSupported === true;
     } catch (error) {
       showAppToast(`${getUIText("log_upload", "Upload Logs")} ${getUIText("error", "Error")}: ${error?.message || error}`, {
         tone: "error",
@@ -1677,17 +1734,30 @@ async function uploadDashcamSegments(segments, options = {}) {
       });
       return;
     }
-    const confirmation = appConfirm("", {
+    const problemAt = options.problemAt || null;
+    const reasonHtml = reasonSupported
+      ? uploadReasonFormHtml({
+        at: problemAt,
+        escapeHtml,
+        getUIText,
+        formatClock: (epoch) => dashcamDateParts(epoch)?.time || "",
+      })
+      : "";
+    const confirmed = appConfirm("", {
       title: getUIText("log_upload", "Upload Logs"),
       html: true,
-      messageHtml: dashcamUploadConfirmHtml(uploadStats),
+      messageHtml: dashcamUploadConfirmHtml(uploadStats) + reasonHtml + shareOptionHtml(),
       confirmLabel: getUIText("upload_send", "Send"),
     });
-    const noteField = document.getElementById("dashcamNote");
+    // The dialog body is filled synchronously, so the form can be wired before anyone touches it.
+    const readReason = reasonSupported
+      ? bindUploadReasonForm(document.getElementById("appDialogBody"), problemAt)
+      : () => null;
     const shareField = document.getElementById("dashcamShare");
-    if (!await confirmation) return;
-    note = noteField?.value.trim() || "";
+    const ok = await confirmed;
+    if (!ok) return;
     share = shareField?.checked === true;
+    reason = readReason();
   }
   const silentProgress = {
     setCancelHandler() {},
@@ -1734,7 +1804,7 @@ async function uploadDashcamSegments(segments, options = {}) {
       progress: null,
     }, targets.length);
     if (cancelRequested) throw makeDashcamUploadCanceledError();
-    const started = await postJson("/api/dashcam/upload/start", { segments: targets, includeAllFiles, target, note, share });
+    const started = await postJson("/api/dashcam/upload/start", { segments: targets, includeAllFiles, target, share, ...(reason ? { reason } : {}) });
     jobId = started.job_id;
     rememberDashcamUploadJob(jobId);
     if (cancelRequested) {

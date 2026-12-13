@@ -23,13 +23,37 @@ followed. A usable `rlog` remains required. The summary, transfer byte totals,
 and completion manifest use the selected scope. The choice is not saved for
 future uploads, and requests without `includeAllFiles: true` keep the default.
 
-## 구간별 7일 공유
+## 로그 전송과 구간 공유
+
+[WIP-FR의 대시캠 화면과 구간 추출 코드](https://github.com/leehyuk1108/carrotpilot/tree/e4e894a5260f20dd21f21cb975987d211e913088/openpilot/selfdrive/carrot)를
+기반으로 합니다. 영상 변환과 링크 재생은 씩씩파일럿 NAS 수신기가 담당합니다.
 
 기존 프로젝트의 **YAML 구성**을 [File Station용 수신기](../tools/carrot_upload_server/compose.filestation.yml)로
 업데이트한 뒤 콤마에서 새 버전을 사용하세요. 기존 폴더와 볼륨, 역방향 프록시 설정을 유지하세요.
-이전 수신기에서도 업로드는 가능하지만 공유 링크는 발급되지 않습니다.
+업데이트할 때 영상 변환용 FFmpeg도 설치합니다. [수신기 상태](https://logs.ssikssik.synology.me/api/v1/health)에
+`"clipSharing": true`가 표시되면 새 구간 공유를 사용할 수 있습니다.
 
-1. 로그 화면에서 구간과 전송할 파일을 선택하고 필요하면 주행 상황을 500자 이내로 적습니다.
+### 구간 공유로 짧은 영상 만들기
+
+1. 시동을 끄고 콤마가 켜져 있을 때 웹 설정에서 **로그 → 대시캠**으로 들어갑니다.
+2. 영상을 열고 **구간 공유**를 누릅니다. 10·20·30·60초 중 길이를 고르고
+   선택 영역을 끌거나 5초씩 옮깁니다. 제목과 설명은 선택 사항입니다.
+3. **링크 만들기**를 누르면 NAS가 선택 구간을 MP4로 변환합니다. 원본 화질을 선택해도
+   사용할 수 있는 원본이 없으면 qcamera로 만듭니다. 변환에 필요한 원본 영상 일부 또는
+   qcamera 세그먼트 전체가 NAS에 임시 전송될 수 있습니다.
+4. 링크를 가진 사람은 7일 동안 선택한 구간의 영상과 핸들 각도, 모델 경로, 속도, 토크 등을
+   볼 수 있습니다. GPS 좌표, 오디오, rlog 파일은 이 링크에 포함되지 않습니다.
+   영상에 보이는 지명과 직접 적은 설명으로 위치를 알 수 있으니 공유 전에 확인하세요.
+
+File Station의 `docker/ssikssik-upload/logs/clips/<ID>/`에 `video.mp4`와 `data.json`이 남습니다.
+7일이 지나면 링크만 만료됩니다. **내가 공유한 영상 → 지우기**는 링크와 NAS의 해당
+공유용 파일을 삭제합니다. 별도 전송한 주행 로그와 기기의 원본은 유지됩니다.
+
+### 로그 전송으로 원본 보내기
+
+1. 로그 화면에서 구간과 전송할 파일을 선택합니다. 문제 유형을 여러 개 고르고 주행 상황을
+   300자 이내로 입력할 수 있습니다. 재생 중 전송하면 문제 시점도 함께 표시할 수 있습니다.
+   원본은 `logs/routes`에 저장되고 입력한 사유와 시점은 `logs/reports`에서 확인할 수 있습니다.
 2. 전송 확인창에서 기본으로 선택된 **7일 공유 링크 만들기**를 해제하면 NAS에만 저장됩니다.
 3. 전송 결과에서 **Open**을 누르면 그 구간의 다운로드 페이지가 열립니다.
    **복사**는 주행 상황, 전송 시각, 차종, 동글 ID, 시리얼, 브랜치, 커밋과 구간별 결과를 복사합니다.
