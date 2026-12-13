@@ -499,8 +499,8 @@ function renderJetlinkSettings(status) {
   const editable = library.orin_editable === true;
   const modelEditable = (library.orin_can_schedule ?? editable) && enabled;
   const next = (library.orin_models || []).find(([id]) => id === library.orin_next_model);
-  const note = next ? `${getUIText("model_library_orin_next", "Next drive")}: ${next[1]}`
-    : modelEditable && !editable ? getUIText("model_library_orin_schedule_help", "Your choice is saved for the next drive.") : "";
+  const note = library.orin_progress || (next && !editable ? `${getUIText("model_library_orin_next", "Next drive")}: ${next[1]}`
+    : modelEditable && !editable ? getUIText("model_library_orin_schedule_help", "Your choice is saved for the next drive.") : "");
   const state = link.reason || link.state || (enabled ? "—" : "OFF");
   return `<div class="setting device-setting"><div class="settingTop">
     <div><label class="title" for="jetlinkUsb">Jetlink USB</label>

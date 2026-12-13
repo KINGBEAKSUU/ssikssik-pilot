@@ -101,3 +101,31 @@ class TestJetlinkSleep(unittest.TestCase):
       status.phase, status.reason = "unavailable", "no warp"
       self.assertEqual(bridge.status_label(True), "unavailable")
       self.attached.assert_not_called()
+
+  def test_parked_job_waits_for_usb_and_never_sleeps_with_ignition_on(self):
+    usb = self.usb
+    self.params.put_bool("IsOffroad", False)
+    self.params.put_bool("IsOnroad", True)
+    with patch.object(bridge.park, 'in_park', return_value=True) as parked, patch.object(bridge.park, 'pending', return_value=0) as pending:
+      self.clock.return_value += 3600
+      usb.step()
+      usb.spawn_worker.assert_not_called()
+      pending.return_value = 123
+      usb.lender.lent = True
+      usb.step()
+      usb.spawn_worker.assert_not_called()
+      usb.lender.lent = False
+      self.clock.return_value += owner.LEASE_SETTLE + 1
+      usb.step()
+      usb.spawn_worker.assert_called_once()
+      worker = usb.worker = Mock()
+      worker.poll.return_value = None
+      worker.wait.return_value = 1
+      usb.lender.lent = True
+      usb.step()
+      worker.terminate.assert_not_called()
+      parked.return_value = False
+      usb.step()
+      worker.terminate.assert_called_once()
+      self.assertFalse(usb.dormant)
+      self.transport.close.assert_not_called()

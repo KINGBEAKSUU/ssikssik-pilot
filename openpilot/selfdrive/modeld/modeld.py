@@ -372,7 +372,10 @@ def main(demo=False):
   # Keep the existing eGPU selection unchanged. A separate USB owner handles
   # external computers and late server startup through the selected Jetlink model.
   link = None
-  if not USBGPU and not demo and os.path.isfile('/AGNOS') and params.get_bool(jetlink_adapter.USB_KEY):
+  park_monitor = None
+  if not USBGPU and not demo and os.path.isfile('/AGNOS'):
+    park_monitor = jetlink_adapter.park.ParkMonitor()
+  if park_monitor is not None and params.get_bool(jetlink_adapter.USB_KEY):
     from openpilot.system.hardware import HARDWARE
     if HARDWARE.get_device_type() == 'mici':
       link = jetlink_adapter.hooks()
@@ -486,6 +489,10 @@ def main(demo=False):
 
     camera_ready = time.monotonic()
     sm.update(0)
+    if park_monitor is not None:
+      pause = park_monitor.update(sm, params)
+      if link is not None:
+        model.pause_for_service(pause)
     if sm.updated['customReservedRawData2']:
       # CcncLaneTypeDetection recogniser (HDA1 CCNC): its yellow blocks lane changes like the camera's (DesireHelper)
       try:

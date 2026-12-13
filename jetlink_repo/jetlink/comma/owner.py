@@ -785,7 +785,11 @@ class Owner:
         self.shutting_down = True
       return
 
-    if not offroad:
+    # A fork may briefly lend the port for an explicit job in Park.
+    # Ignition is still on: keep the bus presented and never enter dormancy.
+    service = getattr(getattr(self.settings, 'keys', None), 'park_service', None)
+    in_park = not offroad and service is not None and service()
+    if not offroad and not in_park:
       # Revisit an opted-in USB receiver once the drive ends, even when the
       # engine was cached and the same host stayed attached.
       wifi_key = getattr(getattr(self.settings, 'keys', None), 'wifi_sync', None)
@@ -796,7 +800,7 @@ class Owner:
       # build carries on and modeld picks the engine up over its loan
       self.stop_worker()
 
-    if self.lender.lent or not offroad:
+    if self.lender.lent or not (offroad or in_park):
       if self.lender.lent:
         # the window starts when the last borrower lets go. Its own deadline,
         # because a host arriving clears the worker backoff and a borrower
@@ -812,6 +816,10 @@ class Owner:
       return
 
     why = self.wanted()
+    if in_park and not why:
+      if self.unfinished and time.monotonic() < self.next_worker:
+        return self.hold(ios)
+      why = 'parked Jetlink request'
     if why is not None:
       if not self.ensure_gadget(ios):
         return

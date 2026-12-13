@@ -1,9 +1,14 @@
 import time
 
 from openpilot.system.ui.widgets.scroller import NavScroller
-from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigParamControl, GreyBigButton
+from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigToggle, GreyBigButton
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot import jetlink_park
+
+
+def editable():
+  return ui_state.is_offroad() or jetlink_park.in_park()
 
 
 class JetlinkModelPage(NavScroller):
@@ -31,12 +36,12 @@ class JetlinkModelPage(NavScroller):
         button.set_click_callback(lambda key=sha: self._select(key))
         buttons.append(button)
     for button in buttons:
-      button.set_enabled(lambda: ui_state.is_offroad())
+      button.set_enabled(editable)
     self._scroller.add_widgets(buttons)
 
   def _select(self, sha):
     from openpilot.jetlink_models import choose_model
-    if ui_state.is_offroad() and choose_model(ui_state.params, sha):
+    if editable() and choose_model(ui_state.params, sha):
       gui_app.pop_widgets_to(self._settings)
 
 
@@ -53,15 +58,16 @@ class JetlinkWifiPage(NavScroller):
       peer = None
 
     def change(choice):
-      if ui_state.is_offroad() and config == state(params)[0] and select(params, choice):
+      if editable() and config == state(params)[0] and select(params, choice):
         self.dismiss()
 
     if config.get("peer"):
       action = BigButton("Sync now", "current Wi-Fi")
       def retry():
-        if ui_state.is_offroad() and params.get("SsikJetlinkUSB") is True and config == params.get(WIFI_KEY):
+        if editable() and params.get("SsikJetlinkUSB") is True and config == params.get(WIFI_KEY):
           params.put(WIFI_STATUS, {"state": "search"}, block=True)
           params.put(WIFI_KEY, {"peer": config["peer"], "retry": not config.get("retry")}, block=True)
+          jetlink_park.request()
           self.dismiss()
       action.set_click_callback(retry)
     elif peer:
@@ -76,6 +82,8 @@ class JetlinkWifiPage(NavScroller):
       disable = BigButton("Stop sharing", "keeps saved Wi-Fi")
       disable.set_click_callback(lambda: change(""))
       items.append(disable)
+    for item in items[1:]:
+      item.set_enabled(editable)
     self._scroller.add_widgets(items)
 
 
@@ -83,14 +91,20 @@ class JetlinkSettingsLayout(NavScroller):
   def __init__(self):
     super().__init__()
     self._jetlink_refresh = 0.
-    self._jetlink = BigParamControl("Jetlink USB", "SsikJetlinkUSB")
+    def toggle(enabled):
+      if editable():
+        ui_state.params.put_bool("SsikJetlinkUSB", enabled)
+        if enabled:
+          jetlink_park.request()
+      self._jetlink_refresh = 0.
+    self._jetlink = BigToggle("Jetlink USB", toggle_callback=toggle)
     self._jetlink_model = BigButton("Jetlink 모델")
     self._jetlink_model.set_click_callback(lambda: gui_app.push_widget(JetlinkModelPage(self)))
     self._jetlink_wifi = BigButton("Jetson Wi-Fi")
     self._jetlink_wifi.set_click_callback(lambda: gui_app.push_widget(JetlinkWifiPage()))
     buttons = [self._jetlink, self._jetlink_model, self._jetlink_wifi]
     for button in buttons:
-      button.set_enabled(lambda: ui_state.is_offroad())
+      button.set_enabled(editable)
     self._scroller.add_widgets(buttons)
 
   def _update_state(self):
@@ -113,7 +127,7 @@ class JetlinkSettingsLayout(NavScroller):
         if name != self._jetlink_model.get_value():
           self._jetlink_model.set_value(name)
         from openpilot.jetlink_adapter import status_label
-        value = status_label(ui_state.is_offroad())
+        value = status_label(editable())
       if value != self._jetlink.get_value():
         self._jetlink.set_value(value)
       self._jetlink.set_checked(enabled)

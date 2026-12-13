@@ -396,3 +396,35 @@ def test_offroad_maintenance_exposes_new_jetlink_choice(feature, monkeypatch, tm
   result = asyncio.run(feature.api_library(SimpleNamespace(json=body)))
   assert result.status == 200
   assert json.loads(result.body)['library']['orin_next_model'] == sha
+
+
+def test_jetlink_web_usb_in_park_and_after_shift(feature, monkeypatch, tmp_path):
+  from openpilot import jetlink_park
+  from openpilot.common.params import Params
+  from openpilot.jetlink_adapter import USB_KEY
+
+  params = Params(str(tmp_path))
+  params.put_bool('IsOnroad', True)
+  monkeypatch.setenv('CARROT_BIG_MODEL_DIR', str(tmp_path / 'models'))
+  monkeypatch.setattr(feature, 'Params', lambda: params)
+  monkeypatch.setattr(feature, 'HAS_PARAMS', True)
+  for name in ('PARK', 'REQUEST', 'DONE'):
+    monkeypatch.setattr(jetlink_park, name, tmp_path / name)
+  monkeypatch.setattr(jetlink_park, 'in_park', lambda: True)
+
+  def toggle(key):
+    async def body():
+      return {'action': 'orin_usb', 'model': key}
+    return asyncio.run(feature.api_library(SimpleNamespace(json=body)))
+
+  assert feature.jetson_library()['orin_editable']
+  assert toggle(True).status == 200
+  assert params.get_bool(USB_KEY) and jetlink_park.servicing()
+  params.put('SsikJetlinkProgress', {'stage': 'build', 'frac': .65})
+  assert feature.jetson_library()['orin_progress'] == 'build 65%'
+  assert toggle(False).status == 200
+  assert not params.get_bool(USB_KEY)
+  monkeypatch.setattr(jetlink_park, 'in_park', lambda: False)
+  assert not feature.jetson_library()['orin_editable']
+  assert toggle(True).status == 409
+  assert not params.get_bool(USB_KEY)

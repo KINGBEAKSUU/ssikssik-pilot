@@ -2,6 +2,8 @@
 from functools import cache
 from pathlib import Path
 
+from openpilot import jetlink_park as park
+
 USB_KEY = "SsikJetlinkUSB"
 MODEL_KEY = "SsikJetlinkModel"
 NEXT_MODEL_KEY = "SsikssikJetlinkNextModel"
@@ -17,12 +19,13 @@ class DriveModelSelection:
 
   def update(self, params, started):
     previous, self.started = self.started, started
-    if (started and previous is True) or not params.get_bool(USB_KEY):
+    parked = started and park.in_park()
+    if (started and previous is True and not parked) or not params.get_bool(USB_KEY):
       return
     request = params.get(NEXT_MODEL_KEY)
     if not isinstance(request, dict):
       return
-    if started and previous is None:
+    if started and previous is None and not parked:
       # A manager restart during the same drive is not a new drive.
       from openpilot.common.big_model_catalog import boot_id
       origin = request.get("boot")
@@ -31,8 +34,10 @@ class DriveModelSelection:
         return
     from openpilot.jetlink_models import lookup, selected_sha
     sha = request.get("sha256")
-    if (row := lookup(sha)) and sha != selected_sha(params):
+    if (row := lookup(sha)) and sha != selected_sha(params) and (not parked or park.in_park()):
       params.put(MODEL_KEY, {"sha256": sha, "displayName": row[0]})
+      if parked:
+        park.request()
     # Writers only update NEXT_MODEL_KEY. Do not remove a newer concurrent request.
 
 
@@ -44,6 +49,9 @@ def _adapter_class():
   # Keep Jetlink's public Keys dataclass and protocol compatible with upstream.
   class SsikssikKeys(Keys):
     wifi_sync = WIFI_KEY
+    park_service = staticmethod(park.servicing)
+    park_request = staticmethod(park.pending)
+    park_done = staticmethod(park.complete)
 
   class Adapter(Stock):
     # This fork exposes USB only. Params BOOL uses the same 0/1 bytes as the link mode.

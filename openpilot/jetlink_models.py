@@ -4,7 +4,7 @@ from jetlink.registry.index import NetworkError, Pointer, RegistryError, VerifyE
 from jetlink.registry.lfs import lfs_download
 from jetlink.spec import N16_BYTES, N16_KR5_SHA, N16_KR8_SHA, N16_SHA, N16_SHAS
 from openpilot.jetlink_catalog import additions
-from openpilot.jetlink_adapter import MODEL_KEY, NEXT_MODEL_KEY, USB_KEY
+from openpilot.jetlink_adapter import MODEL_KEY, NEXT_MODEL_KEY, USB_KEY, park
 
 FAIRY = "be6030a8b0c6a5a0d8b77675c6f1bd652ccfc32c818fbb914b2bc4a8799345b7"
 BEHAVIOR_SOURCE = "ef60867c007aae2da342f84fb5689e2801a1ff9affacecb32acd9f0a89614332"
@@ -139,7 +139,11 @@ def choose_model(params, sha: str) -> bool:
   from openpilot.common.big_model_catalog import boot_id
   if not lookup(sha) or not params.get_bool(USB_KEY) or not (params.get_bool("IsOffroad") or params.get_bool("IsOnroad")):
     return False
+  current = selected_sha(params)
   params.put(NEXT_MODEL_KEY, {"sha256": sha, "boot": boot_id()})
+  if sha == current:
+    # Re-selecting an unprepared model must wake the worker even without a slot change.
+    park.request()
   return True
 
 

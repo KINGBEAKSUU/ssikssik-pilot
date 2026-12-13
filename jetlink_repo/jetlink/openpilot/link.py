@@ -159,6 +159,13 @@ class Link:
       except Exception:
         self.log.exception("jetlink: error closing the link")
 
+  def release(self):
+    """Close endpoints before returning the exclusive USB loan to jetlinkd."""
+    self.close()
+    if self.loan is not None:
+      self.loan.close()
+      self.loan = None
+
   def _borrow(self, deadline: float | None):
     """The lease on the gadget jetlinkd owns. Raises without one: only the
     owner ever holds ep0, so the join loop asks again with the small model
@@ -208,11 +215,13 @@ def present_early(link: Link, background) -> None:
     link.log.warning("jetlink: presenting the gadget took over %.0f s, the join will", PRESENT_TIMEOUT)
 
 
-def connect_patiently(link: Link):
+def connect_patiently(link: Link, should_stop=None):
   """Open the link, tolerating a busy gadget or a Jetson that is still booting."""
   deadline = time.monotonic() + CONNECT_TIMEOUT
   last = None
   while True:
+    if should_stop and should_stop():
+      raise InterruptedError("Jetlink connection paused")
     try:
       client = link.open()
     except Exception as e:
@@ -223,7 +232,7 @@ def connect_patiently(link: Link):
         return client
       # over a phone's cable wait_for_host returns at once and a TCP client's
       # rebind is a no-op, so its network interface is never bounced
-      if gadget.wait_for_host(max(0.0, deadline - time.monotonic()), bounce=client.rebind,
+      if gadget.wait_for_host(max(0.0, deadline - time.monotonic()), bounce=client.rebind, should_stop=should_stop,
                               report=lambda: link.log.warning("jetlink: gadget up, waiting for the jetson to enumerate")):
         return client
       # the link stays on `link`, still bound, for the next attempt
@@ -370,7 +379,7 @@ def open_link(parts, link: Link, should_stop=None):
 
   # the endpoints may still be held by a provisioning run, and the Jetson may still be
   # booting; both resolve on their own
-  client = connect_patiently(link)
+  client = connect_patiently(link, should_stop)
   try:
     sent = parts.models.hello_pick()
     hello = parts.models.heard(client.hello(timeout=10.0, pick=sent), sent)

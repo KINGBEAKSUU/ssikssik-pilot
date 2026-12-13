@@ -8,7 +8,7 @@ const EN = {
   host_running: "Jetlink host running", app_pick: "Sent to Jetlink host",
   noo: "NOO supported", no_noo: "NOO not supported", shared: "N16 supports navigation inputs. Flip Flop, Light speed and Light speed 2 do not.",
   orin_label: "Jetson models", orin_default: "Existing connection",
-  orin_locked: "To change the Jetson model, turn off the ignition and enable Jetlink USB.",
+  orin_locked: "To change the Jetson model, stop in Park or turn off the ignition, then enable Jetlink USB.",
   orin_schedule_help: "Your choice is saved for the next drive. Select the current model to cancel.",
   orin_next: "Next drive", orin_queued: "Model saved for the next drive.",
   orin_saved: "Jetson model selection saved.",
@@ -83,7 +83,7 @@ export function renderLibrary(library, force = false, host = null) {
   document.getElementById("btnCloseModelLibrary").setAttribute("aria-label", t("close"));
   const signature = JSON.stringify([library.models, library.selected, library.effective,
     library.effective_name, library.effective_noo, library.reboot_required, library.internal_selection,
-    library.orin_models, library.orin_model, library.orin_next_model, library.orin_can_schedule, library.orin_enabled, library.orin_editable, host?.sha256, host?.state, host?.severity, t("title")]);
+    library.orin_models, library.orin_model, library.orin_next_model, library.orin_can_schedule, library.orin_enabled, library.orin_editable, library.orin_progress, host?.sha256, host?.state, host?.severity, t("title")]);
   if (!force && editor.dataset.signature === signature) return;
   editor.dataset.signature = signature;
   editor.replaceChildren();
@@ -96,7 +96,7 @@ export function renderLibrary(library, force = false, host = null) {
     try {
       const response = await postJson("/api/egpu/model/library", { action: kind, model });
       nextLibrary = response.library;
-      const message = { select: "saved", select_internal: "internal_saved", orin: nextLibrary.orin_next_model ? "orin_queued" : "orin_saved" }[kind];
+      const message = { select: "saved", select_internal: "internal_saved", orin: nextLibrary.orin_next_model && !nextLibrary.orin_editable ? "orin_queued" : "orin_saved" }[kind];
       if (message && typeof showAppToast === "function") showAppToast(t(message));
     } catch (error) {
       if (typeof showAppToast === "function") showAppToast(error?.message || String(error), { tone: "error" });
@@ -125,7 +125,8 @@ export function renderLibrary(library, force = false, host = null) {
     editor.append(orinLabel);
     if (orin.disabled) editor.append(text("p", t("orin_locked")));
     else if (library.orin_can_schedule && !library.orin_editable) editor.append(text("p", t("orin_schedule_help")));
-    if (nextChoice) editor.append(text("p", `${t("orin_next")}: ${nextChoice[1]}`));
+    if (library.orin_progress) editor.append(text("p", library.orin_progress));
+    else if (nextChoice && !library.orin_editable) editor.append(text("p", `${t("orin_next")}: ${nextChoice[1]}`));
     const [, name, sha] = orinChoice;
     if (sha) {
       const connected = host?.state === "ready" && host.severity !== "error" && String(host.sha256 || "").toLowerCase() === sha;

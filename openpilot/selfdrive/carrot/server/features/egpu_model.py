@@ -5,6 +5,7 @@ from contextlib import suppress
 from typing import Any
 
 from aiohttp import web
+from openpilot import jetlink_park
 from openpilot.jetlink_adapter import diagnostics as jetlink_diagnostics
 from openpilot.common.egpu_recovery_status import read_status as read_egpu_recovery
 
@@ -118,10 +119,16 @@ def jetson_library():
     from openpilot.jetlink_models import USB_KEY, available_models, requested_sha, selected_sha
     params = Params()
     active, requested = selected_sha(params), requested_sha(params)
-    offroad = params.get_bool('IsOffroad')
+    editable = jetlink_park.editable(params)
+    enabled = params.get_bool(USB_KEY)
+    progress = params.get("SsikJetlinkProgress") if editable and enabled else None
+    if isinstance(progress, dict) and progress.get("stage") in ("download", "upload", "build", "load"):
+      fraction = progress.get("frac")
+      if isinstance(fraction, (int, float)) and 0 <= fraction <= 1:
+        result["orin_progress"] = f"{progress['stage']} {int(100 * fraction)}%"
     result.update(orin_model=active, orin_next_model=requested if requested != active else None,
-                  orin_models=[[sha, row[0], sha] for sha, row in available_models().items()], orin_enabled=params.get_bool(USB_KEY),
-                  orin_editable=offroad, orin_can_schedule=offroad or params.get_bool('IsOnroad'))
+                  orin_models=[[sha, row[0], sha] for sha, row in available_models().items()], orin_enabled=enabled,
+                  orin_editable=editable, orin_can_schedule=editable or params.get_bool('IsOnroad'))
   return result
 
 
@@ -203,9 +210,11 @@ async def api_library(request: web.Request) -> web.Response:
       from openpilot.jetlink_models import FAIRY, N16_SHA, N16_KR8_SHA, USB_KEY, choose_model
       params = Params()
       if action == 'orin_usb' and isinstance(key, bool):
-        if not params.get_bool('IsOffroad'):
-          raise ValueError('Jetlink USB settings require offroad')
+        if not jetlink_park.editable(params):
+          raise ValueError('Jetlink USB requires ignition off or a stationary car in Park')
         params.put_bool(USB_KEY, key)
+        if key:
+          jetlink_park.request()
       elif action == 'orin' and isinstance(key, str):
         sha = {'default': FAIRY, 'n16': N16_SHA, 'n16-kr-v8': N16_KR8_SHA}.get(key, key)
         if not choose_model(params, sha):

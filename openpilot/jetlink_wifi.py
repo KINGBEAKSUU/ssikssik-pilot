@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 
-from openpilot.jetlink_adapter import USB_KEY, WIFI_KEY, WIFI_STATUS
+from openpilot.jetlink_adapter import USB_KEY, WIFI_KEY, WIFI_STATUS, park
 
 LABELS = {"search": "finding Jetson", "confirm": "confirm Jetson", "paired": "paired", "sent": "sent",
           "missing": "connect Wi-Fi", "unsupported": "WPA2/3 only", "different": "different Jetson",
@@ -12,7 +12,7 @@ LABELS = {"search": "finding Jetson", "confirm": "confirm Jetson", "paired": "pa
 
 
 def permitted(op):
-  return op.get(USB_KEY) is True and op.get("IsOffroad") is True
+  return op.get(USB_KEY) is True and (op.get("IsOffroad") is True or park.in_park())
 
 
 def state(op):
@@ -41,6 +41,7 @@ def select(op, peer=None):
   op.put(WIFI_STATUS, {"state": "paired" if peer else "search"}, block=True)
   config = {"pair": True} if peer is None else {"peer": peer}
   op.put(WIFI_KEY, config, block=True)
+  park.request()
   return True
 
 

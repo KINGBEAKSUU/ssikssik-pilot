@@ -131,10 +131,12 @@ class JoiningModelState:
   """
 
   def __init__(self, small, connect, build, prepare=None, reset_small=None, *, progress, log, in_control=None,
-               name=None):
+               name=None, release=None):
     self._small = small
     self._active = small
     self._connect = connect
+    self._release = release
+    self._paused = threading.Event()
     self._build = build
     self._reset_small = reset_small
     self._progress = progress
@@ -383,13 +385,26 @@ class JoiningModelState:
       self._log.warning("jetlink: large model %s, the small model drives from the next", big.behind)
     return result
 
+  def pause_for_service(self, paused: bool) -> None:
+    """Frame thread only. Retire the active model before returning the USB loan."""
+    if paused == self._paused.is_set():
+      return
+    if not paused:
+      self._paused.clear()
+      return
+    if self._big is not None:
+      self._lagging = False
+      self._demote(P.LEAVE_STOPPED)
+    self._paused.set()
+    self._rejoin.set()
+
   def _maybe_swap(self) -> None:
     """Build the large model state from a join that has landed and swap it in,
     on this thread, which is where everything tinygrad touches must happen.
     Its first frame resets the host's history. A build that fails is backed
     off like a demote, or one that fails the same way every time is a connect
     and a build per second for the drive."""
-    if self._joined is None or self._in_control or self._small_frames < SMALL_WARMUP_FRAMES:
+    if self._paused.is_set() or self._joined is None or self._in_control or self._small_frames < SMALL_WARMUP_FRAMES:
       return
     with self._lock:
       joined, self._joined = self._joined, None
@@ -425,11 +440,12 @@ class JoiningModelState:
     getattr(big, 'stop_ahead', lambda wait: None)(wait=False)
     if why in LAGS:
       self._lags += 1
-    else:
+    elif why != P.LEAVE_STOPPED:
       self._drops += 1
     with self._lock:
       self._retired = (big, why)
-    self._back_off()
+    if why != P.LEAVE_STOPPED:
+      self._back_off()
     self._active = self._small
     self._handed_over()
     self._loading = True
@@ -550,13 +566,13 @@ class JoiningModelState:
         self._announce = False
         self._progress.clear()
         self._rejoin.clear()
-        if self._retired is None and not self._stop.is_set():
+        if self._retired is None and not self._stop.is_set() and not self._paused.is_set():
           continue
       with self._lock:
         retired, self._retired = self._retired, None
       if retired is not None:
         model, why = retired
-        if not self._stop.is_set():
+        if not self._stop.is_set() and why != P.LEAVE_STOPPED:
           # before the teardown below, which can block: the port is read about
           # when it let go. Not after close(), which has cleared the progress
           self._note_link_loss(why)
@@ -566,13 +582,23 @@ class JoiningModelState:
       if self._stop.is_set():
         return
       self._rejoin.clear()
+      if self._paused.is_set() or (retired and retired[1] == P.LEAVE_STOPPED):
+        with self._lock:
+          self._joined = None
+          self._available = False
+        if self._release is not None:
+          self._release()
+        self._rejoin_at = 0.
+        while self._paused.is_set():
+          if self._stop.wait(0.1):
+            return
       if self._wait_out_back_off():
         return
       self._report('connect', 'waiting for jetlink', 'waiting_for_host')
       try:
         # the connect can take minutes when the picked model still has to be
         # built, so it is handed the flag close() sets rather than polled
-        client, spec = self._connect(self._stop.is_set)
+        client, spec = self._connect(lambda: self._stop.is_set() or self._paused.is_set())
       except Exception as e:
         # expected while the Jetson boots, so no stack trace. A failure that
         # knows when it is worth asking again says so (link.ModelMissing), and
@@ -581,7 +607,8 @@ class JoiningModelState:
         if waiting := getattr(e, 'waiting', None):
           self._report('connect', waiting, getattr(e, 'code', None))
         self._log.warning("jetlink: not joined yet (%s), retrying in %.0fs", e, delay)
-        if self._stop.wait(delay):
+        self._rejoin.wait(delay)
+        if self._stop.is_set():
           return
         self._rejoin.set()
         continue
@@ -589,6 +616,9 @@ class JoiningModelState:
         if self._stop.is_set():
           client.close()
           return
+        if self._paused.is_set():
+          self._rejoin.set()
+          continue
         self._available = True
         self._joined = (client, spec)
       self._log.warning("jetlink: link ready, waiting for a window to swap")
@@ -602,6 +632,8 @@ class JoiningModelState:
     all. True once closed."""
     host_left, self._host_left = self._host_left or not gadget.host_attached(), False
     while (left := self._rejoin_at - time.monotonic()) > 0:
+      if self._paused.is_set():
+        return False
       if self._stop.wait(min(left, REPLUG_POLL)):
         return True
       attached = gadget.host_attached()
@@ -819,4 +851,4 @@ def join(parts, cam_w: int, cam_h: int, small) -> JoiningModelState:
 
   return JoiningModelState(small, connect, build, prepare, reset_small=lambda: ready['reset_small'](),
                            progress=parts.progress, log=parts.log, in_control=op.in_control,
-                           name=parts.models.name_for)
+                           name=parts.models.name_for, release=link.release)

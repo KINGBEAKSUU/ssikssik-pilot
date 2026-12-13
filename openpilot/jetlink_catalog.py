@@ -78,11 +78,11 @@ def additions():
 def refresh(params):
   """Called in the web server's existing maintenance thread, never in a request."""
   global _next_check
-  from openpilot.jetlink_adapter import USB_KEY
+  from openpilot.jetlink_adapter import USB_KEY, park
   now = time.monotonic()
 
   def parked():
-    return params.get_bool("IsOffroad") and not params.get_bool("IsOnroad") and params.get_bool(USB_KEY)
+    return park.editable(params) and params.get_bool(USB_KEY)
 
   if now < _next_check or not parked():
     return

@@ -46,13 +46,20 @@ class ProvisioningRun:
     self.log = parts.log
     self.client = None
     self.loan = None
-    self.stop = False
+    self._stop = False
+    self.allowed = None
     self.fetch_failed = False
 
   # -- lifecycle ------------------------------------------------------------
 
+  @property
+  def stop(self):
+    if not self._stop and self.allowed is not None and not self.allowed():
+      self._stop = True
+    return self._stop
+
   def request_stop(self, *_) -> None:
-    self.stop = True
+    self._stop = True
 
   def close_link(self) -> None:
     """Always go through this: a FunctionFS owner that exits without closing
@@ -179,6 +186,8 @@ class ProvisioningRun:
                      entry.get('name', sha256[:16]), nbytes >> 20, sha256[:16])
 
     def ensure(path):
+      if self.stop:
+        raise InterruptedError("Jetlink provisioning window closed")
       return link.ensure(parts, self.client, sha256, nbytes, path, progress=parts.progress.report_with_eta,
                          should_stop=lambda: self.stop, ref=entry.get('ref'), fetch=entry.get('server_fetch', True))
 
@@ -347,7 +356,15 @@ def main(argv: list[str] | None = None) -> None:
   # what keeps the driver healthy for modeld
   signal.signal(signal.SIGTERM, d.request_stop)
   signal.signal(signal.SIGINT, d.request_stop)
-  raise SystemExit(0 if d.run() else 1)
+  settings = d.parts.settings
+  service = getattr(settings.keys, 'park_service', None)
+  token = settings.keys.park_request() if service else 0
+  if service and not gadget.pending_shutdown():
+    d.allowed = lambda: settings.offroad() or service()
+  success = not d.stop and d.run() and not d.stop
+  if success and token:
+    settings.keys.park_done(token)
+  raise SystemExit(0 if success else 1)
 
 
 if __name__ == "__main__":

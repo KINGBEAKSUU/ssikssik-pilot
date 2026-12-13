@@ -178,6 +178,10 @@ test('Jetson choices appear first and unlock when offroad with USB enabled', asy
   renderLibrary({ ...payload, orin_enabled: false, orin_editable: true });
   assert.ok(editor.querySelector('select').disabled);
   const editable = { ...payload, orin_editable: true };
+  renderLibrary({ ...editable, orin_can_schedule: true, orin_next_model: orin_models[0][0], orin_progress: "build 65%" });
+  assert.equal(editor.querySelector('button').disabled, false);
+  assert.ok(editor.children.some(e => e.textContent === 'build 65%'));
+  assert.ok(!editor.children.some(e => e.textContent.startsWith('Next drive:')));
   renderLibrary(editable);
   const calls = [];
   globalThis.postJson = async (url, body) => {
