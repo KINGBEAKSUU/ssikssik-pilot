@@ -1,4 +1,4 @@
-"""Stationary-only Bluetooth setup. HTTP can configure mappings, never fire them."""
+"""Bluetooth setup, also while driving. HTTP can configure mappings, never fire them."""
 import asyncio
 import time
 from urllib.parse import urlsplit
@@ -39,8 +39,6 @@ def guard(request):
     raise web.HTTPForbidden(text='same-origin requests only')
   if request.content_type != 'application/json':
     raise web.HTTPUnsupportedMediaType(text='application/json required')
-  if not runtime()['stationary']:
-    raise web.HTTPConflict(text='setup requires fresh stationary and disengaged state')
 
 
 def cancel_pending(mac):
