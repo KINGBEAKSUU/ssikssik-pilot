@@ -1,11 +1,11 @@
-import { radioStatus, bluetoothDeviceName, groupBluetoothDevices, mappingButtons, gestureToken, splitGesture, learnEvents, REMOTE_ACTIONS, gestureOptions } from "./bluetooth_mapping.js";
+import { radioStatus, bluetoothDeviceName, groupBluetoothDevices, mappingButtons, gestureToken, splitGesture, learnEvents, REMOTE_ACTIONS, gestureOptions, canChangeBluetooth, obdTransport } from "./bluetooth_mapping.js";
 
 const WORDS = {
   ko: {
     bt2Waiting: "주차 후 시동을 끄고 전원과 인터넷을 유지하면 bt2가 자동으로 설치됩니다.",
     bt2Ready: "bt2 설치 완료 · 다음 재부팅 때 적용됩니다.", bt2Paused: "bt2 자동 설치가 보류됐습니다. 설치 안내를 확인하세요.",
     radioOff: "블루투스 꺼짐", needsImage: "블루투스 지원 OS 필요", imageGuide: "설치 안내",
-    tile: "블루투스", caption: "정차하고 크루즈를 끈 상태에서 바꿀 수 있어요.", radioRow: "블루투스",
+    tile: "블루투스", caption: "주행 중에는 동승자만 설정해 주세요.", radioRow: "블루투스",
     savedDevices: "등록한 장치", nearby: "주변 장치", scanBtn: "검색", scanNow: "검색 중…", settings: "입력 설정",
     helpTitle: "도움말", keyHelp: "버튼 동작 도움말", confirmCode: "장치에 표시된 번호와 일치하는지 확인하세요.",
     useRemote: "리모컨 연결", obdOptions: "OBD2 연결 옵션", pinOption: "PIN 페어링",
@@ -21,13 +21,13 @@ const WORDS = {
     fastHelp: "두 옵션을 끄면 키 버튼은 누르는 즉시 한 번 실행합니다. 터치 방향은 판별되는 즉시 실행하며, 터치 탭은 뗄 때 실행합니다. 꺼둔 동작의 매핑은 보존됩니다.",
     blinkHelp: "지원하는 젯슨 USB-CAN/B1 차량에서 실제 방향지시등을 조작합니다. 반대 방향을 빠르게 누르면 현재 점멸 종료 후 가장 최근 요청을 실행합니다(대기 최대 3.2초). 깜박이 자동제어 1·2에서는 5km/h 이하에서 켠 신호를 회전 완료까지 유지하며 같은 버튼으로 취소합니다. 순정 레버가 우선합니다. 실제 깜박이 입력에 기존 차로변경 설정이 반응할 수 있습니다.",
     title: "블루투스 연결", close: "닫기", scan: "검색", on: "블루투스 켜기", off: "블루투스 끄기",
-    help: "정차하고 크루즈를 해제한 상태에서 설정하세요. 매핑을 켜면 해당 장치의 원래 터치·키보드·볼륨 입력을 차단합니다. 차로변경은 기존 속도·측후방·조향 조건을 따릅니다. 휴대폰도 페어링할 수 있지만 통화·오디오·네트워크 기능은 제공하지 않습니다.",
+    help: "조향보조 중에도 동승자가 설정할 수 있습니다. 연결을 끊으면 해당 리모컨을 사용할 수 없습니다. 매핑을 켜면 해당 장치의 원래 터치·키보드·볼륨 입력을 차단합니다. 차로변경은 기존 속도·측후방·조향 조건을 따릅니다. 휴대폰도 페어링할 수 있지만 통화·오디오·네트워크 기능은 제공하지 않습니다.",
     empty: "장치를 페어링 모드로 놓고 검색하세요. 기존 휴대폰에 연결되어 있다면 그 연결을 해제하세요.",
     pair: "페어링", connect: "연결", disconnect: "연결 해제", forget: "삭제", paired: "페어링됨", connected: "연결됨",
     profile: "입력 종류", generic: "일반 키보드 / HID", enabled: "버튼 매핑 사용 (원래 HID 입력 차단)",
     save: "매핑 저장", saved: "저장했습니다", test: "키 등록 / 시험 시작 (120초)", stop: "시험 종료", waiting: "시험 준비 중…",
     testing: "시험 중: 차량 명령은 보내지 않습니다. 버튼을 누르면 아래에 표시됩니다. 새 키는 자동으로 목록에 추가됩니다.",
-    idle: "입력 대기", blocked: "정차·크루즈 해제 상태 또는 입력 서비스가 확인되지 않아 설정할 수 없습니다.",
+    idle: "입력 대기",
     grabbed: "HID 입력 독점 중", inactive: "입력 독점 대기 (연결·매핑 사용 여부 확인)", learnHelp: "먼저 입력 종류와 매핑을 저장한 뒤 시험을 시작하세요. 일반 HID는 시험 중 버튼을 눌렀다 떼어 등록합니다. 변경한 기능은 다시 저장해야 적용됩니다. Yiser-J6의 길게 누르기 지원 여부는 리모컨이 보내는 실제 입력에 따라 다릅니다.",
     none: "사용 안 함", accelCruise: "크루즈 + (accelCruise)", decelCruise: "크루즈 − (decelCruise)",
     laneLeft: "왼쪽 차로변경", laneRight: "오른쪽 차로변경", paddleDecel: "패들 감속", gapAdjustCruise: "크루즈 갭",
@@ -52,7 +52,7 @@ const WORDS = {
     bt2Waiting: "Park, switch off the ignition and keep power and internet connected for the automatic bt2 update.",
     bt2Ready: "bt2 installed. Takes effect on the next reboot.", bt2Paused: "Automatic bt2 installation paused. See the installation guide.",
     radioOff: "Bluetooth off", needsImage: "Bluetooth OS required", imageGuide: "Installation guide",
-    tile: "Bluetooth", caption: "Change these while stopped with cruise off.", radioRow: "Bluetooth",
+    tile: "Bluetooth", caption: "Only passengers should change settings while driving.", radioRow: "Bluetooth",
     savedDevices: "Saved devices", nearby: "Nearby devices", scanBtn: "Scan", scanNow: "Scanning…", settings: "Input setup",
     helpTitle: "Help", keyHelp: "About buttons", confirmCode: "Check that the code matches the one on your device.",
     useRemote: "Pair remote", obdOptions: "OBD2 options", pinOption: "Pair with PIN",
@@ -68,13 +68,13 @@ const WORDS = {
     fastHelp: "With both options off, keys fire once on press. Touch directions fire when identified; touch taps fire on release. Disabled gesture mappings are preserved.",
     blinkHelp: "Controls physical indicators on supported Jetson USB-CAN/B1 vehicles. Rapid opposite inputs keep the latest request until the current sequence ends (up to 3.2 seconds). Automatic turn signals mode 1/2 holds signals started at or below 5 km/h until turn completion; the same button cancels. The stock lever has priority. Existing lane-change settings may react to the actual indicators.",
     title: "Bluetooth connections", close: "Close", scan: "Scan", on: "Enable Bluetooth", off: "Disable Bluetooth",
-    help: "Configure while stationary with cruise disengaged. Enabling a mapping captures this device's original touch, keyboard and volume input. Lane changes retain existing speed, blind-spot and steering conditions. Phones can pair; calls, audio and networking are not provided.",
+    help: "Passengers can change settings while steering assist is active. Disconnecting a remote stops its input. Enabling a mapping captures this device's original touch, keyboard and volume input. Lane changes retain existing speed, blind-spot and steering conditions. Phones can pair; calls, audio and networking are not provided.",
     empty: "Put your device in pairing mode and scan. Disconnect it from its previous phone if needed.",
     pair: "Pair", connect: "Connect", disconnect: "Disconnect", forget: "Forget", paired: "Paired", connected: "Connected",
     profile: "Input profile", generic: "Generic keyboard / HID", enabled: "Use button mapping (capture original HID input)",
     save: "Save mapping", saved: "Saved", test: "Learn / test keys (120s)", stop: "End test", waiting: "Preparing test…",
     testing: "Test mode: no vehicle commands. Press and release a button to see it below. New keys are added to the list automatically.",
-    idle: "Waiting for input", blocked: "Setup requires a fresh stationary, disengaged state and the input service.",
+    idle: "Waiting for input",
     grabbed: "Exclusive HID capture active", inactive: "Waiting for HID capture (check connection and mapping)",
     learnHelp: "Save the input profile and mapping before testing. Press and release each generic HID button during the test to learn it. Save again to apply edited actions. Long-press support on Yiser-J6 depends on the events reported by the remote.",
     none: "No action", accelCruise: "Cruise + (accelCruise)", decelCruise: "Cruise − (decelCruise)", laneLeft: "Lane change left", laneRight: "Lane change right",
@@ -99,7 +99,7 @@ const WORDS = {
     bt2Waiting: "停车熄火后，请保持电源和网络连接，以便自动安装 bt2。",
     bt2Ready: "bt2 已安装，下次重启生效。", bt2Paused: "已暂停自动安装 bt2，请查看安装指南。",
     radioOff: "蓝牙已关闭", needsImage: "需要支持蓝牙的系统", imageGuide: "安装指南",
-    tile: "蓝牙", caption: "请在停车并关闭巡航后设置。", radioRow: "蓝牙",
+    tile: "蓝牙", caption: "行驶中请仅由乘客更改设置。", radioRow: "蓝牙",
     savedDevices: "已保存的设备", nearby: "附近设备", scanBtn: "搜索", scanNow: "搜索中…", settings: "输入设置",
     helpTitle: "帮助", keyHelp: "按键操作帮助", confirmCode: "请核对设备上显示的数字。",
     useRemote: "连接遥控器", obdOptions: "OBD2 连接选项", pinOption: "PIN 配对",
@@ -115,13 +115,13 @@ const WORDS = {
     fastHelp: "关闭这两个选项时，按键在按下时立即触发一次；触摸方向在识别后立即触发，轻触点击在松开时触发。已关闭手势的映射配置会保留。",
     blinkHelp: "在支持的 Jetson USB-CAN/B1 车辆上控制物理转向灯。快速按反方向会在当前闪烁结束后执行最新请求（最多等待 3.2 秒）。自动转向灯模式 1/2 在 5 km/h 以下开启的信号会保持到转弯完成，再按同侧按钮取消。原车拨杆优先。实际转向灯输入可能会触发已有变道设置。",
     title: "蓝牙连接", close: "关闭", scan: "搜索", on: "开启蓝牙", off: "关闭蓝牙",
-    help: "请在停车且退出巡航的状态下进行配置。启用映射会接管该设备原有的触摸、键盘和音量输入。变道仍遵循现有车速、盲区和转向条件。手机也可配对，但不提供通话、音频或网络功能。",
+    help: "转向辅助开启时乘客也可设置。断开遥控器后将无法使用该遥控器。启用映射会接管该设备原有的触摸、键盘和音量输入。变道仍遵循现有车速、盲区和转向条件。手机也可配对，但不提供通话、音频或网络功能。",
     empty: "请将设备置于配对模式后开始扫描。若已连接其他手机，请先断开。",
     pair: "配对", connect: "连接", disconnect: "断开连接", forget: "删除", paired: "已配对", connected: "已连接",
     profile: "输入类型", generic: "通用键盘 / HID", enabled: "启用 Carrot 映射（接管原 HID 输入）",
     save: "保存映射", saved: "已保存", test: "按键学习 / 测试 (120秒)", stop: "结束测试", waiting: "正在准备测试…",
     testing: "测试中：不会发送控车指令。按下并松开按钮即可在下方显示，新按键会自动加入列表。",
-    idle: "等待输入", blocked: "需要处于静止、未接管状态且输入服务已运行才能设置。",
+    idle: "等待输入",
     grabbed: "已独占接管 HID 输入", inactive: "等待接管 HID（请检查连接状态与是否启用映射）",
     learnHelp: "请先保存输入类型和映射配置，再开始测试。通用 HID 在测试期间按下并松开按键即可学习。修改功能后需再次保存生效。Yiser-J6 是否支持长按取决于遥控器实际发送的事件。",
     none: "不使用", accelCruise: "巡航 + (accelCruise)", decelCruise: "巡航 − (decelCruise)",
@@ -144,8 +144,6 @@ const WORDS = {
     keyPrefix: "按键", swipePrefix: "滑动", tapPrefix: "点击",
   },
 };
-const OBD_SERVICE = "0000fff0-0000-1000-8000-00805f9b34fb";  // ELM327 BLE GATT service (hint only; the user picks the dongle)
-const SPP_SERVICE = "00001101-0000-1000-8000-00805f9b34fb";  // classic serial port: a paired PIN dongle (elm327.SPP_UUID)
 const DEFAULTS = { up: "accelCruise", down: "decelCruise", left: "laneLeft", right: "laneRight", center: "paddleDecel", "1": "gapAdjustCruise", "2": "none" };
 const ACTIONS = REMOTE_ACTIONS;
 let dialog, state, selected, draft, timer, devicesSignature, busy = false, promptId, dirty = false, openAfterPair = null, obdAfterPair = null;
@@ -208,8 +206,7 @@ async function run(action) {
 }
 function lock() {
   dialog?.querySelectorAll('[data-mutation="true"]').forEach(e => {
-    const blocked = (e.dataset.bt === "radio" && state?.imageRequired) || (e.dataset.bt === "scan" && radioStatus(state) !== "ready");
-    e.disabled = busy || !state?.runtime?.stationary || blocked || e.dataset.gestureDisabled === "true";
+    e.disabled = busy || !canChangeBluetooth(state, e.dataset.bt) || e.dataset.gestureDisabled === "true";
   });
 }
 function selectDevice(device) {
@@ -279,10 +276,11 @@ function renderMappings() {
 function deviceRow(device) {
   const { address, connected, paired, battery, uuids } = device;
   const name = bluetoothDeviceName(device);
+  const transport = obdTransport(uuids);
   const stored = state.config.devices[address], isObd = state.obd?.address === address;
   const row = element("div", null, "bt-row bt-device"), main = element("div", null, "bt-row__main");
   const meta = [connected ? t("connected") : paired ? t("paired") : "", battery != null && t("battery") + " " + battery + "%",
-    isObd ? t("obdTag") : uuids?.includes(OBD_SERVICE) && t("obdHint"), stored && t(stored.enabled ? "mappingOn" : "mappingOff"),
+    isObd ? t("obdTag") : transport === "ble" && t("obdHint"), stored && t(stored.enabled ? "mappingOn" : "mappingOff"),
     state.runtime.grabbed?.includes(address) && t("receiving")].filter(Boolean);
   main.append(element("strong", name || address, "bt-row__head"), element("span", meta.join(" · "), "bt-row__sub"));
   if (name) main.append(element("span", address, "bt-address"));
@@ -297,7 +295,7 @@ function deviceRow(device) {
     const options = element("div", null, "bt-actions");
     options.append(button("obdUse", useObd), button("pinOption", pairObd));
     const obd = details(t("obdOptions"), options);
-    obd.open = !!uuids?.includes(OBD_SERVICE) || !!uuids?.includes(SPP_SERVICE);
+    obd.open = !!transport;
     main.append(obd);
     row.append(button("useRemote", async () => { obdAfterPair = null; await api("pair", { address }); openAfterPair = address; }));
   } else {
@@ -307,7 +305,7 @@ function deviceRow(device) {
     } else {
       const action = connected ? "disconnect" : "connect";
       links.append(link(action, () => api(action, { address })));
-      if (uuids?.includes(SPP_SERVICE)) links.append(link("obdUse", useObd));
+      if (transport) links.append(link("obdUse", useObd));
       row.append(button("settings", () => selectDevice(device), { mutation: false }));
     }
     links.append(link("forget", async () => {
@@ -376,10 +374,10 @@ async function refresh() {
   part("bt2Status").textContent = osLabel ? t(osLabel) : "";
   part("bt2Status").hidden = !osLabel;
   part("imageGuide").hidden = !state.imageRequired && !osLabel;
-  part("status").textContent = state.runtime.stationary ? "" : t("blocked");
+  part("status").textContent = state.runtime.alive ? "" : t("noService");
   const radio = part("radio");
   radio.dataset.state = state.radioEnabled ? "on" : "off"; radio.setAttribute("aria-checked", String(!!state.radioEnabled));
-  part("service").textContent = [state.error, !state.runtime.alive && t("noService"), ...Object.values(state.runtime.errors || {}), state.pair?.error].filter(Boolean).join(" · ");
+  part("service").textContent = [state.error, ...Object.values(state.runtime.errors || {}), state.pair?.error].filter(Boolean).join(" · ");
   part("scan").textContent = t(scanning ? "scanNow" : "scanBtn");
   part("pairState").textContent = state.pair?.state === "pairing" ? t("connecting") : "";
   part("cancel").hidden = !scanning && state.pair?.state !== "pairing";

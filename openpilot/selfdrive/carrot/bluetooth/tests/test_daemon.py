@@ -81,11 +81,13 @@ def test_daemon_multiplexes_two_remotes_and_only_suppresses_device_under_test(tm
   assert actions == ([second_action, None, None] if learning else [first_action, second_action, None])
 
 
-@pytest.mark.parametrize('stop', ['release', 'disconnect', 'brake', 'gas', 'gear', 'physical', 'disable', 'can', 'offroad', 'stale'])
+@pytest.mark.parametrize('stop', ['release', 'disconnect', 'brake', 'gas', 'gear', 'physical', 'disable', 'can', 'offroad', 'stale', 'remap'])
 def test_held_speed_repeats_and_interruptions_remove_pending_ticks(tmp_path, monkeypatch, stop):
   mac = '00:11:22:33:44:55'
   settings = {'devices': {mac: {'profile': 'generic', 'enabled': True,
                                'mapping': {'key:115@long': 'accelCruiseLong'}}}}
+  remapped = {'devices': {mac: {'profile': 'generic', 'enabled': True, 'gestures': {'double': False, 'long': False},
+                               'mapping': {'key:115': 'laneLeft'}}}}
   clock = [10.0]
   sent = []
   attention_events = []
@@ -100,11 +102,13 @@ def test_held_speed_repeats_and_interruptions_remove_pending_ticks(tmp_path, mon
       super().send(*args, **kwargs)
 
   writer = Writer(tmp_path)
+  step = [-1]
+  reloads = []
   monkeypatch.setattr(daemon, 'RUNTIME', tmp_path)
-  monkeypatch.setattr(daemon, 'config', lambda: settings)
+  monkeypatch.setattr(daemon, 'config', lambda: remapped if stop == 'remap' and step[0] >= 3 else settings)
+  monkeypatch.setattr(daemon, 'initial_buttons', lambda _: reloads.append(step[0]) or {115})
   monkeypatch.setattr(daemon, 'CommandWriter', lambda: writer)
   monkeypatch.setattr(daemon.time, 'monotonic', lambda: clock[0])
-  step = [-1]
 
   class State(dict):
     alive = dict.fromkeys(('carState', 'deviceState', 'selfdriveState'), True)
@@ -124,13 +128,13 @@ def test_held_speed_repeats_and_interruptions_remove_pending_ticks(tmp_path, mon
         self['deviceState'].started = stop != 'offroad'
         self.alive['selfdriveState'] = stop != 'stale'
 
-  state = State(carState=SimpleNamespace(canValid=True, vEgo=0, brakePressed=False, gasPressed=False,
+  state = State(carState=SimpleNamespace(canValid=True, vEgo=20 if stop == 'remap' else 0, brakePressed=False, gasPressed=False,
                                        gearShifter='drive', buttonEvents=[]), deviceState=SimpleNamespace(started=True),
                 selfdriveState=SimpleNamespace(enabled=True))
   monkeypatch.setattr(daemon.messaging, 'SubMaster', lambda _: state)
   fd, output = os.pipe()
   monkeypatch.setattr(daemon, 'devices', lambda: {} if stop == 'disconnect' and step[0] >= 3 else {'input-0': (mac, 'remote')})
-  monkeypatch.setattr(daemon, 'open_input', lambda _: fd)
+  monkeypatch.setattr(daemon, 'open_input', lambda _: os.dup(fd))
 
   class Done(Exception):
     pass
@@ -138,7 +142,13 @@ def test_held_speed_repeats_and_interruptions_remove_pending_ticks(tmp_path, mon
   def select(fds, *_):
     if step[0] >= 5:
       raise Done
-    if step[0] == 0 or (step[0] == 3 and stop == 'release'):
+    if step[0] == 2 and stop == 'remap':
+      # Exercise the HTTP guard against the real reader heartbeat while assistance is enabled.
+      from openpilot.selfdrive.carrot.server.features import bluetooth
+      monkeypatch.setattr(bluetooth, 'RUNTIME', tmp_path)
+      assert state['selfdriveState'].enabled and bluetooth.runtime()['started'] and not bluetooth.runtime()['stationary']
+      bluetooth.guard(SimpleNamespace(headers={}, content_type='application/json'))
+    if step[0] == 0 or (step[0] == 3 and stop in ('release', 'remap')):
       sec = int(clock[0])
       usec = round((clock[0] - sec) * 1e6)
       os.write(output, b''.join(daemon.EVENT.pack(sec, usec, *event) for event in
@@ -151,7 +161,10 @@ def test_held_speed_repeats_and_interruptions_remove_pending_ticks(tmp_path, mon
     with pytest.raises(Done):
       daemon.main()
   finally:
+    os.close(fd)
     os.close(output)
   assert sent == [('accelCruiseLong', False), ('accelCruiseLong', True)]
+  if stop == 'remap':
+    assert reloads == [3]  # Reopened with the key held. Its release must not fire laneLeft.
   assert len(attention_events) == 1
   assert writer.events['cruise'] == []

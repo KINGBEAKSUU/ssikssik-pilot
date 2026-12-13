@@ -46,7 +46,7 @@ window.CarrotTranslations.register("zh", {
     tools_nav_sub: "查找目的地",
     tools_bluetooth_sub: "遥控器和 OBD2",
     obd_howTitle: "连接 OBD2 适配器",
-    obd_howSteps: "插入适配器并关闭已连接的手机应用。\n停车并关闭巡航后，在工具 → 蓝牙中点击“搜索”。\n打开适配器的“OBD2 连接选项”，选择“用作 OBD2 适配器”。需要 PIN 时请选择“PIN 配对”。\n在设置 → 车辆与硬件 → 设备硬件中开启“OBD 适配器(BLE) 采集·轮胎显示”。\n启动车辆后，在工具 → OBD 诊断中查看连接状态。\n更换适配器时，请在蓝牙中删除旧设备，再选择新设备。",
+    obd_howSteps: "插入适配器并关闭已连接的手机应用。\n在工具 → 蓝牙中点击“搜索”。行驶中请仅由乘客更改设置。\n在“OBD2 连接选项”中或已配对的适配器旁选择“用作 OBD2 适配器”。需要 PIN 时请选择“PIN 配对”。\n在设置 → 车辆与硬件 → 设备硬件中开启“OBD 适配器(BLE) 采集·轮胎显示”。\n启动车辆后，在工具 → OBD 诊断中查看连接状态。\n更换适配器时，请在蓝牙中删除旧设备，再选择新设备。",
     obd_title: "OBD 诊断 (测试中)",
     obd_subtitle: "实时数据及故障码",
     tools_info_sub: "版本·网络",

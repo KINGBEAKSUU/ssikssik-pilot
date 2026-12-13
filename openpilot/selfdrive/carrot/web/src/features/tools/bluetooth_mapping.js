@@ -3,6 +3,20 @@ export function bluetoothDeviceName({ name, address }) {
   return label.replaceAll("-", ":").toUpperCase() === address.toUpperCase() ? "" : label;
 }
 
+export function obdTransport(uuids) {
+  const services = (uuids || []).map(uuid => uuid.toLowerCase());
+  if (services.includes("0000fff0-0000-1000-8000-00805f9b34fb")) return "ble";
+  if (services.includes("00001101-0000-1000-8000-00805f9b34fb")) return "spp";
+  return null;
+}
+
+export function canChangeBluetooth(state, action) {
+  if (!state?.runtime?.alive) return false;
+  if (action === "radio") return !state.imageRequired;
+  if (action === "scan") return radioStatus(state) === "ready";
+  return true;
+}
+
 export function groupBluetoothDevices(devices, obdAddress, b1Address) {
   const saved = [], nearby = [], unknown = [];
   for (const device of devices) {

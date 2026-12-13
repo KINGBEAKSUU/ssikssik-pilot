@@ -46,7 +46,7 @@ window.CarrotTranslations.register("en", {
     tools_nav_sub: "Find a destination",
     tools_bluetooth_sub: "Remotes and OBD2",
     obd_howTitle: "Connect an OBD2 dongle",
-    obd_howSteps: "Plug in the dongle and close the phone app using it.\nWhile stopped with cruise off, select Tools → Bluetooth → Scan.\nOpen OBD2 options on your dongle and choose Use as OBD2 dongle. If it requires a PIN, choose Pair with PIN.\nUnder Settings → Vehicle & Hardware → Device Hardware, enable OBD dongle (BLE) logging & tire display.\nWith ignition on, check the connection in Tools → OBD diagnostics.\nTo switch dongles, select Forget on the current dongle in Bluetooth, then select the new one.",
+    obd_howSteps: "Plug in the dongle and close the phone app using it.\nSelect Tools → Bluetooth → Scan. Only passengers should change settings while driving.\nChoose Use as OBD2 dongle under OBD2 options or directly on a paired dongle. If it requires a PIN, choose Pair with PIN.\nUnder Settings → Vehicle & Hardware → Device Hardware, enable OBD dongle (BLE) logging & tire display.\nWith ignition on, check the connection in Tools → OBD diagnostics.\nTo switch dongles, select Forget on the current dongle in Bluetooth, then select the new one.",
     obd_title: "OBD diagnostics (beta)",
     obd_subtitle: "Live data and fault codes",
     tools_info_sub: "Version and network",

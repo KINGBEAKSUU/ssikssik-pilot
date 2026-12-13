@@ -1,6 +1,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { radioStatus, bluetoothDeviceName, groupBluetoothDevices, mappingButtons, gestureToken, splitGesture, learnEvents, BUTTON_ACTIONS, REMOTE_ACTIONS, gestureOptions } from "../src/features/tools/bluetooth_mapping.js";
+import { radioStatus, bluetoothDeviceName, groupBluetoothDevices, mappingButtons, gestureToken, splitGesture, learnEvents, BUTTON_ACTIONS, REMOTE_ACTIONS, gestureOptions, canChangeBluetooth, obdTransport } from "../src/features/tools/bluetooth_mapping.js";
+
+test("setup stays available while moving with assist enabled and a live input service", () => {
+  const state = { runtime: { alive: true, stationary: false, started: true }, radioEnabled: true, available: true, adapters: [{ powered: true }] };
+  for (const action of ["radio", "scan", "pair", "obd-select", "device-config", "learn", undefined]) {
+    assert.equal(canChangeBluetooth(state, action), true);
+    assert.equal(canChangeBluetooth({ ...state, runtime: { alive: false } }, action), false);
+    assert.equal(canChangeBluetooth(null, action), false);
+  }
+  assert.equal(canChangeBluetooth({ ...state, imageRequired: true }, "radio"), false);
+  assert.equal(canChangeBluetooth({ ...state, radioEnabled: false }, "scan"), false);
+  assert.equal(canChangeBluetooth({ ...state, adapters: [{ powered: true, discovering: true }] }, "scan"), false);
+});
+
+test("paired OBD choices recognize BLE FFF0 and classic SPP services", () => {
+  const ble = "0000fff0-0000-1000-8000-00805f9b34fb", spp = "00001101-0000-1000-8000-00805f9b34fb";
+  assert.equal(obdTransport([ble]), "ble");
+  assert.equal(obdTransport([spp, ble.toUpperCase()]), "ble");
+  assert.equal(obdTransport([spp]), "spp");
+  assert.equal(obdTransport(["00001812-0000-1000-8000-00805f9b34fb"]), null);
+  assert.equal(obdTransport(undefined), null);
+});
 
 test("physical indicators and optional gestures preserve independent mappings", () => {
   assert.ok(REMOTE_ACTIONS.includes("blinkerLeft"));

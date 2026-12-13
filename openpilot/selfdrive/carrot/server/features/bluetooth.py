@@ -1,4 +1,4 @@
-"""Stationary-only Bluetooth setup. HTTP can configure mappings, never fire them."""
+"""Bluetooth setup, also while driving. HTTP can configure mappings, never fire them."""
 import asyncio
 import time
 from urllib.parse import urlsplit
@@ -27,7 +27,7 @@ def runtime():
   state = read_json(RUNTIME / 'status.json', {})
   if not isinstance(state, dict):
     state = {}
-  stamp = state.get('time', 0)
+  stamp = state.get('time')
   state['alive'] = isinstance(stamp, (float, int)) and 0 <= time.monotonic() - stamp < 2 and not state.get('stopped')
   state['stationary'] = bool(state['alive'] and state.get('stationary'))
   return state
@@ -39,8 +39,8 @@ def guard(request):
     raise web.HTTPForbidden(text='same-origin requests only')
   if request.content_type != 'application/json':
     raise web.HTTPUnsupportedMediaType(text='application/json required')
-  if not runtime()['stationary']:
-    raise web.HTTPConflict(text='setup requires fresh stationary and disengaged state')
+  if not runtime()['alive']:
+    raise web.HTTPConflict(text='Bluetooth input service unavailable')
 
 
 def cancel_pending(mac):
