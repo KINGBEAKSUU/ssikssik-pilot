@@ -140,3 +140,55 @@ def test_lead_recovery_after_geometry_loss_and_full_reset():
   assert entry.scale_lead(.001, weight, 9., .01) == pytest.approx(.00005)
   entry.reset()
   assert entry.scale_lead(.001, 0., 9., .01) == .001
+
+
+def easing_path(data, side):
+  m = data[1]
+  # Bias remains on the inside but grows only 4.5 cm from 1 to 10 m.
+  m.position.y = [side * (.005*x*x + .34 + .005*x) for x in m.position.x]
+  m.timestampEof += 50_000_000
+
+
+@pytest.mark.parametrize('side', [-1, 1])
+def test_smoothing_fades_at_control_rate_and_needs_fresh_confirmation(side):
+  entry, data = NarrowCurveEntry(), road(side)
+  assert prime(entry, data) == 1.
+  assert entry.smoothing_weight(True, .01) == 1.
+  easing_path(data, side)
+  for i in range(1, 22):
+    if i > 1 and i % 5 == 1:
+      data[1].timestampEof += 50_000_000
+    assert entry.update(*data, 10.04 + i*.01, True) == 0.
+    assert entry.smoothing_weight(True, .01) == pytest.approx(max(0., 1. - i/20)**2)
+  data[1].position.y = list(road(side)[1].position.y)
+  data[1].timestampEof += 50_000_000
+  assert entry.update(*data, 10.30, True) == 0.
+  assert entry.smoothing_weight(True, .01) == 0.
+
+
+@pytest.mark.parametrize('case', ['steering', 'radar', 'edge', 'gap', 'inactive', 'unwind', 'opposite', 'speed'])
+def test_smoothing_release_stops_immediately(case):
+  entry, data = NarrowCurveEntry(), road()
+  assert prime(entry, data) == 1.
+  assert entry.smoothing_weight(True, .01) == 1.
+  easing_path(data, 1)
+  assert entry.update(*data, 10.05, True) == 0.
+  assert 0. < entry.smoothing_weight(True, .01) < 1.
+  cs, m, radar, _ = data
+  m.timestampEof += 50_000_000
+  if case == 'steering':
+    cs.steeringPressed = True
+  elif case == 'radar':
+    radar.leadOne.status = True
+    radar.leadOne.dRel = 10.
+  elif case == 'edge':
+    m.roadEdgeStds[0] = .9
+  elif case == 'gap':
+    m.timestampEof += 200_000_000
+  elif case == 'opposite':
+    m.action.desiredCurvature = -.012
+  elif case == 'speed':
+    cs.vEgo = 12.
+  assert entry.update(*data, 10.30 if case == 'gap' else 10.10, case != 'inactive') == 0.
+  assert entry.smoothing_weight(case != 'unwind', .01) == 0.
+  assert entry.smoothing_weight(True, .01) == 0.

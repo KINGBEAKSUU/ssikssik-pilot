@@ -25,24 +25,27 @@ def _samples(line):
   return out
 
 
-def _inside(model, side):
+def _inside_growth(model, side):
+  """Return inward path growth in metres, or None without reliable inside bias."""
   if (len(model.roadEdges) != 2 or len(model.roadEdgeStds) != 2 or len(model.laneLineProbs) != 4 or
       not all(0. < s <= .55 for s in model.roadEdgeStds) or
       not all(0. <= model.laneLineProbs[i] < .35 for i in (1, 2))):
-    return False
+    return None
   left, right = (_samples(edge) for edge in model.roadEdges)
   path = _samples(model.position)
   if not left or not right or not path or not left[0] < -1. or not right[0] > 1.:
-    return False
+    return None
   widths = [r-l for l, r in zip(left, right, strict=True)]
   if min(widths) < 2.8 or max(widths) > 4.2 or max(widths) - min(widths) > .55:
-    return False
+    return None
   # Subtract the near tangent. A straight road seen obliquely is not a curve.
   if not all(side * (z[2] - z[1] - 1.25 * (z[1] - z[0])) > .045 for z in (left, right)):
-    return False
+    return None
   bias = [side * (p - (l+r)*.5) for p, l, r in zip(path, left, right, strict=True)]
-  return (bias[1] > .20 and bias[2] > .32 and bias[2] > bias[0] + .08 and
-          all(1.05 <= w*.5 - b <= 1.65 for w, b in zip(widths[1:], bias[1:], strict=True)))
+  if (bias[1] > .20 and bias[2] > .32 and
+      all(1.05 <= w*.5 - b <= 1.65 for w, b in zip(widths[1:], bias[1:], strict=True))):
+    return bias[2] - bias[0]
+  return None
 
 
 class NarrowCurveEntry:
@@ -66,6 +69,7 @@ class NarrowCurveEntry:
     self._reset_detection()
 
   def _reset_detection(self):
+    self._smoothing = 0.
     self.stamp = self.start = self.side = self.weight = 0
 
   def update(self, cs, model, radar, nav, now, active):
@@ -93,12 +97,31 @@ class NarrowCurveEntry:
     side = 1 if k > 0 else -1
     if stamp == self.stamp and side == self.side:
       return self.weight
-    if not _inside(model, side):
+    growth = _inside_growth(model, side)
+    if growth is None or growth <= 0.:
       self._reset_detection()
       return 0.
     if side != self.side or not .02 <= stamp - self.stamp <= .12:
+      self._smoothing = 0.
       self.start = stamp
     self.stamp, self.side = stamp, side
+    if growth <= .08:
+      # The path still leans inward but has stopped moving further inside.
+      # Fade only existing smoothing. New entries still need full confirmation.
+      self.start = 0.
+      self.weight = 0.
+      return 0.
+    if not self.start:
+      self.start = stamp
     # Confirm for 200 ms, then ramp in over 200 ms. Fade at both speed boundaries.
     self.weight = max(0., min(1., (stamp - self.start - .20) / .2, (40. - v*3.6) / 5., (v-4.) / 1.5))
     return self.weight
+
+  def smoothing_weight(self, growing, dt):
+    # Only a confirmed entry can seed this fade. Decay at control frequency
+    # over at most 200 ms, with a gentle end as the normal gain returns.
+    if not growing or self.weight or not self._smoothing:
+      self._smoothing = self.weight if growing else 0.
+    else:
+      self._smoothing = max(0., math.sqrt(self._smoothing) - dt / .20) ** 2
+    return self._smoothing

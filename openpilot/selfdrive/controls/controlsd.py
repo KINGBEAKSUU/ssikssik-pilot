@@ -282,9 +282,9 @@ class Controls:
         weight = self.narrow_curve.update(CS, model_v2, self.sm['radarState'], self.sm['carrotMan'], now, eligible)
         # Slow only a same-direction increase. Keep the original steady target,
         # sign changes, unwinding and downstream acceleration/jerk limits.
-        if weight and self.desired_curvature * target_curvature > 0. and abs(self.desired_curvature) < abs(target_curvature):
-          entry_weight = weight
-          laneless_tau += .12 * weight
+        growing = self.desired_curvature * target_curvature > 0. and abs(self.desired_curvature) < abs(target_curvature)
+        entry_weight = weight if growing else 0.
+        laneless_tau += .12 * self.narrow_curve.smoothing_weight(growing, DT_CTRL)
       new_desired_curvature = smooth_value(target_curvature, self.desired_curvature, laneless_tau)
 
     # 횡가속/저크 한도는 ej 탭 파라미터에서 매 사이클 읽는다 (실시간 조절 가능).
