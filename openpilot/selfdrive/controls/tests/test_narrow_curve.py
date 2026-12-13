@@ -192,3 +192,102 @@ def test_smoothing_release_stops_immediately(case):
   assert entry.update(*data, 10.30 if case == 'gap' else 10.10, case != 'inactive') == 0.
   assert entry.smoothing_weight(case != 'unwind', .01) == 0.
   assert entry.smoothing_weight(True, .01) == 0.
+
+
+def next_frame(entry, data, active=True):
+  data[1].timestampEof += 50_000_000
+  return entry.update(*data, data[1].timestampEof * 1e-9 + .04, active)
+
+
+def widening(side):
+  data = road(side)
+  cs, m, _, _ = data
+  cs.vEgo = 7.
+  for i, edge in enumerate(m.roadEdges):
+    inside = i == int(side > 0)
+    m.roadEdgeStds[i] = .4 if inside else .85
+    edge.y = [side * (.005*x*x + (1.6 if inside else -4.1)) for x in edge.x]
+  m.position.y = [side * .0065*x*x for x in m.position.x]
+  return data
+
+
+@pytest.mark.parametrize('side', [-1, 1])
+def test_widening_needs_narrow_approach_and_expires(side):
+  entry = NarrowCurveEntry()
+  data = widening(side)
+  assert prime(entry, data) == 0.
+  approach = road(side)
+  approach[0].vEgo = 7.
+  prime(entry, approach)
+  data[1].timestampEof = approach[1].timestampEof
+  weights = [next_frame(entry, data) for _ in range(55)]
+  assert max(weights[:4]) < 1e-8
+  assert max(weights) == pytest.approx(.35)
+  assert weights[-1] == 0.
+
+
+@pytest.mark.parametrize('case', ['driver', 'turn', 'lead', 'lane', 'speed', 'gap', 'reverse', 'wide', 'uncertain', 'flat', 'opening'])
+def test_widening_rejects_conflicts(case):
+  entry = NarrowCurveEntry()
+  approach = road()
+  approach[0].vEgo = 7.
+  prime(entry, approach)
+  data = widening(-1 if case == 'reverse' else 1)
+  cs, m, radar, nav = data
+  m.timestampEof = 9_950_000_000
+  if case == 'driver':
+    cs.steeringPressed = True
+  elif case == 'turn':
+    nav.xTurnInfo, nav.xDistToTurn = 2, 30.
+  elif case == 'lead':
+    radar.leadOne.status, radar.leadOne.dRel = True, 12.
+  elif case == 'lane':
+    m.laneLineProbs[1] = .25
+  elif case == 'speed':
+    cs.vEgo = 9.
+  elif case == 'gap':
+    m.timestampEof += 200_000_000
+  elif case == 'wide':
+    m.roadEdgeStds[0] = .4
+  elif case == 'uncertain':
+    m.roadEdgeStds[1] = .65
+  elif case == 'flat':
+    m.position.y = [.005*x*x for x in m.position.x]
+  elif case == 'opening':
+    m.position.y = [.004*x*x for x in m.position.x]
+  assert max(next_frame(entry, data) for _ in range(12)) == 0.
+
+
+@pytest.mark.parametrize('side', [-1, 1])
+def test_noisy_growth_needs_sustained_bias(side):
+  entry, data = NarrowCurveEntry(), road(side)
+  m = data[1]
+  m.timestampEof = 10_000_000_000
+
+  def sample(growth):
+    m.position.y = [side * (.005*x*x + .34 + growth*x/9) for x in m.position.x]
+    return next_frame(entry, data)
+
+  assert max(sample(g) for g in [.06, .06, .3, .06, .06, .06] * 2) == 0.
+  assert max(sample(g) for g in [.105, .07] * 8) == pytest.approx(.50)
+  assert sample(.04) == 0.
+  assert entry.smoothing_weight(False, .01) == 0.
+
+
+def test_edge_weight_drops_on_speed_change_even_with_repeated_image():
+  entry, approach = NarrowCurveEntry(), road()
+  approach[0].vEgo = 7.
+  prime(entry, approach)
+  data = widening(1)
+  data[1].timestampEof = approach[1].timestampEof
+  assert max(next_frame(entry, data) for _ in range(10)) > 0.
+  data[0].vEgo = 8.5
+  assert entry.update(*data, 10.50, True) == 0.
+
+
+def test_continuous_entry_does_not_extend_on_rolling_history():
+  entry, data = NarrowCurveEntry(), road()
+  assert prime(entry, data) == 1.
+  m = data[1]
+  m.position.y = [.005*x*x + .34 + .007*x for x in m.position.x]
+  assert next_frame(entry, data) == 0.
