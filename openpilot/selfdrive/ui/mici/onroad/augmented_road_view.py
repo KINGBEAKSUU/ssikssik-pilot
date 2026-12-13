@@ -7,16 +7,12 @@ from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.render_diagnostics import RenderDiagnostics
 from openpilot.selfdrive.ui.overlay_state import OverlayState
 from openpilot.system.ui.lib import native_draw, native_geometry, native_text
-from openpilot.selfdrive.ui.mici.onroad import SIDE_PANEL_WIDTH
 from openpilot.selfdrive.ui.mici.onroad.alert_renderer import AlertRenderer
-from openpilot.selfdrive.ui.onroad.driver_preview import DriverPreview
 from openpilot.selfdrive.ui.mici.onroad.mochi_screensaver import MochiScreensaver
 from openpilot.selfdrive.ui.mici.onroad.wayon_driver_preview import WayonDriverPreview
 from openpilot.selfdrive.ui.mici.onroad.hud_renderer import HudRenderer
 from openpilot.selfdrive.ui.mici.onroad.navigation import draw_navigation
 from openpilot.selfdrive.ui.mici.onroad.model_renderer import ModelRenderer
-from openpilot.selfdrive.ui.mici.onroad.vision_renderer import VisionRenderer
-from openpilot.selfdrive.ui.mici.onroad.confidence_ball import ConfidenceBall
 from openpilot.selfdrive.ui.mici.onroad.cameraview import CameraView
 from openpilot.system.ui.lib.application import FontWeight, gui_app, MousePos, MouseEvent, TextAlignment, TextAlignmentVertical
 from openpilot.system.ui.widgets.label import UnifiedLabel
@@ -26,7 +22,6 @@ from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCamera
 from openpilot.common.transformations.orientation import rot_from_euler
 from enum import IntEnum
 
-from openpilot.selfdrive.ui.mici.onroad.traffic_light import TrafficLight
 import math
 from openpilot.common.params import Params
 
@@ -170,17 +165,12 @@ class AugmentedRoadView(CameraView):
     self._hud_renderer = HudRenderer()
     self._overlay_state = OverlayState()
     self._model_renderer._overlay_state = self._overlay_state
-    self._hud_renderer._overlay_state = self._overlay_state
-    self._vision_renderer = VisionRenderer()
     self._alert_renderer = AlertRenderer()
     self._clock_face = None  # NewUi 2, created on first use
     self._robot_face = None  # NewUi 3, created on first use
-    self._driver_state_renderer = DriverPreview(compact=True)
     self._wayon_driver_renderer = WayonDriverPreview()
     self._mochi_screensaver = MochiScreensaver()
-    self._confidence_ball = ConfidenceBall()
     self._side_shown = False  # last frame was settled on this screen while onroad (side column label trigger)
-    self._traffic_light = TrafficLight()
     self._offroad_label = UnifiedLabel("start the car to\nuse openpilot", 54, FontWeight.DISPLAY,
                                        text_color=rl.Color(255, 255, 255, int(255 * 0.9)),
                                        alignment=TextAlignment.CENTER,
@@ -255,15 +245,13 @@ class AugmentedRoadView(CameraView):
       self._switch_stream_if_needed(ui_state.sm)
       self._update_calibration()
 
-    # The minimal layout uses the entire display, without the legacy status rail.
-    new_ui = ui_state.new_ui
     # NewUi 2/3: a clock or a robot face replaces the camera, model and HUD while onroad; alerts still draw on top.
     robot_ui = ui_state.started and getattr(ui_state, "robot_ui", False)
     clock_ui = ui_state.started and getattr(ui_state, "clock_ui", False) or robot_ui
     self._content_rect = rl.Rectangle(
       self.rect.x,
       self.rect.y,
-      self.rect.width - (0 if new_ui else SIDE_PANEL_WIDTH),
+      self.rect.width,
       self.rect.height,
     )
 
@@ -295,7 +283,7 @@ class AugmentedRoadView(CameraView):
       super()._render(self._content_rect)
     cam_ms = (time.monotonic() - _t) * 1000.0
 
-    self._overlay_state.update(ui_state, self.client, self.stream_type, (self._suppress_camera_for_cluster, road_view_mode, new_ui))
+    self._overlay_state.update(ui_state, self.client, self.stream_type, (self._suppress_camera_for_cluster, road_view_mode, clock_ui))
 
     if not clock_ui and not self._suppress_camera_for_cluster and road_view_mode in (0, 2):
       # Draw all UI overlays
@@ -306,17 +294,13 @@ class AugmentedRoadView(CameraView):
     if not clock_ui and not self._suppress_camera_for_cluster:
       # Fade out bottom of overlays for looks
       _t = time.monotonic()
-      if new_ui:
-        rl.draw_texture_pro(self._fade_texture, rl.Rectangle(0, 0, self._fade_texture.width, self._fade_texture.height),
-                            self._content_rect, rl.Vector2(0, 0), 0., rl.WHITE)
-      else:
-        rl.draw_texture_ex(self._fade_texture, rl.Vector2(self._content_rect.x, self._content_rect.y), 0.0, 1.0, rl.WHITE)
+      rl.draw_texture_pro(self._fade_texture, rl.Rectangle(0, 0, self._fade_texture.width, self._fade_texture.height),
+                          self._content_rect, rl.Vector2(0, 0), 0., rl.WHITE)
       extras_ms += (time.monotonic() - _t) * 1000.0
 
     _t = time.monotonic()
     alert_to_render, not_animating_out = self._alert_renderer.will_render()
     self._hud_renderer.set_status_timer_visible(self._alert_renderer.timer_visible)
-    self._vision_renderer.set_status_timer_visible(self._alert_renderer.timer_visible)
     alert_ms += (time.monotonic() - _t) * 1000.0
 
     self._hud_renderer.set_can_draw_top_icons(alert_to_render is None)
@@ -329,7 +313,6 @@ class AugmentedRoadView(CameraView):
       if (ui_state.started and not self._suppress_camera_for_cluster and road_view_mode in (0, 1)
           and alert_to_render is None and not self._alert_renderer.timer_visible):
         draw_navigation(self._content_rect, ui_state)
-      self._vision_renderer.render(self._content_rect)
     hud_ms = (time.monotonic() - _t) * 1000.0
     if ui_state.started:
       _t = time.monotonic()
@@ -351,12 +334,8 @@ class AugmentedRoadView(CameraView):
     # Custom UI extension point - add custom overlays here
     # Use self._content_rect for positioning within camera bounds
     _t = time.monotonic()
-    preview_rect = self.rect
-    if badge_height and not new_ui:
-      preview_rect = rl.Rectangle(self.rect.x, self.rect.y, self.rect.width - 22, self.rect.height)
-    self._driver_state_renderer.draw_onroad(preview_rect, alert_to_render is not None or new_ui)
     self._wayon_driver_renderer.draw_onroad(
-      self.rect, clock_ui or not new_ui or alert_to_render is not None or self._alert_renderer.timer_visible or
+      self.rect, clock_ui or alert_to_render is not None or self._alert_renderer.timer_visible or
       self._hud_renderer.drawing_top_icons(),
     )
     ds_ms = (time.monotonic() - _t) * 1000.0
@@ -367,18 +346,7 @@ class AugmentedRoadView(CameraView):
     if shown and not self._side_shown:
       self._hud_renderer.show_side_labels()
     self._side_shown = shown
-    self._hud_renderer.draw_obd_tires_side(self.rect, badge_height)  # side column, under the traffic light / confidence ball
-    if not new_ui:
-      self._traffic_light.render(self.rect)
-      if not self._traffic_light.is_visible():
-        if badge_height:
-          rail = rl.Rectangle(self.rect.x, self.rect.y, self.rect.width, self.rect.height - badge_height)
-          rl.begin_scissor_mode(int(rail.x), int(rail.y), int(rail.width), int(rail.height))
-          self._confidence_ball.render(rail)
-          rl.end_scissor_mode()
-        else:
-          self._confidence_ball.render(self.rect)
-
+    self._hud_renderer.draw_obd_tires_side(self.rect, badge_height)
     self._bookmark_icon.render(self.rect)
 
     if not clock_ui:
@@ -420,9 +388,6 @@ class AugmentedRoadView(CameraView):
 
   def close(self):
     self._model_renderer._overlay.close()
-    self._hud_renderer._overlay.close()
-    if preview := getattr(self, '_driver_state_renderer', None):
-      preview.close()
     if preview := getattr(self, '_wayon_driver_renderer', None):
       preview.close()
     super().close()

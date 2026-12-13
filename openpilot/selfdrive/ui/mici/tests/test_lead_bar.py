@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from openpilot.selfdrive.ui.mici.tests.test_vision_renderer import mici_modules as mici_modules
+from openpilot.selfdrive.ui.mici.tests.model_fixture import mici_model as mici_model
 from openpilot.selfdrive.ui.tests.test_ssikssik_model_renderer_lane_visibility import model_renderer_module as model_renderer_module
 
 
@@ -122,8 +122,8 @@ def test_invalid_geometry_fades_out_instead_of_inventing_a_position(bar_module, 
 
 
 @pytest.fixture
-def lead_renderer(mici_modules, monkeypatch):
-  module, _ = mici_modules
+def lead_renderer(mici_model, monkeypatch):
+  module = mici_model
   renderer = object.__new__(module.ModelRenderer)
   calls = []
   bar = SimpleNamespace(draw=lambda *args: calls.append(args), reset=lambda: None)
@@ -146,7 +146,7 @@ def lead_renderer(mici_modules, monkeypatch):
   sm.alive = dict.fromkeys(sm, True)
   sm.recv_frame = dict.fromkeys(sm, 20)
   sm.recv_time = dict.fromkeys(sm, 99.95)
-  state = SimpleNamespace(started_frame=10, started=True, new_ui=True, show_radar_info=0, lat_active=False, sm=sm)
+  state = SimpleNamespace(started_frame=10, started=True, show_radar_info=0, lat_active=False, sm=sm)
   monkeypatch.setattr(module, 'ui_state', state)
   monkeypatch.setattr(module.time, 'monotonic', lambda: 100.0)
   return module, renderer, state, lead, calls
@@ -199,7 +199,7 @@ def test_offscreen_target_is_not_clamped_to_edge(lead_renderer, point):
   assert calls == [(None, 100.0)]
 
 
-@pytest.mark.parametrize('change', ['offroad', 'session', 'legacy', 'viewport', 'no_longitudinal'])
+@pytest.mark.parametrize('change', ['offroad', 'session', 'viewport', 'no_longitudinal'])
 def test_context_change_clears_old_bar(lead_renderer, change):
   module, renderer, state, _, calls = lead_renderer
   rect = module.rl.Rectangle(0, 0, 536, 240)
@@ -210,8 +210,6 @@ def test_context_change_clears_old_bar(lead_renderer, change):
     state.started = False
   elif change == 'session':
     state.started_frame = 30
-  elif change == 'legacy':
-    state.new_ui = False
   elif change == 'viewport':
     rect = module.rl.Rectangle(0, 0, 476, 240)
   else:
@@ -219,7 +217,7 @@ def test_context_change_clears_old_bar(lead_renderer, change):
   calls.clear()
   renderer._draw_lead_bar(rect)
   assert resets
-  if change in ('offroad', 'legacy', 'no_longitudinal'):
+  if change in ('offroad', 'no_longitudinal'):
     assert not calls
   elif change == 'session':
     assert calls == [(None, 100.0)]
@@ -236,60 +234,19 @@ def test_bar_is_drawn_each_frame_outside_cached_road_layer(lead_renderer):
   assert len(overlay_calls) == len(calls) == 4
 
 
-@pytest.mark.parametrize('new_ui', [False, True])
-def test_rectangle_remains_only_in_legacy_layout(lead_renderer, new_ui):
-  module, renderer, state, _, _ = lead_renderer
-  state.new_ui = new_ui
-  state.status = module.UIStatus.DISENGAGED
-  state.sm.recv_frame['carParams'] = 20
-  state.sm['carOutput'] = SimpleNamespace(actuatorsOutput=SimpleNamespace(torque=0))
-  state.sm['selfdriveState'] = SimpleNamespace(experimentalMode=False)
-  state.sm['liveCalibration'] = SimpleNamespace(height=[1.22])
-  state.sm['carState'] = None
-  state.sm.valid['carState'] = False
-  renderer._params_frame = 20
-  renderer._radar_frame = 19
-  renderer._transform_dirty = False
-  renderer._torque_filter = None
-  renderer._display_clock = SimpleNamespace(tick=lambda: None, update_filter=lambda *_args: None)
-  updates, draws = [], []
-  renderer._update_model = lambda *_args: None
-  renderer._update_leads_ssikssik = lambda *_args: updates.append(True)
-  renderer._draw_lead_indicator = lambda: draws.append(True)
-  renderer._draw_blindspots = lambda *_args: None
-  renderer._draw_lane_lines = lambda: None
-  renderer._paint(module.rl.Rectangle(0, 0, 536, 240))
-  assert len(updates) == len(draws) == (0 if new_ui else 1)
-
-
-def test_toggling_legacy_requests_lead_reprojection(lead_renderer):
-  module, renderer, state, _, _ = lead_renderer
-  rect = module.rl.Rectangle(0, 0, 536, 240)
-  renderer._draw_lead_bar(rect)
-  state.new_ui = False
-  renderer._transform_dirty = False
-  renderer._overlay_state = None
-  renderer._overlay = SimpleNamespace(draw=lambda *_args, **_kwargs: None)
-  renderer._render(rect)
-  assert renderer._transform_dirty
-
-
 @pytest.mark.parametrize('distance,lateral', [(10, 0), (20, -1), (20, 1), (50, 0), (90, 0)])
-def test_actual_projection_anchors_bar_to_original_rectangle_bottom(lead_renderer, distance, lateral):
+def test_actual_projection_anchors_bar_to_vehicle_base(lead_renderer, distance, lateral):
   module, renderer, state, lead, calls = lead_renderer
   lead.dRel, lead.yRel = distance, lateral
   renderer._car_space_transform = np.array([[268, -400, 0], [100, 0, 400], [1, 0, 0]], dtype=np.float32)
   renderer._map_to_screen = module.ModelRenderer._map_to_screen.__get__(renderer)
   renderer._get_path_length_idx = module.ModelRenderer._get_path_length_idx
   renderer._rect = module.rl.Rectangle(0, 0, 536, 240)
-  renderer._lead_pt_filt = [None, None]
-  renderer._update_leads_ssikssik(state.sm['radarState'], renderer._path.raw_points[:, 0])
-  old_rect = renderer._lead_vehicles[0].rect
   renderer._draw_lead_bar(renderer._rect)
   target, _ = calls[-1]
   assert target is not None
-  assert target.x == pytest.approx((old_rect[2][0] + old_rect[3][0]) / 2)
-  assert target.y == pytest.approx(old_rect[2][1])
+  assert target.x == pytest.approx(268 + 400 * lateral / distance)
+  assert target.y == pytest.approx(100 + 400 * 1.22 / distance)
   assert target.width == pytest.approx(400 * 2.4 / distance * 0.8)
 
 

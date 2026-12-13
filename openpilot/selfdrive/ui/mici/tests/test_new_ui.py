@@ -40,7 +40,7 @@ def scene(monkeypatch):
   cs = NS(leftBlindspot=False, rightBlindspot=False, steeringAngleDeg=5, vCruise=100, gasPressed=False, brakePressed=False)
   sm = SM(carState=cs, carControl=NS(latActive=False, longActive=True), selfdriveState=NS(enabled=True),
           carrotMan=NS(desiredSpeed=250, desiredSource='none'), longitudinalPlan=NS(cruiseTarget=100))
-  ui = NS(started=True, started_frame=100, status='engaged', is_metric=True, sm=sm, new_ui=True)
+  ui = NS(started=True, started_frame=100, status='engaged', is_metric=True, sm=sm)
   gui = NS(target_fps=20, texture=lambda name, w, h, **kw: NS(name=name, width=w, height=h, flip_x=kw.get('flip_x', False)))
   for name, value in {
     'pyray': rl,
@@ -168,41 +168,28 @@ def test_lane_change_alert_keeps_turn_intent_below_alert(scene):
   assert not texts(s)
 
 
-def test_real_hud_dispatch_reuses_one_wayon_instance_and_restores_legacy(scene, monkeypatch):
+def test_real_hud_dispatch_reuses_one_wayon_instance_across_frames(scene):
   s = scene
   tree = ast.parse((ONROAD / 'hud_renderer.py').read_text())
   klass = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'HudRenderer')
   method = next(node for node in klass.body if isinstance(node, ast.FunctionDef) and node.name == '_render')
   namespace = {'rl': s.module.rl, 'ui_state': s.ui}
   exec(compile(ast.Module(body=[method], type_ignores=[]), str(ONROAD / 'hud_renderer.py'), 'exec'), namespace)
-  allocations, draws = [], []
-  def create():
-    allocations.append(True)
-    return s.renderer
-  monkeypatch.setitem(sys.modules, 'openpilot.selfdrive.ui.mici.onroad.wayon_hud', NS(WayonHud=create))
   h = s.hud
-  h._new_ui_active, h._wayon_hud, h._overlay_state = False, None, None
-  h._traffic_light_info = None
-  h._overlay = NS(draw=lambda *a, **kw: draws.append('legacy'), invalidate=lambda: draws.append('invalidate'))
-  h._paint = lambda rect: None
+  h._wayon_hud = s.renderer
+  draws = []
   h._draw_egpu_badge = lambda rect: draws.append('egpu')
   h._draw_traffic_light_info = lambda *args: None
-  h._draw_cruise_speed_animation = lambda rect: draws.append('animation')
   for _ in range(20):
-    s.ui.new_ui = True
     namespace['_render'](h, s.rect)
-    assert draws[-1] == 'egpu'
-    s.ui.new_ui = False
-    namespace['_render'](h, s.rect)
-    assert draws[-2:] == ['legacy', 'animation']
-  assert len(allocations) == 1
-  assert draws.count('invalidate') == 40
+    assert h._wayon_hud is s.renderer
+  assert draws == ['egpu'] * 20
 
 
 def test_new_ui_is_display_only_and_existing_overlay_owners_remain():
   text = (ONROAD / 'augmented_road_view.py').read_text()
-  for fragment in ('self._model_renderer.render', 'self._alert_renderer.render', 'self._traffic_light.render',
-                   'self._vision_renderer.render', 'self._hud_renderer.draw_corner_badges'):
+  for fragment in ('self._model_renderer.render', 'self._alert_renderer.render', 'self._hud_renderer.render',
+                   'self._wayon_driver_renderer.draw_onroad', 'self._hud_renderer.draw_corner_badges'):
     assert fragment in text
   source = (ONROAD / 'wayon_hud.py').read_text()
   assert all(forbidden not in source for forbidden in ('PubMaster', 'Params(', 'put_bool', 'controls_allowed'))

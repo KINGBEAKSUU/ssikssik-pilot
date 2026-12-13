@@ -206,7 +206,7 @@ def new_ui_mode():
   return namespace['new_ui_mode']
 
 
-@pytest.mark.parametrize('stored,mode', [(None, 0), (0, 0), (1, 1), (2, 2), (3, 3), (4, 0), (-1, 0), (True, 1), (False, 0), ('2', 0)])
+@pytest.mark.parametrize('stored,mode', [(None, 1), (0, 1), (1, 1), (2, 2), (3, 3), (4, 1), (-1, 1), (True, 1), (False, 1), ('2', 1)])
 def test_new_ui_mode_parsing(stored, mode):
   assert new_ui_mode()(stored) == mode
 
@@ -217,6 +217,6 @@ def test_fresh_c4_defaults_to_wayon_and_keeps_a_saved_mode(tmp_path):
   params = Params(str(tmp_path / "params"))
   parse_mode = new_ui_mode()
   assert parse_mode(params.get("NewUi", return_default=True)) == 1
-  for mode in (0, 2, 3, 1):
+  for mode in (2, 3, 1, 0):
     params.put_int("NewUi", mode)
-    assert parse_mode(params.get("NewUi", return_default=True)) == mode
+    assert parse_mode(params.get("NewUi", return_default=True)) == (mode or 1)

@@ -23,20 +23,14 @@ BACKLIGHT_OFFROAD = 65 if IS_MICI else 50
 SCREEN_OFF_TOUCH_WAKE_S = 5.0
 
 
-# NewUi: 0 = ssikssik UI, 1 = Wayon/sunnypilot-style UI, 2 = clock face, 3 = robot face.
-NEW_UI_SSIKSSIK = 0
 NEW_UI_WAYON = 1
 NEW_UI_CLOCK = 2
 NEW_UI_ROBOT = 3
 
 
 def new_ui_mode(value) -> int:
-  """Map a stored NewUi value to a mode. Older BOOL builds return True/False."""
-  if isinstance(value, bool):
-    return int(value)
-  if isinstance(value, int) and NEW_UI_SSIKSSIK <= value <= NEW_UI_ROBOT:
-    return value
-  return NEW_UI_SSIKSSIK
+  """Map a stored NewUi value to a mode. Old zero, BOOL and unknown values use Wayon."""
+  return value if isinstance(value, int) and value in (NEW_UI_CLOCK, NEW_UI_ROBOT) else NEW_UI_WAYON
 
 
 class UIStatus(Enum):
@@ -114,10 +108,9 @@ class UIState:
     self.always_on_dm: bool = realtime_params.always_on_dm
     # A stale native Params build must not block metric/DM setting refreshes.
     self._new_ui_param = TimedSnapshotCache(NEW_UI_WAYON, lambda: new_ui_mode(self.params.get("NewUi", return_default=True)))
-    # NewUiLeadInfo: the C4 new ui's relative speed and distance next to the lead (own cache, like NewUi above).
+    # NewUiLeadInfo: the C4 Wayon HUD's relative speed and distance next to the lead (own cache, like NewUi above).
     self._lead_info_param = TimedSnapshotCache(True, lambda: self.params.get("NewUiLeadInfo", return_default=True))
-    self.new_ui_mode: int = 0
-    self.new_ui: bool = False
+    self.new_ui_mode: int = NEW_UI_WAYON
     self.clock_ui: bool = False
     self.robot_ui: bool = False
     self._apply_new_ui_mode(self._new_ui_param.refresh(time.monotonic()))
@@ -141,7 +134,6 @@ class UIState:
     self.show_brightness_ratio: float = 1.0
     self.screen_off: bool = False
     self.show_model_view: int = 0
-    self.share_data: bool = False
     self.show_camera_with_cluster: bool = False
     self.usbgpu_present: bool = False
     self.usbgpu_compiled: bool = False
@@ -155,9 +147,6 @@ class UIState:
     self.jetlink_temperature_badge = None
     self.comma_temperature_badge = None
     self.obd_ble_dongle: bool = False  # mici HUD tire panel (obdData)
-    self.gps_speed_ratio: float = 0.0  # GpsSpeedCalib on: learned true/vEgo ratio for the mici "(true speed)" text
-    self.gps_speed_calib: bool = False  # GpsSpeedCalib toggle (mici shows "(보정 중 N%)" until a ratio is learned)
-    self.gps_speed_samples: float = 0.0  # GpsSpeedRatioWeight: samples stored so far (saved every 60 s)
 
     self.update_params()
 
@@ -224,7 +213,6 @@ class UIState:
   def _apply_new_ui_mode(self, mode: int) -> None:
     # 1-3 share the full-width NewUi layout; 2 and 3 replace the onroad view with a clock or a robot face.
     self.new_ui_mode = mode
-    self.new_ui = mode >= NEW_UI_WAYON
     self.clock_ui = mode == NEW_UI_CLOCK
     self.robot_ui = mode == NEW_UI_ROBOT
 
@@ -274,13 +262,10 @@ class UIState:
       else:
         self.has_longitudinal_control = self.CP.openpilotLongitudinalControl
 
-    self.show_debug_ui = self.params.get_int("ShowDebugUI")
-    self.show_date_time = self.params.get_int("ShowDateTime")
     self.show_radar_info = self.params.get_int("ShowRadarInfo")
     self.show_brightness_ratio: float = self.params.get_int("ShowCustomBrightness") / 100.0
     self.screen_off = IS_MICI and self.params.get("ScreenOn", return_default=True) is False  # unset key keeps the screen on
     self.show_model_view = self.params.get_int("ShowModelView")
-    self.share_data = self.params.get_bool("ShareData")
     self.show_camera_with_cluster = self.params.get_int("ShowCameraWithCluster") == 1
     self.usbgpu_present = self.params.get_bool("UsbGpuPresent")
     # Runtime may temporarily fall back to the previous model's PKL. Keep the
@@ -299,9 +284,6 @@ class UIState:
     else:
       self.jetlink_badge = None
     self.obd_ble_dongle = self.params.get_bool("ObdBleDongle")
-    self.gps_speed_calib = self.params.get_bool("GpsSpeedCalib")
-    self.gps_speed_ratio = self.params.get_float("GpsSpeedRatio") if self.gps_speed_calib else 0.0
-    self.gps_speed_samples = self.params.get_float("GpsSpeedRatioWeight") if self.gps_speed_calib else 0.0
 
     self._param_update_time = time.monotonic()
 

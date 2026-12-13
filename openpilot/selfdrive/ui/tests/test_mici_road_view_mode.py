@@ -22,11 +22,11 @@ def screen():
   cls.bases = [ast.Name(id="CameraBase", ctx=ast.Load())]
   cls.body = [node for node in cls.body if isinstance(node, ast.FunctionDef)
               and node.name in ("_road_view_mode", "_render", "set_cluster_hud_connected")]
-  state = SimpleNamespace(started=True, show_model_view=0, new_ui=False, show_brightness_ratio=1.0, started_time=100.0, sm={})
+  state = SimpleNamespace(started=True, show_model_view=0, show_brightness_ratio=1.0, started_time=100.0, sm={})
   rl = Mock()
   rl.Rectangle.side_effect = lambda x, y, width, height: SimpleNamespace(x=x, y=y, width=width, height=height)
   namespace = {
-    "CameraBase": CameraBase, "ui_state": state, "rl": rl, "SIDE_PANEL_WIDTH": 80,
+    "CameraBase": CameraBase, "ui_state": state, "rl": rl, "draw_navigation": Mock(),
     "time": SimpleNamespace(monotonic=lambda: 100.0),
     "gui_app": SimpleNamespace(is_recording=lambda: False), "messaging": Mock(),
     "native_draw": SimpleNamespace(active=lambda: False),
@@ -36,14 +36,16 @@ def screen():
   exec(compile(ast.fix_missing_locations(ast.Module(body=[cls], type_ignores=[])), str(SOURCE), "exec"), namespace)
   view = namespace["AugmentedRoadView"]()
   for name in ("camera", "_refresh_plot_mode", "_switch_stream_if_needed", "_update_calibration",
-               "_model_renderer", "_hud_renderer", "_vision_renderer", "_alert_renderer", "_driver_state_renderer", "_wayon_driver_renderer",
-               "_traffic_light", "_confidence_ball", "_bookmark_icon", "_offroad_label", "_pm", "_overlay_state", "client"):
+               "_model_renderer", "_hud_renderer", "_alert_renderer", "_wayon_driver_renderer",
+               "_bookmark_icon", "_offroad_label", "_pm", "_overlay_state", "client"):
     setattr(view, name, Mock())
   view.stream_type = 0
   view.rect = SimpleNamespace(x=0, y=0, width=540, height=960)
-  view._last_rect_dims = (0, 0, 540 - 60, 960)
+  view._last_rect_dims = (0, 0, 540, 960)
   view._calc_frame_matrix = Mock()
-  view._fade_texture = object()
+  view._fade_texture = SimpleNamespace(width=476, height=240)
+  view._alert_renderer.timer_visible = False
+  view._hud_renderer.drawing_top_icons.return_value = False
   view._plot_mode = 0
   view._side_shown = False
   view._hud_renderer.draw_corner_badges.return_value = 0
@@ -104,19 +106,15 @@ def test_render_combinations_preserve_alerts_and_cluster_preference(screen, mode
   assert rl.draw_rectangle_rec.call_count == int(suppressed or not camera)
   view._hud_renderer.render.assert_called_once()
   view._alert_renderer.render.assert_called_once()
-  view._driver_state_renderer.draw_onroad.assert_called_once_with(view.rect, False)
-  view._wayon_driver_renderer.draw_onroad.assert_called_once_with(view.rect, True)
+  view._wayon_driver_renderer.draw_onroad.assert_called_once_with(view.rect, False)
 
 
 @pytest.mark.parametrize("height", (37, 68))
-def test_corner_badges_leave_space_in_driver_preview_and_confidence_rail(screen, height):
-  view, _, rl = screen
+def test_corner_badges_leave_space_for_obd_readings(screen, height):
+  view, _, _ = screen
   view._hud_renderer.draw_corner_badges.return_value = height
-  view._traffic_light.is_visible.return_value = False
   view._render(None)
-  view._driver_state_renderer.draw_onroad.assert_called_once_with(rl.Rectangle(0, 0, 518, 960), False)
-  view._confidence_ball.render.assert_called_once_with(rl.Rectangle(0, 0, 540, 960 - height))
-  view._hud_renderer.show_side_labels.assert_called_once_with()
+  view._hud_renderer.draw_obd_tires_side.assert_called_once_with(view.rect, height)
   view._render(None)
   view._hud_renderer.show_side_labels.assert_called_once_with()
   assert view._hud_renderer.draw_obd_tires_side.call_count == 2

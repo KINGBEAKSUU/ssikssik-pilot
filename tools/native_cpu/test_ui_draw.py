@@ -1,7 +1,5 @@
 """Native ABI and exact primitive-stream comparisons without a graphics context."""
 import ctypes as c
-import ast
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -96,10 +94,7 @@ def test_wrapper_accepts_raylib_constant_tuples_and_color_objects(monkeypatch, c
 
 
 @pytest.mark.parametrize('enabled', [False, True])
-def test_c4_lead_rectangles_keep_visibility_color_and_edge_order(monkeypatch, enabled):
-  path = Path(__file__).resolve().parents[2] / 'openpilot/selfdrive/ui/mici/onroad/model_renderer.py'
-  tree = ast.parse(path.read_text(encoding='utf8'))
-  method = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == '_draw_lead_indicator')
+def test_outline_dispatch_keeps_color_and_edge_order(monkeypatch, enabled):
   calls = []
 
   @LINE
@@ -108,12 +103,8 @@ def test_c4_lead_rectangles_keep_visibility_color_and_edge_order(monkeypatch, en
 
   functions = (c.cast(draw, c.c_void_p).value, 0) if enabled else None
   monkeypatch.setattr(native_draw, '_functions', lambda _: functions)
-  raylib = SimpleNamespace(draw_line_ex=lambda p, q, w, color: calls.append((p, q, w, color)))
-  scope = {'rl': raylib, 'native_draw': native_draw}
-  exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), scope)
   rect = [(1., 2.), (20., 2.), (20., 12.), (1., 12.)]
   color = (31, 71, 121, 151)
-  renderer = SimpleNamespace(_lead_vehicles=[SimpleNamespace(rect=[], color=color),
-                                            SimpleNamespace(rect=rect, color=None), SimpleNamespace(rect=rect, color=color)])
-  scope[method.name](renderer)
-  assert calls == [(rect[i], rect[(i+1) % 4], 4., color) for i in range(4)]
+  assert native_draw.try_outline(None, rect, color, 4.) is enabled
+  expected = [(rect[i], rect[(i+1) % 4], 4., color) for i in range(4)]
+  assert calls == (expected if enabled else [])

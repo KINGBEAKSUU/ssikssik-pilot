@@ -3,7 +3,6 @@ import time
 import pyray as rl
 import openpilot.cereal.messaging as messaging
 from openpilot.selfdrive.ui.b1_badge import draw as draw_b1_badge
-from openpilot.selfdrive.ui.mici.onroad import SIDE_PANEL_WIDTH
 from openpilot.selfdrive.ui.mici.onroad.alert_renderer import AlertRenderer as MiciAlertRenderer
 from openpilot.selfdrive.ui.onroad.robot_face import RobotFaceView
 from openpilot.selfdrive.ui.mici.layouts.home import MiciHomeLayout
@@ -221,7 +220,7 @@ class MiciMainLayout(Scroller):
       self._robot_face.render(self._rect)
     else:
       super()._render(self._rect)
-    draw_b1_badge(self._rect, top=52, right_margin=24 if ui_state.new_ui else SIDE_PANEL_WIDTH + 24)
+    draw_b1_badge(self._rect, top=52, right_margin=24)
 
     alpha = max(fade_alpha, self._screen_alpha)
     if alpha > 0:

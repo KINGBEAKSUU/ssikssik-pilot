@@ -3,13 +3,13 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from openpilot.selfdrive.ui.mici.tests.test_vision_renderer import mici_modules as mici_modules
+from openpilot.selfdrive.ui.mici.tests.model_fixture import mici_model as mici_model
 from openpilot.selfdrive.ui.tests.test_ssikssik_model_renderer_lane_visibility import model_renderer_module as model_renderer_module
 
 
 @pytest.fixture
-def path_renderer(mici_modules, monkeypatch):
-  module, _ = mici_modules
+def path_renderer(mici_model, monkeypatch):
+  module = mici_model
   renderer = object.__new__(module.ModelRenderer)
   renderer._rect = module.rl.Rectangle(0, 0, 536, 240)
   renderer._path = module.ModelPoints(projected_points=np.ones((6, 2), dtype=np.float32))
@@ -17,7 +17,7 @@ def path_renderer(mici_modules, monkeypatch):
   renderer._experimental_mode = False
   renderer._blend_filter = SimpleNamespace(x=1.0, update=lambda value: None)
   renderer._display_clock = SimpleNamespace(update_filter=lambda filt, value: filt.update(value))
-  state = SimpleNamespace(new_ui=True, status=module.UIStatus.DISENGAGED, lat_active=False)
+  state = SimpleNamespace(status=module.UIStatus.DISENGAGED, lat_active=False)
   monkeypatch.setattr(module, 'ui_state', state)
   calls = []
   monkeypatch.setattr(module, 'draw_polygon', lambda _rect, points, color=None, gradient=None: calls.append((color, gradient)))
@@ -27,8 +27,8 @@ def path_renderer(mici_modules, monkeypatch):
 
 @pytest.mark.parametrize('status', ['DISENGAGED', 'ENGAGED', 'OVERRIDE'])
 @pytest.mark.parametrize('lat_active', [False, True])
-def test_lateral_only_means_disengaged_and_steering(mici_modules, status, lat_active):
-  module, _ = mici_modules
+def test_lateral_only_means_disengaged_and_steering(mici_model, status, lat_active):
+  module = mici_model
   assert module.lateral_only_path(getattr(module.UIStatus, status), lat_active) == (status == 'DISENGAGED' and lat_active)
 
 

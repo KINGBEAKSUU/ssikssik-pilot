@@ -23,8 +23,8 @@ def view():
       self._calc_frame_matrix(rect)
   class SM(dict):
     recv_frame = {'liveCalibration': 100}
-  ui = NS(new_ui=False, started=True, show_model_view=0, sm=SM(carState=NS(vEgo=20)))
-  namespace = dict(rl=rl, ui_state=ui, np=np, time=time, CameraView=Camera, SIDE_PANEL_WIDTH=60,
+  ui = NS(started=True, show_model_view=0, sm=SM(carState=NS(vEgo=20)))
+  namespace = dict(rl=rl, ui_state=ui, np=np, time=time, CameraView=Camera,
                    WIDE_CAM='wide', CAM_Y_OFFSET=20, DEFAULT_DEVICE_CAMERA=None,
                    car=NS(CarControl=NS(HUDControl=NS(VisualAlert=NS(steerRequired='critical')))),
                    gui_app=NS(is_recording=lambda: False),
@@ -68,63 +68,44 @@ def view():
   obj._hud_renderer.set_wheel_critical_icon = lambda *_: None
   obj._hud_renderer.drawing_top_icons = lambda: False
   obj._hud_renderer.draw_corner_badges = lambda rect, alert: calls.append(('corner_badges', rect))
-  obj._vision_renderer = widget('vision')
-  obj._vision_renderer.set_status_timer_visible = lambda *_: None
   obj._alert_renderer = widget('alert')
   obj._alert_renderer.timer_visible = False
   obj._alert_renderer.will_render = lambda: (None, True)
-  obj._driver_state_renderer = NS(draw_onroad=lambda rect, alert, **kw: calls.append(('dm', rect, alert, kw)))
   obj._wayon_driver_renderer = NS(draw_onroad=lambda rect, alert: calls.append(('wayon_dm', rect, alert)))
-  obj._traffic_light = widget('signal')
-  obj._traffic_light.is_visible = lambda: False
-  obj._confidence_ball = widget('confidence')
   obj._bookmark_icon = widget('bookmark')
   obj._offroad_label = widget('offroad')
   return NS(obj=obj, ui=ui, rl=rl, calls=calls, transforms=transforms)
 
 
-@pytest.mark.parametrize('new_ui', [False, True])
 @pytest.mark.parametrize('mode', range(4))
 @pytest.mark.parametrize('suppress', [False, True])
-def test_full_width_composition_and_legacy_restore(view, new_ui, mode, suppress):
+def test_full_width_composition(view, mode, suppress):
   v = view
-  v.ui.new_ui, v.ui.show_model_view = new_ui, mode
+  v.ui.show_model_view = mode
   v.obj._suppress_camera_for_cluster = suppress
   v.obj.rect = v.rl.Rectangle(17, 9, 536, 240)
   v.obj._render(None)
-  expected = v.rl.Rectangle(17, 9, 536 if new_ui else 476, 240)
+  expected = v.rl.Rectangle(17, 9, 536, 240)
   assert v.obj._content_rect == expected
   assert ('begin_scissor_mode', *expected) in v.calls
   names = [c[0] for c in v.calls]
   assert ('camera' in names) == (not suppress and mode in (0, 1))
   assert ('model' in names) == (not suppress and mode in (0, 2))
-  assert ('signal' in names) == ('confidence' in names) == (not new_ui)
-  for name in ('hud', 'vision', 'alert', 'draw_rectangle_rounded_lines_ex'):
+  assert not {'signal', 'confidence', 'vision', 'dm'}.intersection(names)
+  for name in ('hud', 'alert', 'draw_rectangle_rounded_lines_ex'):
     assert next(c[1] for c in v.calls if c[0] == name) == expected
   assert ('corner_badges', v.obj.rect) in v.calls
   assert ('guidance' in names) == (not suppress and mode in (0, 1))
-  assert ('overlay', (suppress, mode, new_ui)) in v.calls
-  assert {'dm', 'bookmark', 'uiDebug'} <= set(names)
-  assert next(c[2] for c in v.calls if c[0] == 'dm') == new_ui
-  assert next(c[2] for c in v.calls if c[0] == 'wayon_dm') == (not new_ui)
+  assert ('overlay', (suppress, mode, False)) in v.calls
+  assert {'wayon_dm', 'bookmark', 'uiDebug'} <= set(names)
+  assert next(c[2] for c in v.calls if c[0] == 'wayon_dm') is False
   if not suppress:
-    fade = next(c for c in v.calls if c[0] == ('draw_texture_pro' if new_ui else 'draw_texture_ex'))
-    if new_ui:
-      assert fade[2] == v.rl.Rectangle(0, 0, 476, 240) and fade[3] == expected
-    else:
-      assert fade[2] == v.rl.Vector2(17, 9)
-
-
-def test_legacy_signal_still_hides_confidence_ball(view):
-  view.obj._traffic_light.is_visible = lambda: True
-  view.obj._render(None)
-  names = [c[0] for c in view.calls]
-  assert 'signal' in names and 'confidence' not in names
+    fade = next(c for c in v.calls if c[0] == 'draw_texture_pro')
+    assert fade[2] == v.rl.Rectangle(0, 0, 476, 240) and fade[3] == expected
 
 
 @pytest.mark.parametrize('blocked_by', ['alert', 'timer', 'max'])
 def test_wayon_dm_yields_to_alert_timer_and_max(view, blocked_by):
-  view.ui.new_ui = True
   if blocked_by == 'alert':
     view.obj._alert_renderer.will_render = lambda: (NS(), True)
   elif blocked_by == 'timer':
@@ -137,22 +118,19 @@ def test_wayon_dm_yields_to_alert_timer_and_max(view, blocked_by):
 
 @pytest.mark.parametrize('mode', [0, 2])
 @pytest.mark.parametrize('stream', ['road', 'wide'])
-def test_toggle_reprojects_camera_and_vehicle_overlays_without_stale_center(view, mode, stream):
+def test_camera_and_vehicle_overlays_stay_centered(view, mode, stream):
   v = view
   v.obj.stream_type, v.ui.show_model_view = stream, mode
   matrices, widths, projected = [], [], []
-  for new_ui in (False, True, False):
-    v.ui.new_ui = new_ui
+  for _ in range(3):
     v.obj._render(None)
     matrices.append(v.obj._cached_matrix.copy())
     widths.append(v.obj._content_rect.width)
     point = v.transforms[-1] @ np.array([30., 0., 0.])
     projected.append(point[:2] / point[2])
-  assert widths == [476, 536, 476]
-  np.testing.assert_allclose(projected, [[238., 100.], [268., 100.], [238., 100.]])
+  assert widths == [536] * 3
+  np.testing.assert_allclose(projected, [[268., 100.]] * 3)
   np.testing.assert_allclose(matrices[0], matrices[2])
-  # Same camera zoom and vertical position, with 60px more horizontal viewport.
-  assert matrices[0][0, 0] * 476 == pytest.approx(matrices[1][0, 0] * 536)
   np.testing.assert_allclose(matrices[0][1:], matrices[1][1:])
 
 
@@ -160,7 +138,7 @@ def test_toggle_reprojects_camera_and_vehicle_overlays_without_stale_center(view
 def test_page_sliding_in_reprojects_once_it_settles(view, mode):
   # The road view is a scroller page: its first draw can be mid-swipe (x != 0), then it settles at x = 0.
   v = view
-  v.ui.new_ui, v.ui.show_model_view = True, mode
+  v.ui.show_model_view = mode
   projected = []
   for x in (-300.0, -12.5, 0.0):
     v.obj.rect = v.rl.Rectangle(x, 0, 536, 240)
@@ -171,7 +149,7 @@ def test_page_sliding_in_reprojects_once_it_settles(view, mode):
 
 
 def test_new_ui_without_onroad_keeps_offroad_cover_and_no_status_rail(view):
-  view.ui.new_ui, view.ui.started = True, False
+  view.ui.started = False
   view.obj._render(None)
   assert view.obj._content_rect.width == 536
   names = [c[0] for c in view.calls]
@@ -184,7 +162,7 @@ def test_new_ui_without_onroad_keeps_offroad_cover_and_no_status_rail(view):
 @pytest.mark.parametrize('alert', [False, True])
 def test_clock_replaces_camera_model_and_hud_but_alerts_draw_on_top(view, mode, suppress, alert):
   v = view
-  v.ui.new_ui, v.ui.clock_ui, v.ui.show_model_view = True, True, mode
+  v.ui.clock_ui, v.ui.show_model_view = True, mode
   v.obj._suppress_camera_for_cluster = suppress
   v.obj._clock = lambda: NS(render=lambda rect: v.calls.append(('clock', rect)))
   if alert:
@@ -196,13 +174,12 @@ def test_clock_replaces_camera_model_and_hud_but_alerts_draw_on_top(view, mode, 
   for hidden in ('camera', 'model', 'hud', 'vision', 'draw_texture_pro', 'draw_texture_ex', 'signal', 'confidence'):
     assert hidden not in names
   assert names.index('clock') < names.index('alert') < names.index('draw_rectangle_rounded_lines_ex')
-  assert next(c[2] for c in v.calls if c[0] == 'dm') is True
   assert next(c[2] for c in v.calls if c[0] == 'wayon_dm') is True
   assert 'bookmark' in names and 'uiDebug' in names
 
 
 def test_clock_only_while_onroad(view):
-  view.ui.new_ui, view.ui.clock_ui, view.ui.started = True, True, False
+  view.ui.clock_ui, view.ui.started = True, False
   view.obj._clock = lambda: pytest.fail('clock drawn offroad')
   view.obj._render(None)
   names = [c[0] for c in view.calls]
@@ -211,19 +188,19 @@ def test_clock_only_while_onroad(view):
 
 def test_switching_clock_off_restores_the_new_ui_view(view):
   v = view
-  v.ui.new_ui, v.ui.clock_ui = True, True
+  v.ui.clock_ui = True
   v.obj._clock = lambda: NS(render=lambda rect: v.calls.append(('clock', rect)))
   v.obj._render(None)
   v.calls.clear()
   v.ui.clock_ui = False
   v.obj._render(None)
   names = [c[0] for c in v.calls]
-  assert 'clock' not in names and {'camera', 'model', 'hud', 'vision'} <= set(names)
+  assert 'clock' not in names and {'camera', 'model', 'hud'} <= set(names)
 
 
 def test_robot_face_replaces_the_view_like_the_clock(view):
   v = view
-  v.ui.new_ui, v.ui.robot_ui, v.ui.clock_ui = True, True, False
+  v.ui.robot_ui, v.ui.clock_ui = True, False
   v.obj._robot = lambda: NS(render=lambda rect: v.calls.append(('robot', rect)))
   v.obj._clock = lambda: pytest.fail('clock drawn in robot mode')
   v.obj._alert_renderer.will_render = lambda: (NS(), True)

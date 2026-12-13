@@ -51,7 +51,6 @@ def _tires(*pairs):
 
 def test_hud_draws_the_summary_in_the_side_column_from_obd_data():
   tree = _tree(HUD)
-  assert "_draw_obd_tires" not in ast.unparse(_method(tree, "HudRenderer", "_paint"))  # no top-right 2x2 grid any more
   draw = ast.unparse(_method(tree, "HudRenderer", "draw_obd_tires_side"))
   for needle in ("ui_state.started", "ui_state.obd_ble_dongle", "obdData", "obd_side_rows", "tiresMonoTime",
                  "obd.profile == 'ev' and sm.alive['obdData']", "self._side_labels_until"):
@@ -63,10 +62,10 @@ def test_hud_draws_the_summary_in_the_side_column_from_obd_data():
   assert "draw_text_ui_style(value, value_right, top, size" in draw and "draw_text_ui_style(unit, right, baseline" in draw
 
 
-def test_road_view_draws_it_outside_the_scissor_under_the_ball():
+def test_road_view_draws_it_outside_the_scissor_after_badges():
   render = ast.unparse(_method(_tree(ROAD_VIEW), "AugmentedRoadView", "_render"))
-  assert (render.index("rl.end_scissor_mode()") < render.index("self._hud_renderer.draw_obd_tires_side(self.rect, badge_height)") <
-          render.index("self._traffic_light.render(self.rect)") < render.index("self._confidence_ball.render(self.rect)"))
+  assert (render.index("rl.end_scissor_mode()") < render.index("self._hud_renderer.draw_corner_badges") <
+          render.index("self._hud_renderer.draw_obd_tires_side(self.rect, badge_height)"))
 
 
 def test_labels_on_entering_the_driving_screen(screen):
@@ -129,7 +128,7 @@ def test_dm_preview_drawn_with_or_without_the_panel(screen, obd):
   view, state, _ = screen
   state.obd_ble_dongle = obd
   view._render(None)
-  view._driver_state_renderer.draw_onroad.assert_called_once()
+  view._wayon_driver_renderer.draw_onroad.assert_called_once()
   view._hud_renderer.render.assert_called_once()
   view._hud_renderer.draw_obd_tires_side.assert_called_once()
 
@@ -196,7 +195,7 @@ def test_pack_voltage_and_power_on_top(helpers):
 
 
 @pytest.mark.parametrize("height", [0, 37, 68])
-def test_obd_rows_fit_between_the_ball_and_corner_badges(helpers, height):
+def test_obd_rows_fit_above_corner_badges(helpers, height):
   for count in range(1, 7):
     start, pitch, size = helpers.obd_side_layout(240, height, count)
     assert start - size / 2 >= 57
@@ -206,13 +205,10 @@ def test_obd_rows_fit_between_the_ball_and_corner_badges(helpers, height):
       assert (start, pitch, size) == (72, 30, 23)
 
 
-def test_six_rows_fit_under_the_ball():
+def test_six_rows_use_the_available_height():
   draw = ast.unparse(_method(_tree(HUD), "HudRenderer", "draw_obd_tires_side"))
   assert "obd_side_layout(rect.height, badge_height, len(rows))" in draw
   assert "if side else font_size" in draw and "rl.Color(*rgb, 140 if side else 255)" in draw
-  onroad = HUD.parent
-  assert "status_dot_radius = 24" in (onroad / "confidence_ball.py").read_text(encoding="utf-8")  # owner: ball as before
-  assert "self._radius = 24" in (onroad / "traffic_light.py").read_text(encoding="utf-8")
   for needle in ("obd.availDischargePower if ev else math.nan", "obd.availChargePower if ev else math.nan",
                  "obd.packVoltage if ev else math.nan", "obd.packPower if ev else math.nan"):
     assert needle in draw, needle

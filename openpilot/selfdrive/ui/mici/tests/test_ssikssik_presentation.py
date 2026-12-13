@@ -109,9 +109,8 @@ def test_guidance_tracks_the_published_maneuver(valid, alive, frame, age, kind, 
     assert result.maneuverPrimaryText == "강남대로·남부순환로"
 
 
-@pytest.mark.parametrize("wayon", [False, True])
-def test_guidance_leaves_room_for_the_obd_column_above_the_badges(monkeypatch, wayon):
-  ui = NS(sm=NS(alive={"obdData": True}), started_frame=0, new_ui=wayon, share_data=False, is_metric=True,
+def test_guidance_leaves_room_for_the_obd_column_above_the_badges(monkeypatch):
+  ui = NS(sm=NS(alive={"obdData": True}), started_frame=0, is_metric=True,
           obd_ble_dongle=True, jetlink_badge=("jetSON", "running"), usbgpu_active=False, usbgpu_recovery_badge=None)
   inst = NS(maneuverType="turn", maneuverModifier="right", maneuverPrimaryText="강남대로", maneuverDistance=350)
   monkeypatch.setattr(navigation, "current_instruction", lambda *_: inst)
@@ -122,7 +121,7 @@ def test_guidance_leaves_room_for_the_obd_column_above_the_badges(monkeypatch, w
   monkeypatch.setattr(navigation, "gui_label", Mock())
   draw = Mock()
   monkeypatch.setattr(rl, "draw_rectangle_rounded", draw)
-  navigation.draw_navigation(rl.Rectangle(0, 0, 536 if wayon else 476, 240), ui)
+  navigation.draw_navigation(rl.Rectangle(0, 0, 536, 240), ui)
   panel = draw.call_args.args[0]
   assert panel.x + panel.width < 536 - 87
 

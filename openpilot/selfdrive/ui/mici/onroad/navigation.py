@@ -6,7 +6,6 @@ import time
 import pyray as rl
 
 from openpilot.selfdrive.ui.b1_badge import current_status as b1_status
-from openpilot.selfdrive.ui.mici.onroad import SIDE_PANEL_WIDTH
 from openpilot.system.ui.lib.application import FontWeight, TextAlignment, gui_app
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -71,16 +70,14 @@ def draw_navigation(rect, ui):
   label = inst.maneuverPrimaryText or inst.maneuverSecondaryText
   if not label:
     label = tr("U-turn") if modifier == "uturn" else tr(KIND_LABELS.get(kind, "Turn"))
-  # Leave independent status and vision widgets their corner when they are visible.
-  reserved = 100 if not ui.new_ui and ui.share_data else 0
   gpu = (ui.usbgpu_active or ui.usbgpu_recovery_badge or
          (not ui.jetlink_badge and (ui.usbgpu_present or ui.usbgpu_loading or ui.usbgpu_startup_failed or ui.usbgpu_delivery_badge)))
   y = rect.y + (84 if b1_status() or gpu else 8)
   if y > rect.y + 8 and ui.sm["carState"].rightBlindspot:
     return
-  # The legacy camera already leaves a side rail. Wayon uses the entire width.
+  reserved = 0
   if (ui.obd_ble_dongle and ui.sm.alive["obdData"]) or (y > rect.y + 8 and ui.jetlink_badge):
-    reserved = max(reserved, 84 - (0 if ui.new_ui else SIDE_PANEL_WIDTH))
+    reserved = 84
   x = rect.x + rect.width - 224 - 8 - reserved
   rl.draw_rectangle_rounded(rl.Rectangle(x, y, 224, 92), 0.18, 8, PANEL_BACKGROUND)
   _draw_arrow(x + 30, y + 29, kind, modifier)

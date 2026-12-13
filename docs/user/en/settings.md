@@ -120,13 +120,13 @@ Ignoring `x0.01`, `x0.001`, `cm`, `km/h`, or `%` can make a value appear one hun
 
 ## Settings map
 
-ssikssik Web lists 287 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
+ssikssik Web lists 286 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
 
 | Category | Settings | Contents |
 |---|---:|---|
 | Driving | 182 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
 | Vehicle & Hardware | 54 | Vehicle, CAN FD, radar, driver monitoring and device hardware |
-| Display | 38 | Information, path, brightness, driving view and external HUD |
+| Display | 37 | Information, path, brightness, driving view and external HUD |
 | System | 13 | Recording, power, camera, navigation, sound and software |
 
 Open **Settings → Device → Device Info** to see Jetlink USB status and the selected Jetson model. USB and model selection are available while parked. On C4, open **Settings → Device → Jetlink**.
@@ -283,7 +283,7 @@ Stock-navigation curve deceleration and junction acceleration assistance default
 
 ### Cruise and following distance
 
-**GPS true speed calibration** (`GpsSpeedCalib`) defaults to off. The device learns the ratio of GPS speed to vehicle speed even when the setting is off. Once enabled with at least 300 valid samples, it displays corrected speed below the cluster speed and adjusts speed camera and average speed zone targets. This can increase passing speed at the same settings. Cruise set speed and speed bump targets stay unchanged.
+**GPS true speed calibration** (`GpsSpeedCalib`) defaults to off. The device learns the ratio of GPS speed to vehicle speed even when the setting is off. Once enabled with at least 300 valid samples, it adjusts speed camera and average speed zone targets. This can increase passing speed at the same settings. Cruise set speed and speed bump targets stay unchanged.
 
 | Section | Parameters | Purpose |
 |---|---|---|
@@ -422,12 +422,12 @@ With `CarrotVisionEnabled` on, the external HUD and web camera view can be used 
 | Group | Parameters | Purpose |
 |---|---|---|
 | C4 driving screen | `NewUi`, `NewUiLeadInfo` | Driving view and lead relative speed and distance in Wayon mode |
-| Information | `ShowDebugUI`, `ShowTpms`, `ShowDateTime`, `ShowPathEnd`, `ShowDeviceState`, `ShowLaneInfo`, `ShowRadarInfo`, `ShowRouteInfo`, `ShowPlotMode` | Debug, tire, time, lane, radar, and route information |
+| Information | `ShowTpms`, `ShowDateTime`, `ShowPathEnd`, `ShowDeviceState`, `ShowLaneInfo`, `ShowRadarInfo`, `ShowRouteInfo`, `ShowPlotMode` | Debug, tire, time, lane, radar, and route information |
 | Path | `ShowPathMode`, `ShowPathColor`, `ShowPathColorCruiseOff` | Path shape and color by driving state |
 | Brightness/on-road view | `ShowCustomBrightness`, `ScreenOn`, `ShowModelView`, `ShowCameraWithCluster` | Brightness, C4 screen on/off, camera/model composition, and the on-device camera while the external HUD is connected |
 | External HUD | `ClusterHud`, `ClusterHudBrightness`, `ClusterHudOrientation`, and related `ClusterHud*` settings | Supported TURZX HUD layout, live brightness, screen rotation, camera, radar, and encoder options |
 
-C4 starts in the full-width Wayon view (1). In Display settings, **new ui** also offers classic ssikssik (0), clock (2), and robot (3). Changes apply while the UI is running. Turning off **Lead relative speed and distance** keeps the lead bar in Wayon mode.
+C4 starts in the full-width Wayon view (1). In Display settings, **Driving screen** offers Wayon (1), Clock (2), and Robot (3). Changes apply while the UI is running. Turning off **Lead relative speed and distance** keeps the lead bar in Wayon mode.
 
 For RAV4 2022 with the ARS display stream, `ShowRadarInfo=3` on the standard device
 driving screen also shows adjacent-lane objects separately from control leads. Modes 1/2

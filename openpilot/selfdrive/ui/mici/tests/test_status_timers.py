@@ -386,64 +386,18 @@ def ui_method(filename, class_name, name, ns):
   return ns[name]
 
 
-def test_hud_timer_hides_only_overlapping_panel_and_repaints_cache_immediately():
-  calls, keys = [], []
-  obj = SimpleNamespace(_status_timer_visible=False, _overlay_state=None, _traffic_light_info=None,
-                        _can_draw_top_icons=True, _show_wheel_critical=False, _new_ui_active=False)
-  for name in ('_draw_set_speed', '_draw_steering_wheel', '_draw_egpu_badge', '_draw_speed_calib_badge', '_draw_cruise_speed_animation'):
-    setattr(obj, name, lambda _, name=name: calls.append(name))
-  paint = ui_method('hud_renderer.py', 'HudRenderer', '_paint', {})
-  obj._paint = lambda rect: paint(obj, rect)
-  obj._overlay = SimpleNamespace(draw=lambda rect, callback, key, **_: (keys.append(key), callback(rect)))
-  render = ui_method('hud_renderer.py', 'HudRenderer', '_render', {'ui_state': SimpleNamespace(new_ui=False)})
-  for visible in (False, True, False):
-    obj._status_timer_visible = visible
-    calls.clear()
-    render(obj, SimpleNamespace(y=0))
-    assert ('_draw_set_speed' in calls) is not visible
-    assert ('_draw_cruise_speed_animation' in calls) is not visible
-    assert '_draw_steering_wheel' in calls and '_draw_egpu_badge' in calls
-  assert keys[0] == keys[2] != keys[1]
-
-
-def test_traffic_light_countdown_remains_above_timer():
+@pytest.mark.parametrize('clear,timer', [(True, False), (False, False), (False, True), (True, True)])
+def test_wayon_countdown_remains_above_timer_and_yields_to_alert(clear, timer):
   calls = []
-  wheel = SimpleNamespace(width=50, height=50)
-  obj = SimpleNamespace(_status_timer_visible=True, _show_wheel_critical=False, _txt_wheel=wheel,
-                        _wheel_y_filter=SimpleNamespace(x=0),
-                        _draw_steering_wheel_icon=lambda *args: calls.append('wheel'),
+  obj = SimpleNamespace(_status_timer_visible=timer, _can_draw_top_icons=clear,
+                        _wayon_hud=SimpleNamespace(draw=lambda *_: calls.append('wayon')),
                         _draw_traffic_light_info=lambda *args: calls.append(('signal', args)),
-                        _draw_wheel_side_info=lambda *args: calls.append('clock-debug'))
-  draw = ui_method('hud_renderer.py', 'HudRenderer', '_draw_steering_wheel', {})
-  rect = SimpleNamespace(x=60, y=0)
-  draw(obj, rect)
-  assert calls == ['wheel', ('signal', (155, 43))]
-  obj._status_timer_visible = False
-  calls.clear()
-  draw(obj, rect)
-  assert calls == ['wheel', 'clock-debug']
-
-
-def test_bsd_strips_survive_timer_while_only_optional_vision_card_is_hidden():
-  draws = []
-  cs = SimpleNamespace(leftBlindspot=True, rightBlindspot=True)
-
-  class SM(dict):
-    valid = {'carState': True}
-    alive = {'carState': True}
-    recv_frame = {'carState': 1}
-
-  ns = {
-    'ui_state': SimpleNamespace(started=True, started_frame=1, share_data=True, sm=SM(carState=cs)),
-    'time': SimpleNamespace(monotonic_ns=lambda: 1),
-    'blindspot_source_packet': lambda *_: None, 'blindspot_sources': lambda *_: (True, False),
-    'AMBER': 'amber', 'LIGHT_RED': 'red', 'BLUE': 'blue',
-    'rl': SimpleNamespace(Rectangle=lambda *args: args, draw_rectangle_rounded=lambda *args: draws.append(args)),
-  }
-  obj = SimpleNamespace(_status_timer_visible=True, _text=lambda *args: None)
-  render = ui_method('vision_renderer.py', 'VisionRenderer', '_render', ns)
-  render(obj, SimpleNamespace(x=60, y=0, width=476, height=240))
-  assert [args[0] for args in draws] == [(66, 78, 6, 56), (524, 78, 6, 56)]
+                        _draw_egpu_badge=lambda *_: calls.append('egpu'))
+  render = ui_method('hud_renderer.py', 'HudRenderer', '_render', {})
+  render(obj, SimpleNamespace(x=60, y=0))
+  assert calls[0] == 'wayon'
+  assert (('signal', (272, 40)) in calls) == (clear or timer)
+  assert ('egpu' in calls) == (clear and not timer)
 
 
 @pytest.mark.parametrize('face', ['clock_ui', 'robot_ui'])

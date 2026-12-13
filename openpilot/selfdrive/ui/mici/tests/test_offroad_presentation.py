@@ -138,7 +138,7 @@ def layout():
     recv_time = {'carState': 100}
     logMonoTime = {'carState': 100_000_000_000}
 
-  ui = NS(started=False, ignition=False, engaged=False, new_ui=True, sm=Messages(sm), started_frame=100,
+  ui = NS(started=False, ignition=False, engaged=False, sm=Messages(sm), started_frame=100,
           params=NS(get_int=lambda _: 0, get_bool=lambda _: False), show_camera_with_cluster=False)
   device = NS(awake=True, _interaction_time=130, add_interactive_timeout_callback=lambda _: None)
   gui = NS(widget_in_stack=lambda _: False, pop_widgets_to=lambda obj, callback=None, **kw: callback() if callback else None)
@@ -148,7 +148,7 @@ def layout():
 
   rl = NS(get_time=lambda: clock.now, draw_rectangle_rec=lambda *args: None, Color=lambda *args: args)
   cls = main_class({'time': NS(monotonic=lambda: clock.now), 'rl': rl, 'Scroller': Base,
-                    'gui_app': gui, 'ui_state': ui, 'device': device, 'PC': False, 'draw_b1_badge': lambda *a, **kw: None, 'SIDE_PANEL_WIDTH': 60})
+                    'gui_app': gui, 'ui_state': ui, 'device': device, 'PC': False, 'draw_b1_badge': lambda *a, **kw: None})
   obj = object.__new__(cls)
   obj._screen_fade = ScreenFade()
   obj._trip = TripSummary()

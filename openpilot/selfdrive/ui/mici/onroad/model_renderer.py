@@ -8,15 +8,12 @@ from openpilot.common.params import Params
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.selfdrive.locationd.calibrationd import HEIGHT_INIT
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
-from openpilot.selfdrive.ui.vision_status import blindspot_source_packet, blindspot_sources
-from openpilot.selfdrive.ui.road_markings import lane_dash_segments, project_blindspot_barrier, blindspot_barrier_quads
-from openpilot.selfdrive.ui.mici.onroad import blend_colors
 from openpilot.selfdrive.ui.mici.onroad.lead_bar import LeadBar, LeadBarTarget, LeadInfo
 from openpilot.selfdrive.car.radar_display_alignment import for_fingerprint
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.text_draw import draw_text_ui_style
 from openpilot.system.ui.lib.shader_polygon import draw_polygon, Gradient
-from openpilot.system.ui.lib import native_draw, native_geometry
+from openpilot.system.ui.lib import native_geometry
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.lib.overlay_cache import OverlayLayer, DisplayClock
 from typing import Optional, Any
@@ -44,13 +41,6 @@ LATERAL_ONLY_COLORS = [
   rl.Color(150, 150, 150, 0),
 ]
 
-LANE_LINE_COLORS = {
-  UIStatus.DISENGAGED: rl.Color(200, 200, 200, 255),
-  UIStatus.OVERRIDE: rl.Color(255, 255, 255, 255),
-  UIStatus.ENGAGED: rl.Color(0, 255, 64, 255),
-}
-
-
 def lateral_only_path(status, lat_active: bool) -> bool:
   """Not engaged, but openpilot is steering (AlwaysLateral): draw the path grey instead of hiding it."""
   return status == UIStatus.DISENGAGED and bool(lat_active)
@@ -61,14 +51,6 @@ class ModelPoints:
   raw_points: np.ndarray = field(default_factory=lambda: np.empty((0, 3), dtype=np.float32))
   projected_points: np.ndarray = field(default_factory=lambda: np.empty((0, 2), dtype=np.float32))
 
-
-@dataclass
-class LeadVehicle:
-  glow: list[float] = field(default_factory=list)
-  chevron: list[float] = field(default_factory=list)
-  fill_alpha: int = 0
-  rect: list[tuple[float, float]] = field(default_factory=list)   # 4 corners (screen space)
-  color: Optional[Any] = None
 
 @dataclass
 class RadarInfoItem:
@@ -95,7 +77,6 @@ class ModelRenderer(Widget):
     self._prev_allow_throttle = True
     self._lane_line_probs = np.zeros(4, dtype=np.float32)
     self._road_edge_stds = np.zeros(2, dtype=np.float32)
-    self._lead_vehicles = [LeadVehicle(), LeadVehicle()]
     self._lead_bar = LeadBar()
     self._lead_bar_context = None
     self._path_offset_z = HEIGHT_INIT[0]
@@ -103,23 +84,17 @@ class ModelRenderer(Widget):
     # Initialize ModelPoints objects
     self._path = ModelPoints()
     self._lane_lines = [ModelPoints() for _ in range(4)]
-    self._lane_marking_codes = [-1] * 4
-    self._lane_marking_segments: list[list[np.ndarray]] = [[] for _ in range(4)]
     self._road_edges = [ModelPoints() for _ in range(2)]
     self._acceleration_x = np.empty((0,), dtype=np.float32)
 
     self._acceleration_x_filter = FirstOrderFilter(0.0, 0.1, 1 / gui_app.target_fps)
     self._acceleration_x_filter2 = FirstOrderFilter(0.0, 1, 1 / gui_app.target_fps)
 
-    self._torque_filter = FirstOrderFilter(0, 0.1, 1 / gui_app.target_fps)
-    self._ll_color_filter = FirstOrderFilter(0.0, 0.1, 1 / gui_app.target_fps)
-
     # Transform matrix (3x3 for car space to screen space)
     self._car_space_transform = np.zeros((3, 3), dtype=np.float32)
     self._transform_dirty = True
     self._clip_region = None
     
-    self._lead_pt_filt = [None, None]
     self._radar_info_items: list[RadarInfoItem] = []
     self._font_display: rl.Font = gui_app.font(FontWeight.DISPLAY)
     self._exp_gradient = Gradient(
@@ -139,8 +114,6 @@ class ModelRenderer(Widget):
     self._transform_dirty = True
 
   def _render(self, rect: rl.Rectangle):
-    if self._lead_bar_context is not None and self._lead_bar_context[1] != ui_state.new_ui:
-      self._transform_dirty = True
     state = self._overlay_state
     self._overlay.draw(rect, self._paint, state.key if state else None,
                        enabled=state is not None and state.enabled, urgent=state is not None and state.urgent)
@@ -148,11 +121,11 @@ class ModelRenderer(Widget):
     self._draw_lead_bar(rect)
 
   def _draw_lead_bar(self, rect: rl.Rectangle):
-    context = (ui_state.started_frame, ui_state.new_ui, rect.x, rect.y, rect.width, rect.height)
+    context = (ui_state.started_frame, rect.x, rect.y, rect.width, rect.height)
     if context != self._lead_bar_context:
       self._lead_bar.reset()
       self._lead_bar_context = context
-    if not ui_state.new_ui or not ui_state.started or not self._longitudinal_control:
+    if not ui_state.started or not self._longitudinal_control:
       self._lead_bar.reset()
       return
 
@@ -198,7 +171,6 @@ class ModelRenderer(Widget):
   def _paint(self, rect: rl.Rectangle):
     self._display_clock.tick()
     sm = ui_state.sm
-    self._display_clock.update_filter(self._torque_filter, -sm['carOutput'].actuatorsOutput.torque)
 
     # Check if data is up-to-date
     if (sm.recv_frame["liveCalibration"] < ui_state.started_frame or
@@ -223,7 +195,6 @@ class ModelRenderer(Widget):
     model = sm['modelV2']
     radar_state = sm['radarState'] if sm.valid['radarState'] else None
     lead_one = radar_state.leadOne if radar_state else None
-    render_lead_indicator = self._longitudinal_control and radar_state is not None
 
     # Update model data when needed
     model_updated = sm.recv_frame['modelV2'] != self._model_frame
@@ -237,11 +208,7 @@ class ModelRenderer(Widget):
       if path_x_array.size == 0:
         return
 
-      car_state = sm['carState'] if sm.valid['carState'] and sm.alive['carState'] else None
-      self._update_model(lead_one, path_x_array, car_state)
-      if render_lead_indicator and not ui_state.new_ui:
-        self._update_leads_ssikssik(radar_state, path_x_array)
-        
+      self._update_model(lead_one, path_x_array)
       if ui_state.show_radar_info > 0 and radar_state is not None:
         self._update_radar_info(radar_state, path_x_array)
       else:
@@ -252,13 +219,8 @@ class ModelRenderer(Widget):
     # Draw elements (hide when disengaged, unless openpilot still steers: grey path)
     self._draw_lane_lines()
     if ui_state.status != UIStatus.DISENGAGED or ui_state.lat_active:
-      #self._draw_lane_lines()
       self._draw_path(sm)
 
-    self._draw_blindspots(sm)
-
-    if render_lead_indicator and radar_state and not ui_state.new_ui:
-      self._draw_lead_indicator()
     if ui_state.show_radar_info > 0:
       self._draw_radar_info()
       
@@ -276,117 +238,19 @@ class ModelRenderer(Widget):
     self._road_edge_stds = np.array(model.roadEdgeStds, dtype=np.float32)
     self._acceleration_x = np.array(model.acceleration.x, dtype=np.float32)
 
-  def _update_leads(self, radar_state, path_x_array):
-    """Update positions of lead vehicles"""
-    self._lead_vehicles = [LeadVehicle(), LeadVehicle()]
-    leads = [radar_state.leadOne, radar_state.leadTwo]
-
-    for i, lead_data in enumerate(leads):
-      if lead_data and lead_data.status:
-        d_rel, y_rel, v_rel = lead_data.dRel, lead_data.yRel, lead_data.vRel
-        idx = self._get_path_length_idx(path_x_array, d_rel)
-
-        # Get z-coordinate from path at the lead vehicle position
-        z = self._path.raw_points[idx, 2] if idx < len(self._path.raw_points) else 0.0
-        point = self._map_to_screen(d_rel, -y_rel, z + self._path_offset_z)
-        if point:
-          self._lead_vehicles[i] = self._update_lead_vehicle(d_rel, v_rel, point, self._rect)
-          
-  def _update_leads_ssikssik(self, radar_state, path_x_array):
-    """Carrot: draw leadOne as outline rectangle."""
-    self._lead_vehicles = [LeadVehicle(), LeadVehicle()]
-
-    lead_one = radar_state.leadOne
-
-    def _filter_pt(slot: int, pt: tuple[float, float], alpha: float = 0.2):
-      prev = self._lead_pt_filt[slot]
-      if prev is None:
-        self._lead_pt_filt[slot] = (float(pt[0]), float(pt[1]))
-        return float(pt[0]), float(pt[1])
-
-      alpha = 1.0 - self._display_clock.retention(1.0 - alpha)
-      x = prev[0] + (float(pt[0]) - prev[0]) * alpha
-      y = prev[1] + (float(pt[1]) - prev[1]) * alpha
-      self._lead_pt_filt[slot] = (x, y)
-      return x, y
-
-    if lead_one and lead_one.status:
-      d_rel = float(lead_one.dRel)
-      y_rel = float(lead_one.yRel)
-
-      idx = self._get_path_length_idx(path_x_array, d_rel)
-      z = float(self._path.raw_points[idx, 2]) if idx < len(self._path.raw_points) else 0.0
-
-      pt_left = self._map_to_screen(d_rel, -y_rel - 1.2, z + self._path_offset_z)
-      pt_right = self._map_to_screen(d_rel, -y_rel + 1.2, z + self._path_offset_z)
-
-      if pt_left and pt_right:
-        # 중심은 좌/우 평균으로 잡아야 함
-        center_x = (pt_left[0] + pt_right[0]) * 0.5
-        center_y = (pt_left[1] + pt_right[1]) * 0.5
-
-        # 폭은 좌우 거리 기준, clamp는 유지
-        path_width = float(np.clip(abs(pt_right[0] - pt_left[0]), 60.0, 400.0))
-
-        # 중심 필터
-        pt_x, pt_y = _filter_pt(0, (center_x, center_y), alpha=0.2)
-
-        rect_x_min = self._rect.x
-        rect_x_max = self._rect.x + self._rect.width
-        rect_y_min = self._rect.y
-        rect_y_max = self._rect.y + self._rect.height
-
-        half_w = path_width * 0.5
-        rect_h = path_width * 0.8
-
-        left = float(np.clip(pt_x - half_w, rect_x_min, rect_x_max))
-        right = float(np.clip(pt_x + half_w, rect_x_min, rect_x_max))
-        bottom_y = float(np.clip(pt_y, rect_y_min, rect_y_max))
-        top = float(np.clip(pt_y - rect_h, rect_y_min, rect_y_max))
-
-        if not bool(lead_one.radar):
-          c = rl.Color(0, 120, 255, 255)   # BLUE
-        else:
-          track_id = int(getattr(lead_one, "radarTrackId", 0))
-          if track_id in (0, 1):
-            c = rl.Color(201, 34, 49, 255) # RED
-          else:
-            c = rl.Color(255, 115, 0, 255) # ORANGE
-
-        self._lead_vehicles[0] = LeadVehicle(
-          rect=[(left, top), (right, top), (right, bottom_y), (left, bottom_y)],
-          color=c,
-        )
-      else:
-        self._lead_pt_filt[0] = None
-        
-  def _update_model(self, lead, path_x_array, car_state=None):
+  def _update_model(self, lead, path_x_array):
     """Update model visualization data based on model message"""
     max_distance = np.clip(path_x_array[-1], MIN_DRAW_DISTANCE, MAX_DRAW_DISTANCE)
     max_idx = self._get_path_length_idx(self._lane_lines[0].raw_points[:, 0], max_distance)
 
     # Update lane lines using raw points
     line_width_factor = 0.12
-    self._lane_marking_codes = [-1, car_state.leftLaneLine if car_state else -1, car_state.rightLaneLine if car_state else -1, -1]
     for i, lane_line in enumerate(self._lane_lines):
       if i in (1, 2):
         line_width_factor = 0.16
       lane_line.projected_points = self._map_line_to_polygon(
         lane_line.raw_points, line_width_factor * self._lane_line_probs[i], 0.0, max_idx
       )
-      self._lane_marking_segments[i] = []
-      code = self._lane_marking_codes[i]
-      if code >= 0 and self._lane_line_probs[i] > 0.3:
-        dashed = code % 10 == 0
-        segments = lane_dash_segments(lane_line.raw_points, float(max_distance)) if dashed else [lane_line.raw_points]
-        for segment in segments:
-          points = self._map_line_to_polygon(segment, 0.05, 0.0, len(segment) - 1 if dashed else max_idx)
-          if points.size:
-            self._lane_marking_segments[i].append(points)
-        if i == 1 and code % 10 == 4:
-          points = self._map_line_to_polygon(lane_line.raw_points + np.array([0, -0.3, 0], dtype=np.float32), 0.05, 0.0, max_idx)
-          if points.size:
-            self._lane_marking_segments[i].append(points)
 
     # Update road edges using raw points
     for road_edge in self._road_edges:
@@ -456,110 +320,17 @@ class ModelRenderer(Widget):
     self._exp_gradient.colors = segment_colors
     self._exp_gradient.stops = gradient_stops
 
-  def _update_lead_vehicle(self, d_rel, v_rel, point, rect):
-    speed_buff, lead_buff = 10.0, 40.0
-
-    # Calculate fill alpha
-    fill_alpha = 0
-    if d_rel < lead_buff:
-      fill_alpha = 255 * (1.0 - (d_rel / lead_buff))
-      if v_rel < 0:
-        fill_alpha += 255 * (-1 * (v_rel / speed_buff))
-      fill_alpha = min(fill_alpha, 255)
-
-    # Calculate size and position
-    sz = np.clip((25 * 30) / (d_rel / 3 + 30), 15.0, 30.0) * 1
-    x = np.clip(point[0], 0.0, rect.width - sz / 2)
-    y = min(point[1], rect.height - sz * 0.6)
-
-    g_xo = sz / 5
-    g_yo = sz / 10
-
-    glow = [(x + (sz * 1.35) + g_xo, y + sz + g_yo), (x, y - g_yo), (x - (sz * 1.35) - g_xo, y + sz + g_yo)]
-    chevron = [(x + (sz * 1.25), y + sz), (x, y), (x - (sz * 1.25), y + sz)]
-
-    return LeadVehicle(glow=glow, chevron=chevron, fill_alpha=int(fill_alpha))
-
-  def _get_ll_color(self, prob: float, adjacent: bool, left: bool):
-    alpha = np.clip(prob, 0.0, 0.7)
-    if adjacent:
-      _base_color = LANE_LINE_COLORS.get(ui_state.status, LANE_LINE_COLORS[UIStatus.DISENGAGED if not ui_state.lat_active else UIStatus.ENGAGED])
-      color = rl.Color(_base_color.r, _base_color.g, _base_color.b, int(alpha * 255))
-
-      # turn adjacent lls orange if torque is high
-      torque = self._torque_filter.x
-      high_torque = abs(torque) > 0.6
-      if high_torque and (left == (torque > 0)):
-        color = blend_colors(
-          color,
-          rl.Color(255, 115, 0, int(alpha * 255)),  # orange
-          np.interp(abs(torque), [0.6, 0.8], [0.0, 1.0])
-        )
-    else:
-      color = rl.Color(255, 255, 255, int(alpha * 255))
-
-    if ui_state.status == UIStatus.DISENGAGED and not ui_state.lat_active:
-      color = rl.Color(0, 0, 0, int(alpha * 255))
-
-    return color
-
   def _draw_lane_lines(self):
     """Draw lane lines and road edges"""
-    if getattr(ui_state, "new_ui", False):
-      # C4 keeps a neutral, continuous outline; Navdy still uses lane types.
-      for i, lane_line in enumerate(self._lane_lines):
-        if lane_line.projected_points.size:
-          alpha = int(np.clip(self._lane_line_probs[i], 0.0, 0.7) * 255)
-          draw_polygon(self._rect, lane_line.projected_points, rl.Color(255, 255, 255, alpha))
-      for i, road_edge in enumerate(self._road_edges):
-        if road_edge.projected_points.size:
-          alpha = int(np.clip(1.0 - self._road_edge_stds[i], 0.0, 0.7) * 255)
-          draw_polygon(self._rect, road_edge.projected_points, rl.Color(255, 255, 255, alpha))
-      return
-
-    """Two closest lines should be green (lane line or road edges)"""
+    # C4 keeps a neutral, continuous outline; Navdy still uses lane types.
     for i, lane_line in enumerate(self._lane_lines):
-      code = self._lane_marking_codes[i]
-      if code >= 0 and self._lane_line_probs[i] > 0.3:
-        color = rl.Color(218, 202, 37, 220) if code >= 20 else rl.Color(255, 255, 255, 220)
-        for points in self._lane_marking_segments[i]:
-          draw_polygon(self._rect, points, color)
-        continue
-      if lane_line.projected_points.size == 0:
-        continue
-
-      color = self._get_ll_color(float(self._lane_line_probs[i]), i in (1, 2), i in (0, 1))
-      draw_polygon(self._rect, lane_line.projected_points, color)
-
+      if lane_line.projected_points.size:
+        alpha = int(np.clip(self._lane_line_probs[i], 0.0, 0.7) * 255)
+        draw_polygon(self._rect, lane_line.projected_points, rl.Color(255, 255, 255, alpha))
     for i, road_edge in enumerate(self._road_edges):
-      if road_edge.projected_points.size == 0:
-        continue
-
-      # if closest lane lines are not confident, make road edges green
-      color = self._get_ll_color(float(1.0 - self._road_edge_stds[i]), float(self._lane_line_probs[i + 1]) < 0.25, i == 0)
-      draw_polygon(self._rect, road_edge.projected_points, color)
-
-  def _draw_blindspots(self, sm):
-    if getattr(ui_state, "new_ui", False):
-      return  # The Wayon HUD owns BSM presentation in this layout.
-    if not (sm.valid['carState'] and sm.alive['carState'] and sm.valid['modelV2'] and sm.alive['modelV2']):
-      return
-    car_state = sm['carState']
-    if not (car_state.leftBlindspot or car_state.rightBlindspot) or self._path.raw_points.shape[0] < 2:
-      return
-    max_idx = self._get_path_length_idx(self._path.raw_points[:, 0], 40.0)
-    source_packet = blindspot_source_packet(sm, time.monotonic_ns())
-    for side, active, shift in (
-      ("left", car_state.leftBlindspot, -1.7),
-      ("right", car_state.rightBlindspot, 1.7),
-    ):
-      if active:
-        oem, vision = blindspot_sources(car_state, side, source_packet)
-        color = rl.Color(255, 128, 128, 190) if oem and vision else \
-                rl.Color(64, 156, 255, 165) if vision else rl.Color(255, 215, 0, 150)
-        polygon = project_blindspot_barrier(self._path.raw_points[:max_idx + 1], shift, self._car_space_transform, self._clip_region)
-        for quad in blindspot_barrier_quads(polygon):
-          draw_polygon(self._rect, quad, color)
+      if road_edge.projected_points.size:
+        alpha = int(np.clip(1.0 - self._road_edge_stds[i], 0.0, 0.7) * 255)
+        draw_polygon(self._rect, road_edge.projected_points, rl.Color(255, 255, 255, alpha))
 
   def _draw_path(self, sm):
     """Draw path with dynamic coloring based on mode and throttle state."""
@@ -598,33 +369,6 @@ class ModelRenderer(Widget):
       else:
         draw_polygon(self._rect, self._path.projected_points, gradient=gradient)
 
-  def _draw_lead_indicator_old(self):
-    # Draw lead vehicles if available
-    for lead in self._lead_vehicles:
-      if not lead.glow or not lead.chevron:
-        continue
-
-      rl.draw_triangle_fan(lead.glow, len(lead.glow), rl.Color(218, 202, 37, 255))
-      rl.draw_triangle_fan(lead.chevron, len(lead.chevron), rl.Color(201, 34, 49, lead.fill_alpha))
-
-  def _draw_lead_indicator(self):
-    # Carrot: draw outline rectangles only (no fill)
-    thickness = 4.0  # 원하는 두께 (float)
-
-    for lead in self._lead_vehicles:
-      if not lead.rect or lead.color is None:
-        continue
-
-      pts = lead.rect
-      c = lead.color
-
-      if native_draw.try_outline(rl, pts, c, thickness):
-        continue
-      rl.draw_line_ex(pts[0], pts[1], thickness, c)
-      rl.draw_line_ex(pts[1], pts[2], thickness, c)
-      rl.draw_line_ex(pts[2], pts[3], thickness, c)
-      rl.draw_line_ex(pts[3], pts[0], thickness, c)
-    
   @staticmethod
   def _get_path_length_idx(pos_x_array: np.ndarray, path_height: float) -> int:
     """Get the index corresponding to the given path height"""

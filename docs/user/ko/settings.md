@@ -120,13 +120,13 @@ ssikssik Web 설정 화면에서는 다음 기능을 사용할 수 있습니다.
 
 ## 전체 설정 지도
 
-ssikssik Web에는 287개 설정이 있습니다. 모든 항목은 기존 네 분류에 기능별로 나뉩니다. 차종과 장치 상태에 따라 보이는 항목은 달라집니다.
+ssikssik Web에는 286개 설정이 있습니다. 모든 항목은 기존 네 분류에 기능별로 나뉩니다. 차종과 장치 상태에 따라 보이는 항목은 달라집니다.
 
 | 대분류 | 항목 수 | 주요 내용 |
 |---|---:|---|
 | 주행 제어 | 182 | 시작·오토, 버튼·프리셋, 차량 조향, 속도·감속, 크루즈·차간 |
 | 차량·하드웨어 | 54 | 차종, CAN FD, 레이더, 운전자 감시, 기기 하드웨어 |
-| 화면 표시 | 38 | 정보 표시, 경로, 밝기·주행화면, 외부 HUD |
+| 화면 표시 | 37 | 정보 표시, 경로, 밝기·주행화면, 외부 HUD |
 | 시스템 | 13 | 녹화·전원, 카메라, 네트워크·지도, 사운드, 소프트웨어 |
 
 웹의 **설정 → 디바이스 → 기기 정보**에서 Jetlink USB 상태와 젯슨 모델을 확인할 수 있습니다. USB와 모델 변경은 주차 중에 적용할 수 있습니다. C4 본체에서는 **설정 → device → Jetlink**으로 엽니다.
@@ -283,7 +283,7 @@ GV80은 전용 NNFF v4 모델을 지원합니다. 이 모델은 평지 직진 �
 
 ### 크루즈·차간
 
-**GPS 실제 속도 보정**(`GpsSpeedCalib`)은 기본적으로 꺼져 있습니다. 꺼져 있어도 기기는 GPS 속도와 차량 속도의 비율을 누적 학습합니다. 켜면 유효 표본 300개부터 보정 속도를 계기판 속도 아래에 표시하고 단속 카메라와 구간단속의 감속 목표에 적용합니다. 같은 설정에서도 통과 속도가 올라갈 수 있습니다. 일반 크루즈 설정 속도와 과속방지턱 감속에는 적용하지 않습니다.
+**GPS 실제 속도 보정**(`GpsSpeedCalib`)은 기본적으로 꺼져 있습니다. 꺼져 있어도 기기는 GPS 속도와 차량 속도의 비율을 누적 학습합니다. 켜면 유효 표본 300개부터 단속 카메라와 구간단속의 감속 목표에 적용합니다. 같은 설정에서도 통과 속도가 올라갈 수 있습니다. 일반 크루즈 설정 속도와 과속방지턱 감속에는 적용하지 않습니다.
 
 아래 표의 **세부 구역 제목을 누르면** 실제 코드 기준의 계산 방식, 값의 방향과 주의사항을 설명한 페이지로 이동합니다.
 
@@ -410,7 +410,7 @@ Jetson HUD에는 `jetSON` 아래에 Jetson 내부 센서의 최고 온도가 표
 | 중분류 | 파라미터 | 용도 |
 |---|---|---|
 | C4 주행 화면 | `NewUi`, `NewUiLeadInfo` | 주행 화면 모드와 Wayon 화면의 앞차 상대속도·거리 |
-| 정보 표시 | `ShowDebugUI`, `ShowTpms`, `ShowDateTime`, `ShowPathEnd`, `ShowDeviceState`, `ShowLaneInfo`, `ShowRadarInfo`, `ShowRouteInfo`, `ShowPlotMode` | 주행 화면의 디버그, 타이어, 시간, 차선, 레이더와 경로 정보 |
+| 정보 표시 | `ShowTpms`, `ShowDateTime`, `ShowPathEnd`, `ShowDeviceState`, `ShowLaneInfo`, `ShowRadarInfo`, `ShowRouteInfo`, `ShowPlotMode` | 주행 화면의 디버그, 타이어, 시간, 차선, 레이더와 경로 정보 |
 | 경로 표시 | `ShowPathMode`, `ShowPathColor`, `ShowPathColorCruiseOff` | 일반 주행·크루즈 OFF 상태의 경로 모양과 색상 |
 | 밝기·주행화면 | `ShowCustomBrightness`, `ScreenOn`, `ShowModelView`, `ShowCameraWithCluster` | 주행 중 밝기, C4 화면 켜기·끄기, 카메라·모델 표시 조합과 외부 HUD 연결 중 본체 카메라 표시 |
 | 외부 HUD·기본 | `ClusterHud`, `ClusterHudBrightness`, `ClusterHudOrientation`, `ClusterHudMirror`, `ClusterHudTheme`, `ClusterNaviMapTheme`, `ClusterNaviMapType`, `ClusterNaviMapFps` | TURZX 외부 HUD, 밝기, 화면 회전, 미러링과 지도 테마 |
@@ -418,7 +418,7 @@ Jetson HUD에는 `jetSON` 아래에 Jetson 내부 센서의 최고 온도가 표
 | 외부 HUD·레이더 표시 | `ClusterHudRadarInfo`, `ClusterHudRadarDisplay`, `ClusterHudRadarSourceColor` | 외부 HUD의 레이더 정보와 색상 |
 | 외부 HUD·디버그 | `ClusterHudDebug` | 진단 정보 |
 
-C4의 기본값은 Wayon 전체 화면(1)입니다. 화면 설정의 **new ui**에서 씩씩 기본(0), 시계(2), 로봇(3)으로 바꾸면 곧바로 적용됩니다. **앞차 상대속도·거리 표시**를 끄면 Wayon 화면에 앞차 표시 막대만 남습니다.
+C4의 기본값은 Wayon 전체 화면(1)입니다. 화면 설정의 **주행 화면**에서 Wayon(1), 시계(2), 로봇(3) 중 하나를 선택하면 곧바로 적용됩니다. **앞차 상대속도·거리 표시**를 끄면 Wayon 화면에 앞차 표시 막대만 남습니다.
 
 ARS 표시 스트림을 지원하는 RAV4 2022에서는 장치 기본 주행 화면의 `ShowRadarInfo=3`이
 제어용 앞차 목록과 분리한 옆 차선 객체도 표시합니다. 1/2와 다른 수신기의 동작은 유지합니다.

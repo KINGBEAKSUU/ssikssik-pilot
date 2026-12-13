@@ -472,7 +472,6 @@
           "en": "On-screen Info",
           "zh": "信息显示",
           "params": [
-            "ShowDebugUI",
             "ShowTpms",
             "ShowDateTime",
             "ShowPathEnd",
@@ -2163,22 +2162,6 @@
       "unit": 1,
       "display_unit": "percent",
       "risk": "high"
-    },
-    {
-      "group": "화면",
-      "name": "ShowDebugUI",
-      "title": "디버그정보 표시",
-      "descr": "",
-      "egroup": "DISP",
-      "etitle": "Show Debug Info",
-      "edescr": "",
-      "cgroup": "显示设置",
-      "ctitle": "显示调试信息",
-      "cdescr": "",
-      "min": 0,
-      "max": 2,
-      "default": 1,
-      "unit": 1
     },
     {
       "group": "화면",

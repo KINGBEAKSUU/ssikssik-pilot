@@ -39,6 +39,16 @@ def params(settings):
   return settings["params"]
 
 
+def test_c4_screen_modes_keep_their_saved_values(settings, params):
+  screen = next(p for p in params if p["name"] == "NewUi")
+  assert (screen["min"], screen["max"], screen["default"]) == (1, 3, 1)
+  assert screen["options"]["ko"] == ["1 Wayon", "2 시계", "3 로봇"]
+  for language in ("ko", "en", "zh"):
+    assert [label.split()[0] for label in screen["options"][language]] == ["1", "2", "3"]
+  assert "ShowDebugUI" not in json.dumps(settings)
+  assert '"ShowDebugUI"' not in PARAMS_KEYS_PATH.read_text(encoding="utf-8")
+
+
 def test_the_catalogue_is_readable_and_populated(params):
   assert len(params) > 100
   assert all(isinstance(p.get("name"), str) and p["name"] for p in params)

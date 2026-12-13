@@ -32,8 +32,7 @@ def test_both_device_huds_render_egpu_badge_with_shared_runtime_state():
            (True, False, True, True, False, "error"))
   for path in HUD_PATHS:
     render = _method(path, "HudRenderer", "_render")
-    assert any(isinstance(n, ast.Attribute) and n.attr == "_paint" for n in ast.walk(render))
-    paint = _method(path, "HudRenderer", "_paint")
+    paint = render if "mici" in path.parts else _method(path, "HudRenderer", "_paint")
     assert any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
                and n.func.attr == "_draw_egpu_badge" for n in ast.walk(paint))
     badge = _method(path, "HudRenderer", "_draw_egpu_badge")

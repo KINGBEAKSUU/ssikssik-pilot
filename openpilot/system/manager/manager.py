@@ -89,6 +89,9 @@ def manager_init() -> UpdateStatus:
   configure_monitoring(params)
   migrate_atc_params(params)
   migrate_lateral_geometry_params(params)
+  # Keep the saved clock and robot modes. Older builds used 0 for the retired C4 layout.
+  if params.get("NewUi") == 0:
+    params.put_int("NewUi", 1)
 
   # set unset params to their default value
   for k in params.all_keys():

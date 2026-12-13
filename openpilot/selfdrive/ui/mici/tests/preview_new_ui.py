@@ -42,7 +42,7 @@ def main():
           controlsState=NS(lateralControlState=NS(which=lambda: 'torqueState')), carOutput=NS(actuatorsOutput=NS(torque=-.45)),
           carrotMan=NS(desiredSpeed=250, desiredSource='none'), longitudinalPlan=NS(cruiseTarget=100),
           driverMonitoringState=dm, driverStateV2=log.DriverStateV2.new_message(frameId=100))
-  ui = NS(started=True, started_frame=100, status='engaged', is_metric=True, sm=sm, new_ui=True, share_data=False,
+  ui = NS(started=True, started_frame=100, status='engaged', is_metric=True, sm=sm,
           always_on_dm=False, is_onroad=lambda: True)
   # Inject only UI inputs; keep real widgets, fonts, textures, filters and GPU draw calls.
   state_module = ModuleType('openpilot.selfdrive.ui.ui_state')
@@ -53,7 +53,6 @@ def main():
   from openpilot.selfdrive.ui.mici.onroad.wayon_hud import WayonHud
   from openpilot.selfdrive.ui.mici.onroad.status_timer_renderer import StatusTimerRenderer
   from openpilot.selfdrive.ui.mici.onroad.status_timers import TimerDisplay
-  from openpilot.selfdrive.ui.mici.onroad.vision_renderer import VisionRenderer
   from openpilot.selfdrive.ui.mici.onroad.wayon_driver_preview import WayonDriverPreview
 
   reference = None
@@ -71,7 +70,6 @@ def main():
   try:
     renderer = WayonHud()
     timer = StatusTimerRenderer()
-    vision = VisionRenderer()
     hud = NS(_can_draw_top_icons=True, _status_timer_visible=False, _show_wheel_critical=False,
              is_cruise_set=True, _engaged=True, set_speed=100, _set_speed_changed_time=rl.get_time(),
              _font_display=gui_app.font(FontWeight.DISPLAY), _font_semi_bold=gui_app.font(FontWeight.SEMI_BOLD),
@@ -125,7 +123,6 @@ def main():
         rl.begin_drawing()
         rl.clear_background(rl.Color(22, 24, 26, 255))
         renderer.draw(rect, hud)
-        vision.render(rect)
         if driver is not None:
           if reference:
             driver.set_should_draw(True)

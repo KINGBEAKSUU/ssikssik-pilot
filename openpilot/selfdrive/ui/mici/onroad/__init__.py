@@ -1,7 +1,5 @@
 import pyray as rl
 
-SIDE_PANEL_WIDTH = 60
-
 
 def blend_colors(a: rl.Color, b: rl.Color, f: float) -> rl.Color:
   h0, s0, v0 = (hsv0 := rl.color_to_hsv(a)).x, hsv0.y, hsv0.z
