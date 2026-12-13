@@ -180,8 +180,9 @@ def test_notice_has_sound_but_cannot_override_takeover_alert():
 def test_always_lateral_is_gated_before_actuator_calculation():
   path = Path(__file__).parents[2] / 'controls/controlsd.py'
   tree = ast.parse(path.read_text(encoding='utf-8'))
+  # controlsd caches settings for 0.1 s; this flag must bypass the cache.
   guard = next(n for n in ast.walk(tree) if isinstance(n, ast.If)
-               and ast.unparse(n.test) == "self.params.get_bool('ImpactDashcamReboot')")
+               and ast.unparse(n.test) == "getattr(self.params, 'raw', self.params).get_bool('ImpactDashcamReboot')")
   cc = car.CarControl.new_message()
   cc.latActive = True
   ns = {'CC': cc}

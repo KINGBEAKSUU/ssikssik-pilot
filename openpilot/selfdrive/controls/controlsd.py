@@ -7,6 +7,7 @@ from openpilot.cereal import car, log
 import openpilot.cereal.messaging as messaging
 from openpilot.common.constants import CV
 from openpilot.common.params import Params
+from openpilot.common.cached_params import CachedParams
 from openpilot.common.pid import MultiplicativeUnwindPID
 from openpilot.common.realtime import config_realtime_process, Priority, Ratekeeper
 from openpilot.common.swaglog import cloudlog
@@ -59,9 +60,14 @@ def lateral_control_allowed(selfdrive_active: bool, always_lateral: bool, lat_en
           ((standstill and steer_at_standstill) or (not standstill and not below_min_speed)))
 
 
+# Settings read every 100 Hz frame are reused for this long (about 18 reads per
+# frame at ~27 us each on the device). A changed setting applies within this time.
+SETTINGS_CACHE_TTL = 0.1
+
+
 class Controls:
   def __init__(self) -> None:
-    self.params = Params()
+    self.params = CachedParams(Params(), SETTINGS_CACHE_TTL)
     cloudlog.info("controlsd is waiting for CarParams")
     self.CP = messaging.log_from_bytes(self.params.get("CarParams", block=True), car.CarParams)
     cloudlog.info("controlsd got CarParams")
@@ -172,7 +178,9 @@ class Controls:
     # carrot
     gear = car.CarState.GearShifter
     driving_gear = CS.gearShifter not in (gear.neutral, gear.park, gear.reverse, gear.unknown)
-    lateral_enabled = driving_gear and self.params.get_bool("AlwaysLateral")
+    # Read directly: the Tesla three-finger gesture toggles this from selfdrived,
+    # and turning it off must release steering on the next frame.
+    lateral_enabled = driving_gear and getattr(self.params, "raw", self.params).get_bool("AlwaysLateral")
     #self.soft_hold_active = CS.softHoldActive #car.OnroadEvent.EventName.softHold in [e.name for e in self.sm['onroadEvents']]
 
     # Check which actuators can be enabled
@@ -189,7 +197,8 @@ class Controls:
     inhibit_faulted_controls(CC, self.sm['onroadEvents'])
 
     # AlwaysLateral must also stop while manager drains workers for this reboot.
-    if self.params.get_bool("ImpactDashcamReboot"):
+    # Bypass the settings cache: selfdrived raises this flag to stop control before a reboot.
+    if getattr(self.params, "raw", self.params).get_bool("ImpactDashcamReboot"):
       CC.enabled = CC.latActive = CC.longActive = False
 
     actuators = CC.actuators

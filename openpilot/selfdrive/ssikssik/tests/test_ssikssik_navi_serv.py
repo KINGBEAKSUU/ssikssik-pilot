@@ -61,6 +61,8 @@ def _serv():
   serv.autoNaviSpeedBumpSpeed = 20
   serv.autoNaviSpeedBumpEndDistance = 0.0
   serv.is_metric = True
+  # update_kisa reads the unit setting directly; follow serv.is_metric here.
+  serv.params = SimpleNamespace(get_bool=lambda key: serv.is_metric if key == "IsMetric" else False)
   serv.roadcate = 8
   serv.nRoadLimitSpeed = 30
   serv.params_memory = _MemoryParams()

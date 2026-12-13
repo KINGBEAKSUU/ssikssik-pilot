@@ -6,11 +6,12 @@ from types import SimpleNamespace
 import pytest
 
 from openpilot.cereal import car
+from openpilot.common.cached_params import CachedParams
 
 
 def run_lateral_gate(*, brand="tesla", supported=True, speed=0.0, stopped=True, min_speed=0.0,
                      active=True, always_lateral=False, lat_enabled=True, temporary_fault=False,
-                     permanent_fault=False, gear="drive"):
+                     permanent_fault=False, gear="drive", params=None):
   # Execute the production state_control path through its lateral gating call,
   # without starting hardware, IPC, model inference, or actuator controllers.
   path = Path(__file__).parents[1] / "controlsd.py"
@@ -25,10 +26,11 @@ def run_lateral_gate(*, brand="tesla", supported=True, speed=0.0, stopped=True, 
   controls = namespace["Controls"].__new__(namespace["Controls"])
   controls.CP = SimpleNamespace(brand=brand, steerAtStandstill=supported, minSteerSpeed=min_speed,
                                lateralTuning=SimpleNamespace(which=lambda: "angle"))
-  controls.params = SimpleNamespace(get_float=lambda _key: 0.0, get_bool=lambda _key: always_lateral)
+  controls.params = params or SimpleNamespace(get_float=lambda _key: 0.0, get_bool=lambda _key: always_lateral)
   controls.is_vw_meb = False
   controls.lateral_startup = SimpleNamespace(ready=True, update=lambda *_args: True)
-  controls.VM = SimpleNamespace(update_params=lambda *_args: None, calc_curvature=lambda *_args: 0.0)
+  controls.VM = SimpleNamespace(update_geometry=lambda *_args: None, update_params=lambda *_args: None,
+                                calc_curvature=lambda *_args: 0.0)
   state = car.CarState.new_message(vEgo=speed, standstill=stopped, gearShifter=gear, latEnabled=lat_enabled,
                                    steerFaultTemporary=temporary_fault, steerFaultPermanent=permanent_fault)
   controls.sm = {
@@ -88,3 +90,14 @@ def test_standstill_preserves_engagement_fault_and_gear_gates(override):
 @pytest.mark.parametrize("brand", ["tesla", "ford", "volkswagen", "psa", "hyundai"])
 def test_lateral_control_remains_available_above_minimum_speed(brand):
   assert run_lateral_gate(brand=brand, speed=5.1, min_speed=5.0, stopped=False)
+
+
+def test_always_lateral_toggle_bypasses_the_settings_cache():
+  # controlsd caches settings for 0.1 s, but turning AlwaysLateral off (for
+  # example by the Tesla three-finger gesture) must release steering next frame.
+  values = {"AlwaysLateral": True}
+  raw = SimpleNamespace(get_float=lambda _key: 0.0, get_bool=lambda key: values[key])
+  params = CachedParams(raw, 0.1, clock=lambda: 50.0)
+  assert run_lateral_gate(brand="toyota", speed=15.0, stopped=False, active=False, params=params)
+  values["AlwaysLateral"] = False
+  assert not run_lateral_gate(brand="toyota", speed=15.0, stopped=False, active=False, params=params)

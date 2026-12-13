@@ -257,3 +257,19 @@ def test_gear_alert_returns_after_initialization_and_disable_alerts_are_retained
   machine = state_machine()
   machine.state = State.enabled
   assert machine.update(events) == (False, False)
+
+
+@pytest.mark.parametrize('healthy', [True, False])
+def test_completed_startup_skips_big_model_params_reads(healthy):
+  # model_starting is always False once startup has completed, so the two
+  # UsbGpu Params reads behind _big_model_settling are skipped from then on.
+  def no_read():
+    raise AssertionError('_big_model_settling read Params after startup completed')
+
+  check = load_policy()
+  state = drive(valid=healthy, healthy=healthy)
+  state.model_startup_complete = True
+  state._big_model_settling = no_read
+  check(state)
+  assert EventName.selfdriveInitializing not in state.events
+  assert (EventName.commIssue in state.events) == (not healthy)

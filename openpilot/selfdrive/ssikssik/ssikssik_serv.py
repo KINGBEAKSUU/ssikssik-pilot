@@ -26,6 +26,8 @@ from openpilot.selfdrive.ssikssik.ssikssik_navi_control import SsikssikNaviContr
 from openpilot.selfdrive.ssikssik.speed_calib import camera_target_kph
 from openpilot.selfdrive.navigation.vehicle_navi_route import read_ramp_status, read_turn_status, turn_side
 
+PARAMS_REFRESH_INTERVAL = 1.0  # s; how long a changed navigation setting may wait
+
 STOCK_ROUNDABOUT_GUIDANCE = {
   0x43: ("right", {"ko": "회전교차로 출구", "en": "Roundabout exit", "zh": "环岛出口"}),
   **dict.fromkeys((0x60, 0x61, 0x68, 0x69, 0x6B), ("", {"ko": "회전교차로 진입", "en": "Enter roundabout", "zh": "进入环岛"})),
@@ -340,6 +342,19 @@ class SsikssikServ:
     self.lang = "en"
 
     self.update_params()
+    self._params_refresh_time = time.monotonic()
+
+  def _refresh_params(self, now: float) -> None:
+    # update_navi runs at 20 Hz. Re-reading ~36 settings on every call cost
+    # about a third of this thread's CPU on the device, so they are now re-read
+    # at most once per PARAMS_REFRESH_INTERVAL. Guidance already received keeps
+    # the values it was processed with until the next guidance arrives. A read
+    # that raises leaves the timestamp alone, so the next call reads again.
+    last = getattr(self, "_params_refresh_time", None)
+    if last is not None and 0.0 <= now - last < PARAMS_REFRESH_INTERVAL:
+      return
+    self.update_params()
+    self._params_refresh_time = now
 
   def update_params(self):
     self.autoNaviSpeedBumpSpeed = float(self.params.get_int("AutoNaviSpeedBumpSpeed"))
@@ -1991,13 +2006,18 @@ class SsikssikServ:
     if self._external_route_connected():
       return
     self.active_kisa_count = 100
+    # Waze values are converted once and then kept, so read the unit setting
+    # now rather than use the value cached up to PARAMS_REFRESH_INTERVAL ago.
+    # Use a local copy: the navigation thread may rewrite self.is_metric meanwhile.
+    is_metric = self.params.get_bool("IsMetric")
+    self.is_metric = is_metric
     if "kisawazecurrentspd" in data:
       pass
     if "kisawazeroadspdlimit" in data:
       road_limit_speed = data["kisawazeroadspdlimit"]
       if road_limit_speed > 0:
         print(f"kisawazeroadspdlimit: {road_limit_speed} km/h")
-        if not self.is_metric:
+        if not is_metric:
           road_limit_speed *= CV.MPH_TO_KPH
         self.nRoadLimitSpeed = road_limit_speed
     if "kisawazealert" in data:
@@ -2013,7 +2033,7 @@ class SsikssikServ:
       import re
       match = re.search(r'(\d+)', dist_str)
       distance = int(match.group(1)) if match else 0
-      if not self.is_metric:
+      if not is_metric:
         distance = int(distance * 0.3048)
       print(f"{id_str}: {distance} m")
       xSpdType = -1
@@ -2030,7 +2050,7 @@ class SsikssikServ:
   def update_navi(self, remote_ip, sm, pm, vturn_speed, coords, distances, route_speed, gps_service):
 
     self.debugText = ""
-    self.update_params()
+    self._refresh_params(time.monotonic())
     ssikssik_navi_active = self._update_ssikssik_navi(sm)
     if sm.alive['carState'] and sm.alive['selfdriveState']:
       CS = sm['carState']

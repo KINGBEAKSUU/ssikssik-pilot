@@ -33,6 +33,8 @@ def navigation(monkeypatch):
       return bool(self.get_int(key))
 
   monkeypatch.setattr(ssikssik_serv, 'Params', Params)
+  # Tests edit settings between update() calls; read them on every call here.
+  monkeypatch.setattr(ssikssik_serv, 'PARAMS_REFRESH_INTERVAL', 0.0)
   serv = ssikssik_serv.SsikssikServ()
   monkeypatch.setattr(serv, '_update_gps', lambda *_: 0.)
 
@@ -922,3 +924,52 @@ def test_city_lookahead_respects_active_distance(navigation, separate):
     assert serv.stock_city_distance == limit
     serv.nRoadLimitSpeed = 50
     assert serv.update_auto_turn(50., sm, 2, 235., True)[1] == ("atc right" if limit == 235 else "turn right prepare")
+
+
+def test_navigation_settings_are_reread_at_most_once_per_interval(navigation, monkeypatch):
+  serv, _sm, values, update = navigation
+  monkeypatch.setattr(ssikssik_serv, 'PARAMS_REFRESH_INTERVAL', 1.0)
+  now = [1000.0]
+  monkeypatch.setattr(ssikssik_serv.time, 'monotonic', lambda: now[0])
+  serv._params_refresh_time = now[0]
+  reads = []
+  update_params = serv.update_params
+  monkeypatch.setattr(serv, 'update_params', lambda: (reads.append(now[0]), update_params())[1])
+
+  values['AutoTurnControlSpeedTurn'] = 45
+  for i in range(20):  # 20 Hz for 0.95 s: the old value stays in use
+    now[0] = 1000.0 + i * 0.05
+    update()
+  assert reads == [] and serv.autoTurnControlSpeedTurn == 30
+  now[0] = 1001.0  # 1.0 s after the last read
+  update()
+  assert reads == [1001.0] and serv.autoTurnControlSpeedTurn == 45
+  now[0] = 1001.5
+  update()
+  assert reads == [1001.0]
+
+  # A read that raises does not advance the refresh time, so the next call reads again.
+  values['IsMetric'] = 'bad'
+  now[0] = 1002.5
+  with pytest.raises(ValueError):
+    update()
+  values['IsMetric'] = 1
+  now[0] = 1002.55
+  update()
+  assert reads == [1001.0, 1002.5, 1002.55]
+  # A clock that jumps backwards also forces a fresh read.
+  now[0] -= 10.0
+  update()
+  assert reads[-1] == now[0]
+
+
+def test_waze_conversion_uses_the_current_unit_setting(navigation, monkeypatch):
+  serv, _sm, values, _update = navigation
+  monkeypatch.setattr(ssikssik_serv, 'PARAMS_REFRESH_INTERVAL', 1.0)
+  assert serv.is_metric
+  # Switch to imperial without a settings refresh: Waze values are converted
+  # once and kept, so they must not use the cached metric setting.
+  values['IsMetric'] = 0
+  serv.update_kisa({'kisawazeroadspdlimit': 40, 'kisawazereportid': 'camera', 'kisawazealertdist': '300 ft'})
+  assert serv.nRoadLimitSpeed == pytest.approx(40 * 1.609344)
+  assert not serv.is_metric
