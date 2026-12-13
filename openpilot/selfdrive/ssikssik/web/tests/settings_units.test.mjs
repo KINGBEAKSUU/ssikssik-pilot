@@ -106,9 +106,32 @@ test("titles omit default numbers without losing CAN IDs or changing deferred bu
   for (const p of catalog.params) {
     if (/^CruiseButtonTest[123]$/.test(p.name)) continue;
     for (const title of [p.title, p.etitle, p.ctitle]) {
-      if (title) assert.doesNotMatch(title, /\(-?\d+(?:\.\d+)?\s*(?:%|초|秒|厘米|cm|s|km\/h)?\)/i, p.name);
+      if (title) assert.doesNotMatch(title, /[(（]-?\d+(?:\.\d+)?\s*(?:%|초|秒|厘米|cm|s|km\/h)?[)）]/i, p.name);
     }
   }
   assert.match(item("CanfdHazardTest").title, /0x1ea/);
   assert.match(item("CruiseButtonTest1").title, /\(8\)/);
+});
+
+test("stopping distance keeps foot steps, deceleration stays signed and HDP keeps numeric choices", () => {
+  const distance = item("StopDistanceCarrot");
+  const metric = settingUnits(distance, true);
+  const feet = settingUnits(distance, false);
+  assert.equal(metric.format(600), "6.00m");
+  assert.equal(metric.stepNumber(5), "0.05");
+  assert.equal(metric.toRaw("6.25"), 625);
+  assert.equal(feet.format(600), "19.685ft");
+  assert.equal(feet.stepNumber(5), "5");
+  assert.equal(feet.step, 1);
+  for (const isMetric of [true, false]) {
+    const accel = settingUnits(item("StoppingAccel"), isMetric);
+    assert.equal(accel.format(-50), "-0.50m/s²");
+    assert.equal(accel.stepNumber(10), "0.10");
+    for (let v = -100; v <= -50; v++) {
+      assert.equal(Math.round(accel.toRaw(accel.number(v))), v);
+    }
+  }
+  const hdp = item("HDPuse");
+  assert.equal(hdp.title, "CCNC 계기판 HDP 표시");
+  assert.deepEqual([hdp.min, hdp.max, hdp.default, hdp.options], [0, 2, 0, undefined]);
 });

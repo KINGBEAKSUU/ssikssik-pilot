@@ -82,6 +82,7 @@ DISPLAY_UNITS = {
   "timeMin": "min",
   "percent": "%",
   "degree": "deg",
+  "acceleration": "m/s²",
 }
 LOCALE_FIELDS = {
   "ko": ("title", "descr", "ko"),

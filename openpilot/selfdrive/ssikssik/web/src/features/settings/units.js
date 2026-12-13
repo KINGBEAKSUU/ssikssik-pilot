@@ -1,7 +1,7 @@
 // Conversion is confined to the editor. Profiles, history and API values stay raw.
 export const DISPLAY_UNITS = Object.freeze({
   raw: "", speedKph: "km/h", speedSelected: "km/h", distanceCm: "cm", distanceM: "m",
-  timeSec: "s", timeMs: "ms", timeMin: "min", percent: "%", degree: "deg",
+  timeSec: "s", timeMs: "ms", timeMin: "min", percent: "%", degree: "deg", acceleration: "m/s²",
 });
 
 export function isMetricValue(value) {
@@ -22,21 +22,25 @@ export function settingUnits(item = {}, metric = true, language = "en") {
     if (type === "speedSelected") unit = "mph"; // Already interpreted in the selected speed unit by cruise.py.
     if (type === "distanceCm") { unit = "ft"; scale = 1 / 30.48; }
     if (type === "distanceM") {
-      const miles = Math.max(Math.abs(Number(item.min)), Math.abs(Number(item.max))) >= 1609.344;
-      unit = miles ? "mi" : "ft"; scale = miles ? 1 / 1609.344 : 1 / 0.3048; precision = miles ? 5 : 3;
+      const miles = Math.max(Math.abs(Number(item.min)), Math.abs(Number(item.max))) * quantum >= 1609.344;
+      unit = miles ? "mi" : "ft";
+      scale = quantum / (miles ? 1609.344 : 0.3048);
+      precision = miles ? 5 : 3;
     }
   }
   const sentinel = (value) => (item.unit_sentinels || []).includes(Number(value));
   const toDisplay = (value) => sentinel(value) ? Number(value) : Number(value) * scale;
   const toRaw = (value) => sentinel(value) ? Number(value) : Number(value) / scale;
+  const fixed = decimals > 0 && scale === quantum;
   const number = (value) => {
     if (sentinel(value) || scale === 1) return String(value);
-    if (decimals) return toDisplay(value).toFixed(decimals);
+    if (fixed) return toDisplay(value).toFixed(decimals);
     return String(Number(toDisplay(value).toFixed(precision)));
   };
   return Object.freeze({
     unit, scale, toDisplay, toRaw, number,
-    step: unit === "mi" ? 0.01 : quantum,
+    step: fixed ? quantum : unit === "mi" ? 0.01 : 1,
+    stepNumber: (value) => fixed ? number(value) : String(value),
     format: (value) => sentinel(value) ? String(value) : `${number(value)}${unit}`,
   });
 }

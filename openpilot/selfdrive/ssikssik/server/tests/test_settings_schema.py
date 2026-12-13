@@ -24,7 +24,7 @@ SETTINGS_PATH = Path(__file__).resolve().parents[3] / "ssikssik_settings.json"
 PARAMS_KEYS_PATH = Path(__file__).resolve().parents[4] / "common" / "params_keys.h"
 
 # Mirrors SETTING_DISPLAY_UNIT_TYPES / SETTING_CONTROL_KINDS in setting.js.
-KNOWN_DISPLAY_UNITS = {"raw", "speedKph", "speedSelected", "distanceM", "distanceCm", "timeSec", "timeMs", "timeMin", "percent", "degree"}
+KNOWN_DISPLAY_UNITS = {"raw", "speedKph", "speedSelected", "distanceM", "distanceCm", "timeSec", "timeMs", "timeMin", "percent", "degree", "acceleration"}
 KNOWN_CONTROL_KINDS = {"toggle", "segmented", "select", "slider"}
 KNOWN_RISK_LEVELS = {"high", "medium"}
 
@@ -904,6 +904,14 @@ def test_every_declared_display_unit_is_one_the_ui_knows(params):
   assert declared, "the migration should have left declarations behind"
   unknown = {name: unit for name, unit in declared.items() if unit not in KNOWN_DISPLAY_UNITS}
   assert unknown == {}
+
+
+def test_fixed_point_units_use_integer_storage(params):
+  for item in params:
+    if 'display_decimals' in item:
+      assert item['display_decimals'] in (1, 2, 3)
+      assert all(isinstance(item[key], int) for key in ('min', 'max', 'unit', 'default'))
+      assert not item.get('options')
 
 
 def test_every_declared_control_is_one_the_ui_knows(params):

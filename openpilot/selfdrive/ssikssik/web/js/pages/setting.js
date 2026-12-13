@@ -1204,7 +1204,7 @@ function openSettingSheet(options) {
       chip.type = "button";
       chip.className = "setting-sheet__step";
       chip.setAttribute("role", "radio");
-      chip.textContent = item.display_decimals ? stepUnits.number(value) : String(value);
+      chip.textContent = stepUnits.stepNumber(value);
       chip.onclick = () => {
         const index = UNIT_CYCLE.indexOf(value);
         if (index < 0) return;
@@ -1228,7 +1228,7 @@ function openSettingSheet(options) {
   const ruler = sheet.querySelector(".setting-sheet__ruler");
   if (controlKind === "stepper") {
     const range = Number.isFinite(Number(item.min)) && Number.isFinite(Number(item.max))
-      ? `${formatSettingRangeMin(item)}–${formatSettingDisplayValue(item, item.max)}`
+      ? `${formatSettingRangeMin(item)}${item.max < 0 ? " ~ " : "–"}${formatSettingDisplayValue(item, item.max)}`
       : "";
     meta.textContent = [defaultLabel, range].filter(Boolean).join(" · ");
     ruler.hidden = false;
@@ -1739,7 +1739,7 @@ function setSettingUnitButtonLabel(button, name) {
   if (!button) return;
   const item = findSettingItemByName(name)?.item;
   const step = getSettingUnitValue(name);
-  button.textContent = item?.display_decimals ? getSettingUnits(item).number(step) : "x" + step;
+  button.textContent = item?.display_decimals ? getSettingUnits(item).stepNumber(step) : "x" + step;
 }
 
 function cycleSettingUnitValue(name) {
