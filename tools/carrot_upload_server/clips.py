@@ -122,8 +122,10 @@ async def render(work: Path, target: Path, sources: list, video: str):
           counts[i] += 1
           if counts[i] > sources[i]["total"]:
             raise ValueError("unexpected extra frames")
-      if await proc.wait() or counts != [s["total"] for s in sources]:
-        raise ValueError("clip frame mismatch or encoding failure")
+      code = await proc.wait()
+      expected = [s["total"] for s in sources]
+      if code or counts != expected:
+        raise ValueError(f"clip frame mismatch or encoding failure (FFmpeg exit={code}, decoded={counts}, expected={expected})")
   finally:
     if proc.returncode is None:
       proc.kill()

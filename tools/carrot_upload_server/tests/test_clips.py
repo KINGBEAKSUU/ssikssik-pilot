@@ -125,5 +125,5 @@ def test_two_original_pieces_and_decoded_frame_guard(tmp_path):
                                   "-of", "json", str(output)])
   assert json.loads(info)["streams"] == [{"nb_frames": "30", "r_frame_rate": "20/1"}]
   pieces[0]["total"] = 41
-  with pytest.raises(ValueError, match="mismatch"):
+  with pytest.raises(ValueError, match=r"mismatch.*exit=0, decoded=\[40, 40\], expected=\[41, 40\]"):
     asyncio.run(clips.render(tmp_path, tmp_path / "bad.mp4", pieces, "hevc"))

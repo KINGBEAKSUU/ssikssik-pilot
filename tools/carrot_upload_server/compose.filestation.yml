@@ -59,16 +59,17 @@ services:
         import subprocess, sys
         from pathlib import Path
         target = Path('/packages/lib')
-        flag = target / '.installed-3.13.3-clips-0.6.0'
+        flag = target / '.installed-3.13.3-clips-0.8.2'
         if not flag.exists():
             subprocess.run([sys.executable, '-IB', '-m', 'pip', 'install', '--disable-pip-version-check',
                             '--no-cache-dir', '--no-compile', '--only-binary=:all:', '--upgrade',
-                            '--target', str(target), 'aiohttp==3.13.3', 'imageio-ffmpeg==0.6.0'], check=True)
+                            '--target', str(target), 'aiohttp==3.13.3', 'imageio-ffmpeg==0.8.2'], check=True)
         sys.path.insert(0, str(target))
         from aiohttp import web
         import aiohttp
         assert aiohttp.__version__ == '3.13.3'
         import imageio_ffmpeg
+        assert imageio_ffmpeg.__version__ == '0.8.2'
         binary = Path(imageio_ffmpeg.get_ffmpeg_exe())
         binary.chmod(0o755)
         subprocess.run([str(binary), '-version'], stdout=subprocess.DEVNULL, check=True)
@@ -1048,8 +1049,10 @@ services:
                   counts[i] += 1
                   if counts[i] > sources[i]["total"]:
                     raise ValueError("unexpected extra frames")
-              if await proc.wait() or counts != [s["total"] for s in sources]:
-                raise ValueError("clip frame mismatch or encoding failure")
+              code = await proc.wait()
+              expected = [s["total"] for s in sources]
+              if code or counts != expected:
+                raise ValueError(f"clip frame mismatch or encoding failure (FFmpeg exit={code}, decoded={counts}, expected={expected})")
           finally:
             if proc.returncode is None:
               proc.kill()
