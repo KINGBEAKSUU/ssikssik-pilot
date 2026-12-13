@@ -132,10 +132,14 @@ def test_recognised_yellow_respects_overtake_admission_and_does_not_trigger_cent
   carrot = SimpleNamespace(atcType='')
   radar = SimpleNamespace(leadOne=SimpleNamespace(status=True))
   none = desire_helper.BLINKER_NONE
+  # _sides stubs geometry. Supply an otherwise open lane for the entire 0.3 s confirmation.
+  h.left.lane_available = True
   h.auto_overtake_slow_timer = 15.0
   h.left.lane_change_available = _sides(h, monkeypatch)['left']
-  h._update_auto_overtake(car, True, False, False, carrot, radar, False, none, None)
-  assert not h.auto_overtake_in_progress
+  for _ in range(6):
+    h._update_auto_overtake(car, True, False, False, carrot, radar, False, none, None)
+    assert not h.auto_overtake_in_progress
+  assert h.auto_overtake_left_clear_timer == 0.
 
   h.centerline_wrong_way_timer = 1.5
   h._update_centerline_return_guard(car, True, False, False, carrot, False, none, None)
@@ -150,5 +154,8 @@ def test_recognised_yellow_respects_overtake_admission_and_does_not_trigger_cent
   h.carrot_lane_change_count = 0
   h.lane_marking = packet(S, left='white')
   h.left.lane_change_available = _sides(h, monkeypatch, S)['left']
+  for _ in range(5):
+    h._update_auto_overtake(car, True, False, False, carrot, radar, False, none, None)
+    assert not h.auto_overtake_in_progress
   h._update_auto_overtake(car, True, False, False, carrot, radar, False, none, None)
   assert h.auto_overtake_in_progress

@@ -1,5 +1,7 @@
 # Understanding Lane Changes
 
+A route, vision, or stock navigation curve or ramp target below the current or set speed delays new automatic passes and returns. This condition alone does not interrupt a lane change in progress. A return requires a normally completed left pass and either a detected lane crossing or a one-lane decrease in the navigation lane number with the same lane count. A cancelled or unconfirmed pass does not schedule a return.
+
 Open **ATC · vNAVI** under **Driving**. Ordinary lane-change torque, delay, lane-line and BSD settings remain under **Driving → Steering → Lane Change**. Moving the menus does not change saved values or defaults.
 
 ATC can use Mapbox routes and turn instructions together with Waze speed limits and camera alerts. A connected Carrot navigator takes priority for speed and route guidance, even when its route is empty. If Mapbox instructions become unavailable, their ATC turn guidance is cleared while Waze speed information remains available.

@@ -548,7 +548,8 @@ class CarrotMan:
     # Apply the user's factor/floor before braking, not to the braking slope.
     factor = max(.01, self.carrot_serv.mapTurnSpeedFactor)
     targets = np.maximum(speeds * factor, self.carrot_serv.autoCurveSpeedLowerLimit)
-    out_speed = route_turn_speed_preview(targets, 10., v_ego, deceleration) / factor
+    lead_mask = geometry.extra_lead_mask(at + distances[:len(targets)])
+    out_speed = route_turn_speed_preview(targets, 10., v_ego, deceleration, extra_lead_mask=lead_mask) / factor
 
     # Keep the existing display coordinate convention and 300 m display horizon.
     heading = math.radians(self.carrot_serv.bearing)

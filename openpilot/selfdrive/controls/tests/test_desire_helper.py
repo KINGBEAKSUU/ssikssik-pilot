@@ -232,7 +232,8 @@ class TestAutoOvertakeAndReturn:
     self.helper.update(kicked_car, SimpleNamespace(), True, 0.1, far_cm, radar)
     assert self.helper.auto_overtake_in_progress
 
-    # 3. Complete overtake -> arms auto_overtake_return_pending.
+    # 3. Complete the pass after the model observed the lane crossing.
+    self.helper.crossing.since = 0.2
     self.helper.lane_change_state = log.LaneChangeState.laneChangeFinishing
     self.helper.lane_change_ll_prob = 0.995
     self.helper.update(self._car(92.0, 110.0), SimpleNamespace(), True, 0.0, far_cm, self._radar(False))
@@ -1313,3 +1314,97 @@ class TestRearFarLaneChangeGuard:
     assert self.helper.right.rear_far_blocked
     assert not self.helper._auto_overtake_return_right_safe(car_far_r, md, rs)
 
+
+
+@pytest.mark.parametrize("source", ["route", "vturn", "hda_curve", "hda_ramp"])
+@pytest.mark.parametrize("fast", [False, True])
+def test_curve_limit_blocks_new_pass_and_requires_fresh_confirmation(source, fast):
+  from openpilot.selfdrive.controls.tests.test_bus_lane_overtake import _car, _cm, _helper, _model, _radar
+  h, nav = _helper(), _cm()
+  car = _car(v_kph=108 if fast else 95)
+  radar = _radar(v_lead_kph=85 if fast else 95)
+  nav.desiredSource, nav.desiredSpeed = source, 87
+  for _ in range(125):
+    h.update(car, _model(), True, .1, nav, radar, atc_valid=True)
+    assert not h.auto_overtake_in_progress
+  assert h.auto_overtake_fast_timer == h.auto_overtake_slow_timer == 0
+  nav.desiredSpeed = 110
+  for i in range(110):
+    h.update(car, _model(), True, .1, nav, radar, atc_valid=True)
+    if h.auto_overtake_in_progress:
+      break
+  assert h.auto_overtake_in_progress and i >= (15 if fast else 99)
+
+
+@pytest.mark.parametrize("phase", ["queued", "executing"])
+def test_curve_limit_drops_only_unstarted_pass(phase):
+  from openpilot.selfdrive.controls.tests.test_bus_lane_overtake import _car, _cm, _helper, _model, _radar
+  h, nav = _helper(), _cm()
+  expected = log.LaneChangeState.preLaneChange if phase == "queued" else log.LaneChangeState.laneChangeStarting
+  for _ in range(30):
+    h.update(_car(), _model(), True, .1, nav, _radar(), atc_valid=True)
+    if h.lane_change_state == expected:
+      break
+  assert h.auto_overtake_in_progress and h.lane_change_state == expected
+  nav.desiredSource, nav.desiredSpeed = "route", 87
+  h.update(_car(), _model(), True, .1, nav, _radar(), atc_valid=True)
+  assert h.auto_overtake_in_progress == (phase == "executing")
+  assert h.lane_change_state == (expected if phase == "executing" else log.LaneChangeState.off)
+
+
+@pytest.mark.parametrize("outcome", ["countersteer", "timeout", "no_crossing", "lane_count_changed", "confirmed", "disabled"])
+def test_return_requires_completed_left_pass(outcome):
+  from openpilot.selfdrive.controls.tests.test_bus_lane_overtake import _car, _cm, _helper, _model, _radar
+  h, car, nav, radar = _helper(), _car(lane=2), _cm(), _radar()
+  h.kick_model = True
+  h.autoOvertakeReturnEnabled = outcome != "disabled"
+  for _ in range(30):
+    h.update(car, _model(), True, .1, nav, radar, atc_valid=True)
+    if h.lane_change_state == log.LaneChangeState.laneChangeStarting:
+      break
+  assert h.lane_change_state == log.LaneChangeState.laneChangeStarting
+  car.leftBlinker = True
+  if outcome == "countersteer":
+    car.steeringPressed, car.steeringTorque = True, -2.
+  elif outcome == "timeout":
+    h.lane_change_timer = 100.
+  else:
+    h.lane_change_state = log.LaneChangeState.laneChangeFinishing
+    h.lane_change_ll_prob = .995
+    if outcome != "no_crossing":
+      car.vehicleNaviCurrentLane = 1
+    if outcome == "lane_count_changed":
+      car.vehicleNaviLaneCount = 3
+  h.update(car, _model(), True, 0., nav, radar, atc_valid=True)
+  assert h.auto_overtake_return_pending == (outcome == "confirmed")
+  car.leftBlinker = car.steeringPressed = radar.leadOne.status = False
+  car.steeringTorque = 0.
+  for _ in range(150):
+    h.update(car, _model(), True, .1, nav, radar, atc_valid=True)
+    if h.auto_overtake_return_in_progress:
+      break
+  assert h.auto_overtake_return_in_progress == (outcome == "confirmed")
+
+
+@pytest.mark.parametrize("queued_frames", [0, 1, 2])
+def test_curve_delays_return_until_new_right_clearance(queued_frames):
+  from openpilot.selfdrive.controls.tests.test_bus_lane_overtake import _car, _cm, _helper, _model, _radar
+  h, nav = _helper(), _cm()
+  h.auto_overtake_return_pending = True
+  h.auto_overtake_return_wait_timer = 5.
+  h.auto_overtake_return_clear_timer = 3.
+  radar = _radar()
+  radar.leadOne.status = False
+  for _ in range(queued_frames):
+    h.update(_car(), _model(), True, .1, nav, radar, atc_valid=True)
+    assert h.auto_overtake_return_in_progress
+  nav.desiredSource, nav.desiredSpeed = "route", 80
+  for _ in range(10):
+    h.update(_car(), _model(), True, .1, nav, radar, atc_valid=True)
+    assert h.auto_overtake_return_pending and not h.auto_overtake_return_in_progress
+  nav.desiredSource = "road"
+  for i in range(110):
+    h.update(_car(), _model(), True, .1, nav, radar, atc_valid=True)
+    if h.auto_overtake_return_in_progress:
+      break
+  assert i >= (99 if queued_frames else 59) and h.auto_overtake_return_in_progress

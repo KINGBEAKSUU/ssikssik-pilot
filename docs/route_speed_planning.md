@@ -23,13 +23,21 @@ The user's factor and minimum speed first define physical curve targets `t`
 in m/s. For each target at distance `d`, with configured deceleration `a`:
 
 ```
-T = clip((v_ego - t) / a, 0, 4 seconds)
+T = clip((v_ego - t) / a, 0, 4 seconds if supported else 2 seconds)
 B = min(T, 2 seconds)
 near_distance = d - 0.5 * max(d - t*B, 0)
 limit(d, T) = sqrt(t² + (a*T)² + 2*a*d) - a*T
 u = max(t, limit(d, T), limit(near_distance, B))
 route ceiling = min(u for all current and future constraints)
 ```
+
+The extra two seconds require evidence at each target. In the original
+80 m window, a single heading change of at least 20° or a net turn of at
+least 20° qualifies. For a smaller bend the net turn must reach 6°, with
+at least 15% in the same direction on each side outside the central 20 m.
+Resampling a sparse vertex cannot supply that evidence. These thresholds
+are geometric heuristics. Uncertain geometry keeps the original two-second
+calculation, including the curve target and minimum speed.
 
 This inverts `d = (u² - t²)/(2*a) + u*T`. The extra lead beyond the first
 two seconds can use at most half of the distance remaining before the
@@ -80,7 +88,7 @@ the then-revised route candidate changed from 46.7 to approximately 26.5 km/h. A
 it changes from 39.5 to 18 km/h (the driver's configured minimum). These are
 same-input replay results, not measured post-fix vehicle speeds.
 
-On two subsequent fast approaches, the updated ceiling first fell below
+Before the geometry check was added, on two subsequent fast approaches the ceiling first fell below
 recorded ego speed about 1.25 and 1.41 seconds earlier than the two-second
 version. The comparison uses the same trajectory and speed inputs. The
 actual onset of braking also depends on the active control source and MPC.

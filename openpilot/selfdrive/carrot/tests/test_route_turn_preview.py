@@ -110,9 +110,9 @@ def test_production_uses_physical_targets_once_and_reuses_geometry_cache(monkeyp
   man.sm = {'carState': NS(vEgo=20.)}
   seen = []
 
-  def capture(targets, step, speed, deceleration):
+  def capture(targets, step, speed, deceleration, *, extra_lead_mask):
     seen.append(list(targets))
-    return route_turn_speed_preview(targets, step, speed, deceleration)
+    return route_turn_speed_preview(targets, step, speed, deceleration, extra_lead_mask=extra_lead_mask)
 
   monkeypatch.setattr(module, 'route_turn_speed_preview', capture)
   first = man.carrot_navi_route()
@@ -127,3 +127,46 @@ def test_production_uses_physical_targets_once_and_reuses_geometry_cache(monkeyp
   assert man._route_geometry is not cache
   man.navi_points_active = False
   assert man.carrot_navi_route() == ([], [], 300)
+
+
+@pytest.mark.parametrize('offset', [0., 4., 8., 10., 12.])
+def test_isolated_map_offset_keeps_base_braking_without_extra_lead(offset):
+  from openpilot.selfdrive.carrot.route_speed import RouteGeometry
+  from openpilot.selfdrive.carrot.tests.test_route_geometry import lonlat
+
+  g = RouteGeometry(lonlat([(0., 0.), (400., 0.), (500., offset), (600., 0.), (1100., 0.)]))
+  for at in range(100, 500, 7):
+    _, distances, raw = g.speeds(at, 600., 100.)
+    targets = np.maximum(30., raw * .9)
+    mask = g.extra_lead_mask(at + distances[:len(raw)])
+    assert not mask.any()
+    actual = route_turn_speed_preview(targets, 10., 110 / 3.6, 1.2, extra_lead_mask=mask)
+    v = targets / 3.6
+    base = np.clip((110 / 3.6 - v) / 1.2, 0., 2.)
+    expected = np.maximum(v, np.sqrt(v**2 + (1.2 * base)**2 + 2.4 * distances[:len(raw)]) - 1.2 * base)
+    assert actual == pytest.approx(min(expected) * 3.6)
+
+
+@pytest.mark.parametrize('sign', [-1, 1])
+def test_extra_lead_requires_sustained_or_sharp_geometry(sign):
+  from openpilot.selfdrive.carrot.route_speed import RouteGeometry
+  from openpilot.selfdrive.carrot.tests.test_route_geometry import lonlat
+
+  for radius, step, supported in [(360., 2., True), (900., 2., False), (900., 150., False)]:
+    theta = np.arange(0., 601., step) / radius
+    g = RouteGeometry(lonlat([(radius * np.sin(a), sign * radius * (1 - np.cos(a))) for a in theta]))
+    assert bool(g.extra_lead_mask(np.array([150.]))[0]) == supported
+
+  g = RouteGeometry(lonlat([(0., 0.), (200., 0.), (220., sign * 20.), (500., sign * 20.)]))
+  positions = np.array([50., 210., 400.])
+  assert g.extra_lead_mask(positions).tolist() == [False, True, False]
+  assert not g.extra_lead_mask(np.array([])).size
+
+
+def test_extra_lead_is_local_to_each_target():
+  targets = np.array([300.] * 20 + [60.] + [300.] * 25 + [30.])
+  mask = np.zeros_like(targets, dtype=bool)
+  mask[-1] = True
+  assert route_turn_speed_preview(targets, 10., 30., extra_lead_mask=mask) == pytest.approx(96.40373)
+  mask[20] = True
+  assert route_turn_speed_preview(targets, 10., 30., extra_lead_mask=mask) == pytest.approx(87.22353)

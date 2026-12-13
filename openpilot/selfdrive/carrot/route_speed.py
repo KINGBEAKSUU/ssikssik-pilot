@@ -92,7 +92,26 @@ class RouteGeometry:
     valid = np.flatnonzero(np.linalg.norm(segments, axis=1) > 1e-6)
     headings = np.unwrap(np.arctan2(segments[valid, 1], segments[valid, 0]))
     self.turn_at = self.distance[valid[1:]]
-    self.turn_sum = np.r_[0., np.cumsum(np.abs(np.diff(headings)))]
+    changes = np.diff(headings)
+    self.turn_sum = np.r_[0., np.cumsum(np.abs(changes))]
+    self.signed_turn_sum = np.r_[0., np.cumsum(changes)]
+    self.sharp_turns = self.turn_at[np.abs(changes) >= math.radians(20)]
+
+  def extra_lead_mask(self, positions: np.ndarray) -> np.ndarray:
+    """Use original vertices: resampling one kink can manufacture several curved samples."""
+    # Match the 80 m curvature window. A sharp corner can be a single vertex.
+    # Otherwise require same-direction support on both sides of the central 20 m.
+    left, inner_left, inner_right, right = np.searchsorted(
+      self.turn_at, positions[None, :] + np.array([-40., -10., 10., 40.])[:, None])
+    heading = self.signed_turn_sum
+    net = heading[right] - heading[left]
+    direction = np.sign(net)
+    support = np.minimum((heading[inner_left] - heading[left]) * direction,
+                         (heading[right] - heading[inner_right]) * direction)
+    sustained = (np.abs(net) >= math.radians(6)) & (support >= .15 * np.abs(net))
+    # Opposite sharp turns can cancel in the net heading of a short S bend.
+    first, last = np.searchsorted(self.sharp_turns, [positions - 40., positions + 40.])
+    return (last > first) | (np.abs(net) >= math.radians(20)) | sustained
 
   def position(self, index: int, point) -> float:
     xy = (np.asarray(point) - self.origin) * self.scale
@@ -148,7 +167,7 @@ class RouteGeometry:
 
 
 def route_turn_speed_preview(speeds: Sequence[float], step_m: float, v_ego: float,
-                             deceleration: float = 1.5) -> float:
+                             deceleration: float = 1.5, *, extra_lead_mask: np.ndarray | None = None) -> float:
   """Current ceiling from spatial curve targets and speed-dependent response.
 
   Use RAW targets, not an already braked profile. For each constraint, reserve
@@ -168,7 +187,8 @@ def route_turn_speed_preview(speeds: Sequence[float], step_m: float, v_ego: floa
   a = max(.1, deceleration) if math.isfinite(deceleration) else 1.5
   v = max(0., v_ego) if math.isfinite(v_ego) else 0.
   targets = np.asarray(speeds, dtype=float) / 3.6
-  response = np.clip((v - targets) / a, 0., ROUTE_RESPONSE_SECONDS + ROUTE_EXTRA_LEAD_SECONDS)
+  extra = ROUTE_EXTRA_LEAD_SECONDS if extra_lead_mask is None else ROUTE_EXTRA_LEAD_SECONDS * extra_lead_mask
+  response = np.clip((v - targets) / a, 0., ROUTE_RESPONSE_SECONDS + extra)
   distance = np.arange(len(targets)) * step_m
   ceilings = np.sqrt(targets ** 2 + (a * response) ** 2 + 2 * a * distance) - a * response
   # Invert both limits on the extra lead: speed * extra time, and half
