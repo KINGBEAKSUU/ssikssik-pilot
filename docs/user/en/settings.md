@@ -138,12 +138,14 @@ Open **Settings → Device → Device Info** to see Jetlink USB status and the s
 
 ## ATC · Auto Turn
 
-Open **Driving → ATC · vNAVI**.
+Open **Driving → ATC · vNAVI** for 18 settings in five sections. The distance for automatic lane changes before a right turn is in the ATC mode details.
 
 | Menu | Settings |
 |---|---|
-| Auto Turn and Lane Change | `AutoTurnControl`, `AutoTurnControlSpeedTurn`, `AutoTurnControlTurnEnd`, `AutoTurnMapChange`, `AutoTurnControlHighwaySpeed`, `AtcPreLaneChange`, `AtcPreLaneChangeDistance`, `AtcCityPreLaneChangeDistance`; `AutoTurnControlRightLaneChange` remains in the `AutoTurnControl` detail screen |
-| Stock Navigation | `VehicleNaviRouteDrive`, `UseHiPass` |
+| Turns and lane changes | `AutoTurnControl` (`AutoTurnControlRightLaneChange`), `AutoTurnControlSpeedTurn`, `AutoTurnControlHighwaySpeed`, `AutoTurnControlTurnEnd`, `AtcPreLaneChange`, `AtcPreLaneChangeDistance`, `AtcCityPreLaneChangeDistance`, `AutoTurnMapChange` |
+| Stock navigation | `VehicleNaviRouteDrive`, `UseHiPass` |
+| Curve and ramp deceleration | `VehicleNaviCurveControl`, `VehicleNaviCurveMppControl`, `VehicleNaviRampCurveControl`, `VehicleNaviCurveSpeedFactor`, `VehicleNaviCurveCtrlEnd` |
+| Junction and merge assist | `VehicleNaviJunctionAssist` |
 | Navigation model | `MapCarHeading`, `NavModelCommand` |
 
 ssikssik and stock navigation share the existing general ATC values. Previous vNAVI overrides remain stored but are ignored. Ordinary lane-change torque, delay, lane-line and BSD settings remain under **Driving → Steering → Lane Change**. See [ATC behavior and limits](lane-change.md).
@@ -233,7 +235,7 @@ Force-sensor trends do not establish loss of hand contact or driver consent to h
 
 ### Speed and deceleration — 21 settings
 
-Stock-navigation (`vNAVI`) deceleration settings live in the [Stock Navi (vNAVI)](#vnavi) card below. Route and turn settings are in the ATC section at the top of the settings screen.
+For stock-navigation camera limits, curves and junctions, see the [vNAVI settings guide](#vnavi).
 
 | Section | Parameters | Purpose |
 |---|---|---|
@@ -258,14 +260,15 @@ Route geometry checks small isolated kinks against a wider section and plans bra
 `TrafficLightDetectMode` is `0` off, `1` stop detection, or `2` stop and go detection. This is model-based assistance; the driver must always verify the signal.
 
 <a id="vnavi"></a>
-### Stock Navi (vNAVI) — 12 top-level + 5 cancel-detail settings
+### Where to find stock navigation settings
 
-Stock-navigation camera and section limits are under **Driving → Speed and deceleration**. Open **Driving → Stock Navi (vNAVI)** for curves and junctions or **Driving → ATC · vNAVI** for route and turn guidance.
+Open **Driving → Speed & Decel** for camera and section limits. Open **Driving → ATC · vNAVI** for route guidance, turns, curves, ramps and junctions.
 
 | Section | Parameters | Purpose |
 |---|---|---|
 | [Cameras, School Zones & Bumps](speed-deceleration.md#speed-camera) | `VehicleNaviCanControl`, `VehicleSpeedCameraControlMode`, `VehicleSpeedCameraDistanceTime`, `VehicleNaviSectionAvgControl`, `VehicleNaviSchoolZoneControl`, `VehicleNaviDecelCancel`(`VehicleNaviDecelCancelBox`, `VehicleNaviDecelCancelMobileZone`, `VehicleNaviDecelCancelBump`, `VehicleNaviDecelCancelUnknown`, `VehicleNaviDecelCancelEarlyWarning`) | Shared support for matching CAN formats, stock camera distance matching and virtual distance, EV4 camera/bump/section support, PV5 warning-confirmed camera handling, and deceleration-cancel details |
-| [Curve, Ramp & Junction](speed-deceleration.md#curve-turn) | `VehicleNaviCurveControl`, `VehicleNaviCurveMppControl`, `VehicleNaviRampCurveControl`, `VehicleNaviCurveSpeedFactor`, `VehicleNaviCurveCtrlEnd`, `VehicleNaviJunctionAssist` | Stock-navigation main-road curve, conditional exit-ramp slowing, and junction assist |
+| [Curve and ramp deceleration](speed-deceleration.md#curve-turn) | `VehicleNaviCurveControl`, `VehicleNaviCurveMppControl`, `VehicleNaviRampCurveControl`, `VehicleNaviCurveSpeedFactor`, `VehicleNaviCurveCtrlEnd` | Stock navigation curve and exit-ramp deceleration |
+| [Junction and merge assist](speed-deceleration.md#curve-turn) | `VehicleNaviJunctionAssist` | Moderate acceleration near junctions and merges |
 
 While external navigation is connected, deceleration, countdowns, and navigation speed displays use it exclusively. Stock navigation remains excluded even without an external guidance item and resumes according to its settings after disconnection or receive timeout is detected.
 

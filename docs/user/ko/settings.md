@@ -138,12 +138,14 @@ ssikssik Web에는 260개 설정이 있습니다. 모든 항목은 기존 네 �
 
 ## ATC · 자동회전
 
-**주행 제어 → ATC · vNAVI**를 엽니다.
+**주행 제어 → ATC · vNAVI**에서 5개 구역의 설정 18개를 확인할 수 있습니다. 우회전 전 자동 차로 변경 거리는 자동 회전 제어 모드 상세에서 설정합니다.
 
 | 메뉴 | 설정 |
 |---|---|
-| 자동회전·차선변경 | `AutoTurnControl`, `AutoTurnControlSpeedTurn`, `AutoTurnControlTurnEnd`, `AutoTurnMapChange`, `AutoTurnControlHighwaySpeed`, `AtcPreLaneChange`, `AtcPreLaneChangeDistance`, `AtcCityPreLaneChangeDistance`; 우회전 전 차로변경 거리는 `AutoTurnControl` 상세의 `AutoTurnControlRightLaneChange` |
+| 자동 회전·차로 변경 | `AutoTurnControl` (`AutoTurnControlRightLaneChange`), `AutoTurnControlSpeedTurn`, `AutoTurnControlHighwaySpeed`, `AutoTurnControlTurnEnd`, `AtcPreLaneChange`, `AtcPreLaneChangeDistance`, `AtcCityPreLaneChangeDistance`, `AutoTurnMapChange` |
 | 순정 내비 연동 | `VehicleNaviRouteDrive`, `UseHiPass` |
+| 커브·램프 감속 | `VehicleNaviCurveControl`, `VehicleNaviCurveMppControl`, `VehicleNaviRampCurveControl`, `VehicleNaviCurveSpeedFactor`, `VehicleNaviCurveCtrlEnd` |
+| 분기·합류부 보조 | `VehicleNaviJunctionAssist` |
 | 내비 모델 | `MapCarHeading`, `NavModelCommand` |
 
 씩씩 내비와 순정 내비는 기존 공통 ATC 값을 함께 사용합니다. 이전 vNAVI 전용 값은 저장된 상태로 남지만 적용되지 않습니다. 일반 차로변경의 토크·지연·차선·BSD 조건은 **주행 제어 → 차량 조향 → 차로 변경**에 있습니다. [ATC 동작과 제한](lane-change.md)을 확인하세요.
@@ -258,14 +260,15 @@ GV80은 전용 NNFF v4 모델을 지원합니다. 이 모델은 평지 직진 �
 `TrafficLightDetectMode`는 `0` 미사용, `1` 정지만 감지, `2` 정지와 출발을 모두 감지합니다. 모델 판단에 의존하므로 운전자가 항상 직접 확인해야 합니다.
 
 <a id="vnavi"></a>
-### 순정 내비 (vNAVI) — 상위 12개 + 감속 취소 상세 5개
+### 순정 내비 관련 설정 위치
 
-순정 내비 카메라·구간 감속은 **주행 제어 → 속도·감속**에 있습니다. 커브·분기는 **주행 제어 → 순정 내비 (vNAVI)**, 경로주행과 회전 안내는 **주행 제어 → ATC · vNAVI**에서 엽니다.
+순정 내비 카메라·구간 감속은 **주행 제어 → 속도·감속**에서 설정합니다. 경로주행, 회전 안내, 커브·램프 감속, 분기·합류부 보조는 **주행 제어 → ATC · vNAVI**에 있습니다.
 
 | 세부 구역 | 파라미터 | 용도 |
 |---|---|---|
 | [단속·스쿨존·방지턱](speed-deceleration.md#speed-camera) | `VehicleNaviCanControl`, `VehicleSpeedCameraControlMode`, `VehicleSpeedCameraDistanceTime`, `VehicleNaviSectionAvgControl`, `VehicleNaviSchoolZoneControl`, `VehicleNaviDecelCancel`(`VehicleNaviDecelCancelBox`, `VehicleNaviDecelCancelMobileZone`, `VehicleNaviDecelCancelBump`, `VehicleNaviDecelCancelUnknown`, `VehicleNaviDecelCancelEarlyWarning`) | 동일 CAN 형식의 차종 공통 지원, 순정 카메라 거리 연결·가상거리, EV4 카메라·방지턱·구간단속 지원, PV5 단속 유지·해제 및 감속 취소 세부 항목 |
-| [커브·램프·분기](speed-deceleration.md#curve-turn) | `VehicleNaviCurveControl`, `VehicleNaviCurveMppControl`, `VehicleNaviRampCurveControl`, `VehicleNaviCurveSpeedFactor`, `VehicleNaviCurveCtrlEnd`, `VehicleNaviJunctionAssist` | 순정 내비 본선 커브·조건부 진출 램프 사전 감속 및 분기·합류 보조 |
+| [커브·램프 감속](speed-deceleration.md#curve-turn) | `VehicleNaviCurveControl`, `VehicleNaviCurveMppControl`, `VehicleNaviRampCurveControl`, `VehicleNaviCurveSpeedFactor`, `VehicleNaviCurveCtrlEnd` | 순정 내비 본선 커브 및 조건부 진출 램프 사전 감속 |
+| [분기·합류부 보조](speed-deceleration.md#curve-turn) | `VehicleNaviJunctionAssist` | 분기·합류부에서 가속 완화 |
 
 외부 내비 연결 중에는 감속·카운트다운·내비 속도 표시에 외부 내비만 사용합니다. 외부 내비의 안내 항목이 없어도 순정 내비는 제외하며, 연결 종료 또는 수신 시간 초과가 확인되면 순정 내비 설정을 다시 적용합니다.
 

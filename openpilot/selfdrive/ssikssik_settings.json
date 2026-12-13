@@ -400,7 +400,7 @@
           "groups": [
             {
               "id": "ATC_SHARED",
-              "ko": "자동회전·차선변경",
+              "ko": "자동 회전·차로 변경",
               "en": "Turns and lane changes",
               "zh": "自动转向与变道",
               "params": [
@@ -426,6 +426,28 @@
               ]
             },
             {
+              "id": "VNAVI_CURVE",
+              "ko": "커브·램프 감속",
+              "en": "Curve and ramp deceleration",
+              "zh": "弯道与匝道减速",
+              "params": [
+                "VehicleNaviCurveControl",
+                "VehicleNaviCurveMppControl",
+                "VehicleNaviRampCurveControl",
+                "VehicleNaviCurveSpeedFactor",
+                "VehicleNaviCurveCtrlEnd"
+              ]
+            },
+            {
+              "id": "VNAVI_JUNCTION",
+              "ko": "분기·합류부 보조",
+              "en": "Junction and merge assist",
+              "zh": "分流与汇入辅助",
+              "params": [
+                "VehicleNaviJunctionAssist"
+              ]
+            },
+            {
               "id": "ATC_MODEL",
               "ko": "내비 모델",
               "en": "Navigation model",
@@ -433,28 +455,6 @@
               "params": [
                 "MapCarHeading",
                 "NavModelCommand"
-              ]
-            }
-          ]
-        },
-        {
-          "id": "VNAVI",
-          "ko": "순정 내비 (vNAVI)",
-          "en": "Stock Navi (vNAVI)",
-          "zh": "原车导航 (vNAVI)",
-          "groups": [
-            {
-              "id": "VNAVI_CURVE",
-              "ko": "커브·램프·분기",
-              "en": "Curve, Ramp & Junction",
-              "zh": "弯道·匝道·分流",
-              "params": [
-                "VehicleNaviCurveControl",
-                "VehicleNaviCurveMppControl",
-                "VehicleNaviRampCurveControl",
-                "VehicleNaviCurveSpeedFactor",
-                "VehicleNaviCurveCtrlEnd",
-                "VehicleNaviJunctionAssist"
               ]
             }
           ]

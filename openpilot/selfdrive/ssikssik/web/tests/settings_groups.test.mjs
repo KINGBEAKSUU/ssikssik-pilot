@@ -66,7 +66,7 @@ test("the seven new sections start open and remember an independent collapse", (
     ["STEER", ["ClampMinDistLane", "ClampMinDistEdge", "ClampSteerGain", "ClampSteerAlert"]],
     ["STEER", ["LaneCenterMinSpeed", "LaneCenterThreshold", "LaneCenterGain"]],
     ["ATC_GENERAL", ["AtcPreLaneChangeDistance", "AtcCityPreLaneChangeDistance"]],
-    ["VNAVI", ["VehicleNaviCurveControl", "VehicleNaviCurveMppControl", "VehicleNaviRampCurveControl",
+    ["ATC_GENERAL", ["VehicleNaviCurveControl", "VehicleNaviCurveMppControl", "VehicleNaviRampCurveControl",
       "VehicleNaviCurveSpeedFactor", "VehicleNaviCurveCtrlEnd"]],
     ["SPEED", ["AutoNaviSpeedBumpTime", "AutoNaviSpeedBumpSpeed", "AutoNaviSpeedBumpEndDistance"]],
     ["START_AUTO", ["AutoGasTokSpeed", "CruiseSpeedUnit"]],
@@ -77,6 +77,10 @@ test("the seven new sections start open and remember an independent collapse", (
     assert.equal(button["aria-expanded"], "true");
     button.onclick();
     assert.equal(renderGroup(group, keys[0]).button["aria-expanded"], "false");
+    if (group === "ATC_GENERAL") {
+      const other = keys[0] === "AtcPreLaneChangeDistance" ? "VehicleNaviCurveControl" : "AtcPreLaneChangeDistance";
+      assert.equal(renderGroup(group, other).button["aria-expanded"], "true");
+    }
     if (group === "STEER") {
       assert.equal(renderGroup(group, "AutoOvertakeMinSpeed").button["aria-expanded"], "false");
     }

@@ -674,11 +674,14 @@ def test_atc_has_one_shared_control_group_and_stock_route_switches(settings):
   driving = next(category for category in categories if category["id"] == "DRIVING")
   assert [c["id"] for c in categories] == ["DRIVING", "VEHICLE", "DISPLAY", "SYSTEM"]
   groups = {g["id"]: g for g in driving["groups"]}
-  card = groups["VNAVI"]
-  assert [section["id"] for section in card["sections"]] == ["VNAVI_CURVE"]
+  assert "VNAVI" not in groups
   general = groups["ATC_GENERAL"]
-  shared, tbt, nav_model = general["sections"]
-  assert [shared["id"], tbt["id"]] == ["ATC_SHARED", "VNAVI_TBT"]
+  assert [section["id"] for section in general["sections"]] == [
+    "ATC_SHARED", "VNAVI_TBT", "VNAVI_CURVE", "VNAVI_JUNCTION", "ATC_MODEL",
+  ]
+  shared, tbt, curve, junction, nav_model = general["sections"]
+  assert len(curve["items"]) == 5
+  assert junction["items"] == ["VehicleNaviJunctionAssist"]
   assert not any(key.startswith("VehicleNaviAtc") for key in by_name)
   for key in ("AtcPreLaneChange", "VehicleNaviForkShadow"):
     assert by_name[key]["default"] == 0
@@ -699,8 +702,8 @@ def test_atc_has_one_shared_control_group_and_stock_route_switches(settings):
   }
   assert by_name["AutoTurnControlRightLaneChange"]["detail_parent"] == "AutoTurnControl"
   assert nav_model["items"] == ["MapCarHeading", "NavModelCommand"]
-  assert general["count"] == 12
-  assert "UseHiPass" in tbt["items"]
+  assert general["count"] == 18
+  assert tbt["items"] == ["VehicleNaviRouteDrive", "UseHiPass"]
   assert "UseHiPass" not in lane_change["items"]
   assert by_name["UseHiPass"]["default"] == 0
   assert by_name["UseHiPass"]["control"] == "toggle"
@@ -807,7 +810,7 @@ def test_speedcam_decel_cancel_and_section_average_settings_are_opt_in(settings,
 
 def test_vehicle_navi_curve_control_settings_present(settings):
   driving = next(category for category in settings["menu"] if category["id"] == "DRIVING")
-  vnavi = next(group for group in driving["groups"] if group["id"] == "VNAVI")
+  vnavi = next(group for group in driving["groups"] if group["id"] == "ATC_GENERAL")
   curve = next(group for group in vnavi["groups"] if group["id"] == "VNAVI_CURVE")
   expected = [
     "VehicleNaviCurveControl",
@@ -817,8 +820,9 @@ def test_vehicle_navi_curve_control_settings_present(settings):
     "VehicleNaviCurveCtrlEnd",
     "VehicleNaviJunctionAssist",
   ]
-  for name in expected:
-    assert name in curve["params"]
+  junction = next(group for group in vnavi["groups"] if group["id"] == "VNAVI_JUNCTION")
+  assert curve["params"] == expected[:-1]
+  assert junction["params"] == expected[-1:]
   params_keys = PARAMS_KEYS_PATH.read_text(encoding="utf-8")
   for name in expected:
     # A clean textual merge can duplicate persistent keys when local and

@@ -7,7 +7,7 @@
 
 This page explains all **speed and deceleration settings** in the current code: event targets, deceleration distance, stock-navigation CAN, road-limit adjustment, speed bumps, curve/route/model speed, and traffic-light stop adjustment.
 
-Shared camera and speed bump settings are under **Settings → Driving → Speed & Decel**. ssikssik navigation ATC settings are under **Settings → Driving → Steering**. The first switch in the **Stock Navi (vNAVI)** card selects dedicated vNAVI ATC values when on and ssikssik navigation ATC values when off.
+Open **Settings → Driving → Speed & Decel** for cameras, section limits and speed bumps. **Settings → Driving → ATC · vNAVI** contains ATC settings shared by ssikssik and stock navigation, plus stock navigation options for curves, ramps and junctions.
 
 ### Speed and distance units
 

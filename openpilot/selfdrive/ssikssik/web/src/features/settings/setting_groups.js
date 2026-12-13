@@ -62,7 +62,7 @@ export function groupSettingRows(root, language) {
     ["AtcPreLaneChange", ["AtcPreLaneChangeDistance", "AtcCityPreLaneChangeDistance"],
       label("사전 차로 이동 거리", "Lane preparation distances", "提前变道距离")],
     [null, ["VehicleNaviCurveControl", "VehicleNaviCurveMppControl", "VehicleNaviRampCurveControl", "VehicleNaviCurveSpeedFactor", "VehicleNaviCurveCtrlEnd"],
-      label("순정 내비 커브 감속", "Stock navigation curves", "原车导航弯道减速")],
+      label("감속 세부 설정", "Deceleration options", "减速详细设置")],
     [null, ["AutoNaviSpeedBumpTime", "AutoNaviSpeedBumpSpeed", "AutoNaviSpeedBumpEndDistance"],
       label("방지턱 감속", "Speed bumps", "减速带")],
     [null, ["AutoGasTokSpeed", "CruiseSpeedUnit"], label("엑셀톡", "Accelerator tap", "轻点油门")],
