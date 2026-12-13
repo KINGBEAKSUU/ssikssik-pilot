@@ -199,15 +199,6 @@
               ]
             },
             {
-              "id": "STEER_MODEL_WIDE",
-              "ko": "광각 모델 입력",
-              "en": "Wide Model Input",
-              "zh": "广角模型输入",
-              "params": [
-                "ModelWideFov"
-              ]
-            },
-            {
               "id": "EJ_CENTER",
               "ko": "차선 중앙 유지",
               "en": "Lane Centering",
@@ -648,7 +639,6 @@
             "ShowDateTime",
             "ShowDeviceState",
             "ShowRadarInfo",
-            "ShowPlotMode",
             "MochiScreensaver",
             "RobotFaceUI",
             "RobotFaceTest",
@@ -786,15 +776,6 @@
           ]
         },
         {
-          "id": "SYS_SW",
-          "ko": "소프트웨어",
-          "en": "Software",
-          "zh": "软件",
-          "params": [
-            "SoftwareMenu"
-          ]
-        },
-        {
           "id": "SYS_PERF",
           "ko": "성능·클럭",
           "en": "Performance & Clock",
@@ -854,7 +835,18 @@
               "params": [
                 "CanfdDebug",
                 "VehicleNaviForkShadow",
-                "ClusterHudDebug"
+                "ClusterHudDebug",
+                "ShowPlotMode",
+                "SoftwareMenu"
+              ]
+            },
+            {
+              "id": "DEV_EXPERIMENTS",
+              "ko": "실험 기능",
+              "en": "Experimental features",
+              "zh": "实验功能",
+              "params": [
+                "ModelWideFov"
               ]
             }
           ]
@@ -1272,14 +1264,14 @@
       "risk": "high"
     },
     {
-      "group": "조향일반",
+      "group": "개발자 설정",
       "name": "ModelWideFov",
       "title": "모델 광각 시야 (실험)",
       "descr": "기본 약 59°. 보정된 광각 카메라를 사용할 때 콤마와 Jetson의 광각 모델 입력에 약 0.25초 내 반영됩니다. 일반각 입력은 그대로입니다. 조향·감속이 달라질 수 있으며 실차 동작은 검증 전입니다.",
-      "egroup": "LAT",
+      "egroup": "Developer settings",
       "etitle": "Model Wide FOV (Experimental)",
       "edescr": "Defaults to about 59°. With a calibrated wide camera, changes apply to the wide model input on comma and Jetson in about 0.25 seconds. Narrow input is unchanged. Steering and braking may differ; vehicle behavior is unvalidated.",
-      "cgroup": "转向",
+      "cgroup": "开发者设置",
       "ctitle": "模型广角视野（实验）",
       "cdescr": "默认约 59°。使用已校准的广角摄像头时，约 0.25 秒内应用于 comma 和 Jetson 的广角模型输入。窄角输入不变。转向和减速可能改变，尚未进行实车验证。",
       "control": "select",
@@ -3461,14 +3453,14 @@
       "control": "select"
     },
     {
-      "group": "화면",
+      "group": "개발자 설정",
       "name": "ShowPlotMode",
-      "title": "디버그플롯",
+      "title": "디버그 그래프",
       "descr": "0: 끄기, 1: 가속도, 2: 속도+가속도, 3: 모델, 4: 앞차 가속도·상대속도, 5: 앞차 가속도·저크, 6: Steer, 7: SteerA, 8: Curvature",
-      "egroup": "DISP",
+      "egroup": "Developer settings",
       "etitle": "Show Debug Plot",
       "edescr": "0:Off, 1:Accel, 2:Speed+Accel, 3:Model, 4:Lead accel/relative speed, 5:Lead accel/jerk, 6:Steer, 7:SteerA, 8:Curvature",
-      "cgroup": "显示设置",
+      "cgroup": "开发者设置",
       "ctitle": "显示调试图表",
       "cdescr": "0:关, 1:加速度, 2:速度+加速度, 3:模型, 4:前车加速度/相对速度, 5:前车加速度/加加速度, 6:转向, 7:转角, 8:曲率",
       "min": 0,
@@ -4126,14 +4118,14 @@
       "unit": 1
     },
     {
-      "group": "시작",
+      "group": "개발자 설정",
       "name": "SoftwareMenu",
-      "title": "소프트웨어메뉴활성화",
+      "title": "소프트웨어 메뉴 사용",
       "descr": "메모리오류가 있을때 끄기",
-      "egroup": "START",
+      "egroup": "Developer settings",
       "etitle": "Enable Software menu",
       "edescr": "Turn off on memory error",
-      "cgroup": "启动设置",
+      "cgroup": "开发者设置",
       "ctitle": "开启软件菜单",
       "cdescr": "内存错误时关闭",
       "min": 0,

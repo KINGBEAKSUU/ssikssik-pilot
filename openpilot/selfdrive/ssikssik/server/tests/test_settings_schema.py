@@ -184,9 +184,27 @@ def test_web_driving_and_developer_settings(settings):
     "ClusterLaneTest", "ClusterLaneTestValue", "ClusterLaneTestFrom", "ClusterLaneTestTo", "Ioniq9ClusterTest",
     "SteerAngleTest", "SpasSteerTest", "CanfdBlinkerMenuTest", "CanfdHazardTest", "CanfdAprkDiag",
     "PalisadeBlinkerTest", "BlinkerStalkTest", "CanfdDebug", "VehicleNaviForkShadow", "ClusterHudDebug",
+    "ShowPlotMode", "SoftwareMenu", "ModelWideFov",
   }
   assert "CanfdBlinkerSpas2Only" in groups["VEHICLE", "VEH_INDICATORS"]
   assert "SpasSteerAssist" in groups["VEHICLE", "LAB_TEST"]
+
+
+def test_developer_diagnostics_and_experiments(settings):
+  _, by_name, _ = group_index(settings)
+  menu = build_menu_categories(settings, by_name)
+  expected = {
+    "ShowPlotMode": ("DEV_DEBUG", "디버그 그래프", 0),
+    "SoftwareMenu": ("DEV_DEBUG", "소프트웨어 메뉴 사용", 1),
+    "ModelWideFov": ("DEV_EXPERIMENTS", "모델 광각 시야 (실험)", 0),
+  }
+  for name, (section_id, title, default) in expected.items():
+    locations = [(cat["id"], group["id"], section["id"]) for cat in menu for group in cat["groups"]
+                 for section in group["sections"] for key in section["items"] if key == name]
+    assert locations == [("SYSTEM", "SYS_DEVELOPER", section_id)]
+    assert (by_name[name]["title"], by_name[name]["default"]) == (title, default)
+  for item in ("STEER_MODEL_WIDE", "SYS_SW"):
+    assert item not in json.dumps(settings["menu"])
 
 
 def test_rear_camera_hold_uses_meter_values_and_persistent_default(settings, params):

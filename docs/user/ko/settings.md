@@ -129,10 +129,10 @@ ssikssik Web에는 260개 설정이 있습니다. 모든 항목은 기존 네 �
 
 | 대분류 | 항목 수 | 주요 내용 |
 |---|---:|---|
-| 주행 제어 | 159 | 시작·오토, 버튼 설정, 차량 조향, 속도·감속, 크루즈·차간 |
+| 주행 제어 | 158 | 시작·오토, 버튼 설정, 차량 조향, 속도·감속, 크루즈·차간 |
 | 차량·하드웨어 | 38 | 차종, CAN FD, 레이더, 운전자 감시, 기기 하드웨어 |
-| 화면 표시 | 35 | 정보 표시, 경로, 밝기·주행화면, 외부 HUD |
-| 시스템 | 28 | 녹화·전원, 카메라, 네트워크·지도, 사운드, 소프트웨어, 클럭, 개발자 설정 |
+| 화면 표시 | 34 | 정보 표시, 경로, 밝기·주행화면, 외부 HUD |
+| 시스템 | 30 | 녹화·전원, 카메라, 네트워크·지도, 사운드, 소프트웨어, 클럭, 개발자 설정 |
 
 웹의 **설정 → 디바이스 → 기기 정보**에서 Jetlink USB 상태와 젯슨 모델을 확인할 수 있습니다. USB와 모델 변경은 주차 중에 적용할 수 있습니다. C4 본체에서는 **설정 → device → Jetlink**으로 엽니다.
 
@@ -150,7 +150,7 @@ ssikssik Web에는 260개 설정이 있습니다. 모든 항목은 기존 네 �
 
 ## 주행 제어
 
-주행 제어 분류에는 159개 항목이 있습니다. 한 번에 여러 값을 변경하지 마세요.
+주행 제어 분류에는 158개 항목이 있습니다. 한 번에 여러 값을 변경하지 마세요.
 
 <a id="start-auto"></a>
 ### 시작·오토 — 9개; Tesla — 6개
@@ -187,7 +187,7 @@ ssikssik Web에는 260개 설정이 있습니다. 모든 항목은 기존 네 �
 폭스바겐의 별도 `SET`은 현재 속도 설정, `RES`는 이전 설정속도 복원에 사용하고, `+`·`-`는 버튼 모드·속도 단위·길게 누르기 설정을 따릅니다. 오픈파일럿 종방향 제어의 수동 인게이지 버튼은 기존 물리 `SET`·`RES`로 유지됩니다.
 
 <a id="vehicle-steering"></a>
-### 차량 조향 — 상위 38개 + ONNX 상세 6개 + 검색 전용 1개
+### 차량 조향 — 상위 54개 + ONNX 상세 6개 + 검색 전용 1개
 
 | 세부 구역 | 파라미터 | 용도 |
 |---|---|---|
@@ -195,12 +195,9 @@ ssikssik Web에는 260개 설정이 있습니다. 모든 항목은 기존 네 �
 | 중앙 보정 | `PathOffset`, `CameraOffset`, `CameraYawTrimDeg` | 기록되는 모델 계획 경로의 좌우 위치와 카메라 YAW 미세 보정 |
 | 조향감 | `SteerActuatorDelay`, `LatSmoothSec`, `LatSuspendAngleDeg`, `CustomSR`, `SteerRatioRate` | 조향 시점, 평활화, 일시중지 각도와 조향비 |
 | [차로 변경](lane-change.md)·자동 턴 | `LaneChangeNeedTorque`, `LaneChangeDelay`, `LaneChangeBsd`, `LaneLineCheck`, `BlinkerLatchedTurn`, `LaneChangeLeverWait` | 차로 변경 진입 조건과 방향지시등 대기 시간 |
-
-ATC 설정은 첫 화면의 별도 구역으로 이동합니다.
 | 고급 토크·토크 계수 | `LateralTorqueCustom`, `LateralTorqueAccelFactor`, `LateralTorqueFriction`, `LateralTorqueKpV`, `LateralTorqueKiV`, `LateralTorqueKf`, `LateralTorqueKd` | 커스텀 토크 제어 계수 |
 | 고급 토크·검색 전용 | `NNFF` | 토크 조향의 신경망 피드포워드 옵션 |
 | 고급 토크·조향 제한 | `CustomSteerMax`, `CustomSteerDeltaUp`, `CustomSteerDeltaDown`, `CustomSteerDeltaUpLC`, `CustomSteerDeltaDownLC` | 최대 조향 토크와 토크 변화율 제한 |
-| 광각 모델 입력 | `ModelWideFov` | 실험용 광각 모델 시야각 |
 
 `ONNX 차선·BSD 인식`(`ShareData`)은 장치에서 차선 종류를 계산하는 설정입니다. 시각 BSD는 상세 화면의 별도 `OnnxBsdEnabled` 설정으로 켜야 하며 기본값은 꺼짐입니다. 켜면 모델이 추정한 차로 폭이 2m 이상인 설정된 좌우 영역을 번갈아 검사하고 속도나 차로 변경 방향은 실행 조건으로 사용하지 않습니다. BSD 모델은 사각지대 위협, 근접 차량 없음, 멀거나 뒤쪽에 있는 차량을 구분합니다. `OnnxBsdEnabled`가 꺼지면 BSD ONNX 네트워크를 언로드하지만 차선 인식은 계속됩니다. 차선 인식과 스냅샷을 위해 비전 서비스와 카메라 구독은 유지되며 차량 자체 BSD에는 영향이 없습니다. 상세 화면은 기능 토글을 맨 위에 유지하고, 바로 아래의 분리된 카드에 BSD 감지영역 편집기를 표시합니다. 좌우 선택, 영상 갱신, 점 되돌리기, 점 초기화와 영역 저장만 기본 화면에 두며, 영상 왼쪽 위의 사각형 점 목록은 `1(좌)`, `1(우)` 형식으로 표시됩니다. 선택된 점이 없을 때 빈 화면을 누르면 별도 모드 없이 점이 추가되고, 확대·화면 이동·영역 전체 이동 없이 선택된 점만 이동합니다. 4개 편집 버튼 바로 아래의 좌우 2열 버튼으로 도로·와이드 카메라 영상을 팝업에서 확인합니다. 실행 상태·좌우 신뢰도·처리 성능과 6개 상세 설정은 우측 아래의 **고급 설정 펼치기/접기** 텍스트로 봅니다. 편집기는 마지막 카메라 영상 한 장을 보관하고, 영상이 없으면 흐린 기본 주행 예시 화면을 표시합니다. 영역 저장은 현재 세션에서 실제 카메라 영상을 받은 뒤에만 가능합니다. BSD는 기본값이 꺼짐이며 저장한 설정은 서비스 재시작 후에도 유지됩니다. 필요한 OpenCV는 업데이트에 포함되어 정상 시작 시 자동 준비됩니다. ShareData가 켜져 있어도 서비스는 onroad 초기화와 모델·CAN·Panda 준비가 완료되어 주행 준비 상태가 0.5초 유지된 뒤 시작합니다. 실제 크루즈 활성화는 필요하지 않습니다. Offroad에서는 종료하고 다음 onroad에서도 다시 기다립니다. [동작 조건과 세부값](lane-change.md#sharedata--onnx-차선bsd-인식)을 참고하세요.
 
@@ -223,8 +220,6 @@ VW MEB(ID.4 포함)에도 수동 조향비와 학습 비율이 적용됩니다. 
 끄면 이 NNFF 옵션을 사용하지 않으며 별도 `NNFFLite` 값은 바꾸지 않습니다. 변경은 다음 주행 시작 또는 기기 재부팅 후 적용되며, 주행 중 즉시 바뀌지 않습니다. 시작 안내 문구가 보이지 않는 것만으로 적용 여부를 판단하지 마세요.
 
 GV80은 전용 NNFF v4 모델을 지원합니다. 이 모델은 평지 직진 입력에서 속도별로 남는 출력을 뺍니다. 토크 조향의 NNFF와 NNFFLite에서 `SteerActuatorDelay`를 0으로 두면 유효한 실시간 추정 지연을 사용합니다. 첫 추정 전에는 차종 기본값을 쓰고, 추정이 끊기면 마지막 유효값을 유지합니다. 양수로 설정하면 수동값이 우선합니다.
-
-웹씩씩 **설정 → 주행 제어 → 차량 조향 → 광각 모델 입력**에서 `ModelWideFov`를 선택합니다. 기본(약 59°), 65°, 70°, 75°, 80°를 지원합니다. 캘리브레이션이 완료된 광각 카메라의 모델 입력에만 약 0.25초 안에 반영되며, 기본으로 돌아가면 원래 투영을 사용합니다. 일반각 입력과 카메라 화면에는 적용되지 않습니다. 조향·감속 동작은 실차 검증 전입니다.
 
 #### 운전자 개입 후 조향 복구
 
@@ -330,7 +325,7 @@ GV80은 전용 NNFF v4 모델을 지원합니다. 이 모델은 평지 직진 �
 <a id="vehicle-hardware"></a>
 ## 차량·하드웨어
 
-차량·하드웨어에는 41개 항목이 있습니다. 차종, 하네스와 기기 하드웨어 구성을 결정하므로 화면 표시 설정처럼 시험 삼아 켜면 안 됩니다.
+차량·하드웨어에는 38개 항목이 있습니다. 차종, 하네스와 기기 하드웨어 구성을 결정하므로 화면 표시 설정처럼 시험 삼아 켜면 안 됩니다.
 
 | 중분류 | 파라미터 | 용도 |
 |---|---|---|
@@ -401,7 +396,7 @@ Bosch MRRevo14F 수신을 지원하는 버전에서 Bosch MRRevo14F 후보 차�
 <a id="display"></a>
 ## 화면 표시
 
-화면 표시에는 35개 항목이 있습니다. 외부 HUD 항목은 별도 하드웨어의 화면 구성과 출력 방식을 조정합니다.
+화면 표시에는 34개 항목이 있습니다. 외부 HUD 항목은 별도 하드웨어의 화면 구성과 출력 방식을 조정합니다.
 
 `ClusterHud`(외부 HUD 활성화)는 **본체 USB에 직접 연결한 HUD**를 켜고 끄는 설정입니다. Jetson에 연결한 HUD는 이 값이 `0`이어도 자동 실행되며, 기본적으로 시동 OFF 시 화면을 끕니다. 시동 OFF에도 표시하려면 기존 `ClusterHudDebug`의 항상 켜기를 사용합니다. 밝기·화면 구성 설정은 Jetson HUD에도 적용됩니다.
 
@@ -415,7 +410,7 @@ Jetson HUD에는 `jetSON` 아래에 Jetson 내부 센서의 최고 온도가 표
 | 중분류 | 파라미터 | 용도 |
 |---|---|---|
 | C4 주행 화면 | `NewUi`, `NewUiLeadInfo` | 주행 화면 모드와 Wayon 화면의 앞차 상대속도·거리 |
-| 정보 표시 | `ShowTpms`, `ShowDateTime`, `ShowDeviceState`, `ShowRadarInfo`, `ShowPlotMode`, `CarrotTireTrajectory` | 차량·기기 정보와 궤적 |
+| 정보 표시 | `ShowTpms`, `ShowDateTime`, `ShowDeviceState`, `ShowRadarInfo`, `CarrotTireTrajectory` | 차량·기기 정보와 궤적 |
 | 웹 주행 화면 | `ShowPathEnd`, `ShowLaneInfo`, `ShowPathMode`, `ShowPathColor`, `ShowPathColorCruiseOff` | 목표 차간거리, 차선, 경로 모양과 크루즈 상태별 색상 |
 | 밝기·주행화면 | `ShowCustomBrightness`, `ScreenOn`, `ShowModelView` | 밝기, 화면 켜기·끄기, 카메라와 주행 경로 표시 |
 | 외부 HUD·기본 | `ClusterHud`, `ClusterHudBrightness`, `ClusterHudOrientation`, `ClusterHudMirror`, `ClusterHudTheme`, `ClusterNaviMapTheme`, `ClusterNaviMapType`, `ClusterNaviMapFps` | TURZX 외부 HUD, 밝기, 화면 회전, 미러링과 지도 테마 |
@@ -432,7 +427,7 @@ USB 외부 HUD 출력은 **10 FPS**로 고정되며, eGPU가 활성화되면 렌
 
 Onroad에서는 본체 UI가 CPU 6번, 외부 HUD가 CPU 7번을 일반 스케줄링의 낮은 우선순위(nice 19)로 사용합니다. Offroad에서는 4~7번 코어 절전에 대응해 0~3번으로 복귀하며, 항상 켜짐 디버그 출력도 같은 복귀 규칙을 따릅니다. FPS·CPU 코어 선택과 실시간 우선순위 설정은 제거되어 이전 저장값은 적용되지 않습니다. 부하가 높으면 실제 갱신율은 출력 제한보다 낮아질 수 있습니다.
 
-`ShowPlotMode`는 주행 중 진단 그래프를 선택하며 `0`은 표시를 끕니다. `4`와 `5`는 모두 주 제어 대상 앞차(`radarState.leadOne`)를 사용하며, mici 본체에서도 앞차 메시지의 값이 바뀌면 그래프에 반영합니다.
+**시스템 → 개발자 설정 → 진단·디버그 → 디버그 그래프**(`ShowPlotMode`)에서 주행 중에 볼 그래프를 선택합니다. `0`을 선택하면 그래프가 꺼집니다. `4`와 `5`는 모두 주 제어 대상 앞차(`radarState.leadOne`)를 사용하며, mici 본체에서도 앞차 메시지의 값이 바뀌면 그래프에 반영합니다.
 
 | 색상 | `4`: 앞차 가속도·상대속도 | `5`: 앞차 가속도·저크 |
 |---|---|---|
@@ -495,7 +490,7 @@ ssikssik Vision에는 `ssikssik_settings.json` 카탈로그와 별도로 **AR �
 <a id="system"></a>
 ## 시스템
 
-시스템에는 녹화, 전원, 카메라, 네트워크, 지도, 소리, 소프트웨어, 클럭과 개발자 설정을 포함한 28개 항목이 있습니다.
+시스템에는 녹화, 전원, 카메라, 네트워크, 지도, 소리, 소프트웨어, 클럭과 개발자 설정을 포함한 30개 항목이 있습니다.
 
 | 중분류 | 파라미터 | 용도 |
 |---|---|---|
@@ -504,12 +499,15 @@ ssikssik Vision에는 `ssikssik_settings.json` 카탈로그와 별도로 **AR �
 | 성능·클럭 | `CpuClockMode`, `GpuClockMode` | CPU와 GPU 클럭 제한 |
 | 개발자 설정 | 계기판·조향·램프 시험, 주차 ECU 연결 시험 | CAN 디버그, 순정 내비 분기 판단 기록, 외부 HUD 디버그 |
 | 사운드 | `SoundLanguageSetting`, `SoundVolumeAdjust`, `SoundVolumeAdjustEngage` | 안내음 언어와 일반·인게이지 볼륨 |
-| 소프트웨어 | `SoftwareMenu` | ssikssik Web의 소프트웨어 메뉴 활성화 |
+| 개발자 설정 → 진단·디버그 | `ShowPlotMode`, `SoftwareMenu` | 디버그 그래프, 소프트웨어 메뉴 사용 |
+| 개발자 설정 → 실험 기능 | `ModelWideFov` | 모델 광각 시야 (실험) |
 
 - `RecordRoadCam`: `0` 녹화 안 함, `1` 일반 카메라, `2` 일반+광각 카메라입니다. 저장 공간 사용량을 확인하세요.
 - `MaxTimeOffroadMin`: 시동이 꺼진 뒤 장치가 자동으로 꺼질 때까지의 시간입니다.
 - `HotspotOnBoot`: USIM을 장착한 장치에서 자동 핫스팟을 사용할 때의 설정입니다.
-- `SoftwareMenu`: 메모리 문제가 있을 때 끌 수 있는 ssikssik Web 메뉴 설정입니다.
+- **소프트웨어 메뉴 사용**(`SoftwareMenu`)은 기기 탭의 소프트웨어 메뉴를 표시합니다. 기본값은 켜짐입니다. 메모리 문제가 있을 때 끌 수 있습니다.
+
+웹 설정의 **시스템 → 개발자 설정 → 실험 기능**에서 **모델 광각 시야 (실험)**(`ModelWideFov`)을 선택합니다. 기본(약 59°), 65°, 70°, 75°, 80°를 지원합니다. 캘리브레이션이 완료된 광각 카메라의 모델 입력에만 약 0.25초 안에 반영되며, 기본으로 돌아가면 원래 투영을 사용합니다. 일반각 입력과 카메라 화면에는 적용되지 않습니다. 조향·감속 동작은 실차 검증 전입니다.
 
 `SoundVolumeAdjust`와 `SoundVolumeAdjustEngage`는 0~200% 범위이며, 0%로 설정하면 각각 일반 안내음과 인게이지·해제음을 끕니다. DM 첫 경고음은 출력 음량 최소 70%, 마지막 경고음은 항상 100%이며 볼륨 설정이나 주변 소음에 의해 낮아지지 않습니다. 그보다 앞선 화면 예고는 무음입니다. 자세한 내용은 [운전자 모니터링](driver-monitoring.md)을 참고하세요.
 

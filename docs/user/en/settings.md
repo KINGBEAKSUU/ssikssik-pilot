@@ -129,10 +129,10 @@ After identification, Tesla settings and EV4 shudder damping appear only on the 
 
 | Category | Settings | Contents |
 |---|---:|---|
-| Driving | 159 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
+| Driving | 158 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
 | Vehicle & Hardware | 38 | Vehicle, CAN FD, radar, driver monitoring and device hardware |
-| Display | 35 | Information, path, brightness, driving view and external HUD |
-| System | 28 | Recording, power, camera, navigation, sound and software, clocks and developer settings |
+| Display | 34 | Information, path, brightness, driving view and external HUD |
+| System | 30 | Recording, power, camera, navigation, sound and software, clocks and developer settings |
 
 Open **Settings → Device → Device Info** to see Jetlink USB status and the selected Jetson model. USB and model selection are available while parked. On C4, open **Settings → Device → Jetlink**.
 
@@ -150,7 +150,7 @@ ssikssik and stock navigation share the existing general ATC values. Previous vN
 
 ## Driving control
 
-The Driving category contains 159 settings. Change one item at a time.
+The Driving category contains 158 settings. Change one item at a time.
 
 <a id="start-auto"></a>
 ### Startup and auto — 9 settings; Tesla — 6 settings
@@ -187,7 +187,7 @@ Cruise buttons use standard operation. A short press of + or − uses the cruise
 Volkswagen's separate `SET` button sets current speed and `RES` restores the previous set speed, while `+`/`-` follow the button mode, speed units, and long-press setting. Manual engagement with openpilot longitudinal control remains tied to the physical `SET`/`RES` buttons.
 
 <a id="vehicle-steering"></a>
-### Vehicle steering — 38 top-level + 6 ONNX detail + 1 search-only setting
+### Vehicle steering — 54 top-level + 6 ONNX detail + 1 search-only setting
 
 | Section | Parameters | Purpose |
 |---|---|---|
@@ -195,12 +195,9 @@ Volkswagen's separate `SET` button sets current speed and `RES` restores the pre
 | Centering | `PathOffset`, `CameraOffset`, `CameraYawTrimDeg` | Recorded planned path position and camera-yaw trim |
 | Steering feel | `SteerActuatorDelay`, `LatSmoothSec`, `LatSuspendAngleDeg`, `CustomSR`, `SteerRatioRate` | Timing, smoothing, suspension angle, and steering ratio |
 | [Lane change](lane-change.md) and automatic turn | `LaneChangeNeedTorque`, `LaneChangeDelay`, `LaneChangeBsd`, `LaneLineCheck`, `BlinkerLatchedTurn`, `LaneChangeLeverWait` | Lane change conditions and indicator wait time |
-
-ATC settings move to their separate first-screen section.
 | Advanced torque | `LateralTorqueCustom`, `LateralTorqueAccelFactor`, `LateralTorqueFriction`, `LateralTorqueKpV`, `LateralTorqueKiV`, `LateralTorqueKf`, `LateralTorqueKd` | Custom torque-control gains |
 | Advanced torque, search only | `NNFF` | Neural-network feedforward for torque steering |
 | Steering limits | `CustomSteerMax`, `CustomSteerDeltaUp`, `CustomSteerDeltaDown`, `CustomSteerDeltaUpLC`, `CustomSteerDeltaDownLC` | Maximum torque and torque-rate limits |
-| Wide Model Input | `ModelWideFov` | Experimental wide model field of view |
 
 `ONNX Lane and BSD Detection` (`ShareData`) runs lane-type classification on the device. Camera BSD is separately controlled by `OnnxBsdEnabled` in the detail screen and defaults to off. When enabled, BSD alternates across configured sides whose model-estimated lane width is at least 2 m; speed and lane-change direction do not gate evaluation. The three-class model distinguishes a blind-spot threat from no nearby vehicle and a distant/rear vehicle. When camera BSD is off, its ONNX network is unloaded while lane classification continues; the visual service and camera subscription remain for lane detection and snapshots. Vehicle-provided BSD is unaffected. The detail screen keeps the feature toggle at the top and shows the BSD detection-area editor in a separate card directly below it, with only side selection, image refresh, point undo/reset, and area save in the primary view. The basic rectangular point picker at the image's upper left uses `1(L)` and `1(R)` labels; tapping empty space adds a point whenever none is selected. Zoom, viewport panning, and whole-area dragging are omitted so only the selected point moves. Two equal-width buttons directly below the four editing actions open the road- and wide-camera images in pop-up dialogs. Runtime state, confidence, performance, diagnostics, and six detail settings open from the lower-right **Expand/Collapse advanced settings** text and are collapsed by default. The editor retains one last camera frame and shows a dim default road example when no frame is available. An area can be saved only after receiving a real camera image in the current session. BSD defaults to off, and saved settings survive a service restart. The update includes OpenCV, prepared automatically during normal startup. When `ShareData` is enabled, the service starts after onroad initialization and model/CAN/Panda readiness have settled for 0.5 seconds. Engaging cruise is not required. It stops offroad and waits again at the next onroad start. See [conditions and detailed values](lane-change.md#sharedata--onnx-lane-and-bsd-detection).
 
@@ -223,8 +220,6 @@ Previously ignored ID.4 values now take effect. For example, with `CustomSR=0`, 
 Disabling turns off this NNFF option without changing the separate `NNFFLite` value. Changes apply at the next onroad start or after a device reboot, rather than immediately during a drive. An absent startup notice alone does not establish whether NNFF is active.
 
 The GV80 supports NNFF v4. For this model, the controller subtracts the speed-dependent output predicted for straight driving on a level surface. With NNFF or NNFFLite torque steering, setting `SteerActuatorDelay` to zero uses a valid live delay estimate. The controller starts with the vehicle default and keeps the last valid estimate when updates stop. A positive manual value takes precedence.
-
-In ssikssik Web **Settings → Driving → Steering → Wide Model Input**, select `ModelWideFov`: stock (about 59°), 65°, 70°, 75°, or 80°. It changes only the calibrated wide camera input in about 0.25 seconds. Stock restores the original projection; the narrow input and camera display are unchanged. Vehicle steering and braking behavior are unvalidated.
 
 #### Steering recovery after driver intervention
 
@@ -413,7 +408,7 @@ A saved change takes effect at the **next vehicle-parameter initialization**; it
 <a id="display"></a>
 ## Display
 
-Display contains 35 settings. External-HUD settings control the layout and output of separate display hardware.
+Display contains 34 settings. External-HUD settings control the layout and output of separate display hardware.
 
 `ClusterHud` (External HUD Display) switches a **direct USB HUD** on or off. A HUD connected to Jetson starts automatically even when this value is `0`, and normally turns its display off with ignition. Use the existing always-on `ClusterHudDebug` modes to keep it visible offroad. Brightness and layout settings also apply to the Jetson HUD.
 
@@ -427,7 +422,7 @@ With `CarrotVisionEnabled` on, the external HUD and web camera view can be used 
 | Group | Parameters | Purpose |
 |---|---|---|
 | C4 driving screen | `NewUi`, `NewUiLeadInfo` | Driving view and lead relative speed and distance in Wayon mode |
-| Information | `ShowTpms`, `ShowDateTime`, `ShowDeviceState`, `ShowRadarInfo`, `ShowPlotMode`, `CarrotTireTrajectory` | Vehicle and device information, tire trajectory |
+| Information | `ShowTpms`, `ShowDateTime`, `ShowDeviceState`, `ShowRadarInfo`, `CarrotTireTrajectory` | Vehicle and device information, tire trajectory |
 | Web driving view | `ShowPathEnd`, `ShowLaneInfo`, `ShowPathMode`, `ShowPathColor`, `ShowPathColorCruiseOff` | Target following distance, lanes, path style and colors by cruise state |
 | Brightness/on-road view | `ShowCustomBrightness`, `ScreenOn`, `ShowModelView` | Brightness, screen power, camera and driving path display |
 | External HUD | `ClusterHud`, `ShowCameraWithCluster`, `ClusterHudBrightness`, `ClusterHudOrientation`, and related `ClusterHud*` settings | Supported TURZX HUD layout, live brightness, screen rotation, camera, radar, and encoder options |
@@ -443,7 +438,7 @@ USB external HUD output is fixed at **10 FPS**; while the eGPU is active, render
 
 Onroad, the main UI uses CPU 6 and the external HUD uses CPU 7 with low-priority normal scheduling (nice 19). Offroad, both return to CPUs 0–3 so CPUs 4–7 can enter power save; always-on debug output follows the same rule. FPS selection, CPU selection, and realtime priority settings have been removed, and previously stored values are ignored. Actual refresh rates may fall below the output cap under load.
 
-`ShowPlotMode` selects an on-road diagnostic graph; `0` turns it off. Modes `4` and `5` both use the primary lead vehicle (`radarState.leadOne`), and the mici device display also updates these graphs when the lead message values change.
+Choose an on-road graph under **System → Developer settings → Diagnostics and debug → Show Debug Plot** (`ShowPlotMode`). Select `0` to turn it off. Modes `4` and `5` both use the primary lead vehicle (`radarState.leadOne`), and the mici device display also updates these graphs when the lead message values change.
 
 | Color | `4`: Lead acceleration/relative speed | `5`: Lead acceleration/jerk |
 |---|---|---|
@@ -504,7 +499,7 @@ The Replay event timeline also identifies ssikssik Navi connection and route-ses
 <a id="system"></a>
 ## System
 
-System includes 28 settings covering recording, power, cameras, network, maps, sound, software, clock limits and developer settings.
+System includes 30 settings covering recording, power, cameras, network, maps, sound, software, clock limits and developer settings.
 
 | Group | Parameters | Purpose |
 |---|---|---|
@@ -513,7 +508,12 @@ System includes 28 settings covering recording, power, cameras, network, maps, s
 | Performance | `CpuClockMode`, `GpuClockMode` | CPU and GPU clock limits |
 | Developer settings | Cluster, steering, lamp and parking ECU connection tests | CAN diagnostics, stock navigation fork logging and external HUD debug |
 | Sound | `SoundLanguageSetting`, `SoundVolumeAdjust`, `SoundVolumeAdjustEngage` | Prompt language and volume |
-| Software | `SoftwareMenu` | ssikssik Web software-menu availability |
+| Developer settings → Diagnostics and debug | `ShowPlotMode`, `SoftwareMenu` | Debug graph and software menu visibility |
+| Developer settings → Experimental features | `ModelWideFov` | Model wide field of view |
+
+**Enable Software menu** (`SoftwareMenu`) shows the Software menu in the Device tab. It is on by default.
+
+In **Settings → System → Developer settings → Experimental features**, choose **Model Wide FOV (Experimental)** (`ModelWideFov`). The available angles are stock (about 59°), 65°, 70°, 75°, and 80°. The setting changes only the calibrated wide camera input in about 0.25 seconds. Stock restores the original projection. The narrow input and camera display stay the same. Vehicle steering and braking behavior are unvalidated.
 
 Check storage use for recording and network use, heat, and privacy before enabling live streaming.
 
