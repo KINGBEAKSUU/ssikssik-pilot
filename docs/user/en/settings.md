@@ -121,12 +121,12 @@ Ignoring `x0.01`, `x0.001`, `cm`, `km/h`, or `%` can make a value appear one hun
 
 ## Settings map
 
-ssikssik Web lists 263 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
+ssikssik Web lists 260 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
 
 | Category | Settings | Contents |
 |---|---:|---|
 | Driving | 159 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
-| Vehicle & Hardware | 41 | Vehicle, CAN FD, radar, driver monitoring and device hardware |
+| Vehicle & Hardware | 38 | Vehicle, CAN FD, radar, driver monitoring and device hardware |
 | Display | 35 | Information, path, brightness, driving view and external HUD |
 | System | 28 | Recording, power, camera, navigation, sound and software, clocks and developer settings |
 

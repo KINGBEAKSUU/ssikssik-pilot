@@ -166,6 +166,13 @@ def test_previous_profile_keeps_shared_settings_only(settings, monkeypatch):
   assert profile["values"] == {"LeadAccelResponse": 3, "CruiseSpeedUnitBasic": 1}
 
 
+def test_blind_spot_camera_overrides_retired(settings):
+  for key in ("CanfdBvmView", "CanfdBvmAltTime", "CanfdBvmReverse"):
+    assert key not in json.dumps(settings)
+    assert key not in PARAMS_KEYS_PATH.read_text(encoding="utf-8")
+  assert "LAB_BVM" not in json.dumps(settings)
+
+
 def test_web_driving_and_developer_settings(settings):
   _, by_name, _ = group_index(settings)
   menu = build_menu_categories(settings, by_name)

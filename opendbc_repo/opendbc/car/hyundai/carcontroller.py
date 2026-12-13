@@ -381,11 +381,6 @@ class CarController(CarControllerBase):
     self.highbeam_kind = 1           # 1 high beam, 2 flash-to-pass
     self.highbeam_test = 0           # BlinkerStalkTest 5/6 -> 1/2: one high beam / flash-to-pass now (all cars)
     self.highbeam_test_sent = 0      # the kind last sent; a new value (or 0 in between) sends again
-    # CanfdBvmView: 0 off, 1 left, 2 right, 3 both. Spoofs the cluster camera view status (0x400 byte4) so the
-    # blind-spot camera is shown without the turn signal. Display-only message, nothing else uses it.
-    self.bvm_view = 0
-    self.bvm_alt_time = 10  # CanfdBvmAltTime: 0.1 s per side in CanfdBvmView 4
-    self.bvm_reverse = 0    # CanfdBvmReverse: 1 left, 2 right while the gear is R (owns the view there)
     self.palisade_cgw_test = PalisadeCgwTest()
     self.palisade_blinker_test = 0
     self.stalk_counter = None
@@ -539,26 +534,6 @@ class CarController(CarControllerBase):
                   CHECKSUM_MAYBE=0)
     addr, dat, bus = self.packer.make_can_msg("BLINKER_STALKS", self.CAN.ECAN, values)
     return [CanData(addr, bytes([stalk_checksum(dat[1:])]) + bytes(dat[1:]), bus)]
-
-  def bvm_view_msg(self, reverse=False):
-    # 0x400 BVM_VIEW (byte 4) is what the car broadcasts at 5 Hz while a blind-spot camera is on:
-    # 1..3 left, 4..6 right, 0 off (09-12 and 10-26 logs). Stock rate (5 Hz) only: a faster same-ID copy is the
-    # collision that took the Azera bus down (STALK_MOMENTARY_HZ_DIV).
-    if reverse:
-      val = 3 if self.bvm_reverse == 1 else 6  # CanfdBvmReverse (user 11-19) owns the view while in R
-    elif self.bvm_view == 4:
-      # The cluster only has one camera window (byte 4 is a 3-bit single-window state), so both sides cannot be
-      # shown at once. Alternate them so both are visible in turn, CanfdBvmAltTime per side.
-      # Floor 0.2 s = one 5 Hz frame per side: switching faster needs a faster same-ID copy than stock (collision risk)
-      period = max(20, int(self.bvm_alt_time * 0.1 / DT_CTRL))
-      val = 3 if (self.frame // period) % 2 == 0 else 6
-    elif self.bvm_view >= 11:
-      val = self.bvm_view - 10  # 11..16: byte 4 = 1..6 as-is (car: 1..3 left, 4..6 right); was CanfdBvmRaw until 11-19
-    else:
-      val = {1: 3, 2: 6, 3: 7}.get(self.bvm_view, 0)
-    if self.frame % 20 != 0:
-      return []
-    return [CanData(0x400, bytes([0, 0, 0, 0, val, 0, 0, 0]), self.CAN.ECAN)]
 
   def kick_pulse(self, CS):
     """CanfdBlinkerKick trigger, any CAN: starts a pulse (BLINKER_PULSE_FRAMES at least) toward blinker_side (3 left, 4 right) with
@@ -972,10 +947,6 @@ class CarController(CarControllerBase):
       stalk = params.get_int("BlinkerStalkTest")  # 1-4 lever replay (CAN-FD), 5/6 one high beam / flash-to-pass
       self.blinker_stalk = stalk if stalk in (1, 2, 3, 4) else 0
       self.highbeam_test = stalk - 4 if stalk in (5, 6) else 0
-      view = params.get_int("CanfdBvmView")  # 1-4 views, 11-16 byte 4 = 1..6; anything else sends nothing
-      self.bvm_view = view if view in (1, 2, 3, 4) or 11 <= view <= 16 else 0
-      self.bvm_alt_time = params.get_int("CanfdBvmAltTime")
-      self.bvm_reverse = params.get_int("CanfdBvmReverse")
       self.palisade_blinker_test = params.get_int("PalisadeBlinkerTest")
       self.hapticFeedbackWhenSpeedCamera = int(params.get_int("HapticFeedbackWhenSpeedCamera"))
 
@@ -1332,12 +1303,6 @@ class CarController(CarControllerBase):
         ))
         if not camera_scc:
           can_sends.extend(hyundaicanfd.create_lfa_icon_non_camera_scc(self.packer, CS, self.CAN, CC))
-
-      # blind-spot camera view (no turn signal needed); CanfdBvmReverse owns it while in R. Gate kept here: sending
-      # whenever bvm_reverse is set would put byte 4 = 0 on the bus at 5 Hz outside R too.
-      reverse = self.bvm_reverse in (1, 2) and CS.out.gearShifter == structs.CarState.GearShifter.reverse
-      if reverse or self.bvm_view:
-        can_sends.extend(self.bvm_view_msg(reverse))
 
       # blinkers
       if self.blinker_stalk in (1, 2, 3, 4) or self.stalk_counter is not None:
