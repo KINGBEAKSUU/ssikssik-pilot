@@ -6,6 +6,7 @@ forgetting one was silent. They are declared per parameter now; these tests
 keep the declarations well formed.
 """
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -128,6 +129,20 @@ async def test_legacy_sound_catalog_exposes_and_saves_zero(tmp_path, monkeypatch
     assert response.status == 200
     assert json.loads(response.text)["value"] == 0
     assert param_service._mem_store[name] == "0"
+
+
+def test_web_reset_matches_registered_defaults(params):
+  # Read the header directly so a stale native extension cannot mask a changed default.
+  registered = dict(re.findall(r'\{"(\w+)",\s*\{[^{}\n]+?,\s*[A-Z0-9_]+,\s*"([^"]*)"\s*\}\s*\}', PARAMS_KEYS_PATH.read_text(encoding="utf-8")))
+  for item in params:
+    name = item["name"]
+    if name in {"CruiseButtonTest1", "CruiseButtonTest2", "CruiseButtonTest3"}:
+      continue  # Legacy button timing defaults fall outside the web limits.
+    if isinstance(item["default"], int):
+      assert item["min"] <= item["default"] <= item["max"], name
+    if name == "MapboxStyle" and name not in registered:
+      continue  # This setting has no device default.
+    assert registered.get(name) == str(item["default"]), name
 
 
 def test_general_buttons_and_single_following_response(settings):

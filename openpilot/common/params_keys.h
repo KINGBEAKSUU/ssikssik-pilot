@@ -189,13 +189,13 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NewUiLeadInfo", {PERSISTENT, BOOL, "1"}},
     {"ShowDateTime", {PERSISTENT, INT, "1"}},
     {"ShowLaneInfo", {PERSISTENT, INT, "1"}},
-    {"ShowRadarInfo", {PERSISTENT, INT, "1"}},
+    {"ShowRadarInfo", {PERSISTENT, INT, "0"}},
     {"ShowDeviceState", {PERSISTENT, INT, "1"}},
     {"ShowTpms", {PERSISTENT, INT, "1"}},
     {"ShowPathEnd", {PERSISTENT, INT, "1"}},
     {"ShowPathMode", {PERSISTENT, INT, "9"}},
-    {"ShowPathColor", {PERSISTENT, INT, "13"}},
-    {"ShowPathColorCruiseOff", {PERSISTENT, INT, "19"}},
+    {"ShowPathColor", {PERSISTENT, INT, "12"}},
+    {"ShowPathColorCruiseOff", {PERSISTENT, INT, "1"}},
     {"ShowPlotMode", {PERSISTENT, INT, "0"}},
     {"MochiScreensaver", {PERSISTENT, BOOL, "0"}},
     {"RobotFaceUI", {PERSISTENT, BOOL, "0"}},
@@ -248,13 +248,13 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
 
     {"AutoGasTokSpeed", {PERSISTENT, INT, "0"}},
     {"AutoGasCancelSpeed", {PERSISTENT, INT, "30"}},
-    {"AutoGasSyncSpeed", {PERSISTENT, INT, "1"} },
+    {"AutoGasSyncSpeed", {PERSISTENT, INT, "0"} },
     {"ApplyModelSpeed", {PERSISTENT, INT, "0"} },
     {"AutoEngage", {PERSISTENT, INT, "0"}},
     {"AlwaysLateral", {PERSISTENT, INT, "1"} },
     {"DisableMinSteerSpeed", {PERSISTENT, INT, "0"}},
     {"AutoCurveSpeedLowerLimit", {PERSISTENT, INT, "30"}},
-    {"AutoCurveSpeedFactor", {PERSISTENT, INT, "120"}},
+    {"AutoCurveSpeedFactor", {PERSISTENT, INT, "100"}},
 
     {"AutoTurnControl", {PERSISTENT, INT, "0"}},
     {"AutoTurnControlRightLaneChange", {PERSISTENT, INT, "0"}},
@@ -270,7 +270,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NavModelCommand", {PERSISTENT, INT, "0"}},
     {"UseHiPass", {PERSISTENT, BOOL, "0"}},
 
-    {"AutoNaviSpeedCtrlEnd", {PERSISTENT, INT, "7"}},
+    {"AutoNaviSpeedCtrlEnd", {PERSISTENT, INT, "6"}},
     {"AutoNaviRearCameraHoldDistance", {PERSISTENT, INT, "100"}},
     {"AutoNaviSpeedCtrlMode", {PERSISTENT, INT, "2"}},
     {"AutoOvertakeEnabled", {PERSISTENT, BOOL, "1"}},
@@ -319,11 +319,11 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"AutoNaviCountDownMode", {PERSISTENT, INT, "2"}},
     {"TurnSpeedControlMode", {PERSISTENT, INT, "1"}},
 
-    {"MapTurnSpeedFactor", {PERSISTENT, INT, "90"}},
+    {"MapTurnSpeedFactor", {PERSISTENT, INT, "100"}},
     {"AutoSpeedUptoRoadSpeedLimit", {PERSISTENT, INT, "0"}},
-    {"AutoRoadSpeedAdjust", {PERSISTENT, INT, "50"}},
+    {"AutoRoadSpeedAdjust", {PERSISTENT, INT, "0"}},
 
-    {"StopDistanceCarrot", {PERSISTENT, INT, "550"}},
+    {"StopDistanceCarrot", {PERSISTENT, INT, "600"}},
     {"StoppingAccel", {PERSISTENT, INT, "-50"}},
     {"CancelButtonMode", {PERSISTENT, INT, "0"}},
     {"LfaButtonMode", {PERSISTENT, INT, "0"}},
@@ -333,21 +333,21 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
 
     {"CruiseSpeedUnit", {PERSISTENT, INT, "10"}},
     {"CruiseButtonLongDelay", {PERSISTENT, INT, "40"} },
-    {"CruiseSpeedUnitBasic", {PERSISTENT, INT, "1"}},
+    {"CruiseSpeedUnitBasic", {PERSISTENT, INT, "10"}},
 
-    {"PaddleMode", {PERSISTENT, INT, "0"}},
+    {"PaddleMode", {PERSISTENT, INT, "1"}},
     {"MyDrivingMode", {PERSISTENT, INT, "3"}},
     {"MyDrivingModeAuto", {PERSISTENT, INT, "0"}},
     {"TrafficLightDetectMode", {PERSISTENT, INT, "2"}},
     {"SignalAssistMode", {PERSISTENT, INT, "0"}},
     {"LeadBrakeLights", {PERSISTENT, BOOL, "0"}},
 
-    {"SteerActuatorDelay", {PERSISTENT, INT, "0"}},
+    {"SteerActuatorDelay", {PERSISTENT, INT, "30"}},
     {"CenterToFrontRatioEnabled", {PERSISTENT, BOOL}},  // Retired: migration only
     {"CenterToFrontRatio", {PERSISTENT, INT, "0"}},
     {"LatSmoothSec", {PERSISTENT, INT, "13"}},
     {"LatSuspendAngleDeg", {PERSISTENT, INT, "300"}},
-    {"CruiseOnDist", {PERSISTENT, INT, "400"}},
+    {"CruiseOnDist", {PERSISTENT, INT, "0"}},
 
 
     {"LongTuningKpV", {PERSISTENT, INT, "100"}},

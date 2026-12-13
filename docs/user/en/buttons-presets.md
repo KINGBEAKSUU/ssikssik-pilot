@@ -38,7 +38,7 @@ Mode `1` does not immediately command a fixed deceleration. It enables an intern
 - 2 requests a stop with the minus paddle and cancels that request with the plus paddle. These requests are ignored on motorways.
 - 3 activates ssikssik cruise.
 
-This requires vehicle paddle events. The initial device value is 0 and the web default is 1.
+This requires vehicle paddle events. The default is 1.
 
 Holding the gap button cycles driving modes. Holding Cancel also disengages steering.
 
@@ -47,7 +47,7 @@ Holding the gap button cycles driving modes. Holding Cancel also disengages stee
 
 | Setting | Behavior |
 |---|---|
-| Cruise button step (`CruiseSpeedUnitBasic`) | A short + or − press moves to the next or previous multiple. The initial device value is 1 and the web default is 10. |
+| Cruise button step (`CruiseSpeedUnitBasic`) | A short + or − press moves to the next or previous multiple. The default is 10. Updates preserve the saved step. |
 | Accelerator tap step (`CruiseSpeedUnit`) | With cruise active, a tap raises speeds below 30 km/h to 30. Above that it selects the next step starting at 40 km/h. |
 | Long-press delay (`CruiseButtonLongDelay`) | The initial 40 frames take about 0.4 seconds. Gap, LFA and Cancel take about 0.3 seconds longer. |
 

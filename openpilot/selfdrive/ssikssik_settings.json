@@ -1132,17 +1132,17 @@
     {
       "group": "조향일반",
       "name": "CenterlineReturnGuard",
-      "title": "중앙선 역주행 방지 복귀(0)",
+      "title": "중앙선 역주행 방지 복귀",
       "descr": "회피 등으로 황색 중앙선을 넘어 우측에 황색선이 1.5초 이상 감지되고 우측 차로가 확보되면 자동 복귀",
       "egroup": "LATSET",
-      "etitle": "Centerline Wrong-Way Return Guard(0)",
+      "etitle": "Centerline Wrong-Way Return Guard",
       "edescr": "Automatically return right when a yellow centerline is detected on the right side for 1.5s+ and right lane is clear",
       "cgroup": "转向设置",
-      "ctitle": "压黄线逆行自动回正(0)",
+      "ctitle": "压黄线逆行自动回正",
       "cdescr": "避让越过黄线且右侧检测到黄线超过1.5秒并在右侧安全时自动向右返回原车道",
       "min": 0,
       "max": 1,
-      "default": 0,
+      "default": 1,
       "unit": 1
     },
     {
@@ -1387,7 +1387,7 @@
       "cdescr": "使用自定义力矩 (TorqueAccelFactor, FrictionFactor)",
       "min": 0,
       "max": 1,
-      "default": 1,
+      "default": 0,
       "unit": 1
     },
     {
@@ -2402,13 +2402,13 @@
     {
       "group": "버튼설정",
       "name": "PaddleMode",
-      "title": "패들시프트모드(0)",
+      "title": "패들시프트모드",
       "descr": "0:크루즈ON, 1:크루즈대기, 2:자동감속(−패들 정지 요청, +패들 직전 정지 요청 취소, 고속도로에선 동작 안 함), 3:ssikssik Cruise ",
       "egroup": "BUTN",
-      "etitle": "PaddleShift Mode(0)",
+      "etitle": "PaddleShift Mode",
       "edescr": "After Regen paddle, 0:Cruise ON, 1:Cruise Ready, 2: decel & cruise ready (− paddle asks for a stop, + paddle cancels it; ignored on motorways), 3: ssikssik Cruise",
       "cgroup": "按键设置",
-      "ctitle": "换挡拨片模式(0)",
+      "ctitle": "换挡拨片模式",
       "cdescr": "动能回收拨片后, 0: 巡航开启, 1: 巡航就绪, 2: 减速并巡航就绪(−拨片请求停车, +拨片取消刚才的停车请求; 高速公路不动作), 3: ssikssik巡航",
       "min": 0,
       "max": 3,
@@ -2510,7 +2510,7 @@
       "cdescr": "即使巡航未激活，也允许横向控制。\n系统启动后，首次确认所需输入就绪前不执行转向。一旦通过，此启动检查不再阻断；现有行驶中安全处理保持不变。\nTesla 在实际静止时可以转向；低速移动时仍遵守最低转向速度限制。\n有车辆 CAN 扩展的 Tesla，每次独立三指触屏立即切换此设置，不再切换实验模式。关闭不等于解除已激活巡航中的转向控制。\n确认持续的 CAN 控制器错误或反复出现的 Casper 前方安全系统故障时，会发出警报并停止全时转向；故障解除前不能重新启用。\n0: 关闭, 1: 开启",
       "min": 0,
       "max": 1,
-      "default": 0,
+      "default": 1,
       "unit": 1
     },
     {
@@ -3179,13 +3179,13 @@
     {
       "group": "감속제어",
       "name": "AutoRoadSpeedAdjust",
-      "title": "자동도로제한속도감속 (50)%",
+      "title": "자동도로제한속도감속",
       "descr": "-1: 도로제한속도로 항상\n 0: 기존속도유지\n50: 중간값\n100: 새로운속도",
       "egroup": "CRUISE",
-      "etitle": "AutoRoadLimitSpeedAdjust (50)%",
+      "etitle": "AutoRoadLimitSpeedAdjust",
       "edescr": "-1: set roadlimitspeed, 100: new road speed, 50: median, 0: not change",
       "cgroup": "巡航设置",
-      "ctitle": "自动道路限速调整 (50)%",
+      "ctitle": "自动道路限速调整",
       "cdescr": "-1: 设置道路限速, 100: 新道路速度, 50: 中值, 0: 不改变",
       "min": -1,
       "max": 100,
@@ -4191,7 +4191,7 @@
       "cdescr": "内存错误时关闭",
       "min": 0,
       "max": 1,
-      "default": 0,
+      "default": 1,
       "unit": 1
     },
     {
@@ -4221,7 +4221,7 @@
       "cdescr": "调节一般提示音的音量。DM 首次声音警告的增益至少为 70%，最终警告始终为 100%，不会因音量设置或环境噪声调节而降低。",
       "min": 0,
       "max": 200,
-      "default": 0,
+      "default": 100,
       "unit": 5,
       "display_unit": "percent"
     },
@@ -4238,7 +4238,7 @@
       "cdescr": "",
       "min": 0,
       "max": 200,
-      "default": 0,
+      "default": 10,
       "unit": 5,
       "display_unit": "percent"
     },
