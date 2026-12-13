@@ -123,6 +123,8 @@ Ignoring `x0.01`, `x0.001`, `cm`, `km/h`, or `%` can make a value appear one hun
 
 ssikssik Web lists 260 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
 
+After identification, Tesla settings and EV4 shudder damping appear only on the corresponding vehicles. Custom torque settings appear on vehicles that use or can switch to torque control. These settings stay visible while identification is pending. Hiding them preserves saved values.
+
 | Category | Settings | Contents |
 |---|---:|---|
 | Driving | 159 | Startup, buttons, steering, speed and deceleration, cruise and following gap |

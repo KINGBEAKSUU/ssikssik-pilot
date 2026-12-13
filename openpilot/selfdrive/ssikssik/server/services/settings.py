@@ -1,6 +1,7 @@
 import json
 import os
 from copy import deepcopy
+from dataclasses import dataclass
 from typing import Any, Dict, List, Tuple
 
 from ..config import DEFAULT_SETTINGS_PATH
@@ -26,23 +27,39 @@ def _param_text(value) -> str:
   return str(value or "").strip()
 
 
-def current_vehicle_settings_context(params=None) -> tuple[str, bool]:
-  """Read the fingerprinted brand and active Ray pedal capability together."""
+@dataclass(frozen=True)
+class VehicleSettingsContext:
+  brand: str = ""
+  ray_pedal_control: bool = False
+  hda1_ccnc: bool = False
+  fingerprint: str = ""
+  torque_available: bool | None = None
+
+
+def current_vehicle_settings_context(params=None) -> VehicleSettingsContext:
+  """Use one CarParams snapshot for every vehicle-dependent menu decision."""
   if params is None:
     from .params import HAS_PARAMS, Params
     if not HAS_PARAMS or Params is None:
-      return "", False
+      return VehicleSettingsContext()
     params = Params()
 
   try:
     cp_bytes = params.get("CarParamsPersistent")
     if cp_bytes:
       from openpilot.cereal import car
-      from opendbc.car.hyundai.values import is_ray_pedal_control
+      from opendbc.car.hyundai.values import is_hda1_ccnc, is_ray_pedal_control
       with car.CarParams.from_bytes(cp_bytes) as cp:
         brand = _param_text(cp.brand).lower()
-        if brand:
-          return brand, is_ray_pedal_control(cp)
+        if brand and brand != "mock" and not cp.notCar:
+          fingerprint = _param_text(cp.carFingerprint)
+          torque_available = None
+          if fingerprint:
+            # Match controlsd. Volt and CT6 can select torque on the next start even while running PID.
+            switchable = brand == "gm" and fingerprint in ("CHEVROLET_VOLT", "CADILLAC_CT6_ACC")
+            torque_available = (cp.steerControlType == car.CarParams.SteerControlType.torque and
+                                (cp.lateralTuning.which() == "torque" or switchable))
+          return VehicleSettingsContext(brand, is_ray_pedal_control(cp), is_hda1_ccnc(cp), fingerprint, torque_available)
   except Exception:
     pass
 
@@ -53,12 +70,12 @@ def current_vehicle_settings_context(params=None) -> tuple[str, bool]:
   except Exception:
     car_name = ""
   if car_name.startswith(("HYUNDAI", "KIA", "GENESIS")):
-    return "hyundai", False
-  return "", False
+    return VehicleSettingsContext(brand="hyundai")
+  return VehicleSettingsContext()
 
 
 def current_vehicle_brand(params=None) -> str:
-  return current_vehicle_settings_context(params)[0]
+  return current_vehicle_settings_context(params).brand
 
 
 def read_settings_file(path: str) -> Dict[str, Any]:
@@ -190,6 +207,8 @@ def filter_settings_catalog_for_brand(
   ray_pedal_control: bool = False,
   hda1_ccnc: bool = False,
   device_type: str = "",
+  fingerprint: str = "",
+  torque_available: bool | None = None,
 ) -> tuple[Dict[str, list], List[Dict[str, Any]], List[Dict[str, Any]] | None, set[str]]:
   """Return a catalog view with brand- and device-restricted settings removed.
 
@@ -209,12 +228,20 @@ def filter_settings_catalog_for_brand(
   }
   if normalized_brand == "hyundai" and ray_pedal_control:
     hidden_names.difference_update(("LongTuningKpV", "LongTuningKiV", "LongTuningKf"))
-  # visible_hda1 (joongyu01): an HDA1 CCNC-only setting shows only on such a car (current_hda1_ccnc), hidden while unknown
+  # visible_hda1 (joongyu01): an HDA1 CCNC-only setting shows only on such a car (VehicleSettingsContext.hda1_ccnc), hidden while unknown
   if not hda1_ccnc:
     hidden_names.update(str(item.get("name")) for items in groups.values() for item in items if item.get("visible_hda1"))
   if device_type:
     hidden_names.update(item["name"] for items in groups.values() for item in items
                         if device_type in item.get("hidden_devices", ()))
+  # A brand fallback alone cannot establish the vehicle's steering capabilities.
+  if fingerprint and normalized_brand:
+    if normalized_brand != "tesla":
+      hidden_names.update(item["name"] for items in groups.values() for item in items if item["name"].startswith("Tesla"))
+    if normalized_brand != "hyundai" or fingerprint != "KIA_EV4":
+      hidden_names.add("EV4ShudderDamping")
+    if torque_available is False:
+      hidden_names.update(item["name"] for items in groups.values() for item in items if item["name"].startswith("LateralTorque"))
   if not hidden_names:
     return dict(groups), list(groups_list), categories, set()
 
@@ -267,25 +294,6 @@ def filter_settings_catalog_for_brand(
       category["groups"] = visible_groups
 
   return filtered_groups, filtered_groups_list, filtered_categories, hidden_names
-
-
-def current_hda1_ccnc(params=None) -> bool:
-  """HDA1 CCNC car (values.is_hda1_ccnc) for visible_hda1 settings, from CarParamsPersistent; False if unknown."""
-  if params is None:
-    from .params import HAS_PARAMS, Params
-    if not HAS_PARAMS or Params is None:
-      return False
-    params = Params()
-  try:
-    cp_bytes = params.get("CarParamsPersistent")
-    if not cp_bytes:
-      return False
-    from openpilot.cereal import car
-    from opendbc.car.hyundai.values import is_hda1_ccnc
-    with car.CarParams.from_bytes(cp_bytes) as cp:
-      return is_hda1_ccnc(cp)
-  except Exception:
-    return False
 
 
 def get_settings_cached() -> Tuple[Dict[str, Any], Dict[str, list], Dict[str, Dict[str, Any]], List[Dict[str, Any]]]:

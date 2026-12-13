@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from openpilot.selfdrive.ssikssik.server.services.settings import (
+  VehicleSettingsContext,
   build_menu_categories,
   current_vehicle_brand,
   current_vehicle_settings_context,
@@ -378,7 +379,8 @@ def test_ray_pedal_catalog_uses_identified_capability(settings, fingerprint, ped
     def get(self, name):
       return {"CarParamsPersistent": cp.to_bytes(), "CarName": fingerprint,
               "CommaPedalEnabled": b"1"}.get(name)
-  brand, active_pedal = current_vehicle_settings_context(FakeParams())
+  vehicle = current_vehicle_settings_context(FakeParams())
+  brand, active_pedal = vehicle.brand, vehicle.ray_pedal_control
   assert (brand, active_pedal) == ("hyundai", expected)
   groups, by_name, groups_list = group_index(settings)
   categories = build_menu_categories(settings, by_name)
@@ -401,7 +403,36 @@ def test_pending_pedal_toggle_alone_keeps_fixed_brand_catalog(car_params):
   class FakeParams:
     def get(self, name):
       return {"CarParamsPersistent": car_params, "CarName": "KIA_RAY_EV", "CommaPedalEnabled": b"1"}.get(name)
-  assert current_vehicle_settings_context(FakeParams()) == ("hyundai", False)
+  assert current_vehicle_settings_context(FakeParams()) == VehicleSettingsContext(brand="hyundai")
+
+
+@pytest.mark.parametrize("brand,model,steering,tuning,counts", [
+  ("hyundai", "KIA_EV4", "angle", "torque", (0, 1, 0)),  # angle takes priority over the tuning union
+  ("hyundai", "GENESIS_GV80", "torque", "torque", (0, 0, 7)),
+  ("tesla", "TESLA_MODEL_Y", "angle", "pid", (6, 0, 0)),
+  ("gm", "CHEVROLET_VOLT", "torque", "pid", (0, 0, 7)),
+  ("gm", "CADILLAC_CT6_ACC", "torque", "pid", (0, 0, 7)),
+  ("toyota", "TOYOTA_PRIUS", "torque", "pid", (0, 0, 0)),
+  ("mock", "MOCK", "torque", "pid", (6, 1, 7)),
+  ("hyundai", "", "torque", "pid", (6, 1, 7)),
+  ("", "", "torque", "pid", (6, 1, 7)),
+])
+def test_vehicle_settings_visibility(settings, brand, model, steering, tuning, counts):
+  from openpilot.cereal import car
+  cp = car.CarParams.new_message(brand=brand, carFingerprint=model, steerControlType=steering)
+  cp.lateralTuning.init(tuning)
+  vehicle = current_vehicle_settings_context({"CarParamsPersistent": cp.to_bytes()})
+  groups, by_name, groups_list = group_index(settings)
+  categories = build_menu_categories(settings, by_name)
+  filtered, _, menu, hidden = filter_settings_catalog_for_brand(
+    groups, groups_list, categories, vehicle.brand, fingerprint=vehicle.fingerprint, torque_available=vehicle.torque_available)
+  names = {item["name"] for items in filtered.values() for item in items}
+  menu_names = {k for cat in menu for group in cat["groups"] for section in group["sections"] for k in section["items"]}
+  assert names == menu_names == set(by_name) - hidden
+  assert tuple(sum(k.startswith(prefix) for k in names) for prefix in ("Tesla", "EV4Shudder", "LateralTorque")) == counts
+  assert {"CruiseButtonTest1", "CruiseButtonTest2", "CruiseButtonTest3", "LaneChangeNeedTorque"} <= names
+  assert all(section["items"] for cat in menu for group in cat["groups"] for section in group["sections"])
+  assert categories == build_menu_categories(settings, by_name)
 
 
 def test_settings_catalog_and_snapshot_follow_ray_capability_changes(monkeypatch, settings):
@@ -433,17 +464,21 @@ def test_settings_catalog_and_snapshot_follow_ray_capability_changes(monkeypatch
   monkeypatch.setattr(feature, "get_param_values", lambda names, defaults: {
     name: 50 if name == "LongTuningKiV" else defaults[name] for name in names})
   tuning = {"LongTuningKpV", "LongTuningKiV", "LongTuningKf"}
-  monkeypatch.setattr(feature, "read_setting_favorites", lambda: {"favorites": ["LongTuningKiV", "ShowTpms", "ObdBleDongle"]})
+  monkeypatch.setattr(feature, "read_setting_favorites", lambda: {"favorites": ["LongTuningKiV", "ShowTpms", "ObdBleDongle", "TeslaAutoSpeedLimit", "LateralTorqueCustom"]})
   for active, device in ((True, "mici"), (False, "mici"), (True, "tici")):
     monkeypatch.setattr(feature, "current_device_type", lambda device=device: device)
-    monkeypatch.setattr(feature, "current_vehicle_settings_context", lambda active=active: ("hyundai", active))
+    vehicle = VehicleSettingsContext("hyundai", active, fingerprint="KIA_RAY_EV", torque_available=active)
+    monkeypatch.setattr(feature, "current_vehicle_settings_context", lambda: vehicle)
     catalog = feature._settings_catalog_payload()
     snapshot = feature._settings_snapshot_payload()
     visible = {item["name"] for items in catalog["items_by_group"].values() for item in items}
     assert (tuning <= visible) == active
     assert (tuning <= snapshot["values"].keys()) == active
     assert ("ShowTpms" in visible) == ("ShowTpms" in snapshot["values"]) == (device != "mici")
-    assert snapshot["favorites"] == [name for name in ("LongTuningKiV", "ShowTpms", "ObdBleDongle") if name in visible]
+    assert "TeslaAutoSpeedLimit" not in visible
+    assert ("LateralTorqueCustom" in visible) == active
+    assert set(snapshot["values"]) == visible
+    assert snapshot["favorites"] == [name for name in ("LongTuningKiV", "ShowTpms", "ObdBleDongle", "LateralTorqueCustom") if name in visible]
     if active:
       assert snapshot["values"]["LongTuningKiV"] == 50
 
@@ -957,7 +992,7 @@ def test_declared_nonzero_min_and_zero_labels_are_well_formed(params):
 
 @pytest.mark.parametrize("hda1, shown", [(True, True), (False, False)])
 def test_visible_hda1_shows_only_on_hda1_ccnc(settings, hda1, shown):
-  # CcncLaneTypeDetection carries visible_hda1: listed only when current_hda1_ccnc() is True (hidden while unknown)
+  # CcncLaneTypeDetection carries visible_hda1: listed only when vehicle.hda1_ccnc is True (hidden while unknown)
   groups, by_name, groups_list = group_index(settings)
   categories = build_menu_categories(settings, by_name)
   filtered_groups, _groups_list, filtered_categories, hidden_names = filter_settings_catalog_for_brand(
@@ -973,11 +1008,13 @@ def test_visible_hda1_shows_only_on_hda1_ccnc(settings, hda1, shown):
 def test_current_hda1_ccnc_reads_car_params():
   from openpilot.cereal import car
   from opendbc.car.hyundai.values import HyundaiFlags
-  from openpilot.selfdrive.ssikssik.server.services.settings import current_hda1_ccnc
 
   def params_for(brand, flags):
     cp = car.CarParams.new_message(brand=brand, flags=int(flags))
     return type("P", (), {"get": lambda self, key: cp.to_bytes() if key == "CarParamsPersistent" else None})()
+
+  def current_hda1_ccnc(params):
+    return current_vehicle_settings_context(params).hda1_ccnc
 
   hda1 = HyundaiFlags.CANFD | HyundaiFlags.CAMERA_SCC
   assert current_hda1_ccnc(params_for("hyundai", hda1))
