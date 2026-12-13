@@ -54,6 +54,8 @@ ssikssik pilot의 세부 설정은 **ssikssik Web에서 모두 확인하고 변�
 
 자동 추월과 외부 HUD는 스위치 아래에서 세부 설정을 펼칠 수 있습니다. 기능이 꺼져 있어도 값을 확인하거나 편집할 수 있습니다. 일반·인게이지 볼륨과 CPU·GPU 클럭은 각각 한 묶음으로 표시합니다.
 
+클램프, 차선 중앙 유지, ATC 사전 차로 이동 거리, 순정 내비 커브 감속, 방지턱, 엑셀톡, 경로 색상은 처음에 펼쳐져 있습니다. 제목을 누르면 각 묶음을 접거나 펼칠 수 있습니다. 엑셀톡 시작 속도와 속도 단위는 **시작·오토 → 오토크루즈**에서 함께 조절합니다.
+
 ssikssik Web 설정 화면에서는 다음 기능을 사용할 수 있습니다.
 
 - **분류 탐색**에서는 대분류 제목을 눌러 안의 메뉴를 접거나 펼칩니다. 처음에는 모두 펼쳐져 있고, 이후에는 브라우저가 분류별 상태를 기억합니다. 접힌 분류의 항목도 검색이나 즐겨찾기에서 열 수 있습니다.
@@ -156,7 +158,7 @@ ssikssik Web에는 260개 설정이 있습니다. 모든 항목은 기존 네 �
 |---|---|---|
 | 시작 동작 | `AlwaysLateral`, `AutoEngage`, `DisableMinSteerSpeed` | 상시 조향, 주행 시작 시 자동 활성화, 저속 조향 제한 |
 | 주행 제어 > Tesla 전용 > Tesla 기능 | `TeslaAutoTurnSignals`, `TeslaCanTrafficStop`, `TeslaManualLaneSignals`, `TeslaModelDesireSignals`, `TeslaModelPathSignals`, `TeslaAutoSpeedLimit` | 여섯 독립 스위치, 기본 꺼짐, 변경 후 전체 재시작 |
-| 오토크루즈 | `AutoCruiseControl`, `AutoGasTokSpeed`, `AutoGasCancelSpeed`, `AutoGasSyncSpeed`, `CruiseOnDist` | 크루즈 자동 활성화와 가속 페달 입력 시 동작 |
+| 오토크루즈 | `AutoCruiseControl`, `AutoGasTokSpeed`, `CruiseSpeedUnit`, `AutoGasCancelSpeed`, `AutoGasSyncSpeed`, `CruiseOnDist` | 크루즈 자동 활성화와 가속 페달 입력 시 동작 |
 
 - `AlwaysLateral`: 크루즈가 켜져 있지 않아도 조향 제어를 허용합니다. Tesla 화면의 세 손가락 접촉으로 실험 모드 대신 이 설정을 즉시 전환합니다. 끄더라도 활성 주행 제어의 조향까지 해제하지는 않습니다. 지원 Tesla 차량에서는 전진 기어의 실제 정차 상태에서도 조향할 수 있으며, 최소 조향 속도 이하로 이동할 때의 제한은 유지됩니다. [Tesla 제어 진입](tesla.md#engagement-and-standstill)을 참고하세요.
 - 지속적인 CAN 제어기 오류 또는 반복되는 캐스퍼 전방 안전 시스템 오류가 확인되면 경고와 함께 상시 조향도 해제되며, 오류가 해소되기 전에는 다시 켤 수 없습니다.
@@ -176,7 +178,7 @@ ssikssik Web에는 260개 설정이 있습니다. 모든 항목은 기존 네 �
 | 세부 구역 | 파라미터 | 용도 |
 |---|---|---|
 | [버튼 모드](buttons-presets.md#button-modes) | `CancelButtonMode`, `LfaButtonMode`, `PaddleMode` | 캔슬·LFA·패들 동작 |
-| [속도 단위](buttons-presets.md#speed-units) | `CruiseSpeedUnit`, `CruiseSpeedUnitBasic`, `CruiseButtonLongDelay` | 엑셀톡 간격, 버튼 속도 단위, 길게 누르기 지연 |
+| [속도 단위](buttons-presets.md#speed-units) | `CruiseSpeedUnitBasic`, `CruiseButtonLongDelay` | 버튼 속도 단위, 길게 누르기 지연 |
 | [버튼 테스트](buttons-presets.md#button-spam) | `CruiseButtonTest1`, `CruiseButtonTest2`, `CruiseButtonTest3` | 순정 SCC 목표속도 동기화용 버튼 메시지 값 |
 
 크루즈 버튼은 일반 방식으로 통일됩니다. +와 −를 짧게 누르면 크루즈 버튼 속도 단위에 맞춰 설정속도가 바뀝니다. 엑셀톡 속도 단위는 별도입니다.

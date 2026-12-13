@@ -34,6 +34,7 @@
                 "AutoCruiseControl",
                 "SoftHoldOnCancel",
                 "AutoGasTokSpeed",
+                "CruiseSpeedUnit",
                 "AutoGasCancelSpeed",
                 "AutoGasSyncSpeed",
                 "CruiseOnDist"
@@ -64,7 +65,6 @@
               "en": "Speed Units",
               "zh": "速度单位",
               "params": [
-                "CruiseSpeedUnit",
                 "CruiseSpeedUnitBasic",
                 "CruiseButtonLongDelay"
               ]
@@ -1418,23 +1418,6 @@
     },
     {
       "group": "버튼설정",
-      "name": "CruiseSpeedUnit",
-      "title": "엑셀톡 속도 단위",
-      "descr": "크루즈가 켜진 상태에서 엑셀톡으로 설정속도를 올릴 때 쓰는 간격입니다. 핸들 버튼에는 적용되지 않습니다.",
-      "egroup": "BUTN",
-      "etitle": "Accelerator tap step",
-      "edescr": "Step used to raise the set speed with an accelerator tap while cruise is active. Does not affect steering-wheel buttons.",
-      "cgroup": "按键设置",
-      "ctitle": "轻踩加速踏板调速步长",
-      "cdescr": "巡航开启时轻踩加速踏板提高设定车速的步长，不影响方向盘按键。",
-      "min": 1,
-      "max": 100,
-      "default": 10,
-      "unit": 1,
-      "display_unit": "speedKph"
-    },
-    {
-      "group": "버튼설정",
       "name": "CruiseButtonLongDelay",
       "title": "크루즈버튼롱딜레이(40)",
       "descr": "버튼을 길게 눌렀을 때 기능이 작동하기 전까지의 지연 시간입니다.",
@@ -1529,6 +1512,23 @@
       "max": 200,
       "default": 0,
       "unit": 5,
+      "display_unit": "speedKph"
+    },
+    {
+      "group": "오토크루즈",
+      "name": "CruiseSpeedUnit",
+      "title": "엑셀톡 속도 단위",
+      "descr": "크루즈가 켜진 상태에서 엑셀톡으로 설정속도를 올릴 때 쓰는 간격입니다. 핸들 버튼에는 적용되지 않습니다.",
+      "egroup": "AUTOCRUISE",
+      "etitle": "Accelerator tap step",
+      "edescr": "Step used to raise the set speed with an accelerator tap while cruise is active. Does not affect steering-wheel buttons.",
+      "cgroup": "自动巡航",
+      "ctitle": "轻踩加速踏板调速步长",
+      "cdescr": "巡航开启时轻踩加速踏板提高设定车速的步长，不影响方向盘按键。",
+      "min": 1,
+      "max": 100,
+      "default": 10,
+      "unit": 1,
       "display_unit": "speedKph"
     },
     {

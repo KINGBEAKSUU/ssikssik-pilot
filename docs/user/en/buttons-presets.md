@@ -48,7 +48,7 @@ Holding the gap button cycles driving modes. Holding Cancel also disengages stee
 | Setting | Behavior |
 |---|---|
 | Cruise button step (`CruiseSpeedUnitBasic`) | A short + or − press moves to the next or previous multiple. The default is 10. Updates preserve the saved step. |
-| Accelerator tap step (`CruiseSpeedUnit`) | With cruise active, a tap raises speeds below 30 km/h to 30. Above that it selects the next step starting at 40 km/h. |
+| Accelerator tap step (`CruiseSpeedUnit`) | Set this under Start & Auto → Auto Cruise. With cruise active, a tap raises speeds below 30 km/h to 30. Above that it selects the next step starting at 40 km/h. |
 | Long-press delay (`CruiseButtonLongDelay`) | The initial 40 frames take about 0.4 seconds. Gap, LFA and Cancel take about 0.3 seconds longer. |
 
 Holding + or − steps to a 10 km/h or 10 mph boundary in the selected unit. Existing step settings are preserved.

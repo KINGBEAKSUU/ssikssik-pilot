@@ -54,6 +54,8 @@ On a fresh install, `Tools > Web Settings > Layout` starts with **Area 1 full sc
 
 Expand the options below the overtaking or external HUD switch even when the feature is off. The two volumes and the CPU and GPU clocks are grouped in pairs.
 
+Clamp, lane centering, ATC lane preparation distances, stock navigation curves, speed bumps, accelerator taps and path colors start expanded. Tap a heading to collapse or expand its rows. The accelerator tap threshold and speed step are together under **Start & Auto → Auto Cruise**.
+
 ssikssik Web provides:
 
 - **Category navigation** lets you tap a category heading to collapse or expand its groups. All categories start expanded. The browser remembers each choice, and settings in collapsed categories are still available through search and favorites.
@@ -156,7 +158,7 @@ The Driving category contains 159 settings. Change one item at a time.
 |---|---|---|
 | Startup | `AlwaysLateral`, `AutoEngage`, `DisableMinSteerSpeed` | Always-on lateral control, automatic engagement, and low-speed steering limits |
 | Driving > Tesla > Tesla Features | `TeslaAutoTurnSignals`, `TeslaCanTrafficStop`, `TeslaManualLaneSignals`, `TeslaModelDesireSignals`, `TeslaModelPathSignals`, `TeslaAutoSpeedLimit` | Six independent default-OFF switches; restart required |
-| Auto cruise | `AutoCruiseControl`, `AutoGasTokSpeed`, `AutoGasCancelSpeed`, `AutoGasSyncSpeed`, `CruiseOnDist` | Automatic cruise activation and accelerator-pedal behavior |
+| Auto cruise | `AutoCruiseControl`, `AutoGasTokSpeed`, `CruiseSpeedUnit`, `AutoGasCancelSpeed`, `AutoGasSyncSpeed`, `CruiseOnDist` | Automatic cruise activation and accelerator-pedal behavior |
 
 - `AlwaysLateral` permits lateral control even when cruise is not engaged. Tesla's three-finger screen contact toggles it live instead of Experimental Mode; OFF does not disengage steering under active driving control. On supported Tesla vehicles it can also steer at true standstill in a forward-driving gear; moving below the minimum steering speed remains restricted. See [Tesla engagement](tesla.md#engagement-and-standstill).
 - Confirmed persistent CAN-controller errors or recurring Casper front-safety-system faults trigger an alert and disable always-on steering too; re-engagement is blocked until the fault clears.
@@ -176,7 +178,7 @@ Select a section title for the code-based state machine, units, and application 
 | Section | Parameters | Purpose |
 |---|---|---|
 | [Button modes](buttons-presets.md#button-modes) | `CancelButtonMode`, `LfaButtonMode`, `PaddleMode` | Cancel, LFA and paddle behavior |
-| [Speed units](buttons-presets.md#speed-units) | `CruiseSpeedUnit`, `CruiseSpeedUnitBasic`, `CruiseButtonLongDelay` | Accelerator tap step, button speed step and long-press delay |
+| [Speed units](buttons-presets.md#speed-units) | `CruiseSpeedUnitBasic`, `CruiseButtonLongDelay` | Button speed step and long-press delay |
 | [Button-message tests](buttons-presets.md#button-spam) | `CruiseButtonTest1`, `CruiseButtonTest2`, `CruiseButtonTest3` | Values used to synchronize the stock SCC set speed |
 
 Cruise buttons use standard operation. A short press of + or − uses the cruise button step. Accelerator taps have a separate step.

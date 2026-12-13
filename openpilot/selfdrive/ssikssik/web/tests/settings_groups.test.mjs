@@ -5,7 +5,7 @@ import { groupSettingRows } from "../src/features/settings/setting_groups.js";
 
 const { menu } = JSON.parse(readFileSync(new URL("../../../ssikssik_settings.json", import.meta.url)));
 
-function renderGroup(id) {
+function renderGroup(id, member) {
   const group = menu.flatMap(category => category.groups).find(item => item.id === id);
   const rows = [];
   const bundles = [];
@@ -26,8 +26,9 @@ function renderGroup(id) {
   }
   render(group);
   groupSettingRows({ ownerDocument: { createElement }, querySelectorAll: () => rows }, "ko");
-  assert.equal(bundles.length, 1);
-  const [button, body] = bundles[0].children;
+  const selected = bundles.filter(bundle => bundle.children[1].children.some(row => row.dataset.settingName === member));
+  assert.equal(selected.length, 1, member);
+  const [button, body] = selected[0].children;
   return { button, names: body.children.map(row => row.dataset.settingName) };
 }
 
@@ -36,14 +37,14 @@ test("master switches remain outside their disclosures, independent of current v
     ["STEER", "AutoOvertakeEnabled", "AutoOvertakeReturnEnabled"],
     ["DISP_HUD", "ClusterHud", "ClusterHudCameraViewMode"],
   ]) {
-    const { button, names } = renderGroup(group);
+    const { button, names } = renderGroup(group, child);
     assert(!names.includes(master));
     assert(names.includes(child));
     assert(!names.includes("KeepRightLaneTime"));
     assert.equal(button["aria-expanded"], "false");
     button.onclick();
     assert.equal(button["aria-expanded"], "true");
-    assert.equal(renderGroup(group).button["aria-expanded"], "true");
+    assert.equal(renderGroup(group, child).button["aria-expanded"], "true");
     button.onclick();
   }
 });
@@ -53,8 +54,32 @@ test("clock and volume pairs start expanded with their own original settings", (
     ["SYS_PERF", ["CpuClockMode", "GpuClockMode"]],
     ["SYS_SOUND", ["SoundVolumeAdjust", "SoundVolumeAdjustEngage"]],
   ]) {
-    const { button, names } = renderGroup(group);
+    const { button, names } = renderGroup(group, keys[0]);
     assert.deepEqual(names, keys);
     assert.equal(button["aria-expanded"], "true");
+  }
+});
+
+test("the seven new sections start open and remember an independent collapse", () => {
+  for (const [group, keys] of [
+    ["STEER", ["ClampMinDistLane", "ClampMinDistEdge", "ClampSteerGain", "ClampSteerAlert"]],
+    ["STEER", ["LaneCenterMinSpeed", "LaneCenterThreshold", "LaneCenterGain"]],
+    ["ATC_GENERAL", ["AtcPreLaneChangeDistance", "AtcCityPreLaneChangeDistance"]],
+    ["VNAVI", ["VehicleNaviCurveControl", "VehicleNaviCurveMppControl", "VehicleNaviRampCurveControl",
+      "VehicleNaviCurveSpeedFactor", "VehicleNaviCurveCtrlEnd"]],
+    ["SPEED", ["AutoNaviSpeedBumpTime", "AutoNaviSpeedBumpSpeed", "AutoNaviSpeedBumpEndDistance"]],
+    ["START_AUTO", ["AutoGasTokSpeed", "CruiseSpeedUnit"]],
+    ["DISP_PATH", ["ShowPathColor", "ShowPathColorCruiseOff"]],
+  ]) {
+    const { button, names } = renderGroup(group, keys[0]);
+    assert.deepEqual(names, keys);
+    assert.equal(button["aria-expanded"], "true");
+    button.onclick();
+    assert.equal(renderGroup(group, keys[0]).button["aria-expanded"], "false");
+    if (group === "STEER") {
+      assert.equal(renderGroup(group, "AutoOvertakeMinSpeed").button["aria-expanded"], "false");
+    }
+    button.onclick();
+    assert.equal(renderGroup(group, keys[0]).button["aria-expanded"], "true");
   }
 });

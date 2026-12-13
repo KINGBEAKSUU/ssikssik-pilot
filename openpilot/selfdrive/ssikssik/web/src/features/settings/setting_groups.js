@@ -54,6 +54,27 @@ export function groupSettingRows(root, language) {
     }
   }
 
+  const features = [
+    ["ClampEnable", ["ClampMinDistLane", "ClampMinDistEdge", "ClampSteerGain", "ClampSteerAlert"],
+      label("클램프 세부 설정", "Clamp options", "限位详细设置")],
+    ["LaneCenterEnable", ["LaneCenterMinSpeed", "LaneCenterThreshold", "LaneCenterGain"],
+      label("차선 중앙 유지 세부 설정", "Lane centering options", "车道居中详细设置")],
+    ["AtcPreLaneChange", ["AtcPreLaneChangeDistance", "AtcCityPreLaneChangeDistance"],
+      label("사전 차로 이동 거리", "Lane preparation distances", "提前变道距离")],
+    [null, ["VehicleNaviCurveControl", "VehicleNaviCurveMppControl", "VehicleNaviRampCurveControl", "VehicleNaviCurveSpeedFactor", "VehicleNaviCurveCtrlEnd"],
+      label("순정 내비 커브 감속", "Stock navigation curves", "原车导航弯道减速")],
+    [null, ["AutoNaviSpeedBumpTime", "AutoNaviSpeedBumpSpeed", "AutoNaviSpeedBumpEndDistance"],
+      label("방지턱 감속", "Speed bumps", "减速带")],
+    [null, ["AutoGasTokSpeed", "CruiseSpeedUnit"], label("엑셀톡", "Accelerator tap", "轻点油门")],
+    [null, ["ShowPathColor", "ShowPathColorCruiseOff"], label("경로 색상", "Path colors", "路径颜色")],
+  ];
+  const byName = new Map(rows.map(row => [row.dataset.settingName, row]));
+  for (const [master, children, title] of features) {
+    if (master && !byName.has(master)) continue;
+    const members = children.map(name => byName.get(name)).filter(Boolean);
+    if (members.length > 1) disclosure(root, members, title, true);
+  }
+
   const clocks = matching(/^(Cpu|Gpu)ClockMode$/);
   if (clocks.length === 2) disclosure(root, clocks, label("CPU·GPU 클럭", "CPU & GPU clocks", "CPU 与 GPU 频率"), true);
   const volumes = matching(/^SoundVolumeAdjust(Engage)?$/);

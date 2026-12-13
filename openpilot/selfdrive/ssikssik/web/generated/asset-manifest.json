@@ -27,7 +27,7 @@
       "kind": "bundle",
       "source": "src/entries/settings.js",
       "path": "js/generated/settings.js",
-      "hash": "e87fd5a10c80e7a775a6b249be70aba8f9c538958d49c0057fc02e611b39a182"
+      "hash": "92076a98d59ae81b116521674245dbbcc560be820f8be9db4a1d753f26420553"
     },
     {
       "id": "tools.runtime",
