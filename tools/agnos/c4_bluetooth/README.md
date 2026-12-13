@@ -6,6 +6,8 @@
 
 공식 앱의 OS 버전 검사에 맞춰 `/VERSION`은 `20.8`이다. 변형 이미지의 식별 정보는 `/etc/ssikssik-bluetooth-release`에 있다. 이후 다른 AGNOS 이미지를 설치하면 그 이미지에 포함된 블루투스 지원 여부가 적용된다.
 
+이 이미지는 아직 `launch_env.sh`와 AGNOS 매니페스트에 연결되지 않았다. 콤마 4는 공식 20.8을 받으므로 블루투스 리모컨과 OBD 동글 검색이 `org.bluez` 서비스 없음으로 실패한다. 설치 경로에 연결하려면 빌드한 boot·system 이미지를 호스팅하고 해시를 매니페스트에 넣어야 하며, `/VERSION`이 공식 20.8과 같아 버전 비교만으로는 이미 공식 20.8인 기기에 업데이트가 걸리지 않으므로 구분되는 버전 표기나 변형 식별 검사가 함께 필요하다. 실기 부팅과 페어링 검증 전에는 기본 설치 경로로 연결하지 않는다.
+
 ## 다시 빌드하기
 
 ARM64 Ubuntu 20.04 가상 머신에서 실행한다. 빌드와 이미지 검사는 루프 마운트가 가능한 환경과 임시 디스크 여유 공간 약 30 GB를 사용한다. 공식 커널 빌더와 같은 GCC, make, ccache, bc, flex, bison, Python 2(`python`), Python 3, libssl-dev, libelf-dev 및 openssl을 준비한다. 이미지 작업에는 android-sdk-libsparse-utils, device-tree-compiler, e2fsprogs, util-linux, curl, git, xz-utils가 필요하다.
