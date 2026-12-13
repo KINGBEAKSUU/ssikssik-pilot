@@ -90,7 +90,7 @@ class CarInterface(CarInterfaceBase):
       if all(fingerprint[CAN.ACAN].get(addr) == 32 for addr in range(0x235, 0x249)):
         ret.extFlags |= HyundaiExtFlags.CORNER_RADAR_OBJECTS_235.value
         print("##### Corner radar objects 0x235 group detected")
-      if all(fingerprint[CAN.ACAN].get(addr) == 32 for addr in range(0x180, 0x185)):
+      if candidate != CAR.GENESIS_GV80 and all(fingerprint[CAN.ACAN].get(addr) == 32 for addr in range(0x180, 0x185)):
         ret.extFlags |= HyundaiExtFlags.CORNER_RADAR_OBJECTS_180.value
         print("##### Corner radar objects 0x180 group detected")
       if candidate == CAR.GENESIS_GV80 and all(fingerprint[CAN.ACAN].get(addr) == 24 for addr in CORNER_OBJECT_241_ADDRS):

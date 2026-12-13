@@ -265,3 +265,29 @@ def test_duplicate_timestamp_cannot_restore_a_cleared_object(monkeypatch):
   assert _read(pair, 1000, _frame(x=-4)) == (True, False)
   assert _read(pair, 1050, _frame(obj=0)) == (False, False)
   assert _read(pair, 1050, _frame(x=-4)) == (False, False)
+
+
+def test_gv80_camera_180_frames_do_not_enable_corner180(monkeypatch):
+  params = Mock()
+  params.get_int.side_effect = lambda key: 1 if key == "EnableCornerRadar" else 0
+  params.get_bool.return_value = False
+  params.get.return_value = repr({i: [] for i in range(-4, 8)})
+  for module in (carstate, hyundaicanfd, interface):
+    monkeypatch.setattr(module, "Params", lambda: params)
+
+  fp = gen_empty_fingerprint()
+  fp[1] = {**dict.fromkeys(CORNER_OBJECT_241_ADDRS, 24), **dict.fromkeys(range(0x180, 0x185), 32)}
+  fp[0][0x1BA] = 24
+
+  cp_gv80 = interface.CarInterface.get_params(CAR.GENESIS_GV80, fp, [], False, False, False)
+  assert cp_gv80.extFlags & HyundaiExtFlags.CORNER_RADAR_OBJECTS_241
+  assert not (cp_gv80.extFlags & HyundaiExtFlags.CORNER_RADAR_OBJECTS_180)
+
+  cs = carstate.CarState(cp_gv80)
+  cs.controls_ready_count = 122
+  parsers = cs.get_can_parsers(cp_gv80)
+  cs.adrv_0x1ea = defaultdict(float, {"LF_DETECT_DISTANCE": 6.5})
+  assert _read((cs, parsers), 1000, _frame(obj=0)) == (True, False)
+
+  cp_other = interface.CarInterface.get_params(CAR.HYUNDAI_IONIQ_5, fp, [], False, False, False)
+  assert cp_other.extFlags & HyundaiExtFlags.CORNER_RADAR_OBJECTS_180
