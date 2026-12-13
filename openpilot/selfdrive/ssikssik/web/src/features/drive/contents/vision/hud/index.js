@@ -7,6 +7,7 @@
  * 아직 구 HUD(#driveHudCard)는 제거하지 않음(비교/안정화 후 정리). */
 
 import { injectStyle } from "./style.js";
+import { createNewUiHudOverlay } from "../newui/overlay.js";
 import { applyHudScale, createHudLayoutObserver } from "./layout.js";
 import { createSpeedPanel } from "./widgets/speed_panel.js";
 import { createSpeedLimitSign } from "./widgets/speed_limit_sign.js";
@@ -270,7 +271,9 @@ export function installSsikssikHudOverlay(target = globalThis, options = {}) {
     return null;
   }
 
-  const overlay = createHudOverlay(doc);
+  const overlay = options.cluster === true
+    ? createHudOverlay(doc)
+    : createNewUiHudOverlay(doc, { target });
   stage.appendChild(overlay.root);
   overlay.startLayout(target);
   overlay.update({});

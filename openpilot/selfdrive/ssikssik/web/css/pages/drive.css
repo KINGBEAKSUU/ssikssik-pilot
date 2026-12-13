@@ -1063,6 +1063,14 @@ body[data-page="carrot"] #driveHudCard.driveHudCard--loading {
 .ssikssik-stage__controlBtn--display { order: 2; }
 .ssikssik-stage__controlBtn--record { order: 3; }
 .ssikssik-stage__controlBtn--replay-speed { order: 4; }
+/* the drive slot fills the screen (src/features/drive/core/fullscreen.js) */
+.ssikssik-stage__controlBtn--fullscreen {
+  order: 5;
+  width: var(--ssikssik-stage-control-height);
+  min-width: var(--ssikssik-stage-control-height);
+  padding: 0;
+}
+
 .ssikssik-stage__controlBtn--sound.is-active {
   border-color: color-mix(in srgb, #49dd82 72%, rgba(255, 255, 255, 0.22));
   background: color-mix(in srgb, #49dd82 18%, var(--md-surface-cont-h));

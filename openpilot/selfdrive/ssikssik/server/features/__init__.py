@@ -15,6 +15,7 @@ from . import (
   navigation,
   obd_diag,
   params,
+  phone_media,
   screenrecord,
   settings,
   setting_favorites,
@@ -30,6 +31,7 @@ from . import (
   vision_diag,
   vision_test,
   web_sound,
+  viz_can,
   web_settings,
   ws,
   xiaoge,
@@ -49,6 +51,7 @@ def register_all(app: web.Application) -> None:
   stream.register(app)
   support_terminal.register(app)
   ws.register(app)
+  viz_can.register(app)
   settings.register(app)
   params.register(app)
   setting_favorites.register(app)
@@ -57,6 +60,7 @@ def register_all(app: web.Application) -> None:
   web_settings.register(app)
   ssh_keys.register(app)
   cars.register(app)
+  phone_media.register(app)
   system.register(app)
   terminal.register(app)
   dashcam.register(app)

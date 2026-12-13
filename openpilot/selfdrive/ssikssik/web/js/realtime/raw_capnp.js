@@ -70,6 +70,8 @@ ssikssikRawCapnpGlobal.SsikssikRawCapnp = (() => {
         vehicleSensorsInvalid: { kind: "bool", offset: 365 },
         lowSpeedAlert: { kind: "bool", offset: 367 },
         buttonEnable: { kind: "bool", offset: 368 },
+        fuelGauge: { kind: "float32", offset: 13 },
+        engineRpm: { kind: "float32", offset: 15 },
         leftLaneLine: { kind: "int16", offset: 61 },
         rightLaneLine: { kind: "int16", offset: 62 },
         pcmCruiseGap: { kind: "int16", offset: 44 },
@@ -138,6 +140,8 @@ ssikssikRawCapnpGlobal.SsikssikRawCapnp = (() => {
     carrotMan: {
       fields: {
         activeCarrot: { kind: "int32", offset: 0 },
+        // ssikssik CarrotMan @42. Bit 644 belongs to vehicleNaviCurveIsRamp.
+        externalRouteActive: { kind: "bool", offset: 645 },
         nRoadLimitSpeed: { kind: "int32", offset: 1 },
         xSpdType: { kind: "int32", offset: 2 },
         xSpdLimit: { kind: "int32", offset: 3 },
@@ -847,6 +851,7 @@ ssikssikRawCapnpGlobal.SsikssikRawCapnp = (() => {
       case "bool": {
         const byteOffset = Math.floor(offset / 8);
         const bitIndex = offset % 8;
+        if (Number.isFinite(structRef.dataWords) && byteOffset >= structRef.dataWords * 8) return false;
         return ((message.view.getUint8(base + byteOffset) >>> bitIndex) & 0x1) === 1;
       }
       case "uint32":

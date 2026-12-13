@@ -13,7 +13,21 @@
       "kind": "bundle",
       "source": "src/entries/drive.js",
       "path": "js/generated/drive.js",
-      "hash": "07066d3360e36b8786d742c77814131e0b143c5cbe185eb2fa0f5ed681a907ff"
+      "hash": "f22ed3b0afcba4cd5d06f05993ed90a75bcdac0a7e67b00996ceb0be8c07a97f"
+    },
+    {
+      "id": "drive.traverse-live",
+      "kind": "bundle",
+      "source": "src/entries/traverse_live.js",
+      "path": "js/generated/traverse-live.js",
+      "hash": "9aa27bec602b8f414f5ccd113329c25039b13fb53aadfe721913d0900906cda5"
+    },
+    {
+      "id": "drive.traverse-pretty",
+      "kind": "bundle",
+      "source": "src/entries/traverse_pretty.js",
+      "path": "js/generated/traverse-pretty.js",
+      "hash": "8d31707917b4d8dc866c1c9d206d01be575ea7dee014dd7f63d9b2c18981d65b"
     },
     {
       "id": "replay.runtime",

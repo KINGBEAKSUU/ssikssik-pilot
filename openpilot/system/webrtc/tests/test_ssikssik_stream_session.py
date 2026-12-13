@@ -61,6 +61,7 @@ class TestSsikssikStreamSession:
     session = mocker.Mock()
     session.identifier = identifier
     session.uses_road_camera = True
+    session._ssikssik_disconnected_monotonic = None
     session.get_answer = mocker.AsyncMock(return_value=SimpleNamespace(sdp="answer", type="answer"))
     session.stop = mocker.AsyncMock()
     return session

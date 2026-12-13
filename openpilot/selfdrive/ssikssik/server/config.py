@@ -31,6 +31,12 @@ SSIKSSIK_DATA_DIR = os.environ.get("CARROT_DATA_DIR", "/data/carrot")
 SSIKSSIK_STATE_DIR = os.path.join(SSIKSSIK_DATA_DIR, "state")
 # Pre-relocation in-repo path (what the old hardcoded SSIKSSIK_DATA_DIR pointed at).
 SSIKSSIK_LEGACY_STATE_DIR = "/data/openpilot/openpilot/selfdrive/carrot/data/state"
+# Compatible phone apps share the existing sidecar now-playing format.
+PHONE_MEDIA_PATH = "/data/media/0/carrotlink_sidecar/phone_media.json"
+PHONE_MEDIA_FALLBACK_PATH = "/tmp/carrotlink_phone_media.json"
+PHONE_MEDIA_ART_BASE64_MAX_CHARS = 512 * 1024
+PHONE_MEDIA_TEXT_MAX_CHARS = 160
+
 SSIKSSIK_GIT_STATE_PATH = os.path.join(SSIKSSIK_STATE_DIR, "git.json")
 SSIKSSIK_TOOL_JOBS_STATE_PATH = os.path.join(SSIKSSIK_STATE_DIR, "tool_jobs.json")
 SSIKSSIK_WEB_SETTINGS_PATH = os.path.join(SSIKSSIK_STATE_DIR, "web_settings.json")

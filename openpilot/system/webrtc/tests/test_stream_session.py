@@ -1,6 +1,5 @@
 import asyncio
 import json
-import time
 from types import SimpleNamespace
 # for aiortc and its dependencies
 import warnings
@@ -13,6 +12,7 @@ from aiohttp import web
 import capnp
 import pytest
 from openpilot.cereal import messaging, log
+from openpilot.common.realtime import DT_DMON
 
 import openpilot.system.webrtc.webrtcd as webrtcd
 from openpilot.system.webrtc.webrtcd import CerealOutgoingMessageProxy, CerealIncomingMessageProxy
@@ -137,7 +137,7 @@ class TestStreamSession:
     proxy = CerealOutgoingMessageProxy(mocked_submaster)
     proxy.add_channel(channel)
 
-    proxy.update()
+    self.loop.run_until_complete(proxy.update())
 
     channel.send.assert_called_once_with(expected_json)
 
@@ -176,9 +176,6 @@ class TestStreamSession:
     for i in range(5):
       packet = self.loop.run_until_complete(track.recv())
       assert packet.time_base == VIDEO_TIME_BASE
-      if i == 0:
-        start_ns = time.monotonic_ns()
-        start_pts = packet.pts
-      assert abs(i + packet.pts - (start_pts + (((time.monotonic_ns() - start_ns) * VIDEO_CLOCK_RATE) // 1_000_000_000))) < 450 #5ms
+      assert packet.pts == int(i * DT_DMON * VIDEO_CLOCK_RATE)
       assert packet.size == 0
 
