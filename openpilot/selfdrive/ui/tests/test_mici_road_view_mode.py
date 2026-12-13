@@ -45,6 +45,7 @@ def screen():
   view._calc_frame_matrix = Mock()
   view._fade_texture = object()
   view._plot_mode = 0
+  view._side_shown = False
   view._alert_renderer.will_render.return_value = (None, False)
   # The Mochi screensaver stays off here so the road view itself is rendered.
   view._mochi_screensaver = Mock(gestures_enabled=False)

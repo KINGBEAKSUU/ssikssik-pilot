@@ -120,12 +120,12 @@ Ignoring `x0.01`, `x0.001`, `cm`, `km/h`, or `%` can make a value appear one hun
 
 ## Settings map
 
-Carrot Web lists 285 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
+Carrot Web lists 287 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
 
 | Category | Settings | Contents |
 |---|---:|---|
-| Driving | 181 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
-| Vehicle & Hardware | 53 | Vehicle, CAN FD, radar, driver monitoring and device hardware |
+| Driving | 182 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
+| Vehicle & Hardware | 54 | Vehicle, CAN FD, radar, driver monitoring and device hardware |
 | Display | 38 | Information, path, brightness, driving view and external HUD |
 | System | 13 | Recording, power, camera, navigation, sound and software |
 

@@ -37,6 +37,7 @@ from openpilot.selfdrive.carrot.carrot_serv import CarrotServ
 from openpilot.selfdrive.carrot.route_speed import (
   RouteGeometry, route_horizon, route_turn_speed_preview,
 )
+from openpilot.selfdrive.carrot.speed_calib import GpsSpeedCalib
 from openpilot.selfdrive.carrot.curve_speed import VisionCurveSpeed, curve_speed
 from openpilot.selfdrive.carrot.carrot_navi_control import CarrotNaviControl, parse_carrot_navi_control
 from openpilot.selfdrive.carrot.web_upload import (
@@ -331,6 +332,7 @@ class CarrotMan:
     self.pm = messaging.PubMaster(['carrotMan', "navRoute", "navInstructionCarrot"])
 
     self.carrot_serv = CarrotServ()
+    self.speed_calib = GpsSpeedCalib(self.params)  # learns GpsSpeedRatio every drive, toggle or not
 
     self.broadcast_ip = self.get_broadcast_address()
     self.broadcast_port = 7705
@@ -430,6 +432,7 @@ class CarrotMan:
         #print("coords=", coords)
         #print("curvatures=", curvatures)
         self.carrot_serv.update_navi(remote_ip, self.sm, self.pm, vturn_speed, coords, distances, route_speed, self.gps_location_service)
+        self.speed_calib.update(self.sm, self.gps_location_service)
 
         now = time.monotonic()
         if now >= next_broadcast_time:
@@ -1966,14 +1969,17 @@ def main():
   threading.Thread(target=carrot_man.carrot_navi_thread, daemon=True).start()
   threading.Thread(target=carrot_man.carrot_navi_http_thread, daemon=True).start()
 
-  while True:
-    try:
-      carrot_man.carrot_man_thread()
-    except Exception as e:
-      print(f"carrot_man error...: {e}")
-      traceback.print_exc()
-      queue_carrot_exception_tmux_send("carrot_man_thread")
-      time.sleep(10)
+  try:
+    while True:
+      try:
+        carrot_man.carrot_man_thread()
+      except Exception as e:
+        print(f"carrot_man error...: {e}")
+        traceback.print_exc()
+        queue_carrot_exception_tmux_send("carrot_man_thread")
+        time.sleep(10)
+  finally:
+    carrot_man.speed_calib.finish()  # manager stop (SIGINT) mid-drive: keep this drive's samples
 
 
 if __name__ == "__main__":
