@@ -74,7 +74,7 @@ def control_fixture():
                       smooth_lead_stop=False),
                carrot_controls=NS(lat_suspend_control=lambda cs, active: active), is_vw_meb=False,
                desired_curvature=0.0, lateral_startup=LateralStartupGate(), lateral_started=False,
-               early_route_turn=None, steer_limited_by_safety=False,
+               early_route_turn=None, narrow_curve=None, steer_limited_by_safety=False,
                clamp_steer_corrector=ClampSteerCorrector(params),
                lane_center_corrector=LaneCenterCorrector(params),
                camera_offset_corrector=CameraOffsetCorrector(params),

@@ -1,0 +1,108 @@
+from types import SimpleNamespace as NS
+
+import pytest
+
+from openpilot.cereal import car, log
+from openpilot.selfdrive.controls.lib.narrow_curve import NarrowCurveEntry
+from openpilot.selfdrive.controls.tests.test_lateral_startup_control import control_fixture
+
+
+def road(side=1, width=3.6, curve=.005, bias=.03):
+  cs = car.CarState.new_message(gearShifter='drive', latEnabled=True, canValid=True, vEgo=9., vehicleNaviAvailable=True)
+  m = log.ModelDataV2.new_message()
+  xs = list(range(16))
+  center = [side * curve * x*x for x in xs]
+  m.roadEdges = [dict(x=xs, y=[y + offset for y in center]) for offset in (-width/2, width/2)]
+  m.position.x = xs
+  m.position.y = [y + side * (.14 + bias*x) for x, y in zip(xs, center, strict=True)]
+  m.laneLineProbs = [0., .1, .1, 0.]
+  m.roadEdgeStds = [.3, .3]
+  m.action.desiredCurvature = side * .012
+  return cs, m, log.RadarState.new_message(), NS(xTurnInfo=-1, xDistToTurn=0, vTurnSpeed=100)
+
+
+def prime(entry, data):
+  for i in range(10):
+    data[1].timestampEof = 9_500_000_000 + i * 50_000_000
+    w = entry.update(*data, 9.55 + .05*i, True)
+  return w
+
+
+@pytest.mark.parametrize('condition', [dict(width=5.), dict(width=2.7), dict(curve=0.), dict(curve=-.005), dict(bias=0.), dict(bias=-.03)])
+def test_exclude_other_geometry(condition):
+  assert prime(NarrowCurveEntry(), road(**condition)) == 0.
+
+
+@pytest.mark.parametrize('key,value', [('vEgo', 3.), ('vEgo', 11.12), ('vehicleNaviAvailable', False), ('naviMotorway', True),
+                                       ('vehicleNaviLaneCount', 2), ('vehicleNaviMainline', True), ('vehicleNaviJunctionType', 1),
+                                       ('leftBlinker', True), ('rightBlindspot', True), ('brakePressed', True), ('steeringPressed', True),
+                                       ('canValid', False), ('gearShifter', 'reverse'), ('vehicleNaviTurnInfo', 2)])
+def test_immediate_veto(key, value):
+  entry, data = NarrowCurveEntry(), road()
+  assert prime(entry, data) == 1.
+  setattr(data[0], key, value)
+  assert entry.update(*data, 10., True) == 0.
+
+
+@pytest.mark.parametrize('case', ['lane', 'edge', 'short', 'nan', 'traffic', 'fault', 'turn', 'desire', 'inactive', 'stale', 'gap'])
+def test_reset(case):
+  entry, data = NarrowCurveEntry(), road()
+  assert prime(entry, data) == 1.
+  _, m, radar, nav = data
+  m.timestampEof += 50_000_000
+  if case == 'lane':
+    m.laneLineProbs[1] = .8
+  elif case == 'edge':
+    m.roadEdgeStds[0] = .7
+  elif case == 'short':
+    m.roadEdges[0].x = [0., 5.]
+    m.roadEdges[0].y = [-1.8, -1.7]
+  elif case == 'nan':
+    m.position.y[10] = float('nan')
+  elif case == 'traffic':
+    radar.leadOne.status = True
+    radar.leadOne.dRel = 15.
+  elif case == 'fault':
+    radar.radarErrors.canError = True
+  elif case == 'turn':
+    nav.xTurnInfo, nav.xDistToTurn = 2, 55
+  elif case == 'desire':
+    m.meta.desire = 'turnRight'
+  elif case == 'gap':
+    m.timestampEof += 300_000_000
+  now = 10.35 if case in ('gap', 'stale') else 10.05
+  assert entry.update(*data, now, case != 'inactive') == 0.
+
+
+def test_distinct_frames_required():
+  entry, data = NarrowCurveEntry(), road()
+  data[1].timestampEof = 10_000_000_000
+  for i in range(18):
+    assert entry.update(*data, 10. + .01*i, True) == 0.
+
+
+@pytest.mark.parametrize('side', [-1, 1])
+@pytest.mark.parametrize('previous', [.010, .012, .014, -.001])
+def test_control_only_damps_growing_same_side(side, previous):
+  def run(enabled):
+    c, step = control_fixture()
+    data = road(side)
+    c.sm.update(zip(('carState', 'modelV2', 'radarState', 'carrotMan'), data, strict=True))
+    c.sm['selfdriveState'].enabled = c.sm['selfdriveState'].active = True
+    c.sm.recv_time = dict.fromkeys(c.sm, 9.95)
+    c.sm.valid.update(radarState=True, carrotMan=True, lateralPlan=True)
+    c.lateral_startup.ready = True
+    c.lateral_started = True
+    c.desired_curvature = side * previous
+    if enabled:
+      c.narrow_curve = NarrowCurveEntry()
+      assert prime(c.narrow_curve, data) == 1.
+    cc, _ = step()
+    assert cc.latActive
+    return side * cc.actuators.curvature
+
+  original, modified = run(False), run(True)
+  if previous == .010:
+    assert previous < modified < original
+  else:
+    assert modified == original
