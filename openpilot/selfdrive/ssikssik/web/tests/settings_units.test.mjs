@@ -13,6 +13,35 @@ function fn(name, indent = "") {
   return page.slice(start, page.indexOf(`\n${indent}}`, start) + indent.length + 2);
 }
 
+test("binary settings show localized switch states or named choices everywhere", () => {
+  const context = vm.createContext({
+    findSettingItemByName: name => ({ item: item(name) }),
+    getUIText: (key, fallback) => ({ setting_toggle_on: "ON_LABEL", setting_toggle_off: "OFF_LABEL" })[key] ?? fallback,
+    SETTING_CONTROL_KINDS: ["toggle", "segmented", "select", "slider"],
+  });
+  for (const name of ["getSettingControlConfig", "normalizeSettingCompareValue", "getDeclaredSettingOptionLabel",
+    "formatSettingDisplayValue", "formatSettingRowValue", "formatSettingRangeMeta", "getSettingOptionLabel", "formatSettingPopularValue"]) {
+    vm.runInContext(fn(name), context);
+  }
+  const modes = new Set(["CancelButtonMode", "CanfdBlinkerKickMode", "DriverMonitoringMode", "CanfdHDA2",
+    "RadarTrackFlip", "ClusterNaviMapType", "ClusterHudPanelLayout", "ClusterHudRadarDisplay"]);
+  for (const p of catalog.params.filter(p => p.min === 0 && p.max === 1)) {
+    const kind = context.getSettingControlConfig(p).kind;
+    assert.equal(kind, modes.has(p.name) ? "select" : "toggle", p.name);
+    for (const lang of ["ko", "en", "zh"]) {
+      context.LANG = lang;
+      const labels = kind === "toggle" ? ["OFF_LABEL", "ON_LABEL"] : p.options[lang];
+      for (const value of [0, 1]) {
+        assert.ok(labels[value] && !/^[01]$/.test(labels[value]), p.name);
+        assert.equal(context.formatSettingRowValue(p, value), labels[value], p.name);
+        assert.equal(context.formatSettingDisplayValue({ name: p.name }, String(value)), labels[value], p.name);
+        assert.equal(context.formatSettingPopularValue(p, Boolean(value)), labels[value], p.name);
+      }
+      assert.ok(context.formatSettingRangeMeta(p).includes(labels[p.default]), p.name);
+    }
+  }
+});
+
 test("fixed-unit settings convert, existing selected-unit cruise steps do not convert twice", () => {
   assert.equal(settingUnits(item("AutoNaviSpeedBumpSpeed"), false).format(35), "21.75mph");
   for (const name of ["CruiseSpeedUnitBasic", "CruiseSpeedUnit", "AutoGasTokSpeed"]) {

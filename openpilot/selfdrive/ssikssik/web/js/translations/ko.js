@@ -10,6 +10,8 @@ window.SsikssikTranslations.register("ko", {
     setting_profile_apply_partial: "설정 {count}개를 적용하지 못했습니다: {detail}",
     setting_range: "범위",
     setting_default_short: "기본",
+    setting_toggle_on: "켜짐",
+    setting_toggle_off: "꺼짐",
     setting_changed_only: "변경한 것만",
     setting_changed_none: "이 화면은 모두 기본값이에요",
     setting_list_view: "목록 보기",

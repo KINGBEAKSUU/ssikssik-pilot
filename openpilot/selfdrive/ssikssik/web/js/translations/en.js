@@ -10,6 +10,8 @@ window.SsikssikTranslations.register("en", {
     setting_profile_apply_partial: "{count} settings were not applied: {detail}",
     setting_range: "Range",
     setting_default_short: "Default",
+    setting_toggle_on: "On",
+    setting_toggle_off: "Off",
     setting_changed_only: "Changed only",
     setting_changed_none: "Everything here is at its default",
     setting_list_view: "List view",

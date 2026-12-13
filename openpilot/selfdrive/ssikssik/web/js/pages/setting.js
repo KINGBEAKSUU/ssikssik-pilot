@@ -873,6 +873,13 @@ window.addEventListener("carrot:paramchange", (event) => {
 // parameters.
 function getDeclaredSettingOptionLabel(name, value) {
   const item = findSettingItemByName(String(name || "").trim())?.item;
+  if (item?.min === 0 && item.max === 1) {
+    value = normalizeSettingCompareValue(value);
+    if (value !== 0 && value !== 1) return null;
+    if (getSettingControlConfig(item).kind === "toggle") {
+      return value ? getUIText("setting_toggle_on", "On") : getUIText("setting_toggle_off", "Off");
+    }
+  }
   const options = item?.options;
   if (!options) return null;
 
@@ -922,8 +929,9 @@ function formatSettingRangeMeta(p) {
   if (String(p?.name || "") === "SoundLanguageSetting") {
     return "";
   }
-  if (p?.options && getDeclaredSettingOptionLabel(p.name, p.default) !== null) {
-    return `${getUIText("default_value", "Default")}: ${formatSettingDisplayValue(p, p.default)}`;
+  const defaultOption = getDeclaredSettingOptionLabel(p.name, p.default);
+  if (defaultOption !== null) {
+    return `${getUIText("default_value", "Default")}: ${defaultOption}`;
   }
   // One short line (user request 2026-11-26: "the values should be visible at a glance"), was min=…, max=…, default=…
   return `${getUIText("setting_range", "Range")} ${formatSettingRangeMin(p)}~${formatSettingDisplayValue(p, p?.max)}`
@@ -1225,7 +1233,7 @@ function openSettingSheet(options) {
 
   const meta = sheet.querySelector(".setting-sheet__meta");
   const defaultLabel = item.default !== undefined && item.default !== null
-    ? `${getUIText("setting_default_short", "Default")} ${formatSettingRowValue(item, item.default)}`
+    ? `${getUIText("default_value", "Default")}: ${formatSettingRowValue(item, item.default)}`
     : "";
   const ruler = sheet.querySelector(".setting-sheet__ruler");
   if (controlKind === "stepper") {
@@ -1582,13 +1590,6 @@ function scheduleSettingGroupDecor() {
 
 function formatSettingPopularValue(p, raw) {
   if (raw === null || raw === undefined) return "";
-  const min = Number(p?.min);
-  const max = Number(p?.max);
-  if (min === 0 && max === 1) {
-    const text = String(raw).trim().toLowerCase();
-    if (text === "1" || text === "true" || text === "on") return "ON";
-    if (text === "0" || text === "false" || text === "off") return "OFF";
-  }
   return formatSettingDisplayValue(p, raw);
 }
 

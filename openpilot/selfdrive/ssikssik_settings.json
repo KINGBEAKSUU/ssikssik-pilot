@@ -2282,18 +2282,33 @@
     {
       "group": "버튼설정",
       "name": "CancelButtonMode",
-      "title": "캔슬버튼작동모드",
-      "descr": "0:Long control, 1: Long + Lateral",
+      "title": "취소 버튼 해제 범위",
+      "descr": "취소 버튼을 누르면 가감속 제어만 해제할지, 조향 제어도 함께 해제할지 선택합니다.",
       "egroup": "BUTN",
       "etitle": "Cancel button mode",
-      "edescr": "0:Long control, 1: Long + Lateral",
+      "edescr": "Choose whether the cancel button disengages speed control alone or both speed and steering control.",
       "cgroup": "按键设置",
       "ctitle": "取消按钮模式",
-      "cdescr": "0: 纵向控制, 1: 纵向 + 横向",
+      "cdescr": "选择按下取消按钮时仅取消纵向控制，还是同时取消纵向和横向控制。",
       "min": 0,
       "max": 1,
       "default": 0,
-      "unit": 1
+      "unit": 1,
+      "control": "select",
+      "options": {
+        "ko": [
+          "가감속만",
+          "가감속·조향"
+        ],
+        "en": [
+          "Speed only",
+          "Speed and steering"
+        ],
+        "zh": [
+          "仅纵向",
+          "纵向和横向"
+        ]
+      }
     },
     {
       "group": "버튼설정",
@@ -3121,21 +3136,7 @@
       "max": 1,
       "default": 0,
       "unit": 1,
-      "control": "select",
-      "options": {
-        "ko": [
-          "끄기",
-          "켜기"
-        ],
-        "en": [
-          "Off",
-          "On"
-        ],
-        "zh": [
-          "关闭",
-          "开启"
-        ]
-      }
+      "control": "toggle"
     },
     {
       "group": "시작",
@@ -3839,18 +3840,33 @@
     {
       "group": "시작",
       "name": "CanfdHDA2",
-      "title": "CANFD HDA2지원",
+      "title": "CAN FD HDA 유형",
       "descr": "0: HDA1, 1: HDA2. CameraSCC가 0이면 순정 HDA2 SCC 연결을 사용하며, CameraSCC 개조 설정을 켰으면 그 설정을 유지합니다. 차량·하네스에 맞게 선택하고 변경 후 재시작하세요.",
       "egroup": "START",
-      "etitle": "CAN FD HDA2 support",
+      "etitle": "CAN FD HDA type",
       "edescr": "0: HDA1, 1: HDA2. With CameraSCC at 0, use the stock HDA2 SCC connection; an explicit CameraSCC wiring setting takes precedence. Match the vehicle and harness, then restart after changing.",
       "cgroup": "启动设置",
-      "ctitle": "CAN FD HDA2 支持",
+      "ctitle": "CAN FD HDA 类型",
       "cdescr": "0：HDA1，1：HDA2。CameraSCC为0时使用原厂HDA2 SCC连接；启用CameraSCC改线设置时保留该设置。请按车辆和线束选择，修改后重启。",
       "min": 0,
       "max": 1,
       "default": 0,
-      "unit": 1
+      "unit": 1,
+      "control": "select",
+      "options": {
+        "ko": [
+          "HDA1",
+          "HDA2"
+        ],
+        "en": [
+          "HDA1",
+          "HDA2"
+        ],
+        "zh": [
+          "HDA1",
+          "HDA2"
+        ]
+      }
     },
     {
       "group": "시작",
@@ -5408,7 +5424,22 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "unit": 1
+      "unit": 1,
+      "control": "select",
+      "options": {
+        "ko": [
+          "기본",
+          "상세"
+        ],
+        "en": [
+          "Standard",
+          "Detailed"
+        ],
+        "zh": [
+          "标准",
+          "详细"
+        ]
+      }
     },
     {
       "group": "외부 HUD",

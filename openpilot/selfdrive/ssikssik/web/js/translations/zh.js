@@ -10,6 +10,8 @@ window.SsikssikTranslations.register("zh", {
     setting_profile_apply_partial: "{count} 项设置未能应用：{detail}",
     setting_range: "范围",
     setting_default_short: "默认",
+    setting_toggle_on: "开启",
+    setting_toggle_off: "关闭",
     setting_changed_only: "仅显示已更改",
     setting_changed_none: "此处全部为默认值",
     setting_list_view: "列表视图",
