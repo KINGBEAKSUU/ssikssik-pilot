@@ -1318,7 +1318,7 @@ class TestRearFarLaneChangeGuard:
 
 @pytest.mark.parametrize("source", ["route", "vturn", "hda_curve", "hda_ramp"])
 @pytest.mark.parametrize("fast", [False, True])
-def test_curve_limit_blocks_new_pass_and_requires_fresh_confirmation(source, fast):
+def test_curve_slowing_alone_does_not_trigger_pass(source, fast):
   from openpilot.selfdrive.controls.tests.test_bus_lane_overtake import _car, _cm, _helper, _model, _radar
   h, nav = _helper(), _cm()
   car = _car(v_kph=108 if fast else 95)
@@ -1336,8 +1336,36 @@ def test_curve_limit_blocks_new_pass_and_requires_fresh_confirmation(source, fas
   assert h.auto_overtake_in_progress and i >= (15 if fast else 99)
 
 
+@pytest.mark.parametrize("source", ["route", "vturn", "hda_curve", "hda_ramp"])
+@pytest.mark.parametrize("fast", [False, True])
+def test_curve_allows_passing_slower_lead(source, fast):
+  from openpilot.selfdrive.controls.tests.test_bus_lane_overtake import _car, _cm, _helper, _model, _radar
+  h, nav = _helper(), _cm()
+  car = _car(v_kph=98 if fast else 80)
+  radar = _radar(v_lead_kph=68 if fast else 80)
+  nav.desiredSource, nav.desiredSpeed = source, 90
+  for i in range(120):
+    h.update(car, _model(), True, .1, nav, radar, atc_valid=True)
+    if h.lane_change_state == log.LaneChangeState.laneChangeStarting:
+      break
+  assert h.auto_overtake_in_progress and h.lane_change_state == log.LaneChangeState.laneChangeStarting
+  assert (i < 50) == fast
+
+
+@pytest.mark.parametrize("lead_kph", [90, 95])
+def test_curve_does_not_start_pass_when_lead_already_at_cap(lead_kph):
+  from openpilot.selfdrive.controls.tests.test_bus_lane_overtake import _car, _cm, _helper, _model, _radar
+  h, nav = _helper(), _cm()
+  car, radar = _car(v_kph=80), _radar(v_lead_kph=lead_kph)
+  nav.desiredSource, nav.desiredSpeed = "route", 90
+  for _ in range(120):
+    h.update(car, _model(), True, .1, nav, radar, atc_valid=True)
+    assert not h.auto_overtake_in_progress
+  assert h.auto_overtake_slow_timer == 0.
+
+
 @pytest.mark.parametrize("phase", ["queued", "executing"])
-def test_curve_limit_drops_only_unstarted_pass(phase):
+def test_curve_limit_allows_queued_and_executing_pass(phase):
   from openpilot.selfdrive.controls.tests.test_bus_lane_overtake import _car, _cm, _helper, _model, _radar
   h, nav = _helper(), _cm()
   expected = log.LaneChangeState.preLaneChange if phase == "queued" else log.LaneChangeState.laneChangeStarting
@@ -1348,8 +1376,8 @@ def test_curve_limit_drops_only_unstarted_pass(phase):
   assert h.auto_overtake_in_progress and h.lane_change_state == expected
   nav.desiredSource, nav.desiredSpeed = "route", 87
   h.update(_car(), _model(), True, .1, nav, _radar(), atc_valid=True)
-  assert h.auto_overtake_in_progress == (phase == "executing")
-  assert h.lane_change_state == (expected if phase == "executing" else log.LaneChangeState.off)
+  assert h.auto_overtake_in_progress
+  assert h.lane_change_state in (log.LaneChangeState.preLaneChange, log.LaneChangeState.laneChangeStarting)
 
 
 @pytest.mark.parametrize("outcome", ["countersteer", "timeout", "no_crossing", "lane_count_changed", "confirmed", "disabled"])
@@ -1387,7 +1415,7 @@ def test_return_requires_completed_left_pass(outcome):
 
 
 @pytest.mark.parametrize("queued_frames", [0, 1, 2])
-def test_curve_delays_return_until_new_right_clearance(queued_frames):
+def test_curve_allows_confirmed_return(queued_frames):
   from openpilot.selfdrive.controls.tests.test_bus_lane_overtake import _car, _cm, _helper, _model, _radar
   h, nav = _helper(), _cm()
   h.auto_overtake_return_pending = True
@@ -1401,10 +1429,7 @@ def test_curve_delays_return_until_new_right_clearance(queued_frames):
   nav.desiredSource, nav.desiredSpeed = "route", 80
   for _ in range(10):
     h.update(_car(), _model(), True, .1, nav, radar, atc_valid=True)
-    assert h.auto_overtake_return_pending and not h.auto_overtake_return_in_progress
-  nav.desiredSource = "road"
-  for i in range(110):
-    h.update(_car(), _model(), True, .1, nav, radar, atc_valid=True)
-    if h.auto_overtake_return_in_progress:
+    if h.lane_change_state == log.LaneChangeState.laneChangeStarting:
       break
-  assert i >= (99 if queued_frames else 59) and h.auto_overtake_return_in_progress
+  assert h.auto_overtake_return_in_progress
+  assert h.lane_change_state == log.LaneChangeState.laneChangeStarting

@@ -8,6 +8,7 @@ from openpilot.common.constants import CV
 from openpilot.common.realtime import DT_MDL
 from openpilot.common.params import Params
 from openpilot.common.tbt_signal import lane_request, bluetooth_lane_direction
+from openpilot.selfdrive.carrot.carrot_man_input import curve_speed_kph
 from openpilot.selfdrive.carrot.bluetooth.model import CommandReader, RUNTIME, read_json
 from openpilot.selfdrive.carrot.bluetooth.physical import HOLD_PATH
 from openpilot.selfdrive.carrot.lane_type import marking as lane_marking
@@ -548,16 +549,6 @@ class DesireHelper:
     return near_junction and not (atc_valid and self._mainline_pass_clear_of_junction(carstate, carrotMan))
 
   @staticmethod
-  def _curve_limits_overtake(cs, nav) -> bool:
-    if getattr(nav, "desiredSource", "") not in ("route", "vturn", "hda_curve", "hda_ramp"):
-      return False
-    target = getattr(nav, "desiredSpeed", 0)
-    cruise = getattr(cs, "vCruise", 0.)
-    if not 0 < cruise <= 250:
-      cruise = getattr(getattr(cs, "cruiseState", None), "speed", 0.) * CV.MS_TO_KPH
-    return 0 < target < max(cruise, cs.vEgo * CV.MS_TO_KPH)
-
-  @staticmethod
   def _atc_blocks_auto_overtake(carrotMan, preparation_m=0) -> bool:
     atc_type = str(getattr(carrotMan, "atcType", "") or "")
     if atc_type in ("", "none", "none prepare", "straight", "straight prepare"):
@@ -992,7 +983,7 @@ class DesireHelper:
 
   def _update_auto_overtake(self, carstate, lateral_active, below_lane_change_speed, trailer_maneuver_blocked,
                             carrotMan, radarState, driver_enabled, stalk_press, remote, driver_st=BLINKER_NONE,
-                            modeldata=None, route_blocks_overtake=False, atc_valid=False, curve_limited=False):
+                            modeldata=None, route_blocks_overtake=False, atc_valid=False):
     self.auto_overtake_cooldown = max(0.0, self.auto_overtake_cooldown - DT_MDL)
 
     if not self.autoOvertakeEnabled:
@@ -1038,16 +1029,7 @@ class DesireHelper:
       self.auto_overtake_return_in_progress = False
       return
 
-    # A request can spend a frame in off before the state machine consumes its pulse.
-    if curve_limited and self.lane_change_state == LaneChangeState.off and (
-      self.auto_overtake_in_progress or self.auto_overtake_return_in_progress
-    ):
-      self.carrot_lane_change_count = 0
-      self.auto_overtake_fast_triggered = self.auto_overtake_in_progress = False
-      self.auto_overtake_return_pending = self.auto_overtake_return_in_progress
-      self.auto_overtake_return_in_progress = False
-
-    if curve_limited or below_lane_change_speed or remote or self.turn_desire_state or \
+    if below_lane_change_speed or remote or self.turn_desire_state or \
        self._vehicle_navi_junction_overtake_blocked(carstate, carrotMan, atc_valid=atc_valid) or \
        self._atc_blocks_auto_overtake(carrotMan, self._pre_lane_distances()[0]):
       self.auto_overtake_slow_timer = 0.0
@@ -1095,6 +1077,8 @@ class DesireHelper:
     # card publishes vCruise in km/h (255 means unset); stock cruise speed is already in m/s.
     v_cruise_kph = getattr(carstate, "vCruise", 0.0)
     v_cruise_ms = v_cruise_kph * CV.KPH_TO_MS if 0.0 < v_cruise_kph <= 250.0 else carstate.cruiseState.speed
+    # Keep configured cruise eligibility, but don't count curve slowing as a slow lead.
+    pass_speed = min(v_cruise_ms, curve_speed_kph(carrotMan) * CV.KPH_TO_MS)
     lead_one = getattr(radarState, "leadOne", None)
     lead_active = bool(lead_one is not None and getattr(lead_one, "status", False))
 
@@ -1106,8 +1090,10 @@ class DesireHelper:
     cooldown_s = float(self.autoOvertakeCooldown)
 
     too_slow_for_overtake = (max_drop_pct > 0 and carstate.vEgo <= v_cruise_ms * min_ego_ratio + 1e-6)
-    slow_candidate = (v_cruise_ms >= min_cruise_ms and lead_active and not too_slow_for_overtake and
-                      carstate.vEgo <= v_cruise_ms * speed_ratio + 1e-6)
+    # A lead already at or above the curve cap cannot be passed under that cap.
+    lead_passable = pass_speed >= v_cruise_ms or getattr(lead_one, "vLead", math.inf) < pass_speed
+    slow_candidate = (v_cruise_ms >= min_cruise_ms and lead_active and lead_passable and not too_slow_for_overtake and
+                      carstate.vEgo <= pass_speed * speed_ratio + 1e-6)
     if slow_candidate:
       self.auto_overtake_slow_timer += DT_MDL
     else:
@@ -1130,7 +1116,7 @@ class DesireHelper:
         track_id >= 0 and math.isfinite(d_rel) and math.isfinite(v_lead) and math.isfinite(a_lead) and
         AUTO_OVERTAKE_FAST_MIN_DIST_M <= d_rel <= AUTO_OVERTAKE_FAST_MAX_DIST_M and
         v_lead >= min_lead_ms and a_lead >= AUTO_OVERTAKE_FAST_MIN_LEAD_ACCEL_MPS2 and
-        (v_cruise_ms - v_lead) >= fast_diff_ms - 1e-6 and
+        (pass_speed - v_lead) >= fast_diff_ms - 1e-6 and
         carstate.vEgo >= v_lead - 5.0 * CV.KPH_TO_MS
       )
       if fast_candidate:
@@ -2006,12 +1992,10 @@ class DesireHelper:
       assistant_direction = None
     if self.tesla_auto_signals:
       self._update_auto_app_request(carstate, lateral_active, carrotMan, remote, driver_st, stalk_press)
-    # Check both admission and the last pre-change frame. Never interrupt an executing pass for a curve.
-    curve_limited = self.autoOvertakeEnabled and self._curve_limits_overtake(carstate, carrotMan)
     route_blocks_overtake = self.autoOvertakeEnabled and atc_valid and self._right_exit_blocks_left_overtake(carstate, carrotMan)
     self._update_auto_overtake(carstate, lateral_active, below_lane_change_speed, trailer_maneuver_blocked,
                                carrotMan, radarState, driver_enabled, stalk_press, remote, driver_st=driver_st,
-                               modeldata=modeldata, route_blocks_overtake=route_blocks_overtake, atc_valid=atc_valid, curve_limited=curve_limited)
+                               modeldata=modeldata, route_blocks_overtake=route_blocks_overtake, atc_valid=atc_valid)
     self._update_merge_left_lane_change(carstate, lateral_active, below_lane_change_speed, trailer_maneuver_blocked,
                                         carrotMan, driver_enabled, stalk_press, remote, driver_st=driver_st)
     self._update_keep_right_lane(carstate, modeldata, lateral_active, below_lane_change_speed, trailer_maneuver_blocked,
@@ -2453,8 +2437,7 @@ class DesireHelper:
                 self.lane_change_direction = LaneChangeDirection.none
               auto_return = self.auto_overtake_return_in_progress
               if (not driver_enabled and (auto_return or (can_start and self.keep_right_in_progress)) and
-                  ((auto_return and curve_limited) or
-                   not self._auto_overtake_return_right_safe(carstate, modeldata, radarState, check_rear_approach=auto_return))):
+                  not self._auto_overtake_return_right_safe(carstate, modeldata, radarState, check_rear_approach=auto_return)):
                 can_start = False
                 self.carrot_lane_change_count = 0
                 self.lane_change_state = LaneChangeState.off
@@ -2463,7 +2446,7 @@ class DesireHelper:
               if self.auto_overtake_in_progress and not driver_enabled:
                 bus_blocked_now, gyeongbu_off_now = self._bus_lane_overtake_status(carstate, carrotMan, update_hold=False)
                 if (
-                  curve_limited or route_blocks_overtake or bus_blocked_now or
+                  route_blocks_overtake or bus_blocked_now or
                   (self.auto_overtake_near_junction and not (atc_valid and self._mainline_pass_clear_of_junction(carstate, carrotMan))) or
                   not self._overtake_lane_confirmed(carstate, allow_blue_dashed=gyeongbu_off_now) or
                   not self._auto_overtake_left_safe(carstate, modeldata, radarState)

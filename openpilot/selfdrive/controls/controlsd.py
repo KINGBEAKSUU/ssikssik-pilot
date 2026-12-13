@@ -40,7 +40,7 @@ from openpilot.selfdrive.modeld.modeld import LAT_SMOOTH_SECONDS
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 
 from openpilot.selfdrive.carrot.carrot_controls import CarrotControls
-from openpilot.selfdrive.carrot.carrot_man_input import get_carrot_man
+from openpilot.selfdrive.carrot.carrot_man_input import curve_speed_kph, get_carrot_man
 from openpilot.selfdrive.carrot.bluetooth.physical import HoldReader
 from openpilot.selfdrive.selfdrived.vehicle_faults import inhibit_faulted_controls
 
@@ -206,6 +206,8 @@ class Controls:
     t_since_plan = (self.sm.frame - self.sm.recv_frame['longitudinalPlan']) * DT_CTRL
     accel, aTarget, jerk = self.LoC.update(
       long_active, CS, long_plan, pid_accel_limits, t_since_plan, self.sm['radarState'],
+      lane_changing=model_v2.meta.laneChangeState != log.LaneChangeState.off,
+      curve_kph=curve_speed_kph(get_carrot_man(self.sm)),
       radar_valid=self.sm.all_checks(['radarState']),
       radar_age=(self.sm.frame - self.sm.recv_frame['radarState']) * DT_CTRL,
     )

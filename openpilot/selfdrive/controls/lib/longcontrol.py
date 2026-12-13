@@ -2,6 +2,8 @@ import math
 import numpy as np
 from openpilot.cereal import car
 from openpilot.common.realtime import DT_CTRL
+from openpilot.common.constants import CV
+from openpilot.selfdrive.carrot.carrot_man_input import LANE_CHANGE_BOOST_HOLD_S
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N
 from openpilot.common.pid import PIDController
 from openpilot.selfdrive.modeld.constants import ModelConstants
@@ -160,6 +162,7 @@ class LongControl:
     self.queue_approach = QueueApproachGuard() if self.gas_release_lead_guard is not None else None
 
     self.params = Params()
+    self._curve_hold_frames = 0
     self.readParamCount = 0
     self._refresh_stopping_accel()
     self.j_lead = 0.0
@@ -219,7 +222,8 @@ class LongControl:
     self.pid.reset()
     self.coasting.reset()
 
-  def update(self, active, CS, long_plan, accel_limits, t_since_plan, radarState, radar_valid=True, radar_age=0.0):
+  def update(self, active, CS, long_plan, accel_limits, t_since_plan, radarState, radar_valid=True, radar_age=0.0,
+             *, lane_changing=False, curve_kph=math.inf):
 
     soft_hold_active = CS.softHoldActive > 0
     a_target_ff = long_plan.aTarget
@@ -236,6 +240,20 @@ class LongControl:
       propulsion_limit = self.queue_approach.limit(active, CS, radarState.leadOne, fresh_radar, self.last_output_accel)
     if hold_gas_release:
       propulsion_limit = 0.0
+
+    # Cover the post-change acceleration boost, but always use the live curve target.
+    if not active:
+      self._curve_hold_frames = 0
+    elif lane_changing:
+      self._curve_hold_frames = round(LANE_CHANGE_BOOST_HOLD_S / DT_CTRL)
+    if active and (lane_changing or self._curve_hold_frames > 0):
+      if not lane_changing:
+        self._curve_hold_frames -= 1
+      if 0 < curve_kph <= 250:
+        ratio = CS.vCluRatio if 0.5 < CS.vCluRatio < 1.0 else 1.0
+        cap = curve_kph * CV.KPH_TO_MS * ratio
+        # Taper propulsion over one second of speed headroom. Never relax braking.
+        propulsion_limit = min(propulsion_limit, max(0.0, cap - CS.vEgo))
 
     self.readParamCount += 1
     if self.readParamCount >= 100:

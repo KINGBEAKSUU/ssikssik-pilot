@@ -1,7 +1,17 @@
+import math
 import time
 
 
 CARROT_MAN_TIMEOUT = 1.0
+LANE_CHANGE_BOOST_HOLD_S = 1.5
+
+
+def curve_speed_kph(nav) -> float:
+  if getattr(nav, "desiredSource", "") in ("route", "vturn", "hda_curve", "hda_ramp"):
+    speed = getattr(nav, "desiredSpeed", 0)
+    if 0 < speed <= 250:
+      return speed
+  return math.inf
 
 
 def get_carrot_man(sm):

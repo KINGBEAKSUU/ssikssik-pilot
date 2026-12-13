@@ -1,6 +1,6 @@
 # Understanding Lane Changes
 
-A route, vision, or stock navigation curve or ramp target below the current or set speed delays new automatic passes and returns. This condition alone does not interrupt a lane change in progress. A return requires a normally completed left pass and either a detected lane crossing or a one-lane decrease in the navigation lane number with the same lane count. A cancelled or unconfirmed pass does not schedule a return.
+Automatic passes and returns remain available during curve slowing. The passing speed difference uses the lower of set speed and the current route, vision, or stock navigation curve or ramp target. During a lane change and for 1.5 seconds afterward, acceleration tapers near the live curve target and positive acceleration is blocked at or above it. A return requires a normally completed left pass and either a detected lane crossing or a one-lane decrease in the navigation lane number with the same lane count. A cancelled or unconfirmed pass does not schedule a return.
 
 Open **ATC · vNAVI** under **Driving**. Ordinary lane-change torque, delay, lane-line and BSD settings remain under **Driving → Steering → Lane Change**. Moving the menus does not change saved values or defaults.
 

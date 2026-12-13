@@ -7,7 +7,7 @@ import numpy as np
 from openpilot.common.realtime import DT_MDL
 from openpilot.common.constants import CV
 from openpilot.common.filter_simple import MyMovingAverage
-from openpilot.selfdrive.carrot.carrot_man_input import get_carrot_man
+from openpilot.selfdrive.carrot.carrot_man_input import LANE_CHANGE_BOOST_HOLD_S, get_carrot_man
 from openpilot.selfdrive.carrot.t_follow import (
   get_t_follow_mode_factor, get_t_follow_mode_max, get_speed_t_follow_factor, get_lead_response_for_gap, ramp_t_follow,
   ramp_mode_t_follow_factor,
@@ -21,7 +21,6 @@ from openpilot.selfdrive.selfdrived.events import Events
 EventName = log.OnroadEvent.EventName
 LaneChangeState = log.LaneChangeState
 LaneChangeDirection = log.LaneChangeDirection
-LANE_CHANGE_BOOST_HOLD_S = 1.5
 LANE_CHANGE_IGNORE_LEAD_MAX_S = 3.5
 LANE_CHANGE_IGNORE_LEAD_MIN_VEGO_MPS = 8.3     # 30 km/h
 LANE_CHANGE_IGNORE_LEAD_MIN_DREL_M = 14.0

@@ -27,6 +27,7 @@ def clock(monkeypatch):
 
 def planner():
   value = CarrotPlanner.__new__(CarrotPlanner)
+  value.signal_detection_suspended = False
   value.trafficState_carrot = 0
   value.soft_hold_active = 0
   value.xState = XState.e2eCruise
@@ -103,3 +104,17 @@ def test_cruise_helper_drops_stale_speed_and_commands_then_recovers():
   sm.recv_time['carrotMan'] = 99.95
   value._update_carrot_man(sm)
   assert value.desiredSpeed == 30
+
+
+@pytest.mark.parametrize('source', ['route', 'vturn', 'hda_curve', 'hda_ramp'])
+def test_curve_cap_tracks_live_target_during_lane_change(source):
+  value = planner()
+  value.lane_change_active = value.lane_change_accel_boost = True
+  sm = SubMaster(speed=90)
+  sm['carrotMan'].desiredSource = source
+  for speed in (90, 85, 95, 120):
+    sm['carrotMan'].desiredSpeed = speed
+    assert value._update_carrot_man(sm, 100, 110) == (min(110, speed), False)
+    assert carrot_man_input.curve_speed_kph(carrot_man_input.get_carrot_man(sm)) == speed
+  sm.recv_time['carrotMan'] = 98.
+  assert carrot_man_input.curve_speed_kph(carrot_man_input.get_carrot_man(sm)) == float('inf')

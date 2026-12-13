@@ -436,3 +436,37 @@ def test_catalog_and_persistent_default_agree():
   assert (setting['default'], setting['min'], setting['max'], setting['unit'], setting['display_unit']) == (0, 0, 10, 1, 'percent')
   assert 'CruiseCoastingPercent' in next(x for x in entries if x.get('id') == 'CRUISE_CARROT')['params']
   assert '{"CruiseCoastingPercent", {PERSISTENT, INT, "0"}}' in (root / 'openpilot/common/params_keys.h').read_text(encoding='utf-8')
+
+
+@pytest.mark.parametrize('source', ['route', 'vturn', 'hda_curve', 'hda_ramp'])
+@pytest.mark.parametrize('ratio', [.96, 1., 1.02])
+def test_curve_caps_lane_change_propulsion_and_boost_tail(control, source, ratio):
+  from openpilot.selfdrive.carrot.carrot_man_input import curve_speed_kph
+  c = control()
+  cs, plan, radar = inputs()
+  cs.vCluRatio = ratio
+  cs.vEgo = 25 * min(ratio, 1.)
+  plan.cruiseCoastingPercent = 0
+  plan.vTargetNow, plan.aTarget, plan.jTargetNow = 32., 1.5, 1.
+  nav = SimpleNamespace(desiredSource=source, desiredSpeed=90)
+
+  def step(changing, active=True):
+    return c.update(active, cs, plan, (-3.5, 2.), .01, radar,
+                    lane_changing=changing, curve_kph=curve_speed_kph(nav))
+
+  assert step(False)[0] > 0
+  assert step(True) == (0., 0., 0.)
+  nav.desiredSpeed = 80
+  for _ in range(150):
+    assert step(False) == (0., 0., 0.)
+  assert step(False)[0] > 0
+  nav.desiredSpeed = 90
+  cs.vEgo -= .25
+  assert step(True) == pytest.approx((.25, .25, 0.))
+  nav.desiredSource = 'road'
+  assert step(True)[0] > .25
+  nav.desiredSource = source
+  plan.aTarget, plan.vTargetNow = -1., cs.vEgo - .5
+  assert step(True)[0] < 0
+  step(False, active=False)
+  assert c._curve_hold_frames == 0

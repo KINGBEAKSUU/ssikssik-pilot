@@ -6,6 +6,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from openpilot.cereal import log
+from openpilot.selfdrive.carrot.carrot_man_input import curve_speed_kph
 from openpilot.selfdrive.controls.lib.drive_helpers import get_accel_from_plan
 
 
@@ -36,7 +38,10 @@ def test_planner_uses_current_mpc_or_model_stop_without_early_override(mode, mpc
         'output_a_target_mpc': -.3, 'output_a_target_e2e': -.5, 'output_a_target_base': -.3,
         'output_v_target_mpc': .6, 'output_v_target_now_e2e': .4}
   state.j_desired_trajectory = [0.]
-  exec(compile(ast.Module(body=update.body[start:], type_ignores=[]), str(path), 'exec'), ns)
+  # Isolate the decision from later platform-specific helpers, and detect any direct override.
+  assert not any(isinstance(n, ast.Attribute) and n.attr == 'output_should_stop' and isinstance(n.ctx, ast.Store)
+                 for stmt in update.body[start+1:] for n in ast.walk(stmt))
+  exec(compile(ast.Module(body=[update.body[start]], type_ignores=[]), str(path), 'exec'), ns)
   assert state.output_should_stop == (mpc_stop if mode == 'acc' else mpc_stop or model_stop)
 
 
@@ -51,12 +56,23 @@ def test_controlsd_publishes_new_longitudinal_state_in_same_cycle():
   end = next(i for i in range(start, len(method.body)) if isinstance(method.body[i], ast.Assign)
              and any(ast.unparse(t) == 'actuators.accel' for t in method.body[i].targets))
   control = SimpleNamespace(long_control_state='pid')
-  def update(*args):
+  def update(*args, **kwargs):
+    assert args[0] and kwargs['lane_changing'] and kwargs['curve_kph'] == 90
     control.long_control_state = 'stopping'
     return -.5, -.5, 0.
   control.update = update
   actuators = SimpleNamespace(longControlState='pid')
-  ns = {'self': SimpleNamespace(LoC=control, sm={'radarState': None}), 'CC': SimpleNamespace(longActive=True),
+  class Inputs(dict):
+    frame = 50
+    recv_frame = {'radarState': 49}
+
+    def all_checks(self, services):
+      return True
+
+  nav = SimpleNamespace(desiredSpeed=90, desiredSource='route')
+  model = SimpleNamespace(meta=SimpleNamespace(laneChangeState=log.LaneChangeState.laneChangeStarting))
+  ns = {'self': SimpleNamespace(LoC=control, sm=Inputs(radarState=None)), 'long_active': True,
+        'log': log, 'model_v2': model, 'DT_CTRL': .01, 'curve_speed_kph': curve_speed_kph, 'get_carrot_man': lambda sm: nav,
         'CS': None, 'long_plan': None, 'pid_accel_limits': None, 't_since_plan': 0., 'actuators': actuators}
   exec(compile(ast.Module(body=method.body[start:end+1], type_ignores=[]), str(path), 'exec'), ns)
   assert actuators.longControlState == 'stopping'
