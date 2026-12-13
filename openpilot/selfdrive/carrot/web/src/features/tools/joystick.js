@@ -17,8 +17,7 @@
     const button = document.getElementById(BTN_ID);
     if (!button) return;
     const baseLabel = t("joystick_mode", "Joystick Mode");
-    const stateLabel = enabled ? "ON" : "OFF";
-    button.textContent = `${baseLabel}: ${stateLabel}`;
+    button.textContent = baseLabel;
     button.dataset.state = enabled ? "on" : "off";
     button.setAttribute("aria-pressed", enabled ? "true" : "false");
     button.classList.toggle("active", enabled);

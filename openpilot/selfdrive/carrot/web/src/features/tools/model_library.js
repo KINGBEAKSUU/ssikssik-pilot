@@ -80,7 +80,7 @@ export function renderLibrary(library, force = false, host = null) {
   root.dataset.state = card?.dataset.state || "";
   root.querySelector("button").textContent = t("change");
   document.getElementById("modelLibraryTitle").textContent = t("title");
-  document.getElementById("btnCloseModelLibrary").textContent = t("close");
+  document.getElementById("btnCloseModelLibrary").setAttribute("aria-label", t("close"));
   const signature = JSON.stringify([library.models, library.selected, library.effective,
     library.effective_name, library.effective_noo, library.reboot_required, library.internal_selection,
     library.orin_models, library.orin_model, library.orin_next_model, library.orin_can_schedule, library.orin_enabled, library.orin_editable, host?.sha256, host?.state, host?.severity, t("title")]);
@@ -136,6 +136,7 @@ export function renderLibrary(library, force = false, host = null) {
   if (library.orin_models) {
     const usb = document.createElement("button");
     usb.type = "button";
+    usb.setAttribute("aria-pressed", String(!!library.orin_enabled));
     usb.textContent = `Jetlink USB · ${library.orin_enabled ? "ON" : "OFF"}`;
     usb.disabled = !library.orin_editable;
     usb.addEventListener("click", () => save("orin_usb", !library.orin_enabled));

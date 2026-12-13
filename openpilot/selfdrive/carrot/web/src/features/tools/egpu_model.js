@@ -217,7 +217,7 @@ function renderStatus(status) {
       host.reason ? hostReason(host.reason) : "",
     ].filter(Boolean).join(" · ");
     if (!status.available) document.getElementById("egpuModelTitle").textContent = title;
-    hostEl.style.color = severity === "error" ? "#ff7474" : severity === "warning" ? "#ffd166" : "";
+    hostEl.style.color = severity === "error" ? "var(--md-danger)" : severity === "warning" ? "var(--md-warning)" : "";
   }
   if (!status.available) {
     card.hidden = false;

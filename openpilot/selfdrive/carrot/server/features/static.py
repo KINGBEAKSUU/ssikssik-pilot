@@ -42,13 +42,16 @@ _ASSET_RECOVERY_HTML: Final = """<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="refresh" content="1">
-  <title>Carrot Web</title>
+  <title>씩씩파일럿 웹</title>
   <style>
-    :root { color-scheme: dark; }
+    :root { color-scheme: dark; --page: #080808; --ink: #f5f5f5; --line: #282828; --muted: #aaa; }
+    @media (prefers-color-scheme: light) {
+      :root { color-scheme: light; --page: #f5f5f4; --ink: #151515; --line: #ddd; --muted: #636363; }
+    }
     body {
       align-items: center;
-      background: #0b1016;
-      color: #e8edf3;
+      background: var(--page);
+      color: var(--ink);
       display: flex;
       font: 600 16px/1.5 system-ui, sans-serif;
       justify-content: center;
@@ -58,15 +61,15 @@ _ASSET_RECOVERY_HTML: Final = """<!doctype html>
     main { text-align: center; }
     i {
       animation: spin .8s linear infinite;
-      border: 3px solid #34404d;
+      border: 3px solid var(--line);
       border-radius: 50%;
-      border-top-color: #ff9f5a;
+      border-top-color: var(--ink);
       display: block;
       height: 28px;
       margin: 0 auto 16px;
       width: 28px;
     }
-    small { color: #8d99a6; display: block; font-weight: 500; margin-top: 4px; }
+    small { color: var(--muted); display: block; font-weight: 500; margin-top: 4px; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { i { animation: none; } }
   </style>
@@ -74,7 +77,7 @@ _ASSET_RECOVERY_HTML: Final = """<!doctype html>
 <body>
   <main role="status" aria-live="polite">
     <i aria-hidden="true"></i>
-    Carrot Web 업데이트 적용 중
+    씩씩파일럿 웹 업데이트 적용 중
     <small>Applying update…</small>
   </main>
 </body>

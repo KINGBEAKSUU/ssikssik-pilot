@@ -69,7 +69,7 @@ def state():
   live = read_json(os.path.join(diag.DIAG_DIR, 'live.json'), {})
   stamp = live.get('time') if isinstance(live, dict) else None
   running = isinstance(stamp, (int, float)) and 0 <= time.time() - stamp < LIVE_STALE_S  # noqa: TID251 obdd writes wall time
-  message = '' if running else ('Joongyu Lab › 기기 › ObdBleDongle을 켜세요' if not enabled else
+  message = '' if running else ('설정 › 차량·하드웨어 › 기기 하드웨어에서 OBD 동글(BLE) 수집·타이어 표시를 켜세요' if not enabled else
                                 '시동을 켜세요' if not onroad else 'obdd 시작 대기 중')
   return {'enabled': enabled, 'onroad': onroad, 'running': running, 'message': message, 'live': live if running else {}}
 

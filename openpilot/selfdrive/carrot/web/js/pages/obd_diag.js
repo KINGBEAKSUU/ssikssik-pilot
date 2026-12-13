@@ -123,7 +123,8 @@
         c.title = `#${i + 1} · M${String(Math.floor(i / PER_MODULE) + 1).padStart(2, "0")}`;
         if (fin(x)) {
           const dev = Math.max(-1, Math.min(1, (x - avg) / 0.02));  // ±20 mV full scale
-          c.style.background = `hsl(${dev < 0 ? 0 : 210} 70% ${45 - Math.abs(dev) * 20}% / ${0.25 + Math.abs(dev) * 0.75})`;
+          c.style.setProperty("--cell-color", dev < 0 ? "var(--md-danger)" : "var(--md-info)");
+          c.style.setProperty("--cell-intensity", (8 + Math.abs(dev) * 30) + "%");
         }
         grid.append(c);
       });
@@ -156,14 +157,9 @@
     ]), howTo());
   }
 
-  function howTo() {  // same order as Tools > Bluetooth connections (features/tools/bluetooth.js obdSteps)
+  function howTo() {
     const list = el("ol", null, "obd-note");
-    [t("how1", "OBD 포트에 블루투스 ELM327 동글을 꽂고 폰 앱은 끕니다(동글은 한 기기에만 붙습니다)."),
-     t("how2", "Joongyu Lab > 기기 > OBD 동글(BLE) 수집·타이어 표시를 켭니다."),
-     t("how3", "정차·크루즈 해제 상태에서 도구 > 블루투스 연결 > 장치 검색을 누릅니다."),
-     t("how4", "내 동글을 찾아 ‘OBD2 동글로 사용’을 누릅니다. 페어링은 필요 없습니다."),
-     t("how5", "1분 안에 화면 오른쪽 검은 칸에 타이어 압력·온도가 나오고, 이 탭의 연결이 ‘예’가 됩니다."),
-     t("how6", "동글을 바꿀 때는 블루투스 연결에서 ‘삭제’를 누르고 새로 고릅니다.")].forEach((line) => list.append(el("li", line)));
+    for (const step of t("howSteps", "").split("\n")) list.append(el("li", step));
     const box = el("div");
     box.append(el("p", t("howTitle", "OBD2 동글 연결 순서"), "obd-note"), list);
     return box;
@@ -263,7 +259,7 @@
     status.textContent = data.running ? `${data.live.state || ""}${busy ? ` · ${t("busy", "조회 중…")}` : ""}` : data.message;
     const stop = dialog.querySelector("[data-obd=stop]"); stop.hidden = !busy;
     if (tab === "link") return renderLink(data);
-    if (!data.running) return body().replaceChildren(el("p", data.message, "obd-message"));
+    if (!data.running) return body().replaceChildren();
     ({ live: () => renderLive(data.live), cells: () => renderCells(data.live), ecu: renderEcu, obd: renderObd, dtc: renderDtc, info: renderInfo })[tab]();
   }
 
@@ -279,11 +275,13 @@
   function open() {
     if (dialog?.open) return;
     dialog?.remove();
-    dialog = el("dialog", null, "carrot-obd-dialog");
+    dialog = el("dialog", null, "tools-sheet carrot-obd-dialog");
     dialog.setAttribute("aria-label", t("title", "OBD 진단기(시험중)"));
     const head = el("div", null, "obd-row");
     const stop = btn(t("stop", "중지"), () => { cancel = true; }); stop.dataset.obd = "stop"; stop.hidden = true;
-    head.append(el("h2", t("title", "OBD 진단기(시험중)")), stop, btn(t("close", "닫기"), () => dialog.close()));
+    const close = btn("", () => dialog.close(), "tools-sheet__close");
+    close.setAttribute("aria-label", t("close", "닫기"));
+    head.append(el("h2", t("title", "OBD 진단기(시험중)")), stop, close);
     const tabs = el("div", null, "obd-tabs"); tabs.setAttribute("role", "tablist");
     for (const [id, label] of TABS) {
       const b = btn(t(`tab_${id}`, label), () => { tab = id; body().replaceChildren(); render(); refresh().catch((e) => setError(e.message)); }, "btn obd-tab");
@@ -308,7 +306,12 @@
 
   function bind() {
     const b = document.getElementById("btnToolsObdDiag");
-    if (b) { b.textContent = t("title", "OBD 진단기(시험중)"); b.onclick = open; }
+    if (b) {
+      (b.querySelector(".tools-tile__name") || b).textContent = t("title", "OBD 진단기(시험중)");
+      const sub = b.querySelector(".tools-tile__sub");
+      if (sub) sub.textContent = t("subtitle", "실시간 데이터·고장코드");
+      b.onclick = open;
+    }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind); else bind();
   window.addEventListener("carrot:languagechange", bind);

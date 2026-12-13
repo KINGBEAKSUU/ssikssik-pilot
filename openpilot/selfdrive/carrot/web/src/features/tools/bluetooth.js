@@ -1,11 +1,14 @@
-import { mappingButtons, gestureToken, splitGesture, learnEvents, REMOTE_ACTIONS, gestureOptions } from "./bluetooth_mapping.js";
+import { bluetoothDeviceName, groupBluetoothDevices, mappingButtons, gestureToken, splitGesture, learnEvents, REMOTE_ACTIONS, gestureOptions } from "./bluetooth_mapping.js";
 
 const WORDS = {
   ko: {
-    obdHowTitle: "OBD2 동글 연결 순서",
-    obdSteps: "OBD 포트에 블루투스 ELM327 동글을 꽂습니다. 폰 앱은 끄세요(동글은 한 기기에만 붙습니다).\nJoongyu Lab > 기기 > OBD 동글(BLE) 수집·타이어 표시를 켭니다.\n정차·크루즈 해제 상태에서 ‘장치 검색 (30초)’을 누릅니다.\n내 동글을 찾아 ‘OBD2 동글로 사용’을 누릅니다. 페어링은 필요 없습니다.\n폰에서 PIN(보통 1234)을 넣고 쓰던 동글이면: 2번을 끈 채로 검색하고 ‘OBD2 동글로 사용 (PIN 페어링)’을 눌러 PIN을 넣은 뒤 2번을 켭니다.\n1분 안에 화면 오른쪽 검은 칸에 타이어 압력·온도가 나오면 끝입니다. 진단기는 도구 > OBD 진단기에 있습니다.\n동글을 바꿀 때는 ‘삭제’를 누르고 새로 고릅니다.",
-    remoteHow: "블루투스 리모컨: ‘블루투스 리모컨으로 사용’을 누르면 페어링 후 리모컨 설정이 열립니다.",
-    obdUse: "OBD2 동글로 사용", obdPinUse: "OBD2 동글로 사용 (PIN 페어링)", obdTag: "OBD2 동글", obdNone: "OBD2 동글: 선택 안 됨", remoteUse: "블루투스 리모컨으로 사용", remoteSettings: "리모컨 설정",
+    tile: "블루투스", caption: "정차하고 크루즈를 끈 상태에서 바꿀 수 있어요.", radioRow: "블루투스",
+    savedDevices: "등록한 장치", nearby: "주변 장치", scanBtn: "검색", scanNow: "검색 중…", settings: "입력 설정",
+    helpTitle: "도움말", keyHelp: "버튼 동작 도움말", confirmCode: "장치에 표시된 번호와 일치하는지 확인하세요.",
+    useRemote: "리모컨 연결", obdOptions: "OBD2 연결 옵션", pinOption: "PIN 페어링",
+    connecting: "페어링 중…", otherDevices: "이름 없는 장치",
+    remoteHow: "블루투스 리모컨: ‘리모컨 연결’을 누르면 페어링 후 입력 설정이 열립니다.",
+    obdUse: "OBD2 동글로 사용", obdPinUse: "OBD2 동글로 사용 (PIN 페어링)", obdTag: "OBD2 동글", obdNone: "OBD2 동글: 선택 안 됨", remoteUse: "리모컨 연결", remoteSettings: "리모컨 설정",
     forgetConfirm: "이 장치의 저장된 연결 정보(페어링, 리모컨 매핑, OBD2 동글 지정)를 지웁니다. 장치는 다시 검색하면 목록에 나오고, 새로 고를 수 있습니다.", obdHint: "ELM327 추정 (FFF0)",
     fwCurrent: "펌웨어 최신", fwUpdating: "펌웨어 업데이트 중", fwVerify: "업데이트 확인 대기",
     b1Register: "B1 자동 연결 등록", b1Forget: "B1 자동 연결 해제",
@@ -14,11 +17,11 @@ const WORDS = {
     doubleEnabled: "더블클릭 사용", longEnabled: "길게 누르기 사용",
     fastHelp: "두 옵션을 끄면 키 버튼은 누르는 즉시 한 번 실행합니다. 터치 방향은 판별되는 즉시 실행하며, 터치 탭은 뗄 때 실행합니다. 꺼둔 동작의 매핑은 보존됩니다.",
     blinkHelp: "지원하는 젯슨 USB-CAN/B1 차량에서 실제 방향지시등을 조작합니다. 반대 방향을 빠르게 누르면 현재 점멸 종료 후 가장 최근 요청을 실행합니다(대기 최대 3.2초). 깜박이 자동제어 1·2에서는 5km/h 이하에서 켠 신호를 회전 완료까지 유지하며 같은 버튼으로 취소합니다. 순정 레버가 우선합니다. 실제 깜박이 입력에 기존 차로변경 설정이 반응할 수 있습니다.",
-    title: "블루투스 연결", close: "닫기", scan: "장치 검색 (30초)", on: "블루투스 켜기", off: "블루투스 끄기",
+    title: "블루투스 연결", close: "닫기", scan: "검색", on: "블루투스 켜기", off: "블루투스 끄기",
     help: "정차하고 크루즈를 해제한 상태에서 설정하세요. 매핑을 켜면 해당 장치의 원래 터치·키보드·볼륨 입력을 차단합니다. 차로변경은 기존 속도·측후방·조향 조건을 따릅니다. 휴대폰도 페어링할 수 있지만 통화·오디오·네트워크 기능은 제공하지 않습니다.",
     empty: "장치를 페어링 모드로 놓고 검색하세요. 기존 휴대폰에 연결되어 있다면 그 연결을 해제하세요.",
     pair: "페어링", connect: "연결", disconnect: "연결 해제", forget: "삭제", paired: "페어링됨", connected: "연결됨",
-    profile: "입력 종류", generic: "일반 키보드 / HID", enabled: "캐럿 매핑 사용 (원래 HID 입력 차단)",
+    profile: "입력 종류", generic: "일반 키보드 / HID", enabled: "버튼 매핑 사용 (원래 HID 입력 차단)",
     save: "매핑 저장", saved: "저장했습니다", test: "키 등록 / 시험 시작 (120초)", stop: "시험 종료", waiting: "시험 준비 중…",
     testing: "시험 중: 차량 명령은 보내지 않습니다. 버튼을 누르면 아래에 표시됩니다. 새 키는 자동으로 목록에 추가됩니다.",
     idle: "입력 대기", blocked: "정차·크루즈 해제 상태 또는 입력 서비스가 확인되지 않아 설정할 수 없습니다.",
@@ -43,10 +46,13 @@ const WORDS = {
     keyPrefix: "키", swipePrefix: "스와이프", tapPrefix: "터치",
   },
   en: {
-    obdHowTitle: "Connecting the OBD2 dongle",
-    obdSteps: "Plug a Bluetooth ELM327 dongle into the OBD port. Close the phone app (the dongle accepts one device at a time).\nTurn on Joongyu Lab > Device > OBD dongle (BLE).\nStationary with cruise off, press ‘Scan devices (30s)’.\nFind your dongle and press ‘Use as OBD2 dongle’. No pairing is needed.\nA dongle that asked your phone for a PIN (usually 1234): with step 2 off, scan, press ‘Use as OBD2 dongle (PIN pairing)’, enter the PIN, then turn step 2 on.\nWithin a minute the tire pressure and temperature appear in the black column on the right of the screen. The diagnostic tool is under Tools > OBD diagnostics.\nTo change dongles, press ‘Delete’ and choose the new one.",
-    remoteHow: "Bluetooth remote: press ‘Use as Bluetooth remote’; after pairing, the remote settings open.",
-    obdUse: "Use as OBD2 dongle", obdPinUse: "Use as OBD2 dongle (PIN pairing)", obdTag: "OBD2 dongle", obdNone: "OBD2 dongle: none selected", remoteUse: "Use as Bluetooth remote", remoteSettings: "Remote settings",
+    tile: "Bluetooth", caption: "Change these while stopped with cruise off.", radioRow: "Bluetooth",
+    savedDevices: "Saved devices", nearby: "Nearby devices", scanBtn: "Scan", scanNow: "Scanning…", settings: "Input setup",
+    helpTitle: "Help", keyHelp: "About buttons", confirmCode: "Check that the code matches the one on your device.",
+    useRemote: "Pair remote", obdOptions: "OBD2 options", pinOption: "Pair with PIN",
+    connecting: "Pairing…", otherDevices: "Unnamed devices",
+    remoteHow: "Bluetooth remote: press ‘Pair remote’; after pairing, the remote settings open.",
+    obdUse: "Use as OBD2 dongle", obdPinUse: "Use as OBD2 dongle (PIN pairing)", obdTag: "OBD2 dongle", obdNone: "OBD2 dongle: none selected", remoteUse: "Pair remote", remoteSettings: "Remote settings",
     forgetConfirm: "Delete this device's saved connection (pairing, remote mapping, OBD2 dongle choice)? It shows up again when you scan, and you can choose it again.", obdHint: "likely ELM327 (FFF0)",
     fwCurrent: "Firmware current", fwUpdating: "Updating firmware", fwVerify: "Awaiting firmware verification",
     b1Register: "Register B1 auto-connect", b1Forget: "Remove B1 auto-connect",
@@ -55,11 +61,11 @@ const WORDS = {
     doubleEnabled: "Enable double click", longEnabled: "Enable long press",
     fastHelp: "With both options off, keys fire once on press. Touch directions fire when identified; touch taps fire on release. Disabled gesture mappings are preserved.",
     blinkHelp: "Controls physical indicators on supported Jetson USB-CAN/B1 vehicles. Rapid opposite inputs keep the latest request until the current sequence ends (up to 3.2 seconds). Automatic turn signals mode 1/2 holds signals started at or below 5 km/h until turn completion; the same button cancels. The stock lever has priority. Existing lane-change settings may react to the actual indicators.",
-    title: "Bluetooth connections", close: "Close", scan: "Scan devices (30s)", on: "Enable Bluetooth", off: "Disable Bluetooth",
+    title: "Bluetooth connections", close: "Close", scan: "Scan", on: "Enable Bluetooth", off: "Disable Bluetooth",
     help: "Configure while stationary with cruise disengaged. Enabling a mapping captures this device's original touch, keyboard and volume input. Lane changes retain existing speed, blind-spot and steering conditions. Phones can pair; calls, audio and networking are not provided.",
     empty: "Put your device in pairing mode and scan. Disconnect it from its previous phone if needed.",
     pair: "Pair", connect: "Connect", disconnect: "Disconnect", forget: "Forget", paired: "Paired", connected: "Connected",
-    profile: "Input profile", generic: "Generic keyboard / HID", enabled: "Use Carrot mapping (capture original HID input)",
+    profile: "Input profile", generic: "Generic keyboard / HID", enabled: "Use button mapping (capture original HID input)",
     save: "Save mapping", saved: "Saved", test: "Learn / test keys (120s)", stop: "End test", waiting: "Preparing test…",
     testing: "Test mode: no vehicle commands. Press and release a button to see it below. New keys are added to the list automatically.",
     idle: "Waiting for input", blocked: "Setup requires a fresh stationary, disengaged state and the input service.",
@@ -84,10 +90,13 @@ const WORDS = {
     keyPrefix: "Key", swipePrefix: "Swipe", tapPrefix: "Tap",
   },
   zh: {
-    obdHowTitle: "OBD2 适配器连接步骤",
-    obdSteps: "将蓝牙 ELM327 适配器插入 OBD 接口，并关闭手机 App（适配器同时只能连接一台设备）。\n开启 Joongyu Lab > 设备 > OBD 适配器(BLE)。\n在停车且退出巡航的状态下点击“扫描设备 (30秒)”。\n找到你的适配器并点击“用作 OBD2 适配器”，无需配对。\n手机连接时要求输入 PIN（通常为 1234）的适配器：在第 2 步关闭的状态下扫描，点击“用作 OBD2 适配器 (PIN 配对)”并输入 PIN，然后开启第 2 步。\n一分钟内屏幕右侧黑色栏显示胎压和温度即完成。诊断工具在 工具 > OBD 诊断。\n更换适配器时点击“删除”后重新选择。",
-    remoteHow: "蓝牙遥控器：点击“用作蓝牙遥控器”，配对完成后会打开遥控器设置。",
-    obdUse: "用作 OBD2 适配器", obdPinUse: "用作 OBD2 适配器 (PIN 配对)", obdTag: "OBD2 适配器", obdNone: "OBD2 适配器: 未选择", remoteUse: "用作蓝牙遥控器", remoteSettings: "遥控器设置",
+    tile: "蓝牙", caption: "请在停车并关闭巡航后设置。", radioRow: "蓝牙",
+    savedDevices: "已保存的设备", nearby: "附近设备", scanBtn: "搜索", scanNow: "搜索中…", settings: "输入设置",
+    helpTitle: "帮助", keyHelp: "按键操作帮助", confirmCode: "请核对设备上显示的数字。",
+    useRemote: "连接遥控器", obdOptions: "OBD2 连接选项", pinOption: "PIN 配对",
+    connecting: "配对中…", otherDevices: "未命名设备",
+    remoteHow: "蓝牙遥控器：点击“连接遥控器”，配对完成后会打开遥控器设置。",
+    obdUse: "用作 OBD2 适配器", obdPinUse: "用作 OBD2 适配器 (PIN 配对)", obdTag: "OBD2 适配器", obdNone: "OBD2 适配器: 未选择", remoteUse: "连接遥控器", remoteSettings: "遥控器设置",
     forgetConfirm: "删除该设备保存的连接信息（配对、遥控映射、OBD2 适配器选择）？重新扫描后仍会显示，可以重新选择。", obdHint: "疑似 ELM327 (FFF0)",
     fwCurrent: "固件已是最新", fwUpdating: "正在更新固件", fwVerify: "等待验证固件",
     b1Register: "注册 B1 自动连接", b1Forget: "取消 B1 自动连接",
@@ -96,7 +105,7 @@ const WORDS = {
     doubleEnabled: "启用双击", longEnabled: "启用长按",
     fastHelp: "关闭这两个选项时，按键在按下时立即触发一次；触摸方向在识别后立即触发，轻触点击在松开时触发。已关闭手势的映射配置会保留。",
     blinkHelp: "在支持的 Jetson USB-CAN/B1 车辆上控制物理转向灯。快速按反方向会在当前闪烁结束后执行最新请求（最多等待 3.2 秒）。自动转向灯模式 1/2 在 5 km/h 以下开启的信号会保持到转弯完成，再按同侧按钮取消。原车拨杆优先。实际转向灯输入可能会触发已有变道设置。",
-    title: "蓝牙连接", close: "关闭", scan: "扫描设备 (30秒)", on: "开启蓝牙", off: "关闭蓝牙",
+    title: "蓝牙连接", close: "关闭", scan: "搜索", on: "开启蓝牙", off: "关闭蓝牙",
     help: "请在停车且退出巡航的状态下进行配置。启用映射会接管该设备原有的触摸、键盘和音量输入。变道仍遵循现有车速、盲区和转向条件。手机也可配对，但不提供通话、音频或网络功能。",
     empty: "请将设备置于配对模式后开始扫描。若已连接其他手机，请先断开。",
     pair: "配对", connect: "连接", disconnect: "断开连接", forget: "删除", paired: "已配对", connected: "已连接",
@@ -149,13 +158,23 @@ const b1StateLabel = (value) => {
 let seenEvents = new Set();
 const element = (tag, text, className) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (className) e.className = className; return e; };
 const part = (id) => dialog.querySelector(`[data-bt="${id}"]`);
-const region = (id, tag = "div") => { const e = element(tag); e.dataset.bt = id; return e; };
-function howTo() {  // in-app steps: OBD2 dongle, then the one-line remote hint
-  const box = element("div"), list = element("ol");
-  for (const line of t("obdSteps").split("\n")) list.append(element("li", line));
-  const title = element("p"); title.append(element("strong", t("obdHowTitle")));
-  box.append(title, list, element("p", t("remoteHow")));
-  return box;
+const region = (id, tag = "div", className) => { const e = element(tag, null, className); e.dataset.bt = id; return e; };
+// Ink for the one action a card is about, fill for the rest; text links for row actions, red for what cannot be undone.
+function button(label, action, { mutation = true, kind = "fill" } = {}) {
+  const e = element("button", t(label), `bt-pill bt-pill--${kind}`); e.type = "button";
+  if (mutation) e.dataset.mutation = "true";
+  e.onclick = mutation ? () => run(action) : action; return e;
+}
+function link(label, action, danger = false) {
+  const e = element("button", t(label), `bt-link${danger ? " bt-link--danger" : ""}`); e.type = "button";
+  e.dataset.mutation = "true"; e.onclick = () => run(action); return e;
+}
+function section(titleKey, ...children) {
+  const box = element("section", null, "bt-section"), head = element("div", null, "bt-section__head");
+  head.append(element("h3", t(titleKey), "bt-section__title")); box.append(head, ...children); return box;
+}
+function details(summary, ...children) {
+  const box = element("details", null, "bt-details"); box.append(element("summary", summary), ...children); return box;
 }
 // appConfirm shows the page-level #appDialog, but this showModal() <dialog> sits in the top layer and would cover it
 // (seen on the device 12-09: the confirm stayed hidden behind and the buttons stayed locked). Show it inside for the call.
@@ -164,11 +183,6 @@ async function confirmHere(message, title) {
   if (box && dialog?.open) dialog.append(box);
   try { return await appConfirm(message, { title }); }
   finally { if (box && home && box.parentNode !== home) home.insertBefore(box, next); }
-}
-function button(label, action, mutation = true) {
-  const e = element("button", t(label), "btn"); e.type = "button";
-  if (mutation) e.dataset.mutation = "true";
-  e.onclick = mutation ? () => run(action) : action; return e;
 }
 async function api(operation, data) {
   const response = await fetch(`/api/bluetooth${operation ? `/${operation}` : ""}`, operation ? {
@@ -195,122 +209,168 @@ function selectDevice(device) {
   draft.gestures = { ...gestureOptions(draft) };
   dirty = false;
   seenEvents = new Set((state.runtime.recent_events || []).map(e => e.id)); renderEditor();
+  part("editor").scrollIntoView({ block: "start" });
 }
 function renderEditor() {
-  const editor = part("editor"); editor.replaceChildren(); if (!draft) return;
-  editor.append(element("h3", `${draft.name || selected} · ${selected}`));
-  const label = element("label", t("profile")), select = element("select");
+  const editor = part("editor"); editor.replaceChildren(); editor.hidden = !draft; if (!draft) return;
+  const head = element("div", null, "bt-section__head");
+  const close = element("button", t("close"), "bt-link"); close.type = "button";
+  close.onclick = () => { selected = draft = null; dirty = false; renderEditor(); };
+  head.append(element("h3", `${t("settings")} · ${draft.name || selected}`, "bt-section__title"), close);
+  const card = element("div", null, "bt-card bt-list");
+  const label = element("label", null, "bt-row bt-row--field"), select = element("select");
   for (const [value, text] of [["yiser-j6", "Yiser-J6"], ["generic", t("generic")]]) { const option = element("option", text); option.value = value; select.append(option); }
   select.value = draft.profile; select.dataset.mutation = "true";
   select.onchange = () => { draft.profile = select.value; draft.mapping = select.value === "yiser-j6" ? { ...DEFAULTS } : {}; dirty = true; renderEditor(); };
-  label.append(select); editor.append(label);
-  const enabledLabel = element("label"), enabled = element("input"); enabled.type = "checkbox"; enabled.checked = draft.enabled; enabled.dataset.mutation = "true";
-  enabled.onchange = () => { draft.enabled = enabled.checked; dirty = true; }; enabledLabel.append(enabled, document.createTextNode(t("enabled"))); editor.append(enabledLabel);
+  label.append(element("span", t("profile"), "bt-row__label"), select);
+  const enabledLabel = element("label", null, "bt-row bt-row--field"), enabled = element("input", null, "bt-switch");
+  enabled.type = "checkbox"; enabled.checked = draft.enabled; enabled.dataset.mutation = "true";
+  enabled.onchange = () => { draft.enabled = enabled.checked; dirty = true; };
+  enabledLabel.append(element("span", t("enabled"), "bt-row__label"), enabled);
+  card.append(label, enabledLabel);
   for (const kind of ["double", "long"]) {
-    const label = element("label"), toggle = element("input");
+    const row = element("label", null, "bt-row bt-row--field"), toggle = element("input", null, "bt-switch");
     toggle.type = "checkbox"; toggle.checked = draft.gestures[kind]; toggle.dataset.mutation = "true";
     toggle.onchange = () => { draft.gestures[kind] = toggle.checked; dirty = true; renderMappings(); };
-    label.append(toggle, document.createTextNode(t(`${kind}Enabled`))); editor.append(label);
+    row.append(element("span", t(`${kind}Enabled`), "bt-row__label"), toggle); card.append(row);
   }
-  editor.append(element("p", t("fastHelp")), element("p", t("blinkHelp")));
-  const rows = region("mapping"); editor.append(rows); renderMappings();
-  const actions = element("div", null, "bt-actions");
+  const actions = element("div", null, "bt-actions bt-actions--editor");
   actions.append(button("save", async () => {
     await api("device-config", { address: selected, device: draft });
     dirty = false; part("notice").textContent = t("saved");
-  }), button("test", async () => {
+  }, { kind: "ink" }), button("test", async () => {
     if (dirty || !state.config.devices[selected]) throw new Error(t("unsaved"));
     seenEvents = new Set((state.runtime.recent_events || []).map(e => e.id));
     await api("learn", { address: selected, enabled: true }); part("notice").textContent = t("waiting");
   }), button("stop", async () => { await api("learn", { address: selected, enabled: false }); }));
-  editor.append(actions, element("p", t("learnHelp")), element("p", t("gestures")), element("p", t("buttonHelp")), element("p", t("carrotHelp")), region("notice"), region("capture"), region("event", "output")); lock();
+  editor.append(head, card, region("mapping", "div", "bt-mapping"), actions, region("notice", "p", "bt-note"), region("capture", "p", "bt-note"),
+    region("event", "output", "bt-event"),
+    details(t("keyHelp"), element("p", t("fastHelp")), element("p", t("blinkHelp")), element("p", t("learnHelp")), element("p", t("gestures")), element("p", t("buttonHelp")), element("p", t("carrotHelp"))));
+  renderMappings(); lock();
 }
 function renderMappings() {
   const rows = part("mapping"); rows.replaceChildren();
   for (const base of mappingButtons(draft.mapping)) {
-    const row = element("fieldset", null, "bt-mapping-row"); row.append(element("legend", buttonLabel(base)));
+    const group = element("fieldset", null, "bt-card bt-list bt-mapping__group"); group.append(element("legend", buttonLabel(base)));
     for (const gesture of ["single", "double", "long"]) {
-      const token = gestureToken(base, gesture), label = element("label", t(gesture)), select = element("select"); select.dataset.mutation = "true";
+      const token = gestureToken(base, gesture), label = element("label", null, "bt-row bt-row--field"), select = element("select"); select.dataset.mutation = "true";
       select.dataset.gestureDisabled = String(gesture !== "single" && !draft.gestures[gesture]);
       select.setAttribute("aria-label", tokenLabel(token));
       for (const value of ACTIONS) { const option = element("option", actionLabel(value)); option.value = value; select.append(option); }
       select.value = draft.mapping[token] || "none"; select.onchange = () => { draft.mapping[token] = select.value; dirty = true; };
-      label.append(select); row.append(label);
+      label.append(element("span", t(gesture), "bt-row__label"), select); group.append(label);
     }
-    rows.append(row);
+    rows.append(group);
   }
   lock();
 }
+function deviceRow(device) {
+  const { address, connected, paired, battery, uuids } = device;
+  const name = bluetoothDeviceName(device);
+  const stored = state.config.devices[address], isObd = state.obd?.address === address;
+  const row = element("div", null, "bt-row bt-device"), main = element("div", null, "bt-row__main");
+  const meta = [connected ? t("connected") : paired ? t("paired") : "", battery != null && t("battery") + " " + battery + "%",
+    isObd ? t("obdTag") : uuids?.includes(OBD_SERVICE) && t("obdHint"), stored && t(stored.enabled ? "mappingOn" : "mappingOff"),
+    state.runtime.grabbed?.includes(address) && t("receiving")].filter(Boolean);
+  main.append(element("strong", name || address, "bt-row__head"), element("span", meta.join(" · "), "bt-row__sub"));
+  if (name) main.append(element("span", address, "bt-address"));
+  row.append(main);
+  if (name === "Carrot-B1" && uuids?.includes("db340a90-804c-4ead-af37-8a0e6af754a1")) {
+    if (state.b1?.address !== address) row.append(button("b1Register", () => api("b1-register", { address })));
+    return row;
+  }
+  const pairObd = async () => { openAfterPair = null; await api("pair", { address }); obdAfterPair = address; };
+  const useObd = () => api("obd-select", { address });
+  if (!isObd && !paired) {
+    const options = element("div", null, "bt-actions");
+    options.append(button("obdUse", useObd), button("pinOption", pairObd));
+    const obd = details(t("obdOptions"), options);
+    obd.open = !!uuids?.includes(OBD_SERVICE) || !!uuids?.includes(SPP_SERVICE);
+    main.append(obd);
+    row.append(button("useRemote", async () => { obdAfterPair = null; await api("pair", { address }); openAfterPair = address; }));
+  } else {
+    const links = element("div", null, "bt-row__links");
+    if (isObd) {
+      if (!paired) links.append(link("pinOption", pairObd));
+    } else {
+      const action = connected ? "disconnect" : "connect";
+      links.append(link(action, () => api(action, { address })));
+      if (uuids?.includes(SPP_SERVICE)) links.append(link("obdUse", useObd));
+      row.append(button("settings", () => selectDevice(device), { mutation: false }));
+    }
+    links.append(link("forget", async () => {
+      if (!await confirmHere(t("forgetConfirm"), name || address)) return;
+      await api("forget", { address });
+      if (selected === address) { selected = draft = null; dirty = false; renderEditor(); }
+    }, true));
+    main.append(links);
+  }
+  return row;
+}
 function renderDevices() {
-  const devices = [...state.devices].sort((a, b) => Number(b.paired) - Number(a.paired) || a.address.localeCompare(b.address));
-  const signature = JSON.stringify(devices.map(({ address, name, paired, connected, battery, uuids }) => ({ address, name, paired, connected, battery, uuids, enrolled: state.b1?.address, obd: state.obd?.address,
-    enabled: state.config.devices[address]?.enabled, grabbed: state.runtime.grabbed?.includes(address) })));
+  const devices = [...state.devices].sort((a, b) => a.address.localeCompare(b.address));
+  const signature = JSON.stringify(devices.map(({ address, name, paired, connected, battery, uuids }) => ({ address, name, paired, connected, battery, uuids,
+    enrolled: state.b1?.address, obd: state.obd?.address, enabled: state.config.devices[address]?.enabled, grabbed: state.runtime.grabbed?.includes(address) })));
   if (signature === devicesSignature) return;
   devicesSignature = signature;
-  const list = part("devices"); list.replaceChildren();
-  if (!state.devices.length) list.append(element("p", t("empty")));
-  for (const device of devices) {
-    const card = element("div", null, "bt-device"), name = element("strong", device.name || device.address);
-    const isObd = state.obd?.address === device.address;
-    const meta = [device.address, device.connected ? t("connected") : device.paired ? t("paired") : "", device.battery != null ? `${t("battery")} ${device.battery}%` : "",
-      isObd ? t("obdTag") : device.uuids?.includes(OBD_SERVICE) ? t("obdHint") : ""].filter(Boolean);
-    card.append(name, element("div", meta.join(" · ")));
-    if (state.config.devices[device.address]) card.append(element("div", `${t(state.config.devices[device.address].enabled ? "mappingOn" : "mappingOff")}${state.runtime.grabbed?.includes(device.address) ? ` · ${t("receiving")}` : ""}`));
-    const actions = element("div", null, "bt-actions");
-    if (device.name === "Carrot-B1" && device.uuids?.includes("db340a90-804c-4ead-af37-8a0e6af754a1")) {
-      if (state.b1?.address !== device.address) actions.append(button("b1Register", async () => {
-        await api("b1-register", { address: device.address });
-      }));
-    } else {
-      // One device, one use: a Bluetooth remote (BlueZ pairing, then the input mapping) or the OBD2 dongle
-      // (obdd connects only to the picked MAC, ObdBleAddress; BLE GATT needs no pairing, a classic PIN dongle is paired
-      // here first and then picked: obd/elm327.py BleLink._classic, user 12-10).
-      // Delete = forget the saved connection, like a saved Wi-Fi network: pairing, remote mapping and the OBD2 pick.
-      // The device is not hidden; a new scan lists it again.
-      const forget = button("forget", async () => {
-        if (!await confirmHere(t("forgetConfirm"), device.name || device.address)) return;
-        await api("forget", { address: device.address });
-        if (selected === device.address) { selected = draft = null; dirty = false; renderEditor(); }
-      });
-      if (isObd) {  // obdd reconnects to a picked dongle by itself, so only Delete stops it
-        if (!device.paired) actions.append(button("obdPinUse", async () => { openAfterPair = null; await api("pair", { address: device.address }); obdAfterPair = device.address; }));  // picked with the plain button by mistake
-        actions.append(forget);
-      }
-      else if (!device.paired) {
-        actions.append(button("remoteUse", async () => { obdAfterPair = null; await api("pair", { address: device.address }); openAfterPair = device.address; }),
-          button("obdUse", () => api("obd-select", { address: device.address })),
-          button("obdPinUse", async () => { openAfterPair = null; await api("pair", { address: device.address }); obdAfterPair = device.address; }));
-      } else {
-        actions.append(button(device.connected ? "disconnect" : "connect", () => api(device.connected ? "disconnect" : "connect", { address: device.address })),
-          button("remoteSettings", () => selectDevice(device), false), forget);
-        if (device.uuids?.includes(SPP_SERVICE)) actions.insertBefore(button("obdUse", () => api("obd-select", { address: device.address })), forget);
-      }
-    }
-    card.append(actions); list.append(card);
+  const { saved, nearby, unknown } = groupBluetoothDevices(devices, state.obd?.address, state.b1?.address);
+  for (const [id, items] of [["devices", saved], ["nearby", nearby], ["unknown", unknown]]) {
+    const list = part(id);
+    const expanded = new Map([...list.querySelectorAll(".bt-device details")].map(el => [el.closest(".bt-device").dataset.address, el.open]));
+    list.replaceChildren(...items.map(device => {
+      const row = deviceRow(device);
+      row.dataset.address = device.address;
+      const options = row.querySelector("details");
+      if (options && expanded.has(device.address)) options.open = expanded.get(device.address);
+      return row;
+    }));
+    list.hidden = !items.length;
   }
+  part("savedSection").hidden = !saved.length;
+  part("unnamed").hidden = !unknown.length;
+  part("unnamed").querySelector("summary").textContent = t("otherDevices") + " (" + unknown.length + ")";
+  part("nearbyNote").textContent = !nearby.length && !unknown.length ? t("empty") : "";
 }
 function renderPrompt() {
   const prompt = state.prompt;
   if ((prompt?.id || null) === promptId) return;
-  promptId = prompt?.id || null; const box = part("prompt"); box.replaceChildren();
+  promptId = prompt?.id || null; const box = part("prompt"); box.replaceChildren(); box.hidden = !prompt;
   if (!prompt) return;
-  box.append(element("h3", t("prompt")), element("p", t("display")), element("strong", prompt.value));
+  box.append(element("span", t("prompt"), "bt-kicker"));
+  if (prompt.name || prompt.address) {
+    box.append(element("strong", prompt.name || prompt.address, "bt-prompt__device"));
+    if (prompt.name && prompt.address) box.append(element("span", prompt.address, "bt-prompt__address"));
+  }
+  box.append(element("p", t(prompt.kind === "RequestConfirmation" ? "confirmCode" : "display")));
+  if (prompt.value != null && prompt.value !== "") box.append(element("div", prompt.value, "bt-code"));
   let input;
   if (["RequestPinCode", "RequestPasskey"].includes(prompt.kind)) {
-    input = element("input"); input.placeholder = t("pin"); input.setAttribute("aria-label", t("pin")); input.maxLength = prompt.kind === "RequestPasskey" ? 6 : 16; box.append(input);
+    input = element("input"); input.placeholder = t("pin"); input.setAttribute("aria-label", t("pin")); input.maxLength = prompt.kind === "RequestPasskey" ? 6 : 16;
+    input.inputMode = prompt.kind === "RequestPasskey" ? "numeric" : "text"; box.append(input);
   }
-  if (!prompt.kind.startsWith("Display")) box.append(button("confirm", () => api("answer", { id: prompt.id, value: input ? input.value : true })));
-  box.append(button("cancel", () => api("cancel")));
+  const actions = element("div", null, "bt-actions"), cancel = button("cancel", () => api("cancel"));
+  actions.append(cancel);
+  if (!prompt.kind.startsWith("Display")) actions.append(button("confirm", () => api("answer", { id: prompt.id, value: input ? input.value : true }), { kind: "ink" }));
+  box.append(actions); lock(); box.scrollIntoView({ block: "nearest" });
 }
 async function refresh() {
   if (!dialog?.open) return;
-  state = await api();
-  part("status").textContent = !state.runtime.stationary ? t("blocked") : state.available ? (state.adapters.some(a => a.discovering) ? t("scanning") : t("ready")) : t("unavailable");
-  part("radio").textContent = t(state.radioEnabled ? "off" : "on");
+  const sheet = dialog, next = await api();
+  if (dialog !== sheet || !sheet.open) return;
+  state = next;
+  const adapter = state.adapters?.[0], scanning = state.adapters?.some(a => a.discovering);
+  part("meta").textContent = [adapter?.name, state.available ? t(scanning ? "scanning" : "ready") : t("unavailable")].filter(Boolean).join(" · ");
+  part("status").textContent = state.runtime.stationary ? "" : t("blocked");
+  const radio = part("radio");
+  radio.dataset.state = state.radioEnabled ? "on" : "off"; radio.setAttribute("aria-checked", String(!!state.radioEnabled));
   part("service").textContent = [state.error, !state.runtime.alive && t("noService"), ...Object.values(state.runtime.errors || {}), state.pair?.error].filter(Boolean).join(" · ");
+  part("scan").textContent = t(scanning ? "scanNow" : "scanBtn");
+  part("pairState").textContent = state.pair?.state === "pairing" ? t("connecting") : "";
+  part("cancel").hidden = !scanning && state.pair?.state !== "pairing";
   const firmwareLabel = { current: "fwCurrent", updating: "fwUpdating", "waiting for reboot": "fwVerify", "waiting for build identity": "fwVerify" }[state.b1?.firmware];
   part("b1Status").textContent = state.b1?.address ? ["Carrot-B1", state.b1.address, b1StateLabel(state.b1.state), firmwareLabel && t(firmwareLabel)].filter(Boolean).join(" · ") : "";
-  part("b1Forget").hidden = !state.b1?.address;
+  part("b1Status").parentElement.hidden = !state.b1?.address;
+  part("obdStatus").parentElement.hidden = !state.obd?.address;
   const obd = state.devices.find(d => d.address === state.obd?.address);
   part("obdStatus").textContent = state.obd?.address ? `${t("obdTag")}: ${[obd?.name, state.obd.address].filter(Boolean).join(" · ")}` : t("obdNone");
   renderDevices(); renderPrompt();
@@ -319,6 +379,7 @@ async function refresh() {
   // PIN pairing done -> OBD2 pick. Wait for the Pair reply (pair.state 'paired'), not the device's Paired flag: BlueZ
   // sets Paired before its SDP browse fills UUIDs, and obdd needs the serial port UUID to pick RFCOMM (review 12-10).
   const pin = obdAfterPair && state.pair?.address === obdAfterPair ? state.pair.state : null;
+  if (state.pair?.address === openAfterPair && ["cancelled", "error"].includes(state.pair.state)) openAfterPair = null;
   if (pin === "cancelled" || pin === "error") obdAfterPair = null;  // never pick it later on a remote pairing
   else if (pin === "paired") { const mac = obdAfterPair; obdAfterPair = null; await api("obd-select", { address: mac }); }
   const learning = state.runtime.learning;
@@ -340,21 +401,49 @@ async function refresh() {
 function open() {
   if (dialog?.open) return;
   dialog?.remove(); state = selected = draft = promptId = devicesSignature = openAfterPair = obdAfterPair = null; dirty = false; seenEvents = new Set();
-  dialog = element("dialog", null, "carrot-bt-dialog"); dialog.setAttribute("aria-label", t("title"));
-  const header = element("div", null, "bt-actions"); header.append(element("h2", t("title")), button("close", () => dialog.close(), false));
-  const actions = element("div", null, "bt-actions"), radio = button("on", () => api("radio", { enabled: !state.radioEnabled })); radio.dataset.bt = "radio";
-  const b1Forget = button("b1Forget", () => api("b1-forget"));
-  b1Forget.dataset.bt = "b1Forget"; b1Forget.hidden = true;
-  actions.append(b1Forget, radio, button("scan", () => api("scan")), button("cancel", () => api("cancel")));
-  dialog.append(header, element("p", t("help")), element("p", t("multi")), howTo(), region("status"), region("service"), region("b1Status"), region("obdStatus"), region("error"), actions, region("prompt"), region("devices"), region("editor"));
+  dialog = element("dialog", null, "tools-sheet carrot-bt-dialog"); dialog.setAttribute("aria-label", t("title"));
+  const sheet = dialog;
+  const head = element("header", null, "bt-head"), titles = element("div");
+  titles.append(element("h2", t("title"), "bt-title"), region("meta", "p", "bt-meta"));
+  const close = element("button", null, "tools-sheet__close"); close.type = "button"; close.setAttribute("aria-label", t("close")); close.onclick = () => dialog.close();
+  head.append(titles, close);
+
+  const radioCard = element("div", null, "bt-card bt-list bt-card--first");
+  const radio = element("button", null, "bt-row bt-row--switch"); radio.type = "button"; radio.dataset.bt = "radio"; radio.dataset.mutation = "true";
+  radio.setAttribute("role", "switch"); radio.append(element("span", t("radioRow"), "bt-row__label"));
+  radio.onclick = () => run(() => api("radio", { enabled: !state.radioEnabled }));
+  radioCard.append(radio);
+  const b1 = element("div", null, "bt-row");
+  const b1Forget = link("b1Forget", () => api("b1-forget"), true);
+  b1.append(region("b1Status", "span", "bt-row__sub"), b1Forget);
+  const obd = element("div", null, "bt-row");
+  obd.append(region("obdStatus", "span", "bt-row__sub"));
+  b1.hidden = obd.hidden = true;
+  radioCard.append(b1, obd);
+  const saved = section("savedDevices", region("devices", "div", "bt-card bt-list"));
+  saved.dataset.bt = "savedSection"; saved.hidden = true;
+  const unnamed = details(t("otherDevices"), region("unknown", "div", "bt-card bt-list"));
+  unnamed.dataset.bt = "unnamed"; unnamed.hidden = true;
+  const nearby = section("nearby", region("nearby", "div", "bt-card bt-list"), unnamed, region("nearbyNote", "p", "bt-note"));
+  const scan = button("scanBtn", () => api("scan"), { kind: "ink" }); scan.dataset.bt = "scan"; scan.title = t("scan");
+  const cancel = link("cancel", () => api("cancel")); cancel.dataset.bt = "cancel"; cancel.hidden = true;
+  const actions = element("div", null, "bt-actions"); actions.append(cancel, scan); nearby.firstChild.append(actions);
+  const steps = element("ol");
+  for (const line of getUIText("obd_howSteps").split("\n")) steps.append(element("li", line));
+  const help = details(t("helpTitle"), element("p", t("remoteHow")), element("p", t("help")), element("p", t("multi")));
+  help.classList.add("bt-help");
+  dialog.append(head, element("p", t("caption"), "bt-caption"), region("status", "p", "bt-alert"), region("service", "p", "bt-alert"),
+    region("error", "p", "bt-alert"), radioCard, region("pairState", "p", "bt-note"), region("prompt", "div", "bt-card bt-prompt"),
+    saved, nearby, region("editor", "section", "bt-section bt-editor"), help, details(getUIText("obd_howTitle"), steps));
+  part("prompt").hidden = true; part("editor").hidden = true;
   part("error").setAttribute("role", "alert"); part("status").setAttribute("role", "status");
-  dialog.addEventListener("close", () => { clearTimeout(timer); /* Test expiry is explicit; closing never silently re-enables commands. */ });
+  dialog.addEventListener("close", () => { if (dialog === sheet) clearTimeout(timer); /* Test expiry is explicit; closing never silently re-enables commands. */ });
   document.body.append(dialog); dialog.showModal(); lock();
   let pollFailed = false;
   const poll = async () => {
-    try { await refresh(); if (pollFailed) part("error").textContent = ""; pollFailed = false; }
-    catch (error) { pollFailed = true; part("error").textContent = error.message; }
-    finally { if (dialog.open) timer = setTimeout(poll, 250); }
+    try { await refresh(); if (pollFailed && dialog === sheet) part("error").textContent = ""; pollFailed = false; }
+    catch (error) { pollFailed = true; if (dialog === sheet) part("error").textContent = error.message; }
+    finally { if (dialog === sheet && sheet.open) timer = setTimeout(poll, 250); }
   }; poll();
 }
 globalThis.CarrotBluetooth = {
@@ -363,7 +452,7 @@ globalThis.CarrotBluetooth = {
       const button = document.getElementById("btnToolsBluetooth");
       if (button) {
         const label = button.querySelector("#toolsBluetoothLabel") || button;
-        label.textContent = t("title");
+        label.textContent = t("tile");
         button.onclick = open;
       }
     };

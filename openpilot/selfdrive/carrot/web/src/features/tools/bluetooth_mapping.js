@@ -1,3 +1,18 @@
+export function bluetoothDeviceName({ name, address }) {
+  const label = (name || "").trim();
+  return label.replaceAll("-", ":").toUpperCase() === address.toUpperCase() ? "" : label;
+}
+
+export function groupBluetoothDevices(devices, obdAddress, b1Address) {
+  const saved = [], nearby = [], unknown = [];
+  for (const device of devices) {
+    if (device.paired || device.address === obdAddress || device.address === b1Address) saved.push(device);
+    else if (bluetoothDeviceName(device)) nearby.push(device);
+    else unknown.push(device);
+  }
+  return { saved, nearby, unknown };
+}
+
 export function splitGesture(token) {
   const [base, gesture = "single"] = token.split("@");
   return [base, gesture];

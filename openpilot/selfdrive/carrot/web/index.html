@@ -313,10 +313,10 @@
         </header>
 
         <section id="externalModelLibrary" class="model-library" hidden></section>
-        <dialog id="modelLibraryDialog" class="model-library-dialog" aria-labelledby="modelLibraryTitle">
+        <dialog id="modelLibraryDialog" class="tools-sheet model-library-dialog" aria-labelledby="modelLibraryTitle">
           <div class="model-library-dialog__heading">
             <h2 id="modelLibraryTitle"></h2>
-            <button id="btnCloseModelLibrary" class="btn" type="button"></button>
+            <button id="btnCloseModelLibrary" class="tools-sheet__close" type="button"></button>
           </div>
           <div id="modelLibraryEditor"></div>
           <section id="egpuModelCard" class="egpu-model-card" hidden aria-live="polite">
@@ -379,7 +379,7 @@
             <button id="btnSendTmuxLog" class="btn tools-row" type="button">capture tmux</button>
             <button id="btnSendTmuxServerLog" class="btn tools-row" type="button">send tmux</button>
             <button id="btnDeviceLang" class="btn tools-row" type="button" hidden style="display:none;">Device Lang</button>
-            <button id="btnToolsJoystick" class="btn tools-row" type="button" aria-pressed="false" data-state="off">Joystick Mode</button>
+            <button id="btnToolsJoystick" class="btn tools-row tools-row--switch" type="button" aria-pressed="false" data-state="off">Joystick Mode</button>
             <button id="btnToolsAssistant" class="btn tools-row" type="button" aria-haspopup="dialog"><span id="toolsAssistantLabel">ChatGPT 설정 도우미</span></button>
           </div>
         </section>

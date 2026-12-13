@@ -133,12 +133,6 @@
   margin-bottom: 16px;
 }
 
-#btnToolsJoystick[data-state="on"] {
-  border-color: color-mix(in srgb, var(--md-primary) 58%, var(--md-outline-var));
-  background: var(--md-primary-state);
-  color: var(--md-primary);
-}
-
 .tools-group__toggle {
   width: 100%;
   min-height: 34px;
@@ -865,7 +859,7 @@
 }
 
 /* Tools notifications: landscape keeps commands left and the log dock right. */
-@media (min-aspect-ratio: 13/10), (horizontal-viewport-segments: 2), (vertical-viewport-segments: 2), (min-width: 640px) and (min-height: 650px) {
+@media (min-width: 1000px) and (min-aspect-ratio: 13/10), (min-width: 1000px) and (horizontal-viewport-segments: 2), (min-width: 1000px) and (vertical-viewport-segments: 2), (min-width: 1000px) and (min-height: 650px) {
   .page--tools {
     --tools-detail-duration: 340ms;
     --tools-log-scroll-gap: 10px;
@@ -1129,8 +1123,9 @@
   }
 }
 
-/* Tools notifications: portrait becomes a page-contained notification center. */
-@media (aspect-ratio < 13/10) and (max-width: 639px), (aspect-ratio < 13/10) and (max-height: 649px) {
+/* Tools notifications: portrait becomes a page-contained notification center. Below 1000 px (an unfolded Fold,
+   a phone held sideways) there is no room for the log beside the tools either, so it is the pull-down there too. */
+@media (max-width: 999px), (aspect-ratio < 13/10) and (max-width: 639px), (aspect-ratio < 13/10) and (max-height: 649px) {
   .page--tools {
     --tools-detail-duration: 360ms;
     --tools-log-scroll-gap: 6px;

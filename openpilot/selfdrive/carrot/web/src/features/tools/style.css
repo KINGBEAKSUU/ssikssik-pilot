@@ -2,7 +2,9 @@
 @import "./styles/qr.css";
 @import "./styles/main.css";
 @import "./styles/drive_layout.css";
+@import "./styles/sheet.css";
 @import "./styles/egpu_model.css";
+@import "./styles/assistant.css";
 @import "./styles/device_info.css";
 
 @import "./styles/redesign.css";

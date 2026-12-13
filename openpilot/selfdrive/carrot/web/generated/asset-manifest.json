@@ -34,7 +34,7 @@
       "kind": "bundle",
       "source": "src/entries/tools.js",
       "path": "js/generated/tools.js",
-      "hash": "defe476f73461f3093e538abb9d7c4b4d5a788ae181107bb5e750ef7d8efd89d"
+      "hash": "6634f089872bb7cfdb1e00abef84d9b36b97ccb7db7a726b4eec6519a6de3e49"
     },
     {
       "id": "logs.runtime",
@@ -111,21 +111,21 @@
       "kind": "bundle",
       "source": "src/entries/settings.css",
       "path": "css/generated/settings.css",
-      "hash": "e3d4c47d33dcd4d3add3921dbb1e7dfc613e337736c0845c80083dc6baa67cce"
+      "hash": "651e46a67a606d2f88364e1d98d1d958319a3dafb5e247d53a78e230f97fd174"
     },
     {
       "id": "tools.styles",
       "kind": "bundle",
       "source": "src/entries/tools.css",
       "path": "css/generated/tools.css",
-      "hash": "9c88a9b28b9f9687aead456c6bb1e6a668d84e0b8b9ee5a3fd09278154336f0f"
+      "hash": "ac739c28b8c288cbb147d70b2e6beee28108a0a684c85333a3faad1ce1774ce9"
     },
     {
       "id": "logs.styles",
       "kind": "bundle",
       "source": "src/entries/logs.css",
       "path": "css/generated/logs.css",
-      "hash": "29fd66046235b061a545bf740d1d8e5811e1277621038dcf377988ad463bc9bd"
+      "hash": "9da4916b35865d946d93ea3e5c2840c6832cae84dddc024a995da04cbf7dad09"
     },
     {
       "id": "terminal.styles",

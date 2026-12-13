@@ -1185,7 +1185,8 @@
   }
 }
 
-@media (min-aspect-ratio: 13/10), (horizontal-viewport-segments: 2), (vertical-viewport-segments: 2), (min-width: 640px) and (min-height: 650px) {
+/* The side-by-side route card needs about 1000 px; an unfolded Fold or a phone held sideways stacks it. */
+@media (min-width: 1000px) and (min-aspect-ratio: 13/10), (min-width: 1000px) and (horizontal-viewport-segments: 2), (min-width: 1000px) and (vertical-viewport-segments: 2), (min-width: 1000px) and (min-height: 650px) {
   .logs-shell {
     --logs-route-media-column: minmax(230px, 32%);
   }

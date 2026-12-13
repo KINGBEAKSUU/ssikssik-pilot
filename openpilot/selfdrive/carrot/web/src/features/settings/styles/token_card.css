@@ -50,12 +50,16 @@
 
 .mapbox-token-card__billing {
   padding: var(--sp-md);
-  border: 1px solid var(--md-warning);
-  border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--md-warning) 9%, transparent);
+  border-radius: var(--c-radius-card);
+  background: var(--md-warning-cont);
   color: var(--md-on-surface);
   font-size: var(--fs-body-sm);
   overflow-wrap: anywhere;
+}
+
+.mapbox-token-card__billing strong {
+  color: var(--md-on-warning-cont);
+  font-weight: 700;
 }
 
 .mapbox-token-card__billing p {
