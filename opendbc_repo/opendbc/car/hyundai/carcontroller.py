@@ -902,7 +902,11 @@ class CarController(CarControllerBase):
       CC = CC.as_reader()
 
     self.runtime_timing.mark('hyundai_template')
-    if self.frame % 50 == 0:
+    # ~45 settings are refreshed every 0.5 s. Reading them all in one 10 ms frame
+    # spiked that frame by ~0.7 ms, so steering settings refresh on phase 0 and the
+    # rest on phase 25. Both groups still load on the very first frame.
+    params_phase = self.frame % 50
+    if params_phase == 0:
       params = Params()
       self.max_angle_frames = params.get_int("MaxAngleFrames")
       self.steer_angle_test = params.get_int("SteerAngleTest")
@@ -939,6 +943,8 @@ class CarController(CarControllerBase):
       else:
         self.steerDeltaDownLC = self.steerDeltaDown
 
+    if params_phase == 25 or self.frame == 0:
+      params = Params()
       self.soft_hold_mode = 1 if params.get_int("AutoCruiseControl") > 1 else 2
       self.depart_jerk = params.get_int("StopGoLongAssist") >= 2
       if self.canfd_stopping is not None:

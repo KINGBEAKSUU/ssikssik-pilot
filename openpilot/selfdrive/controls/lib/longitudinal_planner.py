@@ -114,6 +114,10 @@ class LongitudinalPlanner:
     self.coasting_target = 0.0
     self.lead2_predecel = Lead2PreDecelTracker()
     self.lead2_predecel_enabled = False
+    # Refreshed with the coasting settings on the first update (coasting_param_time starts at 1.0).
+    self.long_actuator_delay = self.params.get_float("LongActuatorDelay") * 0.01
+    self.v_ego_stopping = get_stopping_speed(self.params)
+    self.smooth_lead_stop_enabled = False
     self.lead2_predecel_decision = Lead2PreDecelDecision()
     self.tesla_traffic_stop = create_tesla_traffic_stop(CP)
     self.tesla_traffic_decision = None
@@ -192,6 +196,10 @@ class LongitudinalPlanner:
       self.coasting_param_time = 0.0
       self.coasting_percent = coasting_percent(self.params.get_int('CruiseCoastingPercent'))
       self.lead2_predecel_enabled = self.params.get_bool('Lead2PreDecelEnable')
+      # Read once a second here instead of on every 20 Hz plan; get_stopping_speed still enforces its bound.
+      self.long_actuator_delay = self.params.get_float("LongActuatorDelay") * 0.01
+      self.v_ego_stopping = get_stopping_speed(self.params)
+      self.smooth_lead_stop_enabled = self.params.get_bool("SmoothLeadStop")
     self.mpc.mode = 'blended' if sm['selfdriveState'].experimentalMode else 'acc'
 
     if len(sm['carControl'].orientationNED) == 3:
@@ -387,8 +395,8 @@ class LongitudinalPlanner:
     self.a_desired = float(np.interp(self.dt, CONTROL_N_T_IDX, self.a_desired_trajectory))
     self.v_desired_filter.x = self.v_desired_filter.x + self.dt * (self.a_desired + a_prev) / 2.0
 
-    longitudinalActuatorDelay = self.params.get_float("LongActuatorDelay")*0.01
-    vEgoStopping = get_stopping_speed(self.params)
+    longitudinalActuatorDelay = self.long_actuator_delay
+    vEgoStopping = self.v_ego_stopping
     action_t =  longitudinalActuatorDelay + DT_MDL
 
     output_a_target_base, output_should_stop_mpc, output_v_target_mpc, _ = get_accel_from_plan(
@@ -472,7 +480,7 @@ class LongitudinalPlanner:
 
     self.smooth_lead_stop = False
     if (getattr(self.CP, "carFingerprint", "") in SMOOTH_LEAD_STOP_CAR and self.CP.openpilotLongitudinalControl
-        and self.params.get_bool("SmoothLeadStop") and self.mpc.mode == "acc"
+        and self.smooth_lead_stop_enabled and self.mpc.mode == "acc"
         and self.mpc.source == "lead0" and self.mpc.solution_status == 0
         and not reset_state and not force_slow_decel and not self.fcw
         and cutin_predecel_limit is None and not carrot.lane_change_active and not carrot.prepare_control_active
