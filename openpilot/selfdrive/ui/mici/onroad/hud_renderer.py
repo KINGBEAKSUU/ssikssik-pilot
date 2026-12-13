@@ -39,6 +39,7 @@ KM_TO_MILE = 0.621371
 CRUISE_DISABLED_CHAR = '–'
 KST = timezone(timedelta(hours=9))
 VNAVI_COLOR = rl.Color(199, 125, 255, 230)
+NAVI_COLOR = rl.Color(244, 172, 54, 230)
 
 
 def kst_datetime() -> datetime:
@@ -324,6 +325,7 @@ class HudRenderer(Widget):
     self._font_semi_bold: rl.Font = gui_app.font(FontWeight.SEMI_BOLD)
     self._jetson_wordmark = gui_app.texture("icons_mici/onroad/jetson_wordmark.png")
     self._vnavi_wordmark = gui_app.texture("icons_mici/onroad/vnavi_wordmark.png")
+    self._navi_wordmark = gui_app.texture("icons_mici/onroad/navi_wordmark.png")
     self._font_display: rl.Font = gui_app.font(FontWeight.DISPLAY)
 
     self._turn_intent = TurnIntent()
@@ -538,8 +540,9 @@ class HudRenderer(Widget):
     right, bottom = rect.x + rect.width - 8, rect.y + rect.height - 8
     bounds = None
     status = _navigation_status(ui_state.sm)
-    if status is not None and status[1] == 3:
-      bounds = draw_jetlink_badge(self._vnavi_wordmark, VNAVI_COLOR, right, bottom)
+    if status is not None:
+      wordmark, color = (self._navi_wordmark, NAVI_COLOR) if status[0] == "NAVI" else (self._vnavi_wordmark, VNAVI_COLOR)
+      bounds = draw_jetlink_badge(wordmark, color, right, bottom)
       bottom = bounds.y - 4
 
     if ui_state.jetlink_badge and not ui_state.usbgpu_active and not ui_state.usbgpu_recovery_badge:
@@ -1144,16 +1147,6 @@ class HudRenderer(Widget):
     gap_font = 28
     gap_size = measure_text_cached(self._font_semi_bold, gap_text, gap_font)
     draw_text_ui_style(gap_text, gap_center_x, gap_center_y, gap_font, rl.WHITE, font=self._font_display, border_width=1.0, shadow_offset=3.0, align="center", y_offset=0.0)
-
-    # External NAVI stays in the speed panel. The corner overlay owns vNAVI.
-    navi_status = _navigation_status(ui_state.sm)
-    if navi_status is not None and navi_status[1] == 4:
-      navi_label, _ = navi_status
-      x = int(panel_x + panel_w * 0.60 - 26)
-      y = int(panel_y + panel_h * 0.82)
-      navi_color = rl.Color(244, 172, 54, 230)
-      draw_text_ui_style(navi_label, x, y, 26, navi_color, font=self._font_display, border_width=1.0, shadow_offset=8.0, align="left_top", y_offset=0.0)
-
 
     # ----- gear (right side box with letter) -----
     gear = self._get_gear_text()
