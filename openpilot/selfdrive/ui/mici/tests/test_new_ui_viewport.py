@@ -59,12 +59,15 @@ def view():
     return NS(render=lambda rect: calls.append((name, rect)))
   obj._model_renderer = widget('model')
   obj._model_renderer.set_transform = lambda transform: transforms.append(transform.copy())
+  obj._side_shown = False
   obj._hud_renderer = widget('hud')
+  obj._hud_renderer.show_side_labels = lambda: None
+  obj._hud_renderer.draw_obd_tires_side = lambda rect, badge_height: None
   obj._hud_renderer.set_status_timer_visible = lambda *_: None
   obj._hud_renderer.set_can_draw_top_icons = lambda *_: None
   obj._hud_renderer.set_wheel_critical_icon = lambda *_: None
   obj._hud_renderer.drawing_top_icons = lambda: False
-  obj._hud_renderer.draw_jetlink_status = lambda rect, alert: calls.append(('jetlink', rect))
+  obj._hud_renderer.draw_corner_badges = lambda rect, alert: calls.append(('corner_badges', rect))
   obj._vision_renderer = widget('vision')
   obj._vision_renderer.set_status_timer_visible = lambda *_: None
   obj._alert_renderer = widget('alert')
@@ -98,7 +101,7 @@ def test_full_width_composition_and_legacy_restore(view, new_ui, mode, suppress)
   assert ('signal' in names) == ('confidence' in names) == (not new_ui)
   for name in ('hud', 'vision', 'alert', 'draw_rectangle_rounded_lines_ex'):
     assert next(c[1] for c in v.calls if c[0] == name) == expected
-  assert ('jetlink', v.obj.rect) in v.calls
+  assert ('corner_badges', v.obj.rect) in v.calls
   assert ('guidance' in names) == (not suppress and mode in (0, 1))
   assert ('overlay', (suppress, mode, new_ui)) in v.calls
   assert {'dm', 'bookmark', 'uiDebug'} <= set(names)

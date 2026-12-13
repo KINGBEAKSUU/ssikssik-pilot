@@ -7,7 +7,7 @@ import pyray as rl
 from openpilot import jetlink_adapter
 from openpilot.cereal import messaging
 from openpilot.selfdrive.ui.mici.layouts.main import MiciMainLayout
-from openpilot.selfdrive.ui.mici.onroad import hud_renderer
+from openpilot.selfdrive.ui.mici.onroad import hud_renderer, navigation
 from openpilot.selfdrive.ui.mici.onroad.navigation import current_instruction, distance_text
 
 
@@ -21,20 +21,63 @@ def test_jetson_uses_one_wordmark_in_the_bottom_corner(monkeypatch, phase, state
   badge = jetlink_adapter.hud_badge()
   assert badge == (("jetSON", state) if state else None)
   ui = NS(started=True, jetlink_badge=badge, usbgpu_active=False, usbgpu_recovery_badge=None,
-          sm={"carState": NS(rightBlindspot=False)})
+          sm={"carState": NS(rightBlindspot=False), "carrotMan": NS(vehicleNaviAvailable=False)})
   monkeypatch.setattr(hud_renderer, "ui_state", ui)
-  draw = Mock()
+  draw = Mock(return_value=rl.Rectangle(461.5, 205.75, 78.5, 30.25))
   monkeypatch.setattr(hud_renderer, "draw_jetlink_badge", draw)
   hud = NS(_jetson_wordmark=object(), _status_timer_visible=False)
   rect = rl.Rectangle(12, 4, 536, 240)
-  assert hud_renderer.HudRenderer.draw_jetlink_status(hud, rect) == bool(state)
+  assert hud_renderer.HudRenderer.draw_corner_badges(hud, rect) == (40 if state else 0)
   if state:
     draw.assert_called_once_with(hud._jetson_wordmark, hud_renderer.JETLINK_COLORS[state], 540, 236)
   else:
     draw.assert_not_called()
   draw.reset_mock()
-  assert not hud_renderer.HudRenderer.draw_jetlink_status(hud, rect, alert=object())
+  assert not hud_renderer.HudRenderer.draw_corner_badges(hud, rect, alert=object())
   draw.assert_not_called()
+
+
+@pytest.mark.parametrize("vehicle,remote,external,jetson,expected", [
+  (True, "", False, True, ["vNAVI", "jetSON"]),
+  (True, "", False, False, ["vNAVI"]),
+  (False, "", False, True, ["jetSON"]),
+  (True, "phone", False, True, ["jetSON"]),
+  (True, "", True, True, ["jetSON"]),
+  (True, "", True, False, []),
+])
+def test_vnavi_anchors_the_corner_and_only_moves_jetson_when_visible(monkeypatch, vehicle, remote, external, jetson, expected):
+  class Messages(dict):
+    alive = valid = {"carrotMan": True, "carrotNavi": True}
+
+  sm = Messages(carState=NS(rightBlindspot=False), carrotMan=NS(vehicleNaviAvailable=vehicle, remote=remote),
+                carrotNavi=NS(connected=external))
+  ui = NS(started=True, sm=sm, jetlink_badge=("jetSON", "running") if jetson else None,
+          usbgpu_active=False, usbgpu_recovery_badge=None)
+  monkeypatch.setattr(hud_renderer, "ui_state", ui)
+  hud = NS(_jetson_wordmark=NS(width=246, height=87, label="jetSON"),
+           _vnavi_wordmark=NS(width=246, height=87, label="vNAVI"), _status_timer_visible=False)
+  rect = rl.Rectangle(12, 4, 536, 240)
+  frames, labels = [], []
+  monkeypatch.setattr(rl, "draw_rectangle_rounded", lambda *args: None)
+  monkeypatch.setattr(rl, "draw_rectangle_rounded_lines_ex", lambda bounds, *args: frames.append(bounds))
+  monkeypatch.setattr(rl, "draw_texture_ex", lambda texture, pos, angle, scale, color: labels.append((texture.label, color)))
+  draw = hud_renderer.HudRenderer.draw_corner_badges
+  assert draw(hud, rect) == (0, 40, 74)[len(expected)]
+  assert [label for label, _ in labels] == expected
+  for i, (label, color) in enumerate(labels):
+    assert frames[i].x + frames[i].width == 540
+    assert frames[i].y + frames[i].height == (236 if i == 0 else frames[0].y - 4)
+    rgba = (199, 125, 255, 230) if label == "vNAVI" else (0, 255, 0, 230)
+    assert (color.r, color.g, color.b, color.a) == rgba
+
+  labels.clear()
+  assert not draw(hud, rect, alert=object())
+  hud._status_timer_visible = True
+  assert not draw(hud, rect)
+  hud._status_timer_visible = False
+  sm["carState"].rightBlindspot = True
+  assert not draw(hud, rect)
+  assert not labels
 
 
 @pytest.mark.parametrize("valid,alive,frame,age,kind,distance,shown", [
@@ -59,6 +102,24 @@ def test_guidance_tracks_the_published_maneuver(valid, alive, frame, age, kind, 
   assert (result is not None) == shown
   if shown:
     assert result.maneuverPrimaryText == "강남대로·남부순환로"
+
+
+@pytest.mark.parametrize("wayon", [False, True])
+def test_guidance_leaves_room_for_the_obd_column_above_the_badges(monkeypatch, wayon):
+  ui = NS(sm=NS(alive={"obdData": True}), started_frame=0, new_ui=wayon, share_data=False, is_metric=True,
+          obd_ble_dongle=True, jetlink_badge=("jetSON", "running"), usbgpu_active=False, usbgpu_recovery_badge=None)
+  inst = NS(maneuverType="turn", maneuverModifier="right", maneuverPrimaryText="강남대로", maneuverDistance=350)
+  monkeypatch.setattr(navigation, "current_instruction", lambda *_: inst)
+  monkeypatch.setattr(navigation, "b1_status", lambda: False)
+  monkeypatch.setattr(navigation, "_draw_arrow", Mock())
+  monkeypatch.setattr(navigation, "gui_app", Mock())
+  monkeypatch.setattr(navigation, "measure_text_cached", lambda *_: NS(x=100))
+  monkeypatch.setattr(navigation, "gui_label", Mock())
+  draw = Mock()
+  monkeypatch.setattr(rl, "draw_rectangle_rounded", draw)
+  navigation.draw_navigation(rl.Rectangle(0, 0, 536 if wayon else 476, 240), ui)
+  panel = draw.call_args.args[0]
+  assert panel.x + panel.width < 536 - 87
 
 
 @pytest.mark.parametrize("meters,metric,text", [(350, True, "350 m"), (1200, True, "1.2 km"),

@@ -38,6 +38,7 @@ SET_SPEED_NA = 255
 KM_TO_MILE = 0.621371
 CRUISE_DISABLED_CHAR = '–'
 KST = timezone(timedelta(hours=9))
+VNAVI_COLOR = rl.Color(199, 125, 255, 230)
 
 
 def kst_datetime() -> datetime:
@@ -157,6 +158,12 @@ OBD_SIDE_LABEL_SEC = 5.0  # what-is-this labels after entering the driving scree
 OBD_BATT_RGB, OBD_CHARGE_RGB = (200, 255, 215), (255, 160, 60)
 
 
+def obd_side_layout(height: float, badge_height: int, count: int) -> tuple[float, float, int]:
+  # Keep the usual 30 px rows unless the bottom badges would cover the last reading.
+  pitch = min(30, (height - badge_height - 57) / count)
+  return 57 + pitch / 2, pitch, min(23, int(pitch) - 2)
+
+
 def obd_side_rows(tires, tires_mono_ns, now_ns, batt_temp, pack_voltage=math.nan, pack_power=math.nan,
                   limit_out=math.nan, limit_in=math.nan):
   """[(value, unit, label, kind, rgb)] top to bottom (owner 12-11: one number per item instead of the 2x2 tire grid).
@@ -262,6 +269,30 @@ class TurnIntent(Widget):
       self._turn_intent_rotation_filter.update(0)
 
 
+def _navigation_status(sm) -> tuple[str, int] | None:
+  # Navigation availability is independent of speed-control state. Vehicle
+  # CAN candidates also change activeCarrot, so it cannot identify an
+  # external navigation connection.
+  carrot_man = sm['carrotMan']
+  vehicle_navi_available = bool(getattr(carrot_man, "vehicleNaviAvailable", False))
+  try:
+    carrot_man_fresh = bool(sm.alive['carrotMan'] and sm.valid['carrotMan'])
+  except (AttributeError, KeyError):
+    carrot_man_fresh = False
+  try:
+    carrot_navi_connected = bool(
+      sm.alive['carrotNavi']
+      and sm.valid['carrotNavi']
+      and getattr(sm['carrotNavi'], "connected", False)
+    )
+  except Exception:
+    carrot_navi_connected = False
+  external_navi_connected = external_navigation_connected(
+    getattr(carrot_man, "remote", "") if carrot_man_fresh else "", carrot_navi_connected,
+  )
+  return navigation_status_presentation(vehicle_navi_available, external_navi_connected)
+
+
 class HudRenderer(Widget):
   def __init__(self):
     super().__init__()
@@ -292,6 +323,7 @@ class HudRenderer(Widget):
     self._font_medium: rl.Font = gui_app.font(FontWeight.MEDIUM)
     self._font_semi_bold: rl.Font = gui_app.font(FontWeight.SEMI_BOLD)
     self._jetson_wordmark = gui_app.texture("icons_mici/onroad/jetson_wordmark.png")
+    self._vnavi_wordmark = gui_app.texture("icons_mici/onroad/vnavi_wordmark.png")
     self._font_display: rl.Font = gui_app.font(FontWeight.DISPLAY)
 
     self._turn_intent = TurnIntent()
@@ -447,7 +479,7 @@ class HudRenderer(Widget):
   def _draw_egpu_badge(self, rect: rl.Rectangle) -> None:
     if (getattr(ui_state, 'jetlink_badge', None) and not ui_state.usbgpu_active and
         not getattr(ui_state, 'usbgpu_recovery_badge', None)):
-      return  # Jetlink is drawn after the cached HUD and ordinary alerts.
+      return  # Corner badges are drawn after the cached HUD and ordinary alerts.
     # Keep runtime state visible while the shared USB hub re-enumerates; a
     # transient missing sysfs sample must not hide loading or failure details.
     if not (getattr(ui_state, 'jetlink_badge', None) or getattr(ui_state, 'usbgpu_delivery_badge', None) or
@@ -498,15 +530,23 @@ class HudRenderer(Widget):
     )
     self._badges_bottom = badge.y + badge.height
 
-  def draw_jetlink_status(self, rect: rl.Rectangle, alert=None) -> bool:
-    if (not ui_state.started or not ui_state.jetlink_badge or alert is not None or self._status_timer_visible
-        or ui_state.usbgpu_active or ui_state.usbgpu_recovery_badge or ui_state.sm["carState"].rightBlindspot):
-      return False
-    color = JETLINK_COLORS.get(ui_state.jetlink_badge[1])
-    if color is None:
-      return False
-    draw_jetlink_badge(self._jetson_wordmark, color, rect.x + rect.width - 8, rect.y + rect.height - 8)
-    return True
+  def draw_corner_badges(self, rect: rl.Rectangle, alert=None) -> int:
+    """Draw from the bottom up and return the height to reserve on the right rail."""
+    if (not ui_state.started or alert is not None or self._status_timer_visible or ui_state.sm["carState"].rightBlindspot):
+      return 0
+
+    right, bottom = rect.x + rect.width - 8, rect.y + rect.height - 8
+    bounds = None
+    status = _navigation_status(ui_state.sm)
+    if status is not None and status[1] == 3:
+      bounds = draw_jetlink_badge(self._vnavi_wordmark, VNAVI_COLOR, right, bottom)
+      bottom = bounds.y - 4
+
+    if ui_state.jetlink_badge and not ui_state.usbgpu_active and not ui_state.usbgpu_recovery_badge:
+      color = JETLINK_COLORS.get(ui_state.jetlink_badge[1])
+      if color is not None:
+        bounds = draw_jetlink_badge(self._jetson_wordmark, color, right, bottom)
+    return math.ceil(rect.y + rect.height - bounds.y + 1) if bounds is not None else 0
 
   def _draw_speed_calib_badge(self, rect: rl.Rectangle) -> None:
     # "속도 보정 중" while GpsSpeedCalib is on and no ratio is learned yet: same badge look/size as the eGPU/Jetson badge,
@@ -534,7 +574,7 @@ class HudRenderer(Widget):
     self._side_labels_until = now + OBD_SIDE_LABEL_SEC
     return True
 
-  def draw_obd_tires_side(self, rect: rl.Rectangle) -> None:
+  def draw_obd_tires_side(self, rect: rl.Rectangle, badge_height: int) -> None:
     """OBD rows (obd_side_rows: battery group light green, tire group white), one line each in the black 60 px column.
 
     rect = the whole road view. Outside the HUD's scissor, so AugmentedRoadView calls it after end_scissor_mode. The
@@ -558,12 +598,13 @@ class HudRenderer(Widget):
     # 30 px rows from y 72: the top row's digits start under the confidence ball's black ring (y ~59), six rows end at
     # y ~235. The compact DM preview's rect is x 382-466 but its eyes/label end at x ~456: the widest rows ("40.3psi",
     # "-120kW") start at x ~462, so they never touch them.
-    first, pitch = rect.y + 72, 30
+    first, pitch, font_size = obd_side_layout(rect.height, badge_height, len(rows))
+    first += rect.y
     font, right = self._font_display, rect.x + rect.width - 2
     lefts = []
     for i, (value, unit, _, kind, rgb) in enumerate(rows):
       side = kind == "limit"  # the BMS limit: smaller and translucent, a side value under the power row
-      size = 16 if side else 23
+      size = round(font_size * 16 / 23) if side else font_size
       color = rl.Color(*rgb, 140 if side else 255) if rgb is not None else tire_colors[kind]
       value_size, unit_size = measure_text_cached(font, value, size), measure_text_cached(font, unit, 8)
       top = first + pitch * i - value_size.y / 2
@@ -577,11 +618,11 @@ class HudRenderer(Widget):
                          shadow_offset=1.0, align="right_top", y_offset=0.0)
     if time.monotonic() < self._side_labels_until:
       label_right = min(lefts) - 8
-      label_w = max(measure_text_cached(font, label, 23).x for _, _, label, _, _ in rows)
-      rl.draw_rectangle_rounded(rl.Rectangle(label_right - label_w - 8, first - 17, label_w + 14, pitch * (len(rows) - 1) + 34),
+      label_w = max(measure_text_cached(font, label, font_size).x for _, _, label, _, _ in rows)
+      rl.draw_rectangle_rounded(rl.Rectangle(label_right - label_w - 8, first - pitch / 2, label_w + 14, pitch * len(rows)),
                                 0.15, 8, rl.Color(0, 0, 0, 170))
       for i, (_, _, label, kind, rgb) in enumerate(rows):
-        draw_text_ui_style(label, label_right, first + pitch * i, 23, rl.Color(*rgb, 255) if rgb is not None else tire_colors[kind],
+        draw_text_ui_style(label, label_right, first + pitch * i, font_size, rl.Color(*rgb, 255) if rgb is not None else tire_colors[kind],
                            font=font, border_width=1.0, shadow_offset=2.0, align="right_center", y_offset=0.0)
 
   def _update_cruise_speed_animation(self, cruise_text: str) -> None:
@@ -1086,13 +1127,12 @@ class HudRenderer(Widget):
       except (AttributeError, KeyError, TypeError, ValueError):
         junction_badge = ""
 
-      navi_lavender = rl.Color(199, 125, 255, 230)
       if junction_badge:
         j_font = 22
         j_size = measure_text_cached(self._font_display, junction_badge, j_font)
         jx = int(panel_x + panel_w * 0.90 - j_size.x * 0.5 + 50)
         jy = int(panel_y - 38)
-        draw_text_ui_style(junction_badge, jx, jy, j_font, navi_lavender, font=self._font_display, border_width=1.0, shadow_offset=3.0, align="left_top", y_offset=0.0)
+        draw_text_ui_style(junction_badge, jx, jy, j_font, VNAVI_COLOR, font=self._font_display, border_width=1.0, shadow_offset=3.0, align="left_top", y_offset=0.0)
 
     # ----- cruise gap (small circle + number, bottom-mid-right) -----
     gap = self._get_cruise_gap()
@@ -1105,33 +1145,13 @@ class HudRenderer(Widget):
     gap_size = measure_text_cached(self._font_semi_bold, gap_text, gap_font)
     draw_text_ui_style(gap_text, gap_center_x, gap_center_y, gap_font, rl.WHITE, font=self._font_display, border_width=1.0, shadow_offset=3.0, align="center", y_offset=0.0)
 
-    # Navigation availability is independent of speed-control state. Vehicle
-    # CAN candidates also change activeCarrot, so it cannot identify an
-    # external navigation connection.
-    sm = ui_state.sm
-    carrot_man = sm['carrotMan']
-    vehicle_navi_available = bool(getattr(carrot_man, "vehicleNaviAvailable", False))
-    try:
-      carrot_man_fresh = bool(sm.alive['carrotMan'] and sm.valid['carrotMan'])
-    except (AttributeError, KeyError):
-      carrot_man_fresh = False
-    try:
-      carrot_navi_connected = bool(
-        sm.alive['carrotNavi']
-        and sm.valid['carrotNavi']
-        and getattr(sm['carrotNavi'], "connected", False)
-      )
-    except Exception:
-      carrot_navi_connected = False
-    external_navi_connected = external_navigation_connected(
-      getattr(carrot_man, "remote", "") if carrot_man_fresh else "", carrot_navi_connected,
-    )
-    navi_status = navigation_status_presentation(vehicle_navi_available, external_navi_connected)
-    if navi_status is not None:
-      navi_label, navi_color_mode = navi_status
+    # External NAVI stays in the speed panel. The corner overlay owns vNAVI.
+    navi_status = _navigation_status(ui_state.sm)
+    if navi_status is not None and navi_status[1] == 4:
+      navi_label, _ = navi_status
       x = int(panel_x + panel_w * 0.60 - 26)
       y = int(panel_y + panel_h * 0.82)
-      navi_color = rl.Color(199, 125, 255, 230) if navi_color_mode == 3 else rl.Color(244, 172, 54, 230)
+      navi_color = rl.Color(244, 172, 54, 230)
       draw_text_ui_style(navi_label, x, y, 26, navi_color, font=self._font_display, border_width=1.0, shadow_offset=8.0, align="left_top", y_offset=0.0)
 
 
