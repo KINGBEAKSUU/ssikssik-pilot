@@ -49,14 +49,30 @@ class NarrowCurveEntry:
   def __init__(self):
     self.reset()
 
+  def scale_lead(self, lead, weight, speed, dt):
+    # Never change the sign or add lead. Restore the original anticipation
+    # over at most 200 ms when evidence disappears during the same entry.
+    if not lead or not 4. <= speed < 40./3.6 or self.lead_reduction * lead < 0.:
+      self.lead_reduction = 0.
+      return lead
+    step = dt / .20
+    previous = abs(self.lead_reduction)
+    reduction = max(0., previous - step, min(1., weight, previous + step))
+    self.lead_reduction = math.copysign(reduction, lead)
+    return lead * (1. - reduction)
+
   def reset(self):
+    self.lead_reduction = 0.
+    self._reset_detection()
+
+  def _reset_detection(self):
     self.stamp = self.start = self.side = self.weight = 0
 
   def update(self, cs, model, radar, nav, now, active):
     v, k = cs.vEgo, model.action.desiredCurvature
     stamp = model.timestampEof * 1e-9
     if not active:
-      self.reset()
+      self._reset_detection()
       return 0.
     errors = radar.radarErrors
     if (not cs.canValid or str(cs.gearShifter) != 'drive' or not 4. <= v < 40./3.6 or
@@ -72,13 +88,13 @@ class NarrowCurveEntry:
         radar.closingMerge or radar.leadCutInRisk.status or
         any(l.status and l.dRel < 40. for l in (radar.leadOne, radar.leadTwo, radar.leadLeft, radar.leadRight)) or
         any(l.dRel < 40. for group in (radar.leadsCenter, radar.leadsLeft, radar.leadsRight, radar.leadsLeft2, radar.leadsRight2, radar.leadsCutIn) for l in group)):
-      self.reset()
+      self._reset_detection()
       return 0.
     side = 1 if k > 0 else -1
     if stamp == self.stamp and side == self.side:
       return self.weight
     if not _inside(model, side):
-      self.reset()
+      self._reset_detection()
       return 0.
     if side != self.side or not .02 <= stamp - self.stamp <= .12:
       self.start = stamp

@@ -230,6 +230,7 @@ class Controls:
       alpha = 1 - np.exp(-DT_CTRL / tau) if tau > 0 else 1
       return alpha * val + (1 - alpha) * prev_val
 
+    entry_weight = 0.
     model_curvature = model_v2.action.desiredCurvature
     now, fresh = 0., False
     if self.early_route_turn is not None or self.narrow_curve is not None:
@@ -282,7 +283,8 @@ class Controls:
         # Slow only a same-direction increase. Keep the original steady target,
         # sign changes, unwinding and downstream acceleration/jerk limits.
         if weight and self.desired_curvature * target_curvature > 0. and abs(self.desired_curvature) < abs(target_curvature):
-          laneless_tau += .06 * weight
+          entry_weight = weight
+          laneless_tau += .12 * weight
       new_desired_curvature = smooth_value(target_curvature, self.desired_curvature, laneless_tau)
 
     # 횡가속/저크 한도는 ej 탭 파라미터에서 매 사이클 읽는다 (실시간 조절 가능).
@@ -300,6 +302,8 @@ class Controls:
                       or model_v2.meta.laneChangeState != log.LaneChangeState.off)
     entry_lead = self.entry_lead_corrector.update(self.desired_curvature, CS.vEgo,
                                                   CC.latActive and not self.is_vw_meb, entry_suppress)
+    if self.narrow_curve is not None:
+      entry_lead = self.narrow_curve.scale_lead(entry_lead, entry_weight, CS.vEgo, DT_CTRL)
 
     # VW MEB 폐루프 곡률 보정 = infiniteCable2 LatControlCurvature.update() 정확 복제.
     # carrot엔 곡률 전용 횡제어기가 없어 모델 목표곡률을 open-loop로 보내면 EPS가 명령만큼 안 꺾여
