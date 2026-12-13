@@ -6,6 +6,7 @@ import time
 import pyray as rl
 
 from openpilot.selfdrive.ui.b1_badge import current_status as b1_status
+from openpilot.selfdrive.ui.mici.onroad import SIDE_PANEL_WIDTH
 from openpilot.system.ui.lib.application import FontWeight, TextAlignment, gui_app
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -77,6 +78,9 @@ def draw_navigation(rect, ui):
   y = rect.y + (84 if b1_status() or gpu else 8)
   if y > rect.y + 8 and ui.sm["carState"].rightBlindspot:
     return
+  # The legacy camera already leaves a side rail. Wayon uses the entire width.
+  if (ui.obd_ble_dongle and ui.sm.alive["obdData"]) or (y > rect.y + 8 and ui.jetlink_badge):
+    reserved = max(reserved, 84 - (0 if ui.new_ui else SIDE_PANEL_WIDTH))
   x = rect.x + rect.width - 224 - 8 - reserved
   rl.draw_rectangle_rounded(rl.Rectangle(x, y, 224, 92), 0.18, 8, PANEL_BACKGROUND)
   _draw_arrow(x + 30, y + 29, kind, modifier)

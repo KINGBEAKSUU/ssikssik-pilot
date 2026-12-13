@@ -65,7 +65,7 @@ def test_hud_draws_the_summary_in_the_side_column_from_obd_data():
 
 def test_road_view_draws_it_outside_the_scissor_under_the_ball():
   render = ast.unparse(_method(_tree(ROAD_VIEW), "AugmentedRoadView", "_render"))
-  assert (render.index("rl.end_scissor_mode()") < render.index("self._hud_renderer.draw_obd_tires_side(self.rect)") <
+  assert (render.index("rl.end_scissor_mode()") < render.index("self._hud_renderer.draw_obd_tires_side(self.rect, badge_height)") <
           render.index("self._traffic_light.render(self.rect)") < render.index("self._confidence_ball.render(self.rect)"))
 
 
@@ -195,10 +195,21 @@ def test_pack_voltage_and_power_on_top(helpers):
   assert helpers.obd_side_rows([], 0, NOW, math.nan, 0.0, math.nan) == []  # 0 V is no reading
 
 
+@pytest.mark.parametrize("height", [0, 40, 74])
+def test_obd_rows_fit_between_the_ball_and_corner_badges(helpers, height):
+  for count in range(1, 7):
+    start, pitch, size = helpers.obd_side_layout(240, height, count)
+    assert start - size / 2 >= 57
+    assert start + (count - 1) * pitch + size / 2 <= 240 - height
+    assert 15 <= size <= 23
+    if not height or count <= 3:
+      assert (start, pitch, size) == (72, 30, 23)
+
+
 def test_six_rows_fit_under_the_ball():
   draw = ast.unparse(_method(_tree(HUD), "HudRenderer", "draw_obd_tires_side"))
-  assert "first, pitch = (rect.y + 72, 30)" in draw  # six rows from y ~61 to ~235
-  assert "size = 16 if side else 23" in draw and "rl.Color(*rgb, 140 if side else 255)" in draw  # limit: side value
+  assert "obd_side_layout(rect.height, badge_height, len(rows))" in draw
+  assert "if side else font_size" in draw and "rl.Color(*rgb, 140 if side else 255)" in draw
   onroad = HUD.parent
   assert "status_dot_radius = 24" in (onroad / "confidence_ball.py").read_text(encoding="utf-8")  # owner: ball as before
   assert "self._radius = 24" in (onroad / "traffic_light.py").read_text(encoding="utf-8")

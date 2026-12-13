@@ -345,14 +345,14 @@ class AugmentedRoadView(CameraView):
     rl.end_scissor_mode()
 
     _t = time.monotonic()
-    jetson_visible = self._hud_renderer.draw_jetlink_status(self.rect, alert_to_render)
+    badge_height = self._hud_renderer.draw_corner_badges(self.rect, alert_to_render)
     hud_ms += (time.monotonic() - _t) * 1000.0
 
     # Custom UI extension point - add custom overlays here
     # Use self._content_rect for positioning within camera bounds
     _t = time.monotonic()
     preview_rect = self.rect
-    if jetson_visible and not new_ui:
+    if badge_height and not new_ui:
       preview_rect = rl.Rectangle(self.rect.x, self.rect.y, self.rect.width - 22, self.rect.height)
     self._driver_state_renderer.draw_onroad(preview_rect, alert_to_render is not None or new_ui)
     self._wayon_driver_renderer.draw_onroad(
@@ -367,12 +367,12 @@ class AugmentedRoadView(CameraView):
     if shown and not self._side_shown:
       self._hud_renderer.show_side_labels()
     self._side_shown = shown
-    self._hud_renderer.draw_obd_tires_side(self.rect)  # side column, under the traffic light / confidence ball
+    self._hud_renderer.draw_obd_tires_side(self.rect, badge_height)  # side column, under the traffic light / confidence ball
     if not new_ui:
       self._traffic_light.render(self.rect)
       if not self._traffic_light.is_visible():
-        if jetson_visible:
-          rail = rl.Rectangle(self.rect.x, self.rect.y, self.rect.width, self.rect.height - 40)
+        if badge_height:
+          rail = rl.Rectangle(self.rect.x, self.rect.y, self.rect.width, self.rect.height - badge_height)
           rl.begin_scissor_mode(int(rail.x), int(rail.y), int(rail.width), int(rail.height))
           self._confidence_ball.render(rail)
           rl.end_scissor_mode()

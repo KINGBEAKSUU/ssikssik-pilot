@@ -10,7 +10,7 @@ JETLINK_COLORS = {
 
 
 def draw_jetlink_badge(wordmark: rl.Texture, color: rl.Color, right: float, bottom: float) -> rl.Rectangle:
-  # The fixed "jetSON" label is set in WIP-FR's Wanted Sans SemiBold at 4x.
+  # Both wordmarks use Wanted Sans SemiBold at 4x on matching 246 x 87 canvases.
   wordmark_scale = 0.25
   scale = 0.85
   pad_x, pad_y = 10 * scale, 5 * scale

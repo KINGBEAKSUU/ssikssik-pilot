@@ -46,7 +46,7 @@ def screen():
   view._fade_texture = object()
   view._plot_mode = 0
   view._side_shown = False
-  view._hud_renderer.draw_jetlink_status.return_value = False
+  view._hud_renderer.draw_corner_badges.return_value = 0
   view._alert_renderer.will_render.return_value = (None, False)
   # The Mochi screensaver stays off here so the road view itself is rendered.
   view._mochi_screensaver = Mock(gestures_enabled=False)
@@ -108,11 +108,14 @@ def test_render_combinations_preserve_alerts_and_cluster_preference(screen, mode
   view._wayon_driver_renderer.draw_onroad.assert_called_once_with(view.rect, True)
 
 
-def test_jetlink_badge_leaves_space_in_driver_preview(screen):
+@pytest.mark.parametrize("height", (40, 74))
+def test_corner_badges_leave_space_in_driver_preview_and_confidence_rail(screen, height):
   view, _, rl = screen
-  view._hud_renderer.draw_jetlink_status.return_value = True
+  view._hud_renderer.draw_corner_badges.return_value = height
+  view._traffic_light.is_visible.return_value = False
   view._render(None)
   view._driver_state_renderer.draw_onroad.assert_called_once_with(rl.Rectangle(0, 0, 518, 960), False)
+  view._confidence_ball.render.assert_called_once_with(rl.Rectangle(0, 0, 540, 960 - height))
   view._hud_renderer.show_side_labels.assert_called_once_with()
   view._render(None)
   view._hud_renderer.show_side_labels.assert_called_once_with()
