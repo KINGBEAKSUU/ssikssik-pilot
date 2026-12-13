@@ -2,7 +2,9 @@ import { radioStatus, bluetoothDeviceName, groupBluetoothDevices, mappingButtons
 
 const WORDS = {
   ko: {
-    radioOff: "블루투스 꺼짐", needsImage: "콤마 4 블루투스 지원 OS가 필요합니다.", imageGuide: "설치 안내",
+    bt2Waiting: "주차 후 시동을 끄고 전원과 인터넷을 유지하면 bt2가 자동으로 설치됩니다.",
+    bt2Ready: "bt2 설치 완료 · 다음 재부팅 때 적용됩니다.", bt2Paused: "bt2 자동 설치가 보류됐습니다. 설치 안내를 확인하세요.",
+    radioOff: "블루투스 꺼짐", needsImage: "블루투스 지원 OS 필요", imageGuide: "설치 안내",
     tile: "블루투스", caption: "정차하고 크루즈를 끈 상태에서 바꿀 수 있어요.", radioRow: "블루투스",
     savedDevices: "등록한 장치", nearby: "주변 장치", scanBtn: "검색", scanNow: "검색 중…", settings: "입력 설정",
     helpTitle: "도움말", keyHelp: "버튼 동작 도움말", confirmCode: "장치에 표시된 번호와 일치하는지 확인하세요.",
@@ -47,7 +49,9 @@ const WORDS = {
     keyPrefix: "키", swipePrefix: "스와이프", tapPrefix: "터치",
   },
   en: {
-    radioOff: "Bluetooth off", needsImage: "This comma four needs a Bluetooth-enabled OS.", imageGuide: "Installation guide",
+    bt2Waiting: "Park, switch off the ignition and keep power and internet connected for the automatic bt2 update.",
+    bt2Ready: "bt2 installed. Takes effect on the next reboot.", bt2Paused: "Automatic bt2 installation paused. See the installation guide.",
+    radioOff: "Bluetooth off", needsImage: "Bluetooth OS required", imageGuide: "Installation guide",
     tile: "Bluetooth", caption: "Change these while stopped with cruise off.", radioRow: "Bluetooth",
     savedDevices: "Saved devices", nearby: "Nearby devices", scanBtn: "Scan", scanNow: "Scanning…", settings: "Input setup",
     helpTitle: "Help", keyHelp: "About buttons", confirmCode: "Check that the code matches the one on your device.",
@@ -92,7 +96,9 @@ const WORDS = {
     keyPrefix: "Key", swipePrefix: "Swipe", tapPrefix: "Tap",
   },
   zh: {
-    radioOff: "蓝牙已关闭", needsImage: "这台 comma 4 需要支持蓝牙的系统。", imageGuide: "安装指南",
+    bt2Waiting: "停车熄火后，请保持电源和网络连接，以便自动安装 bt2。",
+    bt2Ready: "bt2 已安装，下次重启生效。", bt2Paused: "已暂停自动安装 bt2，请查看安装指南。",
+    radioOff: "蓝牙已关闭", needsImage: "需要支持蓝牙的系统", imageGuide: "安装指南",
     tile: "蓝牙", caption: "请在停车并关闭巡航后设置。", radioRow: "蓝牙",
     savedDevices: "已保存的设备", nearby: "附近设备", scanBtn: "搜索", scanNow: "搜索中…", settings: "输入设置",
     helpTitle: "帮助", keyHelp: "按键操作帮助", confirmCode: "请核对设备上显示的数字。",
@@ -366,7 +372,10 @@ async function refresh() {
   state = next;
   const mode = radioStatus(state), scanning = mode === "scanning";
   part("meta").textContent = t(mode);
-  part("imageGuide").hidden = !state.imageRequired;
+  const osLabel = { waiting: "bt2Waiting", ready: "bt2Ready", paused: "bt2Paused" }[state.bt2Status];
+  part("bt2Status").textContent = osLabel ? t(osLabel) : "";
+  part("bt2Status").hidden = !osLabel;
+  part("imageGuide").hidden = !state.imageRequired && !osLabel;
   part("status").textContent = state.runtime.stationary ? "" : t("blocked");
   const radio = part("radio");
   radio.dataset.state = state.radioEnabled ? "on" : "off"; radio.setAttribute("aria-checked", String(!!state.radioEnabled));
@@ -443,7 +452,7 @@ function open() {
   const help = details(t("helpTitle"), element("p", t("remoteHow")), element("p", t("help")), element("p", t("multi")));
   help.classList.add("bt-help");
   dialog.append(head, element("p", t("caption"), "bt-caption"), region("status", "p", "bt-alert"), region("service", "p", "bt-alert"),
-    region("error", "p", "bt-alert"), radioCard, region("pairState", "p", "bt-note"), region("prompt", "div", "bt-card bt-prompt"),
+    region("error", "p", "bt-alert"), region("bt2Status", "p", "bt-note"), radioCard, region("pairState", "p", "bt-note"), region("prompt", "div", "bt-card bt-prompt"),
     saved, nearby, region("editor", "section", "bt-section bt-editor"), help, details(getUIText("obd_howTitle"), steps));
   part("prompt").hidden = true; part("editor").hidden = true;
   part("error").setAttribute("role", "alert"); part("status").setAttribute("role", "status");

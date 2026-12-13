@@ -162,6 +162,7 @@ def test_missing_image_and_radio_off_are_distinct(tmp_path, monkeypatch):
 
   monkeypatch.setattr(feature, 'radio_enabled', disabled)
   monkeypatch.setattr(feature, 'c4_image_required', lambda: True)
+  monkeypatch.setattr(feature, 'bt2_status', lambda: 'waiting')
 
   async def run():
     app = web.Application()
@@ -171,6 +172,10 @@ def test_missing_image_and_radio_off_are_distinct(tmp_path, monkeypatch):
       atomic_json(tmp_path / 'status.json', {'time': time.monotonic(), 'stationary': True})
       status = await (await client.get('/api/bluetooth')).json()
       assert status['imageRequired'] and not status['available'] and 'error' not in status
+      assert status['bt2Status'] == 'waiting'
+      monkeypatch.setattr(feature, 'bt2_status', lambda: 'ready')
+      updated = await (await client.get('/api/bluetooth')).json()
+      assert updated['bt2Status'] == 'ready' and not updated['radioEnabled']
       for op in ('radio', 'scan', 'pair', 'connect', 'obd-select', 'b1-register'):
         response = await client.post('/api/bluetooth/' + op, json={'enabled': True})
         assert response.status == 409 and 'OS' in await response.text()

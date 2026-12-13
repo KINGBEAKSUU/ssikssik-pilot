@@ -8,7 +8,7 @@ from pathlib import Path
 import struct
 import subprocess
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from urllib.parse import urlsplit
 
 import requests
@@ -263,6 +263,8 @@ def noop(f: StreamingDecompressor) -> Generator[bytes, None, None]:
 
 def get_target_slot_number() -> int:
   current_slot = subprocess.check_output(["abctl", "--boot_slot"], encoding='utf-8').strip()
+  if current_slot not in ("_a", "_b"):
+    raise RuntimeError("Unable to identify the running AGNOS slot")
   return 1 if current_slot == "_a" else 0
 
 
@@ -436,7 +438,7 @@ def flash_partition(target_slot_number: int, partition: dict, cloudlog, standalo
       out.write(partition['hash_raw'].lower().encode())
 
 
-def swap(manifest_path: str, target_slot_number: int, cloudlog) -> None:
+def swap(manifest_path: str, target_slot_number: int, cloudlog, *, before_activate: Callable[[], None] | None = None) -> None:
   update = json.load(open(manifest_path))
   for partition in update:
     if not partition.get('full_check', False):
@@ -444,6 +446,8 @@ def swap(manifest_path: str, target_slot_number: int, cloudlog) -> None:
 
   last_output = ""
   for attempt in range(1, SWAP_MAX_ATTEMPTS + 1):
+    if before_activate is not None:
+      before_activate()
     report_progress(f"Switching boot slot {attempt}/{SWAP_MAX_ATTEMPTS}", 100)
     try:
       last_output = subprocess.check_output(
@@ -482,7 +486,8 @@ def flash_agnos_update(manifest_path: str, target_slot_number: int, cloudlog, st
   cloudlog.info(f"Target slot {target_slot_number}")
 
   # set target slot as unbootable
-  os.system(f"abctl --set_unbootable {target_slot_number}")
+  if target_slot_number not in (0, 1) or os.system(f"abctl --set_unbootable {target_slot_number}") != 0:
+    raise RuntimeError("Unable to mark the target AGNOS slot unbootable")
 
   for partition in update:
     for attempt in itertools.count(1):

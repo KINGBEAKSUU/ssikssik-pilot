@@ -255,3 +255,19 @@ def test_automatic_cli_never_swaps_after_verification_failure(monkeypatch, mocke
     exec(compile(ast.Module(body=entrypoint.body, type_ignores=[]), str(path), "exec"), namespace)
   assert namespace["flash_agnos_update"].call_count == agnos.VERIFY_FLASH_MAX_ATTEMPTS
   namespace["swap"].assert_not_called()
+
+
+@pytest.mark.parametrize("slot", ["", "_c", "_a _b", "unknown"])
+def test_ambiguous_slot_never_targets_a(monkeypatch, slot):
+  monkeypatch.setattr(agnos.subprocess, "check_output", lambda *_a, **_kw: slot)
+  with pytest.raises(RuntimeError, match="slot"):
+    agnos.get_target_slot_number()
+
+
+def test_unbootable_mark_failure_prevents_flash(monkeypatch, tmp_path):
+  manifest = tmp_path / "agnos.json"
+  write_manifest(manifest, ("https://downloads.example/image.xz",))
+  monkeypatch.setattr(agnos.os, "system", lambda _cmd: 1)
+  monkeypatch.setattr(agnos, "flash_partition", lambda *_: pytest.fail("write after failed abctl"))
+  with pytest.raises(RuntimeError, match="unbootable"):
+    agnos.flash_agnos_update(str(manifest), 1, FakeLog())

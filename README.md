@@ -2,8 +2,8 @@
 
 `main`은 사용자 [carrot-ssikssik](https://github.com/ssikssik/openpilot/tree/carrot-ssikssik)에서 시작했습니다. EV4 조향, 가감속 플래너, vNAVI는 해당 당근 브랜치를 따릅니다.
 
-- 콤마 4의 OS는 공식 AGNOS 20.8입니다. 기본 내부 주행 모델은 Springbock이고 운전자 모니터링 모델도 공식 openpilot 0.11.3에서 가져왔습니다. [공식 소스](https://github.com/commaai/openpilot/tree/825e2ae257c71c006870175b6ad510b2e501dfe2)
-- **콤마 4 블루투스**는 [20.8-ssikssik-bt2 시험판](https://github.com/ssikssik/ssikssik-pilot/releases/tag/agnos-20.8-ssikssik-bt2)으로 선택 설치합니다. 공식 20.8에는 커널 지원과 BlueZ가 없어 리모컨과 OBD 동글을 검색할 수 없습니다. 앱 업데이트만으로 OS는 바뀌지 않습니다. 실제 기기의 부팅과 페어링은 아직 검증하지 않았습니다. [설치 전 확인과 복귀 방법](tools/agnos/c4_bluetooth/README.md)
+- 콤마 4 기본 OS는 공식 AGNOS 20.8 기반 [20.8-ssikssik-bt2 시험판](https://github.com/ssikssik/ssikssik-pilot/releases/tag/agnos-20.8-ssikssik-bt2)입니다. 기본 내부 주행 모델은 Springbock이고 운전자 모니터링 모델도 공식 openpilot 0.11.3에서 가져왔습니다. [공식 소스](https://github.com/commaai/openpilot/tree/825e2ae257c71c006870175b6ad510b2e501dfe2)
+- **기존 콤마 4의 공식 20.8과 bt1**은 새 앱 실행 후 주차·시동 OFF 조건이 확인되면 차량 케이블을 연결한 채 bt2를 자동 설치합니다. 비활성 슬롯의 이전 OS가 교체되며 다음 재부팅 때 적용됩니다. 실기 부팅과 페어링은 아직 검증하지 않았습니다. [설치 조건과 복귀 방법](tools/agnos/c4_bluetooth/README.md)
 - 콤마 내부 모델은 웹 설정의 **도구 → 모델 변경 → 다음 부팅 내부 모델**에서 Springbock, CD210, Cheddar, DTR6 중 하나를 선택합니다. 주차 후 시동을 끄고 콤마를 재부팅하면 적용됩니다. [DTR6 원본과 빌드 방법](openpilot/selfdrive/modeld/models/README.md)
 - 젯슨에는 기존 씩씩파일럿의 USB 젯링크를 사용합니다. 콤마 4 개발자 설정 또는 웹 모델 설정에서 USB를 켜고 주행 전에 모델을 선택합니다. 기본 39개에 N16 3종이 포함됩니다. [젯슨 서버 설치와 신규 모델 등록](https://github.com/ssikssik/ssikssik-jetson#콤마에서-신규-모델-받기)을 참고하세요. [이전 저장소](https://github.com/ssikssik/ssikssik-pilot-old)
 

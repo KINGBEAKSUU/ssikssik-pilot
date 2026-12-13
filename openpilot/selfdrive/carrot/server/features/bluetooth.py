@@ -7,7 +7,7 @@ from aiohttp import web
 
 from openpilot.selfdrive.carrot.bluetooth.b1_monitor import ENROLLMENT, SETUP, Monitor, compatible
 from openpilot.selfdrive.carrot.bluetooth.bluez import Bluez, radio_enabled
-from openpilot.selfdrive.carrot.bluetooth.support import c4_image_required
+from openpilot.selfdrive.carrot.bluetooth.support import bt2_status, c4_image_required
 from openpilot.selfdrive.carrot.bluetooth.model import CONFIG_PATH, RUNTIME, ACTIONS, DEFAULT_MAPPING, address, atomic_json, config, read_json, validate_config
 
 CLIENT = web.AppKey('bluetooth', Bluez)
@@ -56,7 +56,7 @@ def cancel_pending(mac):
 async def status(request):
   required = c4_image_required()
   result = {'runtime': runtime(), 'imageRequired': required, 'config': config(), 'actions': ACTIONS, 'defaults': DEFAULT_MAPPING,
-            'radioEnabled': not required and await radio_enabled(), 'obd': {'address': obd_dongle()}}
+            'bt2Status': bt2_status(), 'radioEnabled': not required and await radio_enabled(), 'obd': {'address': obd_dongle()}}
   try:
     result['b1'] = {'address': read_json(ENROLLMENT, {}).get('address'), 'state': request.app[B1].state,
                     'firmware': request.app[B1].firmware_state}

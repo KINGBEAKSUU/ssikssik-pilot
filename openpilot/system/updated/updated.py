@@ -203,7 +203,7 @@ def finalize_update() -> None:
 
 
 def handle_agnos_update() -> None:
-  from openpilot.system.hardware.tici.agnos import flash_agnos_update, get_target_slot_number
+  from openpilot.system.hardware.tici.agnos import acquire_update_lock, flash_agnos_update, get_target_slot_number
 
   cur_version = HARDWARE.get_os_version()
   updated_version = run(["bash", "-c", r"unset AGNOS_VERSION && source launch_env.sh && \
@@ -225,9 +225,11 @@ def handle_agnos_update() -> None:
   if manifest not in ("agnos.json", "agnos-carrot.json", "agnos-tici.json"):
     raise ValueError(f"unknown AGNOS manifest: {manifest}")
   manifest_path = os.path.join(OVERLAY_MERGED, "openpilot/system/hardware/tici", manifest)
-  target_slot_number = get_target_slot_number()
-  flash_agnos_update(manifest_path, target_slot_number, cloudlog)
-  set_offroad_alert("Offroad_NeosUpdate", False)
+  try:
+    with acquire_update_lock():
+      flash_agnos_update(manifest_path, get_target_slot_number(), cloudlog)
+  finally:
+    set_offroad_alert("Offroad_NeosUpdate", False)
 
 
 

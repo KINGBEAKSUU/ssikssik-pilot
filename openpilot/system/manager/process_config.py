@@ -1,11 +1,13 @@
 import os
 import sys
 import platform
+import time
 import importlib.util
 
 from openpilot import jetlink_adapter
 from openpilot.cereal import car
 from openpilot.common.params import Params
+from openpilot.selfdrive.carrot.bluetooth.support import bt2_status
 from openpilot.common.api import comma_connect_enabled
 from openpilot.system.hardware import HARDWARE, PC, TICI
 from openpilot.system.manager.process import PythonProcess, NativeProcess, DaemonProcess
@@ -132,7 +134,34 @@ def enable_obd_ble(started, params, CP: car.CarParams) -> bool:
   # Onroad only: offroad (or param off) stops obdd, which releases the BLE dongle for the phone app.
   return started and params.get_bool("ObdBleDongle")
 
+
+class BluetoothOSUpdate(NativeProcess):
+  """A short-lived offroad task for the first upgrade from stock 20.8 or bt1."""
+  def __init__(self):
+    super().__init__("ssikssik_bt2", ".", [sys.executable, "-u", "tools/agnos/c4_bluetooth/install.py", "--auto"],
+                     self.pending, enabled=TICI and bt2_status() == "waiting")
+    self.next_check = 0.
+
+  def pending(self, started, params, CP):
+    if started:
+      self.next_check = 0.
+      return False
+    if self.proc is not None:
+      return True
+    now = time.monotonic()
+    if not self.next_check:
+      self.next_check = now + 15.  # allow pandad, hardwared and the network to come up
+    if now < self.next_check:
+      return False
+    self.next_check = now + 120.
+    if bt2_status() != "waiting":
+      self.enabled = False
+      return False
+    return True
+
+
 procs = [
+  BluetoothOSUpdate(),
   DaemonProcess("manage_athenad", "openpilot.system.athena.manage_athenad", "AthenadPid", enabled=comma_connect_enabled()),
 
   NativeProcess("loggerd", "openpilot/system/loggerd", ["./loggerd"], logging),

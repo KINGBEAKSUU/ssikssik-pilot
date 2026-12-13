@@ -43,9 +43,17 @@ def test_c3_manifest_preserves_proven_legacy_firmware() -> None:
   assert {name: c3[name]["hash_raw"] for name in expected_hashes} == expected_hashes
 
 
-def test_comma_four_manifest_is_the_official_20_8_release():
-  assert hashlib.sha256((TICI_DIR / "agnos.json").read_bytes()).hexdigest() == "71cdcf57409d967fa585c29ad9448483255b821e9cf85170dfc1c25fa49bc806"
-  assert {part["name"] for part in _load_manifest("agnos.json")} == {"xbl", "xbl_config", "abl", "aop", "devcfg", "boot", "system"}
+def test_comma_four_defaults_to_bt2_with_stock_firmware():
+  stock_name = "agnos-stock-20.8.json"
+  assert hashlib.sha256((TICI_DIR / stock_name).read_bytes()).hexdigest() == "71cdcf57409d967fa585c29ad9448483255b821e9cf85170dfc1c25fa49bc806"
+  stock = _load_manifest(stock_name)
+  default = _load_manifest("agnos.json")
+  bt2 = json.loads((Path(BASEDIR) / "tools/agnos/c4_bluetooth/agnos-bt2.json").read_bytes())
+  assert [part["name"] for part in default] == ["xbl", "xbl_config", "abl", "aop", "devcfg", "boot", "system"]
+  assert default[:-2] == stock[:-2]
+  # The boot updater must read back both images, even if a previous OTA left a marker.
+  assert default[-2:] == [dict(part, full_check=True) for part in bt2]
+  assert all(part["has_ab"] for part in default)
 
 
 @pytest.mark.parametrize(("model", "version", "manifest"), [

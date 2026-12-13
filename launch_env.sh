@@ -15,7 +15,7 @@ export VECLIB_MAXIMUM_THREADS=1
 # headroom for this until ui is moved to the CPU.
 export QCOM_PRIORITY=12
 
-# Keep the Carrot image for other boards. The comma four uses the official C4 partitions.
+# Keep the Carrot image for other boards. agnos.json pairs the official C4 firmware with the ssikssik bt2 boot and system images.
 agnos_for_board() {
   case "$1" in
     mici|"comma mici") AGNOS_VERSION=20.8; AGNOS_MANIFEST=agnos.json ;;
