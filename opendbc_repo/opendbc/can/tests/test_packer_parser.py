@@ -67,6 +67,18 @@ class TestCanParserPacker:
       parser.update([t, [msg]])
       assert parser.can_valid
 
+  @pytest.mark.parametrize("elapsed_ns, expected", [
+    (-1, False),
+    (0, True),
+    (1_999_999_999, True),
+    (2_000_000_000, False),
+  ])
+  def test_parser_startup_grace(self, elapsed_ns, expected):
+    parser = CANParser(TEST_DBC, [("CAN_FD_MESSAGE", 10)], 0)
+    registered_ns = parser.message_states[245].first_seen_nanos
+    parser.update([registered_ns + elapsed_ns, []])
+    assert parser.can_valid is expected
+
   def test_parser_updated_list(self):
     msgs = [("CAN_FD_MESSAGE", 10), ]
     parser = CANParser(TEST_DBC, msgs, 0)

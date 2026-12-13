@@ -128,9 +128,11 @@ def vehicle_navi_fork_preview_badge(sm) -> str:
 
   cs = sm['carState']
   preview = getattr(cs, 'vehicleNaviForkPreview', None)
-  if not getattr(cs, 'canValid', False) or preview is None or preview.side not in (1, 2) or not 0 < preview.distance <= 2000:
+  if not getattr(cs, 'canValid', False) or preview is None or preview.side not in (1, 2, 3) or not 0 < preview.distance <= 2000:
     return ""
   dist = f"{preview.distance / 1000:.1f}km" if preview.distance >= 1000 else f"{max(1, round(preview.distance))}m"
+  if preview.side == 3:
+    return f"MAIN {dist}" if preview.guidanceMatches else ""
   if not preview.guidanceMatches:
     return f"FORK {dist}"
   return f"<- NAV {dist}" if preview.side == 1 else f"NAV -> {dist}"

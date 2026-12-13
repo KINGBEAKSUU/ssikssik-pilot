@@ -117,10 +117,9 @@ class MessageState:
     if self.ignore_alive:
       return True
     if not self.timestamps:
-      if self.first_seen_nanos != 0 and (current_nanos - self.first_seen_nanos) < 2e9:  # 2초 유예
-        return True
-      #print(f"Not Seen {self.name} on bus {self.address} has no timestamps yet, first seen at {self.first_seen_nanos} ns")
-      return False
+      # A zero or earlier input timestamp must not extend the startup grace period.
+      elapsed_ns = current_nanos - self.first_seen_nanos
+      return self.first_seen_nanos != 0 and 0 <= elapsed_ns < 2_000_000_000
     if (current_nanos - self.timestamps[-1]) > self.timeout_threshold:
       #print(f"Timeout {self.name} on bus {self.address} timed out: {current_nanos - self.timestamps[-1]} ns since last update")
       return False
@@ -140,10 +139,13 @@ class VLDict(dict):
 
 class CANParser:
   def __init__(self, dbc_name: str, messages: list[tuple[str | int, int]], bus: int, ignore_counter: bool = False,
-               *, dbc_overlay: str | None = None):
+               *, dbc_overlay: str | None = None, dbc_rx_signals: str | None = None):
     self.dbc_name: str = dbc_name
     self.bus: int = bus
-    self.dbc: DBC = DBC(dbc_name, overlay=dbc_overlay) if dbc_overlay is not None else DBC(dbc_name)
+    if dbc_rx_signals is not None:
+      self.dbc = DBC(dbc_name, overlay=dbc_overlay, rx_signals=dbc_rx_signals)
+    else:
+      self.dbc = DBC(dbc_name, overlay=dbc_overlay) if dbc_overlay is not None else DBC(dbc_name)
     self.ignore_counter: bool = ignore_counter
 
     self.vl: dict[int | str, dict[str, float]] = VLDict(self)

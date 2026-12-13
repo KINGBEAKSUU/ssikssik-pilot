@@ -1598,9 +1598,9 @@ def alternate_stub(angle=-4, offset=1999):
   return 0x09A, bytes(stub)
 
 
-def fork_guidance(meters, icon=0x41):
+def fork_guidance(meters, icon=0x41, *, projected=False):
   addr, payload, _ = CANPacker(carstate.CANFD_NAVI_TBT_DBC).make_can_msg(carstate.CANFD_NAVI_TBT_MSG, 0, {
-    'TBT_DISPLAY_TYPE': icon, 'TBT_SIDE_STREET': 0, 'TBT_DISTANCE_TURN_POINT': meters,
+    'TBT_DISPLAY_TYPE': icon, 'TBT_SIDE_STREET': 65535 if projected else 0, 'TBT_DISTANCE_TURN_POINT': meters,
   })
   return addr, payload
 
@@ -1659,3 +1659,64 @@ def test_ev4_alternate_preview_rejects_ambiguous_or_stale_evidence(ev4, fault):
     messages = []
     assert not ret.vehicleNaviForkPreview.guidanceMatches
     assert ret.vehicleNaviForkPreview.side == (0 if fault == 'no_primary' else 2)
+
+
+def test_ev4_projected_alternate_between_distance_updates(ev4):
+  # 000003f6: a ~26 m/s approach with an update roughly once per second.
+  ev4[0].controls_ready_count = 122
+  stub = bytearray(fork_offset(FORK_STUB, 110))
+  stub[13] = (-7) & 255
+  fork_sample(ev4, 1., 0., (0x364, FORK_HDA), alternate_stub(4, 120), (0x099, fork_offset(FORK_SEGMENT, 120, 16)))
+  for i in range(11):
+    travel = 10 + 5.2*i
+    raw = 115 - 26*(i // 5)
+    extra = [(0x09A, bytes(stub))] if not i else []
+    ret = fork_sample(ev4, 1.5 + i/5, travel, (0x364, FORK_HDA), *extra, fork_guidance(raw, 0x42, projected=True))
+    preview = ret.vehicleNaviForkPreview
+    assert preview.guidanceMatches == (i >= 5)
+    assert preview.side == (2 if i >= 5 else 1)
+    if i in (4, 9):
+      assert ret.vehicleNaviTurnDistance - preview.distance > 20
+    assert ret.vehicleNaviTurnInfo == 4
+  for i in range(1, 8):
+    ret = fork_sample(ev4, 3.5 + i/5, 62. + 4*i, (0x364, FORK_HDA), fork_guidance(63, 0x42, projected=True))
+  assert not ret.vehicleNaviForkPreview.guidanceMatches
+
+
+@pytest.mark.parametrize('case', [
+  'straight', 'ramp', 'stock', 'frozen', 'too_far', 'early_icon', 'ambiguous', 'gap', 'other_icon', 'long_range', 'leave_mainline', 'reset',
+])
+def test_ev4_mainline_preview_requires_projected_straight_at_this_fork(ev4, case):
+  ev4[0].controls_ready_count = 122
+  seg = 1210 if case == 'long_range' else 810
+  hda = bytearray(FORK_HDA)
+  if case == 'ramp':
+    hda[8] = 0x42
+  hda_frame = (0x364, bytes(hda))
+  fork_sample(ev4, 1., 0., hda_frame, (0x099, fork_offset(FORK_SEGMENT, seg, 16)))
+  extra = [(0x09A, fork_offset(FORK_STUB, seg - 10))]
+  if case == 'ambiguous':
+    extra.append((0x09A, fork_offset(FORK_STUB, seg - 65)))
+  for i in range(3):
+    meters = seg - 10 - (0 if case == 'frozen' else i*10)
+    meters += {'too_far': 21, 'early_icon': -70}.get(case, 0)
+    icon = 0x54 if case == 'other_icon' else 0x41
+    ret = fork_sample(ev4, 1.5 + i*(0.6 if case == 'gap' else 0.5), 10. + i*10, hda_frame, *extra,
+                      fork_guidance(meters, icon, projected=case != 'stock'))
+    extra = []
+    ok = case in ('straight', 'leave_mainline', 'reset') and i == 2
+    assert ret.vehicleNaviForkPreview.guidanceMatches == ok
+    assert ret.vehicleNaviForkPreview.side == (3 if ok else 2)
+  if case == 'leave_mainline':
+    hda[8] = 0x42
+    ramp = fork_sample(ev4, 2.6, 32., (0x364, bytes(hda)), fork_guidance(778, projected=True))
+    assert not ramp.vehicleNaviForkPreview.guidanceMatches and ramp.vehicleNaviForkPreview.side == 2
+  if case == 'reset':
+    assert not fork_sample(ev4, 2.6, 32., (0x099, FORK_RESET)).vehicleNaviForkPreview.distance
+  if case == 'straight':
+    assert ret.vehicleNaviTurnInfo == 9 and ret.vehicleNaviJunctionType == 0
+    assert ev4[0].ev4_fork_preview.forks[0].side == 2
+    # A new explicit exit replaces the straight badge immediately.
+    turn = fork_sample(ev4, 2.6, 32., hda_frame, fork_guidance(778, 0x93, projected=True))
+    assert turn.vehicleNaviForkPreview.guidanceMatches and turn.vehicleNaviForkPreview.side == 2
+    assert not fork_sample(ev4, 2.7, 33., (0x099, FORK_RESET)).vehicleNaviForkPreview.distance
