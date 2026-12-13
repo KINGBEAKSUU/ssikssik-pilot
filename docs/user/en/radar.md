@@ -80,7 +80,9 @@ Corner-radar objects are created only when the vehicle code recognizes a support
 
 **GV80 24-byte corner radar** requires all 30 ACAN messages in `0x241–0x24F` and `0x279–0x287` at startup. Mode `0` is the default. Both `1` and `2` use these objects only to supplement blind-spot checks for lane changes. They leave lead selection and cut-in deceleration unchanged.
 
-A nearby vehicle alongside is reported immediately. A rapidly closing vehicle behind requires three consecutive reports of the same object in the same slot. Reports expire after 80 ms. A confirmed approach warning lasts 0.6 seconds from the last confirmation. Existing blind-spot warnings and lane-change delays apply separately. Missing reports cannot establish that the lane is clear. Testing used synthetic inputs only.
+A nearby vehicle alongside is reported immediately. A rapidly closing vehicle behind requires three consecutive reports from the same sensor. If an object moves to a different message slot, tracking continues only when the old slot releases it in the same update and its ID, position and speed identify a single match. The two sensors never pool their counts for the same vehicle.
+
+Reports expire after 80 ms. A confirmed approach warning lasts 0.6 seconds from the last confirmation. Existing blind-spot warnings and lane-change delays apply separately. Missing reports cannot establish that the lane is clear. Testing covered synthetic inputs and recorded logs. In-vehicle validation is still pending.
 
 ### Carrot Radar Mode
 

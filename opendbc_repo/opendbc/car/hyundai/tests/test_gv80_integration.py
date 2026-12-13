@@ -164,3 +164,104 @@ def test_two_slots_never_count_as_three_samples(monkeypatch):
   assert _read(pair, 1100, _frame(obj=0), _frame()) == (False, False)
   assert _read(pair, 1150, _frame()) == (False, False)
   assert _read(pair, 1200, _frame()) == (True, False)
+
+
+@pytest.mark.parametrize("addr,new_addr,side", [(0x241, 0x242, 1), (0x27B, 0x279, -1)])
+def test_continuous_slot_move_in_one_bank(monkeypatch, addr, new_addr, side):
+  pair = _setup(monkeypatch)
+  for ms, x in ((1000, -45), (1050, -44.2)):
+    assert _read(pair, ms, _frame(x, side * 3.5, addr=addr)) == (False, False)
+  frames = (_frame(obj=0, addr=addr), _frame(-43.5, side * 3.5, addr=new_addr))
+  assert _read(pair, 1100, *frames) == (side > 0, side < 0)
+  assert _read(pair, 1700) == (False, False)
+
+
+@pytest.mark.parametrize("last", [
+  (_frame(obj=0), _frame(addr=0x279)),  # same ID on the opposite bank
+  (_frame(obj=0), _frame(addr=0x242), _frame(addr=0x243)),  # two possible destinations
+  (_frame(obj=0), _frame(addr=0x242, x=-15)),
+  (_frame(obj=0), _frame(addr=0x242, speed=24)),
+  (_frame(obj=0), _frame(addr=0x242, y=1.6)),
+  (_frame(obj=0), _frame(addr=0x242, obj=8)),
+  (_frame(x=-15),),  # reused ID in the same slot
+  (_frame(speed=24),),
+])
+def test_ambiguous_or_discontinuous_object_starts_over(monkeypatch, last):
+  pair = _setup(monkeypatch)
+  for ms in (1000, 1050):
+    _read(pair, ms, _frame())
+  assert _read(pair, 1100, *last) == (False, False)
+
+
+def test_two_banks_one_object_never_share_confirmations(monkeypatch):
+  pair = _setup(monkeypatch)
+  for ms, addr, obj in ((1000, 0x241, 7), (1029, 0x279, 11), (1050, 0x241, 7), (1079, 0x279, 11)):
+    assert _read(pair, ms, _frame(addr=addr, obj=obj)) == (False, False)
+  radar = pair[0].gv80_radar
+  assert len(list(radar._objects())) == 1
+  assert _read(pair, 1100, _frame()) == (True, False)
+  # A second view of the same vehicle cannot renew a confirmed approach.
+  assert _read(pair, 1129, _frame(addr=0x279, obj=12)) == (True, False)
+  assert _read(pair, 1700) == (False, False)
+
+
+def test_duplicate_preserves_each_measurements_own_expiry(monkeypatch):
+  pair = _setup(monkeypatch)
+  assert _read(pair, 1000, _frame(-6.9, addr=0x279)) == (True, False)
+  assert _read(pair, 1025, _frame(-7.1)) == (True, False)
+  assert len(list(pair[0].gv80_radar._objects())) == 1
+  assert _read(pair, 1081) == (False, False)
+
+
+@pytest.mark.parametrize("other", [_frame(y=-3.5, addr=0x279), _frame(x=-30, addr=0x279),
+                                   _frame(speed=20, addr=0x279), _frame(y=1.8, addr=0x279),
+                                   _frame(addr=0x242, obj=9)])
+def test_distinct_objects_not_collapsed(monkeypatch, other):
+  pair = _setup(monkeypatch)
+  _read(pair, 1000, _frame(), other)
+  assert len(list(pair[0].gv80_radar._objects())) == 2
+
+
+def test_fast_approach_uses_elapsed_time(monkeypatch):
+  pair = _setup(monkeypatch)
+  for ms, x in ((1000, -65), (1050, -62.5)):
+    assert _read(pair, ms, _frame(x=x, speed=50)) == (False, False)
+  assert _read(pair, 1100, _frame(x=-60, speed=50)) == (True, False)
+
+
+def test_cross_bank_matching_is_one_to_one(monkeypatch):
+  pair = _setup(monkeypatch)
+  assert _read(pair, 1000, _frame(x=1), _frame(x=1, addr=0x279), _frame(x=1, addr=0x27A)) == (True, False)
+  assert len(list(pair[0].gv80_radar._objects())) == 2
+
+
+def test_reassignment_with_multiple_reports_does_not_pass_history(monkeypatch):
+  pair = _setup(monkeypatch)
+  for ms in (1000, 1050):
+    _read(pair, ms, _frame())
+  assert _read(pair, 1100, _frame(obj=9), _frame(obj=0), _frame(addr=0x242)) == (False, False)
+
+
+def test_handoff_rejects_ambiguous_old_id(monkeypatch):
+  pair = _setup(monkeypatch)
+  for ms in (1000, 1050):
+    _read(pair, ms, _frame(), _frame(addr=0x242, x=-20))
+  assert _read(pair, 1100, _frame(obj=0), _frame(obj=0, addr=0x242), _frame(addr=0x243)) == (False, False)
+
+
+def test_split_batch_does_not_prove_a_move(monkeypatch):
+  pair = _setup(monkeypatch)
+  for ms in (1000, 1050):
+    _read(pair, ms, _frame())
+  cs, parsers = pair
+  for parser in parsers.values():
+    parser.update([(1_100_000_000, [_frame(obj=0)]), (1_110_000_000, [_frame(addr=0x242)])])
+  ret = cs.update(parsers)
+  assert not ret.leftBlindspot and not ret.rightBlindspot
+
+
+def test_duplicate_timestamp_cannot_restore_a_cleared_object(monkeypatch):
+  pair = _setup(monkeypatch)
+  assert _read(pair, 1000, _frame(x=-4)) == (True, False)
+  assert _read(pair, 1050, _frame(obj=0)) == (False, False)
+  assert _read(pair, 1050, _frame(x=-4)) == (False, False)

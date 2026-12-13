@@ -10,59 +10,98 @@ MAX_AGE_NS = 80_000_000
 HOLD_NS = 600_000_000
 CONFIRM_REPORTS = 3
 POLL_NS = round(DT_CTRL * 1e9)
+RIGHT_BANK_START = 0x279
 
 
 @dataclass(slots=True)
 class _Slot:
   timestamp: int
   object_id: int
-  left: bool
+  x: float
+  y: float
+  speed: float
   near: bool
   approach_count: int
+
+  @property
+  def left(self):
+    return self.y > 0
+
+  @property
+  def confirmed_at(self):
+    return self.timestamp if self.approach_count == CONFIRM_REPORTS else 0
+
+  def matches(self, other, dt=0.0):
+    # KINGBEAKSUU/v80 position and relative-speed tolerances. Keep x signed
+    # for the rear approach check and account for motion between scans.
+    return (abs(self.x - (other.x + other.speed * dt)) <= 2.0 and abs(self.y - other.y) <= 1.5 and
+            abs(self.speed - other.speed) <= 2.0)
+
+
+def _observation(ts, msg, v_ego):
+  obj = int(msg["OBJECT_ID"])
+  x, y, speed = msg["LONG_DIST"], msg["LAT_DIST"], msg["REL_SPEED"]
+  if not obj or not 1.5 <= abs(y) <= 5.0:
+    return None
+
+  distance = x - msg["OBJECT_LENGTH"] * .5 - .1 if x >= 0 else -x
+  near = distance < 7
+  # KINGBEAKSUU/v80 rear approach criteria. Reject saturated positive speeds.
+  closing = -70 <= x <= -4 and 3.5 <= speed < 102.3 and speed + v_ego >= 8.3 and -x <= 3.5 * speed
+  if not (near or closing):
+    return None
+  return _Slot(ts, obj, x, y, speed, near, int(closing))
 
 
 class Gv80CornerRadar:
   def __init__(self):
     self.slots: dict[int, _Slot] = {}
+    self.last_rx: dict[int, int] = {}
     self.hold_until = {True: 0, False: 0}
     self.last_time = 0
     self.silent_ns = 0
 
-  def _receive(self, addr, ts, msg, single, v_ego):
-    previous = self.slots.get(addr)
-    if previous is not None and ts <= previous.timestamp:
-      return
+  def _handoff(self, addr, slot, updates, parser):
+    # Require a unique move within one sensor. Silence from the old address
+    # is not evidence that it was vacated. Never chain moves within a batch.
+    left_bank = addr < RIGHT_BANK_START
+    old = [a for a, s in self.slots.items() if (a < RIGHT_BANK_START) == left_bank and s.object_id == slot.object_id]
+    if len(old) != 1:
+      return None
+    source = old[0]
+    if source not in updates or self.last_rx[source] != slot.timestamp or len(parser.vl_all[source]["OBJECT_ID"]) != 1:
+      return None
+    if any(a != addr and (a < RIGHT_BANK_START) == left_bank and slot.object_id in parser.vl_all[a]["OBJECT_ID"] for a in updates):
+      return None
+    return self.slots[source]
 
-    obj = int(msg["OBJECT_ID"])
-    x, y, speed = msg["LONG_DIST"], msg["LAT_DIST"], msg["REL_SPEED"]
-    if not obj or not 1.5 <= abs(y) <= 5.0:
-      self.slots.pop(addr, None)
+  def _objects(self):
+    # Keep confirmations independent. Pair opposite sensors one-to-one only
+    # for the decision, retaining either near guard and the actual confirmation time.
+    if len(self.slots) < 2:
+      for slot in self.slots.values():
+        yield slot.left, slot.near, slot.confirmed_at
       return
-
-    left = y > 0
-    distance = x - msg["OBJECT_LENGTH"] * .5 - .1 if x >= 0 else -x
-    near = distance < 7
-    # KINGBEAKSUU/v80 rear approach criteria. Reject saturated positive speeds.
-    closing = -70 <= x <= -4 and 3.5 <= speed < 102.3 and speed + v_ego >= 8.3 and -x <= 3.5 * speed
-    if not (near or closing):
-      self.slots.pop(addr, None)
-      return
-
-    count = int(closing)
-    # A batch with multiple updates may contain a reassigned slot. Start
-    # again with its last receipt instead of joining unrelated tracks.
-    if (closing and single and previous is not None and previous.left == left and previous.object_id == obj and
-        MIN_INTERVAL_NS <= ts - previous.timestamp <= MAX_AGE_NS):
-      count = min(CONFIRM_REPORTS, previous.approach_count + 1)
-    if count == CONFIRM_REPORTS:
-      self.hold_until[left] = max(self.hold_until[left], ts + HOLD_NS)
-    self.slots[addr] = _Slot(ts, obj, left, near, count)
+    right = [s for a, s in self.slots.items() if a >= RIGHT_BANK_START]
+    for addr, slot in self.slots.items():
+      if addr >= RIGHT_BANK_START:
+        continue
+      for i, other in enumerate(right):
+        if slot.left == other.left and slot.matches(other):
+          right.pop(i)
+          yield slot.left, slot.near or other.near, max(slot.confirmed_at, other.confirmed_at)
+          break
+      else:
+        yield slot.left, slot.near, slot.confirmed_at
+    for slot in right:
+      yield slot.left, slot.near, slot.confirmed_at
 
   def update(self, parser, ret, now):
     # A completely empty CAN update freezes the parser clock. Let evidence
     # expire in that case, but never confirm an object by polling.
     if now < self.last_time:
       self.slots.clear()
+      self.last_rx.clear()
       self.hold_until = {True: 0, False: 0}
     self.silent_ns = self.silent_ns + POLL_NS if now == self.last_time else 0
     self.last_time = now
@@ -71,19 +110,41 @@ class Gv80CornerRadar:
       if now >= until:
         self.hold_until[left] = 0
 
+    updates = {}
     for addr in parser.addresses:
-      ids = parser.vl_all[addr].get("OBJECT_ID")
-      if ids:
+      if parser.vl_all[addr].get("OBJECT_ID"):
         ts = parser.ts_nanos[addr]["OBJECT_ID"]
-        if ts > 0 and 0 <= now - ts <= MAX_AGE_NS:
-          self._receive(addr, ts, parser.vl[addr], len(ids) == 1, ret.vEgo)
-      slot = self.slots.get(addr)
-      if slot is None:
+        if self.last_rx.get(addr, 0) < ts and 0 <= now - ts <= MAX_AGE_NS:
+          self.last_rx[addr] = ts
+          updates[addr] = _observation(ts, parser.vl[addr], ret.vEgo)
+
+    for addr, slot in updates.items():
+      if slot is None or not slot.approach_count or len(parser.vl_all[addr]["OBJECT_ID"]) != 1:
         continue
-      if now - slot.timestamp > MAX_AGE_NS:
+      previous = self.slots.get(addr)
+      if previous is None or previous.object_id != slot.object_id:
+        previous = self._handoff(addr, slot, updates, parser)
+      if previous is None:
+        continue
+      # A fast approach can cover more than the spatial tolerance in one scan.
+      elapsed = slot.timestamp - previous.timestamp
+      if MIN_INTERVAL_NS <= elapsed <= MAX_AGE_NS and slot.matches(previous, elapsed * 1e-9):
+        slot.approach_count = min(CONFIRM_REPORTS, previous.approach_count + 1)
+
+    for addr, slot in updates.items():
+      if slot is None:
+        self.slots.pop(addr, None)
+      else:
+        self.slots[addr] = slot
+    for addr in tuple(self.slots):
+      if now - self.slots[addr].timestamp > MAX_AGE_NS:
         del self.slots[addr]
-      elif slot.near:
-        if slot.left:
+
+    for left, near, confirmed_at in self._objects():
+      if confirmed_at:
+        self.hold_until[left] = max(self.hold_until[left], confirmed_at + HOLD_NS)
+      if near:
+        if left:
           ret.leftBlindspot = True
         else:
           ret.rightBlindspot = True

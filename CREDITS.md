@@ -29,6 +29,8 @@
 
 같은 개발자의 [후측방 접근 감지와 분기 신호 처리](https://github.com/KINGBEAKSUU/openpilot/commit/7769858a635f03f633cccbdab496830e3e858de1)와 [터널 감지](https://github.com/KINGBEAKSUU/openpilot/commit/73e43527a015be41ee639d7d80e071ffa3bdcfb7)를 참고했습니다. 씩씩파일럿은 [코너레이더](opendbc_repo/opendbc/car/hyundai/gv80_radar.py)에서 물체별 수신 시각을 확인하고, [순정 내비](opendbc_repo/opendbc/car/hyundai/carstate.py)의 분기 정보와 실제 회전 안내를 구분합니다.
 
+[v80의 좌우 코너레이더 중복 판별 기준](https://github.com/KINGBEAKSUU/openpilot/blob/1f2b0d29140cd9e9f65f2e5cb3f0481a8069af37/opendbc_repo/opendbc/car/hyundai/radar_interface.py#L1178-L1196)을 참고했습니다. 씩씩파일럿은 센서별로 접근 횟수를 따로 세고, 같은 물체의 위치와 상대속도를 대조해 사각지대 판단에서만 중복을 합칩니다.
+
 ### 젯슨과 주행 모델
 
 - **comma.ai**의 DTR6(Down to Ride v6)는 **YassineYousfi**가 제출한 [openpilot PR #35982](https://github.com/commaai/openpilot/pull/35982)에서 가져왔습니다. [원본 비전·정책 모델](https://github.com/commaai/openpilot/tree/8deb1bf285b5e7053dfe35c0ef7bc4a492fda364/selfdrive/modeld/models)은 [sunnypilot의 DTRV6 참조 버전](https://github.com/commaai/openpilot/tree/a6cf39c07a67dbc346af03010093fe4788c402d0/selfdrive/modeld/models)과 파일별 SHA-256이 같습니다. 씩씩파일럿에서 [두 모델을 합쳐](tools/modeld/build_dtr6.py) 콤마 내부 실행 경로에 연결했습니다.
