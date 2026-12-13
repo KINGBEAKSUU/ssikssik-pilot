@@ -37,7 +37,7 @@ export function groupSettingRows(root, language) {
     disclosure(root, overtake, label("자동 추월 세부 설정", "Overtaking options", "自动超车详细设置"));
   }
 
-  const hud = matching(/^Cluster(Hud.+|NaviMap.+)$/);
+  const hud = matching(/^(Cluster(Hud.+|NaviMap.+)|ShowCameraWithCluster)$/);
   if (hud.length && matching(/^ClusterHud$/).length) {
     // Keep the HUD subheadings when consolidating rows from several cards.
     const sections = new Map();

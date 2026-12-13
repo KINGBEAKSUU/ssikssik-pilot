@@ -144,6 +144,7 @@ ssikssik Web에는 260개 설정이 있습니다. 모든 항목은 기존 네 �
 |---|---|
 | 자동회전·차선변경 | `AutoTurnControl`, `AutoTurnControlSpeedTurn`, `AutoTurnControlTurnEnd`, `AutoTurnMapChange`, `AutoTurnControlHighwaySpeed`, `AtcPreLaneChange`, `AtcPreLaneChangeDistance`, `AtcCityPreLaneChangeDistance`; 우회전 전 차로변경 거리는 `AutoTurnControl` 상세의 `AutoTurnControlRightLaneChange` |
 | 순정 내비 연동 | `VehicleNaviRouteDrive`, `UseHiPass` |
+| 내비 모델 | `MapCarHeading`, `NavModelCommand` |
 
 씩씩 내비와 순정 내비는 기존 공통 ATC 값을 함께 사용합니다. 이전 vNAVI 전용 값은 저장된 상태로 남지만 적용되지 않습니다. 일반 차로변경의 토크·지연·차선·BSD 조건은 **주행 제어 → 차량 조향 → 차로 변경**에 있습니다. [ATC 동작과 제한](lane-change.md)을 확인하세요.
 
@@ -158,7 +159,7 @@ ssikssik Web에는 260개 설정이 있습니다. 모든 항목은 기존 네 �
 |---|---|---|
 | 시작 동작 | `AlwaysLateral`, `AutoEngage`, `DisableMinSteerSpeed` | 상시 조향, 주행 시작 시 자동 활성화, 저속 조향 제한 |
 | 주행 제어 > Tesla 전용 > Tesla 기능 | `TeslaAutoTurnSignals`, `TeslaCanTrafficStop`, `TeslaManualLaneSignals`, `TeslaModelDesireSignals`, `TeslaModelPathSignals`, `TeslaAutoSpeedLimit` | 여섯 독립 스위치, 기본 꺼짐, 변경 후 전체 재시작 |
-| 오토크루즈 | `AutoCruiseControl`, `AutoGasTokSpeed`, `CruiseSpeedUnit`, `AutoGasCancelSpeed`, `AutoGasSyncSpeed`, `CruiseOnDist` | 크루즈 자동 활성화와 가속 페달 입력 시 동작 |
+| 오토크루즈 | `AutoCruiseControl`, `AutoRoadSpeedOnEngage`, `AutoGasTokSpeed`, `CruiseSpeedUnit`, `AutoGasCancelSpeed`, `AutoGasSyncSpeed`, `CruiseOnDist` | 크루즈 자동 활성화와 가속 페달 입력 시 동작 |
 
 - `AlwaysLateral`: 크루즈가 켜져 있지 않아도 조향 제어를 허용합니다. Tesla 화면의 세 손가락 접촉으로 실험 모드 대신 이 설정을 즉시 전환합니다. 끄더라도 활성 주행 제어의 조향까지 해제하지는 않습니다. 지원 Tesla 차량에서는 전진 기어의 실제 정차 상태에서도 조향할 수 있으며, 최소 조향 속도 이하로 이동할 때의 제한은 유지됩니다. [Tesla 제어 진입](tesla.md#engagement-and-standstill)을 참고하세요.
 - 지속적인 CAN 제어기 오류 또는 반복되는 캐스퍼 전방 안전 시스템 오류가 확인되면 경고와 함께 상시 조향도 해제되며, 오류가 해소되기 전에는 다시 켤 수 없습니다.
@@ -177,7 +178,7 @@ ssikssik Web에는 260개 설정이 있습니다. 모든 항목은 기존 네 �
 
 | 세부 구역 | 파라미터 | 용도 |
 |---|---|---|
-| [버튼 모드](buttons-presets.md#button-modes) | `CancelButtonMode`, `LfaButtonMode`, `PaddleMode` | 캔슬·LFA·패들 동작 |
+| [버튼 모드](buttons-presets.md#button-modes) | `CancelButtonMode`, `LfaButtonMode`, `PaddleMode`, `PaddleSignalPriority` | 캔슬·LFA·패들 동작 |
 | [속도 단위](buttons-presets.md#speed-units) | `CruiseSpeedUnitBasic`, `CruiseButtonLongDelay` | 버튼 속도 단위, 길게 누르기 지연 |
 | [버튼 테스트](buttons-presets.md#button-spam) | `CruiseButtonTest1`, `CruiseButtonTest2`, `CruiseButtonTest3` | 순정 SCC 목표속도 동기화용 버튼 메시지 값 |
 
@@ -191,9 +192,9 @@ ssikssik Web에는 260개 설정이 있습니다. 모든 항목은 기존 네 �
 | 세부 구역 | 파라미터 | 용도 |
 |---|---|---|
 | ONNX 차선·BSD | `ShareData`, `OnnxBsdEnabled`, `OnnxLaneThreshold`, `OnnxLaneIntervalMs`, `OnnxBsdThreshold`, `OnnxBsdSmoothingMs`, `OnnxBsdIntervalMs` | 차선 종류 인식과 별도 카메라 BSD 실행 및 세부 조정 |
-| 중앙 보정 | `PathOffset`, `CameraYawTrimDeg` | 기록되는 모델 계획 경로의 좌우 위치와 카메라 YAW 미세 보정 |
+| 중앙 보정 | `PathOffset`, `CameraOffset`, `CameraYawTrimDeg` | 기록되는 모델 계획 경로의 좌우 위치와 카메라 YAW 미세 보정 |
 | 조향감 | `SteerActuatorDelay`, `LatSmoothSec`, `LatSuspendAngleDeg`, `CustomSR`, `SteerRatioRate` | 조향 시점, 평활화, 일시중지 각도와 조향비 |
-| [차로 변경](lane-change.md)·자동 턴 | `LaneChangeNeedTorque`, `LaneChangeDelay`, `LaneChangeBsd`, `LaneLineCheck`, `BlinkerLatchedTurn`, `LaneChangeLeverWait`, `AutoTurnControl`, `AutoTurnControlRightLaneChange`, `ManualLaneChangeIndicator`, `ManualTurnIndicator`, `ModelDesireIndicator`, `ModelPathIndicator`, `AutoTurnControlSpeedTurn`, `AutoTurnControlTurnEnd`, `AutoTurnMapChange`, `MapCarHeading`, `NavModelCommand` | 차로 변경 진입 조건, ATC 동작과 내비 모델 지도 기준 |
+| [차로 변경](lane-change.md)·자동 턴 | `LaneChangeNeedTorque`, `LaneChangeDelay`, `LaneChangeBsd`, `LaneLineCheck`, `BlinkerLatchedTurn`, `LaneChangeLeverWait` | 차로 변경 진입 조건과 방향지시등 대기 시간 |
 
 ATC 설정은 첫 화면의 별도 구역으로 이동합니다.
 | 고급 토크·토크 계수 | `LateralTorqueCustom`, `LateralTorqueAccelFactor`, `LateralTorqueFriction`, `LateralTorqueKpV`, `LateralTorqueKiV`, `LateralTorqueKf`, `LateralTorqueKd` | 커스텀 토크 제어 계수 |
@@ -242,7 +243,7 @@ GV80은 전용 NNFF v4 모델을 지원합니다. 이 모델은 평지 직진 �
 | 세부 구역 | 파라미터 | 용도 |
 |---|---|---|
 | [과속카메라](speed-deceleration.md#speed-camera) | `AutoNaviSpeedCtrlMode`, `AutoNaviSpeedCtrlEnd`, `AutoNaviRearCameraHoldDistance`, `AutoNaviSpeedDecelRate`, `AutoNaviSpeedSafetyFactor`, `AutoNaviCountDownMode`, `VehicleNaviCanControl`, `VehicleNaviSchoolZoneControl`, `VehicleNaviDecelCancel`(`VehicleNaviDecelCancelBox`, `VehicleNaviDecelCancelMobileZone`, `VehicleNaviDecelCancelBump`, `VehicleNaviDecelCancelUnknown`, `VehicleNaviDecelCancelEarlyWarning`), `VehicleNaviSectionAvgControl`, `VehicleSpeedCameraControlMode`, `VehicleSpeedCameraDistanceTime` | 안전운전 이벤트의 대상, 후면단속 통과 후 유지, 동일 CAN 형식의 차종 공통 지원, 순정 카메라 거리 연결·가상거리, EV4 카메라·방지턱 지원과 평균속도 검증 상태, PV5 단속 상태에 따른 카메라 유지·해제와 구간단속 제한속도 유지, 감속 시점과 목표 속도 |
-| [도로 제한속도](speed-deceleration.md#road-speed-limit) | `AutoRoadSpeedLimitOffset`, `AutoRoadSpeedAdjust`, `AutoSpeedUptoRoadSpeedLimit` | 도로 제한속도에 맞춘 목표 속도 조절 |
+| [도로 제한속도](speed-deceleration.md#road-speed-limit) | `AutoRoadSpeedLimitOffset`, `AutoRoadSpeedAdjust`, `AutoSpeedUptoRoadSpeedLimit`, `GpsSpeedCalib` | 도로 제한속도에 맞춘 목표 속도 조절 |
 | [과속방지턱](speed-deceleration.md#speed-bump) | `AutoNaviSpeedBumpTime`, `AutoNaviSpeedBumpSpeed`, `AutoNaviSpeedBumpEndDistance` | 방지턱 감속 완료 시점, 통과 속도와 조기 종료 거리 |
 | [커브·턴](speed-deceleration.md#curve-turn) | `AutoCurveSpeedFactor`, `AutoCurveSpeedLowerLimit`, `TurnSpeedControlMode`, `MapTurnSpeedFactor`, `ApplyModelSpeed`, `VehicleNaviCurveControl`, `VehicleNaviCurveMppControl`, `VehicleNaviRampCurveControl`, `VehicleNaviCurveSpeedFactor`, `VehicleNaviCurveCtrlEnd`, `VehicleNaviJunctionAssist` | 곡률·남은 거리 기반 감속, 회전 완화 확인 후 빠른 복구, 경로 턴 속도, 순정 내비 본선 커브·조건부 진출 램프 사전 감속 및 분기·합류 보조 |
 | [신호감지](speed-deceleration.md#traffic-light) | `TrafficLightDetectMode`, `TrafficStopDistanceAdjust` | 신호 정지·출발 감지, 정지 위치 및 정지차 기준 자동 보정 |
@@ -294,7 +295,7 @@ GV80은 전용 NNFF v4 모델을 지원합니다. 이 모델은 평지 직진 �
 | 세부 구역 | 파라미터 | 용도 |
 |---|---|---|
 | [가속 성향·드라이브 모드](cruise-gap.md#driving-mode) | `MyDrivingMode`, `MyDrivingModeAuto` | 연비, 안전, 일반, 고속 모드와 자동 전환 |
-| [정차·재출발](cruise-gap.md#stop-resume) | `StopDistanceCarrot`, `StoppingAccel`, `VEgoStopping`, `AChangeCostStarting` | 정지 위치, 정지 진입과 재출발 특성 |
+| [정차·재출발](cruise-gap.md#stop-resume) | `StopDistanceCarrot`, `StoppingAccel`, `VEgoStopping`, `AChangeCostStarting`, `StopGoLongAssist` | 정지 위치, 정지 진입과 재출발 특성 |
 | [가감속 튜닝](cruise-gap.md#longitudinal-tuning) | `LongTuningKpV`, `LongTuningKiV`, `LongTuningKf`, `LongActuatorDelay` | 레이 EV 콤마페달은 저장 게인 적용; 그 외 현기차 `100/0/100`, 토요타·렉서스 `0/0/100` 고정·숨김; VW MEB(ID.4 포함)는 저장 게인 적용 |
 | [차간거리](cruise-gap.md#following-gap) | `DynamicTFollowLC`, `SpeedTFFactor`, `TFollowDecelBoost` | 차로 변경, 속도와 감속에 따른 차간 보정 |
 | [추종 반응](cruise-gap.md#lead-response) | `LeadAccelResponse` | 모든 차간거리 단계의 앞차 추종 반응 |
@@ -416,9 +417,9 @@ Jetson HUD에는 `jetSON` 아래에 Jetson 내부 센서의 최고 온도가 표
 | C4 주행 화면 | `NewUi`, `NewUiLeadInfo` | 주행 화면 모드와 Wayon 화면의 앞차 상대속도·거리 |
 | 정보 표시 | `ShowTpms`, `ShowDateTime`, `ShowDeviceState`, `ShowRadarInfo`, `ShowPlotMode`, `CarrotTireTrajectory` | 차량·기기 정보와 궤적 |
 | 웹 주행 화면 | `ShowPathEnd`, `ShowLaneInfo`, `ShowPathMode`, `ShowPathColor`, `ShowPathColorCruiseOff` | 목표 차간거리, 차선, 경로 모양과 크루즈 상태별 색상 |
-| 밝기·주행화면 | `ShowCustomBrightness`, `ScreenOn`, `ShowModelView`, `ShowCameraWithCluster` | 주행 중 밝기, C4 화면 켜기·끄기, 카메라·모델 표시 조합과 외부 HUD 연결 중 본체 카메라 표시 |
+| 밝기·주행화면 | `ShowCustomBrightness`, `ScreenOn`, `ShowModelView` | 밝기, 화면 켜기·끄기, 카메라와 주행 경로 표시 |
 | 외부 HUD·기본 | `ClusterHud`, `ClusterHudBrightness`, `ClusterHudOrientation`, `ClusterHudMirror`, `ClusterHudTheme`, `ClusterNaviMapTheme`, `ClusterNaviMapType`, `ClusterNaviMapFps` | TURZX 외부 HUD, 밝기, 화면 회전, 미러링과 지도 테마 |
-| 외부 HUD·화면·카메라 | `ClusterHudEncoder`, `ClusterHudScreenMode`, `ClusterHudPanelLayout`, `ClusterHudCameraViewMode` | 인코더와 화면·카메라·좌우 패널 구성 |
+| 외부 HUD·화면·카메라 | `ClusterHudEncoder`, `ClusterHudScreenMode`, `ClusterHudPanelLayout`, `ClusterHudCameraViewMode`, `ShowCameraWithCluster` | 인코더와 화면·카메라·좌우 패널 구성 |
 | 외부 HUD·레이더 표시 | `ClusterHudRadarInfo`, `ClusterHudRadarDisplay`, `ClusterHudRadarSourceColor` | 외부 HUD의 레이더 정보와 색상 |
 
 C4의 기본값은 Wayon 전체 화면(1)입니다. 화면 설정의 **주행 화면**에서 Wayon(1), 시계(2), 로봇(3) 중 하나를 선택하면 곧바로 적용됩니다. **앞차 상대속도·거리 표시**를 끄면 Wayon 화면에 앞차 표시 막대만 남습니다.

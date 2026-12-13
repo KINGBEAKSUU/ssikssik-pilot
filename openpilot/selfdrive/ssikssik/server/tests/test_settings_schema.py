@@ -502,9 +502,33 @@ def test_obd_and_gps_calibration_are_opt_in(settings, params):
     item = by_name[name]
     assert (item["control"], item["min"], item["max"], item["default"]) == ("toggle", 0, 1, 0)
     assert '{"' + name + '", {PERSISTENT, BOOL, "0"}}' in keys
-  driving = next(category for category in settings["menu"] if category["id"] == "DRIVING")
-  cruise = next(section for group in driving["groups"] for section in group.get("groups", []) if section["id"] == "LAB_CRUISE")
-  assert "GpsSpeedCalib" in cruise["params"]
+
+
+def test_functional_menu_sections(settings):
+  _, by_name, _ = group_index(settings)
+  menu = build_menu_categories(settings, by_name)
+  sections = {(group["id"], section["id"]): section["items"]
+              for category in menu for group in category["groups"] for section in group["sections"]}
+  for location, names in {
+    ("DISP_HUD", "HUD_SCREEN"): ["ShowCameraWithCluster"],
+    ("SPEED", "SPEED_LIMIT"): ["GpsSpeedCalib"],
+    ("START_AUTO", "BASIC_AUTOCRUISE"): ["AutoRoadSpeedOnEngage"],
+    ("CRUISE", "CRUISE_STOPGO"): ["StopGoLongAssist"],
+    ("BUTTON_PRESET", "BUTTON_MODE"): ["PaddleSignalPriority"],
+    ("ATC_GENERAL", "ATC_MODEL"): ["MapCarHeading", "NavModelCommand"],
+    ("STEER", "STEER_CENTER"): ["CameraOffset"],
+  }.items():
+    assert set(names) <= set(sections[location])
+  assert sorted(name for names in sections.values() for name in names) == sorted(by_name)
+  assert all(item["group"] not in {"ej", "Joongyu Lab"} for item in by_name.values())
+
+  def check_menu(nodes):
+    for node in nodes:
+      assert node.get("groups") or node.get("params")
+      for language in ("ko", "en", "zh"):
+        assert not node[language].startswith(("ej ·", "Joongyu Lab"))
+      check_menu(node.get("groups", []))
+  check_menu(settings["menu"])
 
 
 def test_comma_pedal_toggle_is_default_off_and_under_device_hardware(settings, params):
@@ -601,7 +625,7 @@ def test_atc_has_one_shared_control_group_and_stock_route_switches(settings):
   card = groups["VNAVI"]
   assert [section["id"] for section in card["sections"]] == ["VNAVI_CURVE"]
   general = groups["ATC_GENERAL"]
-  shared, tbt = general["sections"]
+  shared, tbt, nav_model = general["sections"]
   assert [shared["id"], tbt["id"]] == ["ATC_SHARED", "VNAVI_TBT"]
   assert not any(key.startswith("VehicleNaviAtc") for key in by_name)
   for key in ("AtcPreLaneChange", "VehicleNaviForkShadow"):
@@ -622,7 +646,8 @@ def test_atc_has_one_shared_control_group_and_stock_route_switches(settings):
     "AutoTurnMapChange", "AtcPreLaneChange", "AtcPreLaneChangeDistance", "AtcCityPreLaneChangeDistance",
   }
   assert by_name["AutoTurnControlRightLaneChange"]["detail_parent"] == "AutoTurnControl"
-  assert general["count"] == 10
+  assert nav_model["items"] == ["MapCarHeading", "NavModelCommand"]
+  assert general["count"] == 12
   assert "UseHiPass" in tbt["items"]
   assert "UseHiPass" not in lane_change["items"]
   assert by_name["UseHiPass"]["default"] == 0
@@ -816,6 +841,7 @@ def test_external_hud_brightness_and_orientation_use_catalog_controls(settings, 
     "ClusterHudScreenMode",
     "ClusterHudPanelLayout",
     "ClusterHudCameraViewMode",
+    "ShowCameraWithCluster",
   ]
   camera_view = by_name["ClusterHudCameraViewMode"]
   assert (camera_view["min"], camera_view["max"], camera_view["default"]) == (0, 4, 0)
@@ -829,7 +855,7 @@ def test_external_hud_brightness_and_orientation_use_catalog_controls(settings, 
   assert '{"ClusterHudPanelLayout", {PERSISTENT, INT, "0"}}' in params_keys
 
 
-def test_cluster_camera_preference_is_in_brightness_and_view(settings, params):
+def test_cluster_camera_preference_is_separate_from_brightness(settings, params):
   by_name = {p["name"]: p for p in params}
   camera = by_name["ShowCameraWithCluster"]
   assert (camera["min"], camera["max"], camera["default"], camera["unit"]) == (0, 1, 0, 1)
@@ -842,7 +868,6 @@ def test_cluster_camera_preference_is_in_brightness_and_view(settings, params):
   assert brightness["params"] == [
     "ShowCustomBrightness",
     "ShowModelView",
-    "ShowCameraWithCluster",
   ]
 
   params_keys = PARAMS_KEYS_PATH.read_text(encoding="utf-8")

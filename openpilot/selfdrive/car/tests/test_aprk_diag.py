@@ -231,7 +231,7 @@ def test_unconfirmed_restore_after_positive_ack_stops_bus_scan(rig):
   assert not r.params[KEY] and r.diag.result['status'] == 'restore_unconfirmed'
 
 
-def test_registered_key_and_lab_menu():
+def test_registered_key_and_developer_menu():
   root = Path(__file__).resolve().parents[3]
   keys = (root / 'common/params_keys.h').read_text(encoding='utf-8')
   assert '"CanfdAprkDiag", {CLEAR_ON_MANAGER_START, BOOL, "0"}' in keys
@@ -249,7 +249,7 @@ def test_registered_key_and_lab_menu():
   assert lab['ko'] == '개발자 설정'
   assert any(KEY in o.get('params', ()) for o in objects(lab))
   setting = next(o for o in objects(catalog) if o.get('name') == KEY)
-  assert setting['group'] == 'Joongyu Lab' and setting['default'] == 0
+  assert setting['group'] == '개발자 설정' and setting['default'] == 0
 
 
 def test_card_filters_conflicting_frames_only_during_probe():

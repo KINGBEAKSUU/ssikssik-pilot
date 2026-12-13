@@ -41,6 +41,7 @@ test("master switches remain outside their disclosures, independent of current v
     assert(!names.includes(master));
     assert(names.includes(child));
     assert(!names.includes("KeepRightLaneTime"));
+    if (master === "ClusterHud") assert(names.includes("ShowCameraWithCluster"));
     assert.equal(button["aria-expanded"], "false");
     button.onclick();
     assert.equal(button["aria-expanded"], "true");
