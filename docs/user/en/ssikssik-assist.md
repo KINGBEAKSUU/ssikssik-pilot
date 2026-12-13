@@ -8,9 +8,9 @@ ssikssik Assist discovers a ssikssik device on the local network, opens its ssik
 
 ssikssik Assist 0.2.11 with updated ssikssik Web can use Android 12+ on-device speech recognition when a recognizer and language model are available. Grant microphone permission once. Direct commands require no ChatGPT account, subscription or MCP registration. Free ChatGPT users and users without the MCP registration menu can use phone voice. Skip the pairing code. Fresh installations start with direct listening. Updating an app that was already in use preserves its previous mini voice behavior. Under the device name, enable **Listen for commands on this phone first** and **Start the voice assistant when ssikssik Web connects**. The app greets you and listens. Tap the microphone to stop or restart listening.
 
-- **“Find acceleration settings”** opens the matching settings on this device and reads the count and first item. Search needs no setting-write permission.
-- **“Set acceleration setting zero to 240”** applies the specified integer and reads back the verified result. While parked and disengaged, open **ssikssik Web → Tools → ChatGPT assistant → Allow setting reads and changes** once. An existing grant works. One matching name and an in-range integer are enough. The allowed range for this setting is 1–250. Conflicting recognized numbers or an ambiguous name leave the setting alone.
-- **“Find acceleration settings” → “Set the first one to 240.”** The number refers to the displayed search order in the same phone voice session. “Set the second one to 245” also works. You hear the actual setting name and saved value. Search again if the list or voice session changes.
+- **“Find sound volume settings”** opens the matching settings on this device and reads the count and first item. Search needs no setting-write permission.
+- **“Set Sound Volume adjust to 80”** applies the specified integer and reads back the verified result. While parked and disengaged, open **ssikssik Web → Tools → ChatGPT assistant → Allow setting reads and changes** once. An existing grant works. One matching name and an in-range integer are enough. The allowed range for this setting is 0–200. Conflicting recognized numbers or an ambiguous name leave the setting alone.
+- **“Find sound volume settings” → “Set the first one to 80.”** The number refers to the displayed search order in the same phone voice session. “Set the second one to 85” also works. You hear the actual setting name and saved value. Search again if the list or voice session changes.
 - **“Open turn signal settings”** opens the Automatic turn signals setting.
 - **“Change lanes left”** or **“Change lanes right”** requests one maneuver after you allow driving commands in ssikssik Web Tools while parked and disengaged. The final recognition must be clear. Conflicting or low-confidence candidates do not dispatch. If scores are unavailable, reply “confirm left” or “confirm right” to the short prompt. Existing vehicle conditions still apply.
 - Questions such as “Why is acceleration fast?” open your default assistant. With ChatGPT selected, repeat the question in its mini window. The first utterance is not sent to ChatGPT. General questions need no ssikssik MCP connection. Using the ssikssik tools in ChatGPT still requires the connection.
@@ -19,13 +19,13 @@ Turn off direct listening to restore the previous assistant behavior. Say “Cha
 
 Phone voice supports “change lanes left” and “change lanes right”. Version 0.2.9 supplies both directions as phrase hints to recognizers on Android 13 and later. If a command is declined, the app reads back the recognized words when available and distinguishes conflicting candidates, low confidence and late results. In-car recognition accuracy has not been measured.
 
-If the ChatGPT mini window mistakes ssikssik for a marketplace or declines a lane change, ask “Use the ssikssik Assist tool to find acceleration settings” in that conversation. Account pairing persists, but a new voice session may not select the tool. Check whether the settings list opens.
+If the ChatGPT mini window mistakes ssikssik for a marketplace or declines a lane change, ask “Use the ssikssik Assist tool to find sound volume settings” in that conversation. Account pairing persists, but a new voice session may not select the tool. Check whether the settings list opens.
 
 ### Copy custom instructions for ChatGPT
 
 In ssikssik Assist, tap the **device name beside the search icon → Copy ChatGPT instructions**. The app copies the prompt in Korean or English and shows where to paste it.
 
-In the ChatGPT Android app, open **Menu → Profile** and scroll down the settings list. Open **Customize ChatGPT → Personality → Custom instructions**. Paste below any existing instructions and tap **Save** at the top right. In a new conversation, try “Find acceleration settings”. The instructions help ChatGPT interpret “Carrot” in driving conversations. Using the ssikssik Assist tool still requires a connected account and the relevant permission.
+In the ChatGPT Android app, open **Menu → Profile** and scroll down the settings list. Open **Customize ChatGPT → Personality → Custom instructions**. Paste below any existing instructions and tap **Save** at the top right. In a new conversation, try “Find sound volume settings”. The instructions help ChatGPT interpret “Carrot” in driving conversations. Using the ssikssik Assist tool still requires a connected account and the relevant permission.
 
 ## Prepare and install
 
@@ -140,7 +140,7 @@ For example: “Find the screen brightness setting and open it.” English setti
 | Read value | “What is the ssikssik device's current screen brightness?” |
 | Change value | “Change that brightness to 60.” → “Changed to 60” after verified storage. |
 
-Relay **0.7.3** treats a clear command specifying the setting and value or adjustment as authorization. It internally **checks the current value and bounds → saves → verifies readback**, without asking the same question again. “Set acceleration setting 0 to 240” applies 240 when valid and gives a short result. Ambiguous requests or AI-recommended values still need clarification. Out-of-range requests are rejected with the allowed range.
+Relay **0.7.3** treats a clear command specifying the setting and value or adjustment as authorization. It internally **checks the current value and bounds → saves → verifies readback**, without asking the same question again. “Set Sound Volume adjust to 80” applies 80 when valid and gives a short result. Ambiguous requests or AI-recommended values still need clarification. Out-of-range requests are rejected with the allowed range.
 
 Internal preparations expire after 60 seconds; changed values or definitions prevent saving. Failed, expired or unverified requests are not automatically replayed. ChatGPT may independently show a tool approval such as **Allow once**. That is not a request for a ssikssik connection code or new permission.
 

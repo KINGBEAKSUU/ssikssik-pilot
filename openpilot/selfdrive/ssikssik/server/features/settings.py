@@ -5,6 +5,7 @@ from aiohttp import web
 
 from ..config import UNIT_CYCLE
 from ..services.device_info import (
+  current_device_type,
   get_device_network_snapshot,
   get_device_setting_group_names,
   get_device_setting_values,
@@ -28,7 +29,7 @@ def _settings_catalog_payload(cache_parts: tuple | None = None, vehicle_brand: s
     vehicle_brand, ray_pedal_control = current_vehicle_settings_context()
   groups, groups_list, categories, _hidden_names = filter_settings_catalog_for_brand(
     groups, groups_list, settings_cache.get("categories"), vehicle_brand, ray_pedal_control=ray_pedal_control,
-    hda1_ccnc=current_hda1_ccnc(),
+    hda1_ccnc=current_hda1_ccnc(), device_type=current_device_type(),
   )
   return {
     "path": path,

@@ -392,25 +392,20 @@ def test_ssikssik_serv_curve_gates_scaling_and_external_nav_priority():
   assert serv._vehicle_navi_junction_display(CS) == (0, 0, 0)
 
 
-def test_ssikssik_planner_junction_accel_smoothing():
+@pytest.mark.parametrize(("speed", "limit"), [
+  (0, 1.60), (10, 1.60), (25, 1.40), (40, 1.20), (60, 1.00), (80, 0.80), (110, 0.70), (140, 0.60), (150, 0.60),
+])
+def test_fixed_cruise_acceleration(speed, limit):
   planner = object.__new__(SsikssikPlanner)
-  planner.cruiseMaxVals0 = 1.6
-  planner.cruiseMaxVals1 = 1.4
-  planner.cruiseMaxVals2 = 1.2
-  planner.cruiseMaxVals3 = 1.1
-  planner.cruiseMaxVals4 = 1.0
-  planner.cruiseMaxVals5 = 0.9
-  planner.cruiseMaxVals6 = 0.8
   planner.myDrivingMode = 3
-  planner.myHighModeFactor = 1.0
-  planner.mySafeFactor = 1.0
-
-  planner.vehicle_navi_junction_assist = False
+  planner.myHighModeFactor = planner.mySafeFactor = 1.0
   planner.vehicle_navi_junction_accel_limited = False
-  assert planner.get_ssikssik_accel(25.0) > 0.8
+  assert planner.get_ssikssik_accel(speed / 3.6) == pytest.approx(limit)
 
+  planner.myHighModeFactor = planner.mySafeFactor = 1.2
+  assert planner.get_ssikssik_accel(speed / 3.6) == pytest.approx(limit * 1.2)
   planner.vehicle_navi_junction_accel_limited = True
-  assert planner.get_ssikssik_accel(25.0) == pytest.approx(0.8)
+  assert planner.get_ssikssik_accel(speed / 3.6) == pytest.approx(min(limit * 1.2, 0.8))
 
 
 def test_hud_and_cluster_render_ramp_and_junction_badges(monkeypatch):
@@ -1437,7 +1432,6 @@ def test_stock_navi_0x2a3_0xb7_straight_enables_noo_without_atc(monkeypatch):
   """Regression for 00000373--25..26 (2026-11-29 03:03): stock-navi highway straight 0xB7 (13.1 km)
   must emit turn_info=9, valid continue/straight navInstructionCarrot, and activate mapsd NOO
   while keeping ATC steering/decel off."""
-  from opendbc.car.hyundai.carstate import CarState
   from openpilot.selfdrive.ssikssik import ssikssik_serv
   from openpilot.selfdrive.navigation.mapsd import stock_navi_map_active
   from openpilot.selfdrive.ssikssik.tests.test_vehicle_speed_camera_control import _car_state

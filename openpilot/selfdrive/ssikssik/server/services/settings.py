@@ -190,8 +190,9 @@ def filter_settings_catalog_for_brand(
   *,
   ray_pedal_control: bool = False,
   hda1_ccnc: bool = False,
+  device_type: str = "",
 ) -> tuple[Dict[str, list], List[Dict[str, Any]], List[Dict[str, Any]] | None, set[str]]:
-  """Return a catalog view with brand-restricted settings removed.
+  """Return a catalog view with brand- and device-restricted settings removed.
 
   The process cache remains brand-neutral because the same server helpers are
   also used by tests and tools. Filtering copies only the response structures
@@ -212,6 +213,9 @@ def filter_settings_catalog_for_brand(
   # visible_hda1 (joongyu01): an HDA1 CCNC-only setting shows only on such a car (current_hda1_ccnc), hidden while unknown
   if not hda1_ccnc:
     hidden_names.update(str(item.get("name")) for items in groups.values() for item in items if item.get("visible_hda1"))
+  if device_type:
+    hidden_names.update(item["name"] for items in groups.values() for item in items
+                        if device_type in item.get("hidden_devices", ()))
   if not hidden_names:
     return dict(groups), list(groups_list), categories, set()
 

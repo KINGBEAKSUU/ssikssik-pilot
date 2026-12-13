@@ -34,7 +34,7 @@ LANE_CHANGE_IGNORE_LEAD_FAR_MAX_CLOSING_MPS = 10.0  # 36 km/h when left-overtaki
 LANE_CHANGE_IGNORE_LEAD_FAR_MIN_TTC_S = 3.5
 LANE_CHANGE_IGNORE_LEAD_COMFORT_BRAKE = 2.4
 # LaneChangeFastAccel also lifts the cruise acceleration ceiling while the
-# boost is active (EV4: CruiseMaxVals capped overtakes at 0.7-0.8 m/s^2).
+# boost is active (EV4: base acceleration capped overtakes at 0.7-0.8 m/s^2).
 # Never lowers a user ceiling above LANE_CHANGE_ACCEL_MAX; the scale ramps so
 # neither entry nor exit steps the MPC limit.
 LANE_CHANGE_ACCEL_SCALE = 1.5
@@ -115,6 +115,7 @@ class TrafficState(Enum):
     return self.name
 
 A_CRUISE_MAX_BP_SSIKSSIK = [0., 10 * CV.KPH_TO_MS, 40 * CV.KPH_TO_MS, 60 * CV.KPH_TO_MS, 80 * CV.KPH_TO_MS, 110 * CV.KPH_TO_MS, 140 * CV.KPH_TO_MS]
+A_CRUISE_MAX_V_SSIKSSIK = (1.60, 1.60, 1.20, 1.00, 0.80, 0.70, 0.60)  # m/s² before driving-mode adjustments
 
 class SsikssikPlanner:
   PADDLE_HINT_DECEL = 0.6  # m/s^2, the model-planned light stops after a paddle ran -0.4..-0.6 (§47)
@@ -233,13 +234,6 @@ class SsikssikPlanner:
     self._tf_mode_factor = None
     self.personality = 1
 
-    self.cruiseMaxVals0 = 1.6
-    self.cruiseMaxVals1 = 1.6
-    self.cruiseMaxVals2 = 1.2
-    self.cruiseMaxVals3 = 1.0
-    self.cruiseMaxVals4 = 0.8
-    self.cruiseMaxVals5 = 0.7
-    self.cruiseMaxVals6 = 0.6
 
     self.aChangeCostStarting = 10.0
     self.stopGoAssist = 0
@@ -303,14 +297,6 @@ class SsikssikPlanner:
         self.lane_change_ignore_lead = True
       self.speedTFFactor = int(np.clip(self.params.get_int("SpeedTFFactor"), 10, 30))
       self.tFollowDecelBoost = self.params.get_float("TFollowDecelBoost") / 100.
-    elif self.params_count == 30:
-      self.cruiseMaxVals0 = self.params.get_float("CruiseMaxVals0") / 100.
-      self.cruiseMaxVals1 = self.params.get_float("CruiseMaxVals1") / 100.
-      self.cruiseMaxVals2 = self.params.get_float("CruiseMaxVals2") / 100.
-      self.cruiseMaxVals3 = self.params.get_float("CruiseMaxVals3") / 100.
-      self.cruiseMaxVals4 = self.params.get_float("CruiseMaxVals4") / 100.
-      self.cruiseMaxVals5 = self.params.get_float("CruiseMaxVals5") / 100.
-      self.cruiseMaxVals6 = self.params.get_float("CruiseMaxVals6") / 100.
     elif self.params_count == 40:
       self.comfortBrake = read_comfort_brake(self.params)
       self.stop_distance = self.params.get_float("StopDistanceCarrot") / 100.
@@ -329,9 +315,8 @@ class SsikssikPlanner:
       self.params_count = 0
 
   def get_ssikssik_accel(self, v_ego):
-    cruiseMaxVals = [self.cruiseMaxVals0, self.cruiseMaxVals1, self.cruiseMaxVals2, self.cruiseMaxVals3, self.cruiseMaxVals4, self.cruiseMaxVals5, self.cruiseMaxVals6]
     factor = self.myHighModeFactor if self.myDrivingMode == DrivingMode.High else self.mySafeFactor
-    accel = np.interp(v_ego, A_CRUISE_MAX_BP_SSIKSSIK, cruiseMaxVals) * factor
+    accel = np.interp(v_ego, A_CRUISE_MAX_BP_SSIKSSIK, A_CRUISE_MAX_V_SSIKSSIK) * factor
     accel = lane_change_accel_limit(accel, getattr(self, '_lane_change_accel_scale', 1.0))
     if self.vehicle_navi_junction_accel_limited:
       accel = min(accel, 0.8)

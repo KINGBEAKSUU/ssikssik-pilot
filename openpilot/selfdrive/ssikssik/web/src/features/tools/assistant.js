@@ -121,7 +121,7 @@ export function openAssistantDialog() {
   install.target = '_blank'; install.rel = 'noopener noreferrer';
   install.textContent = text('install', 'Install ChatGPT · Google Play');
   const voiceHelp = document.createElement('p');
-  voiceHelp.textContent = text('voice_help', 'Phone voice works without a ChatGPT account or pairing code. Under the device name in ssikssik Assist, enable “Listen for commands on this phone first” and tap the microphone. Say “Find acceleration settings.” With setting access enabled below, say “Set acceleration setting zero to 240.”');
+  voiceHelp.textContent = text('voice_help', 'Phone voice works without a ChatGPT account or pairing code. Under the device name in ssikssik Assist, enable “Listen for commands on this phone first” and tap the microphone. Say “Find sound volume settings.” With setting access enabled below, say “Set Sound Volume adjust to 80.”');
   el('Panel').prepend(install, voiceHelp);
   const account = document.createElement('details');
   account.open = !session?.account_linked;

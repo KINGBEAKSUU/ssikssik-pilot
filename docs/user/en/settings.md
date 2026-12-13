@@ -5,9 +5,9 @@ Speed/distance display and entry follow the device metric preference. See [units
 
 [한국어](../ko/settings.md)
 
-With **phone voice** in ssikssik Assist 0.2.8, say “Find acceleration settings.” After granting setting access once on the device, say “Set acceleration setting zero to 240.” Direct commands work without ChatGPT or MCP registration. In the same voice session, you can follow a search with “Set the first one to 240”. [Phone voice instructions](ssikssik-assist.md)
+With **phone voice** in ssikssik Assist 0.2.8, say “Find sound volume settings.” After granting setting access once on the device, say “Set Sound Volume adjust to 80.” Direct commands work without ChatGPT or MCP registration. In the same voice session, you can follow a search with “Set the first one to 80”. [Phone voice instructions](ssikssik-assist.md)
 
-Android [ssikssik Assist](ssikssik-assist.md) uses ChatGPT to find, explain and open settings. Separate device and ChatGPT authorization enables live reads and changes. With relay0.7.3, a clear setting/value or adjustment command applies after bounds checks without another question. For example, “Set acceleration setting 0 to 240” produces a short result after verified storage. Ambiguous requests and AI-recommended values require clarification; out-of-range values are rejected. Supported driving settings follow the same procedure while driving. Only initial authorization requires stationary/disengaged state; each setting keeps its existing activation timing.
+Android [ssikssik Assist](ssikssik-assist.md) uses ChatGPT to find, explain and open settings. Separate device and ChatGPT authorization enables live reads and changes. With relay0.7.3, a clear setting/value or adjustment command applies after bounds checks without another question. For example, “Set Sound Volume adjust to 80” produces a short result after verified storage. Ambiguous requests and AI-recommended values require clarification; out-of-range values are rejected. Supported driving settings follow the same procedure while driving. Only initial authorization requires stationary/disengaged state; each setting keeps its existing activation timing.
 
 ChatGPT action approval is separate from device permission. Users who do not want repeated prompts can choose **ChatGPT Settings → Plugins → ssikssik Assist → Permissions → Allow all actions** in their own account. This covers all actions authorized for this plugin; ssikssik Assist cannot select it automatically. If old confirmation instructions remain, use **Refresh tools → new conversation**, not a fresh pairing code. To talk while touching the web, start background voice in the full ChatGPT app and return to ssikssik Assist using the [documented steps](ssikssik-assist.md).
 
@@ -51,6 +51,8 @@ See [ssikssik Web](https://github.com/ajouatom/openpilot/wiki/Guide-Carrot-Web) 
 On a fresh install, `Tools > Web Settings > Layout` starts with **Area 1 full screen** in both orientations: Area 1 is **ssikssik Vision** and Area 2 is **ssikssik Navi**. **Default** restores both orientations to Area 1 full screen with ssikssik Vision in Area 1 and ssikssik Navi in Area 2. See [ssikssik Web layout](ssikssik-web.md#layout) for the per-screen details.
 
 ## Using the Settings screen
+
+Expand the options below the overtaking or external HUD switch even when the feature is off. The two volumes and the CPU and GPU clocks are grouped in pairs.
 
 ssikssik Web provides:
 
@@ -120,13 +122,13 @@ Ignoring `x0.01`, `x0.001`, `cm`, `km/h`, or `%` can make a value appear one hun
 
 ## Settings map
 
-ssikssik Web lists 286 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
+ssikssik Web lists 278 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
 
 | Category | Settings | Contents |
 |---|---:|---|
-| Driving | 182 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
+| Driving | 175 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
 | Vehicle & Hardware | 54 | Vehicle, CAN FD, radar, driver monitoring and device hardware |
-| Display | 37 | Information, path, brightness, driving view and external HUD |
+| Display | 36 | Information, path, brightness, driving view and external HUD |
 | System | 13 | Recording, power, camera, navigation, sound and software |
 
 Open **Settings → Device → Device Info** to see Jetlink USB status and the selected Jetson model. USB and model selection are available while parked. On C4, open **Settings → Device → Jetlink**.
@@ -144,7 +146,7 @@ ssikssik and stock navigation share the existing general ATC values. Previous vN
 
 ## Driving control
 
-The Driving category contains 182 settings. Change one item at a time.
+The Driving category contains 175 settings. Change one item at a time.
 
 <a id="start-auto"></a>
 ### Startup and auto — 9 settings; Tesla — 6 settings
@@ -288,13 +290,14 @@ Stock-navigation curve deceleration and junction acceleration assistance default
 | Section | Parameters | Purpose |
 |---|---|---|
 | [Driving mode](cruise-gap.md#driving-mode) | `MyDrivingMode`, `MyDrivingModeAuto` | Eco, safe, normal, high-speed modes and automatic selection |
-| [Speed-based acceleration](cruise-gap.md#acceleration-table) | `CruiseMaxVals0` through `CruiseMaxVals6` | Maximum acceleration tendency by speed band |
 | [Stopping and restarting](cruise-gap.md#stop-resume) | `StopDistanceCarrot`, `StoppingAccel`, `VEgoStopping`, `AChangeCostStarting` | Stop position, stop entry, and restart behavior |
 | [Longitudinal tuning](cruise-gap.md#longitudinal-tuning) | `LongTuningKpV`, `LongTuningKiV`, `LongTuningKf`, `LongActuatorDelay` | Ray EV Comma Pedal applies saved gains; other Hyundai/Kia/Genesis fix/hide `100/0/100`; Toyota/Lexus fix/hide `0/0/100`; VW MEB, including ID.4, applies saved gains |
 | [Following gap](cruise-gap.md#following-gap) | `TFollowGap1` through `TFollowGap4`, `DynamicTFollowLC`, `SpeedTFFactor`, `TFollowDecelBoost` | Gap times, lane-change relief using selected leads, and deceleration margin (default 0%) |
 | [Following responsiveness](cruise-gap.md#lead-response) | `LeadAccelResponse`, `LeadAccelResponseTF1`–`LeadAccelResponseTF4` | Lead-start, acceleration and approach response at every following-distance level |
 | Lead-2 predictive assist | `Lead2PreDecelEnable` | Limits reacceleration and temporarily increases the time gap when the second vehicle ahead slows down. Off by default. |
 | [ssikssik cruise](cruise-gap.md#carrot-cruise) | `CruiseEcoControl`, `CruiseCoastingPercent`, `CarrotCruiseDecel`, `CarrotCruiseAtcDecel` | Economy control, coasting margin with a fixed entry reference (default 0%: existing control), and cruise deceleration limits |
+
+The [base acceleration curve](cruise-gap.md#acceleration-table) is fixed. Earlier per-speed overrides no longer apply.
 
 `MyDrivingMode` is `1` eco, `2` safe, `3` normal, or `4` high speed. High-speed mode ignores traffic-light control and increases acceleration tendency, so read its behavior before selecting it.
 
@@ -422,7 +425,7 @@ With `CarrotVisionEnabled` on, the external HUD and web camera view can be used 
 | Group | Parameters | Purpose |
 |---|---|---|
 | C4 driving screen | `NewUi`, `NewUiLeadInfo` | Driving view and lead relative speed and distance in Wayon mode |
-| Information | `ShowTpms`, `ShowDateTime`, `ShowPathEnd`, `ShowDeviceState`, `ShowLaneInfo`, `ShowRadarInfo`, `ShowRouteInfo`, `ShowPlotMode` | Debug, tire, time, lane, radar, and route information |
+| Information | `ShowTpms`, `ShowDateTime`, `ShowPathEnd`, `ShowDeviceState`, `ShowLaneInfo`, `ShowRadarInfo`, `ShowPlotMode` | Debug, tire, time, lane, radar, and route information |
 | Path | `ShowPathMode`, `ShowPathColor`, `ShowPathColorCruiseOff` | Path shape and color by driving state |
 | Brightness/on-road view | `ShowCustomBrightness`, `ScreenOn`, `ShowModelView`, `ShowCameraWithCluster` | Brightness, C4 screen on/off, camera/model composition, and the on-device camera while the external HUD is connected |
 | External HUD | `ClusterHud`, `ClusterHudBrightness`, `ClusterHudOrientation`, and related `ClusterHud*` settings | Supported TURZX HUD layout, live brightness, screen rotation, camera, radar, and encoder options |
@@ -448,7 +451,7 @@ Onroad, the main UI uses CPU 6 and the external HUD uses CPU 7 with low-priority
 
 Negative relative speed means the gap is closing; positive relative speed means it is opening. Lead values display as zero when no lead is detected, and this setting changes only the diagnostic display, with no effect on vehicle control.
 
-An APN label remaining in the `ShowRouteInfo` description refers to route-input state. It is not an indication that SsikssikMan or CarrotLink is supported.
+C4 hides the large-screen TPMS, device status, tire trajectory and C3X Lite options. OBD tire readings remain available.
 
 `ShowCameraWithCluster=0` keeps the existing default: while the external HUD is connected, the on-device camera is hidden. Set it to `1` to show the on-device camera video.
 
@@ -499,12 +502,13 @@ The Replay event timeline also identifies ssikssik Navi connection and route-ses
 <a id="system"></a>
 ## System
 
-The 11 system settings cover recording, power, network, maps, sound, and software menus.
+The 13 system settings cover recording, power, cameras, network, maps, sound, software and clock limits.
 
 | Group | Parameters | Purpose |
 |---|---|---|
 | Recording and power | `RecordRoadCam`, `MaxTimeOffroadMin` | Road-camera storage and delayed shutdown |
 | Network and map | `HotspotOnBoot`, `MapboxStyle` | Boot hotspot and map background style |
+| Performance | `CpuClockMode`, `GpuClockMode` | CPU and GPU clock limits |
 | Sound | `SoundLanguageSetting`, `SoundVolumeAdjust`, `SoundVolumeAdjustEngage` | Prompt language and volume |
 | Software | `SoftwareMenu` | ssikssik Web software-menu availability |
 

@@ -254,6 +254,14 @@ _network_cache: Dict[str, Any] = {
 }
 
 
+def current_device_type() -> str:
+  try:
+    from openpilot.system.hardware import HARDWARE
+    return HARDWARE.get_device_type()
+  except Exception:
+    return DEVICE_SETTING_DEFAULTS["DeviceType"]
+
+
 def get_device_setting_values(ssh_status: Dict[str, Any] | None = None) -> Dict[str, Any]:
   """Read every value needed to render the Device settings groups."""
   names = [
@@ -261,11 +269,7 @@ def get_device_setting_values(ssh_status: Dict[str, Any] | None = None) -> Dict[
     if name not in ("DeviceType", "GithubUsername", "GithubSshKeys")
   ]
   values = get_param_values(names, DEVICE_SETTING_DEFAULTS)
-  try:
-    from openpilot.system.hardware import HARDWARE
-    values["DeviceType"] = HARDWARE.get_device_type()
-  except Exception:
-    values["DeviceType"] = DEVICE_SETTING_DEFAULTS["DeviceType"]
+  values["DeviceType"] = current_device_type()
 
   status = ssh_status if isinstance(ssh_status, dict) else get_ssh_key_status()
   values["GithubUsername"] = status.get("username", values.get("GithubUsername", ""))

@@ -9,6 +9,7 @@ import pytest
 
 from openpilot.selfdrive.controls.lib.turn_accel import get_future_curvature, limit_accel_in_turns
 from openpilot.selfdrive.controls.lib.cutin_predecel import apply_cutin_predecel_accel_limit
+from openpilot.selfdrive.controls.lib.lead2_predecel import Lead2PreDecelTracker, apply_lead2_predecel_accel_limit
 from openpilot.selfdrive.modeld.constants import ModelConstants
 
 
@@ -165,12 +166,14 @@ def test_planner_passes_preview_ceiling_to_mpc_with_existing_slew_limit(previous
                'LongCtrlState': SimpleNamespace(off='off'), 'ACCEL_MAX': 2., 'A_CRUISE_MIN': -2.,
                'get_future_curvature': get_future_curvature, 'limit_accel_in_turns': limit_accel_in_turns,
                'get_cutin_predecel_accel_limit': lambda _: None,
+               'apply_lead2_predecel_accel_limit': apply_lead2_predecel_accel_limit,
                'apply_cutin_predecel_accel_limit': apply_cutin_predecel_accel_limit}
   exec(compile(ast.Module(body=[update], type_ignores=[]), str(path), 'exec'), namespace)
   m = model(np.where(TIMES >= 2., .015, 0.))
   sm = {'modelV2': m, 'selfdriveState': SimpleNamespace(experimentalMode=False),
-        'carState': SimpleNamespace(vEgo=10., vCruise=72., vCluRatio=1., standstill=False, gasPressed=False),
-        'carControl': SimpleNamespace(orientationNED=[]), 'radarState': None,
+        'carState': SimpleNamespace(vEgo=10., vCruise=72., vCluRatio=1., standstill=False, gasPressed=False,
+                                    aEgo=0., leftBlinker=False, rightBlinker=False),
+        'carControl': SimpleNamespace(orientationNED=[]), 'radarState': SimpleNamespace(leadOne=None),
         'controlsState': SimpleNamespace(longControlState='pid', forceDecel=False, desiredCurvature=0., curvature=0.)}
   ssikssik = SimpleNamespace(update=lambda *args: 72., mode='acc', soft_hold_active=False,
                            get_ssikssik_accel=lambda _: 1.6, leadAccelResponse=5, lane_change_active=False)
@@ -184,7 +187,8 @@ def test_planner_passes_preview_ceiling_to_mpc_with_existing_slew_limit(previous
 
   planner = SimpleNamespace(CP=SimpleNamespace(openpilotLongitudinalControl=True),
                             mpc=SimpleNamespace(set_accel_limits=lambda *args: captured.extend(args), set_cur_state=stop),
-                            a_desired=previous_accel, reset_decel_timer=0, output_should_stop=False,
+                            a_desired=previous_accel, output_a_target=previous_accel, reset_decel_timer=0, output_should_stop=False,
+                            dt=0.05, coasting_param_time=0., lead2_predecel_enabled=False, lead2_predecel=Lead2PreDecelTracker(),
                             v_desired_filter=SimpleNamespace(update=lambda value: value),
                             parse_model=lambda _: (0., 0., 0., 0., 1.), update_lead_tracks=lambda _: (0, 0))
   with pytest.raises(StopBeforeSolver):

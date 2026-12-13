@@ -2802,6 +2802,7 @@ function focusSettingItem(name, behavior = "smooth") {
   }
   if (!target) return false;
 
+  target.closest(".setting-bundle")?.querySelector('.setting-bundle__button[aria-expanded="false"]')?.click();
   const section = target.closest(".setting-profile-section");
   if (section?.classList.contains("is-collapsed")) {
     section.classList.remove("is-collapsed");
@@ -3969,6 +3970,9 @@ async function renderItems(group, options = {}) {
     }
   });
 
+  if (!detailMode && !profile && !isSettingFavoritesGroup(group) && group !== SETTING_INLINE_SEARCH_GROUP) {
+    settingViewRuntime.groupSettingRows(itemsBox, LANG);
+  }
   itemsBox.dataset.renderedGroup = group;
   if (detailMode) itemsBox.dataset.renderedDetail = detailName;
   if (itemsBox.id === "items") syncSettingItemsSubtitle(itemsBox);

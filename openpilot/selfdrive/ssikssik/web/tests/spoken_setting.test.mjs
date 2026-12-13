@@ -5,16 +5,15 @@ import { resolveSpokenSetting, assignSpokenSetting } from '../src/features/tools
 import { createLocalVoice } from '../src/features/tools/local_voice.js';
 
 const { params } = JSON.parse(readFileSync(new URL('../../../ssikssik_settings.json', import.meta.url)));
-const target = 'CruiseMaxVals0';
+const target = 'SoundVolumeAdjust';
 const id = 'a'.repeat(43);
 globalThis.document = { hidden: false };
 
 test('spoken writes require one exact catalog match', () => {
-  for (const name of ['가속도 설정 0', '가속도 설정 영', 'acceleration setting zero', target])
+  for (const name of ['사운드볼륨조절', '사운드 볼륨 조절', target])
     assert.equal(resolveSpokenSetting(params, name)?.name, target);
-  assert.equal(resolveSpokenSetting(params, '가속도 설정 1')?.name, 'CruiseMaxVals1');
-  assert.equal(resolveSpokenSetting(params, '가속도 설정'), null);
-  assert.equal(resolveSpokenSetting(params, '가속도 설정 0 말고'), null);
+  for (const name of ['CruiseMaxVals0', '가속도 설정 0', '가속도 설정 영', 'acceleration setting zero', '사운드볼륨조절 말고'])
+    assert.equal(resolveSpokenSetting(params, name), null);
   assert.equal(resolveSpokenSetting([{ name: 'A', title: '밝기' }, { name: 'B', title: '밝기' }], '밝기'), null);
 });
 
@@ -32,8 +31,8 @@ function fixture(mode) {
         if (mode === 'revoke') token = null;
         return { status: 'prepared', name: target, proposed: command.value, proposal_id: 'b'.repeat(43) };
       }
-      if (command.operation === 'read') return { status: 'read', name: target, current: 240 };
-      return { status: 'applied', name: target, current: mode === 'wrong' ? 241 : 240 };
+      if (command.operation === 'read') return { status: 'read', name: target, current: 140 };
+      return { status: 'applied', name: target, current: mode === 'wrong' ? 141 : 140 };
     },
   };
   return { calls, deps, shown: () => shown };
@@ -41,25 +40,25 @@ function fixture(mode) {
 
 test('absolute write confirms device readback and keeps a stable commit identity', async () => {
   const h = fixture();
-  const result = await assignSpokenSetting('가속도 설정 0', 240, id, Date.now()+5000, h.deps);
-  assert.equal(result.current, 240);
+  const result = await assignSpokenSetting('사운드볼륨조절', 140, id, Date.now()+5000, h.deps);
+  assert.equal(result.current, 140);
   assert.equal(result.status, 'applied');
   assert.deepEqual(h.calls.map(x => x.operation), ['prepare','commit']);
-  assert.equal(h.calls[0].value, 240);
+  assert.equal(h.calls[0].value, 140);
   assert.equal(h.calls[0].name, target);
   assert.notEqual(h.calls[0].id, h.calls[1].id);
   assert.equal(h.calls[1].id, id);
-  assert.equal(h.shown(), 240);
+  assert.equal(h.shown(), 140);
 });
 
 test('range, permission, revocation, expiry, unchanged and readback mismatch', async () => {
   for (const [mode, value, expected, calls] of [
-    ['range',251,'range',0], ['denied',240,'permission',0], ['revoke',240,'unverified',1],
-    ['expired',240,'unverified',0], ['same',240,'unchanged',2], ['wrong',240,'unverified',2],
+    ['range',201,'range',0], ['denied',140,'permission',0], ['revoke',140,'unverified',1],
+    ['expired',140,'unverified',0], ['same',140,'unchanged',2], ['wrong',140,'unverified',2],
   ]) {
     const h = fixture(mode);
     if (mode === 'denied') h.deps.grant = () => null;
-    const result = await assignSpokenSetting('가속도 설정 0', value, id, Date.now()+(mode === 'expired' ? -1 : 5000), h.deps);
+    const result = await assignSpokenSetting('사운드볼륨조절', value, id, Date.now()+(mode === 'expired' ? -1 : 5000), h.deps);
     assert.equal(result.status, expected);
     assert.equal(h.calls.length, calls);
     assert.equal(h.shown(), null);
@@ -86,11 +85,11 @@ test('ordinal writes bind the displayed row to its canonical setting and report 
     assignSpokenSetting(name, value, request, expires, { ...h.deps, ...selection }));
   const until = Date.now() + 5000;
   const run = async (search, row, identity) => {
-    assert.ok(voice.setResultValue(search, row, 240, 'ko', identity, until));
+    assert.ok(voice.setResultValue(search, row, 140, 'ko', identity, until));
     await new Promise(r => setImmediate(r));
     return voice.result(identity);
   };
-  assert.deepEqual(await run(searchId, 1, id), {status:'applied', label:'가속도설정 0', current:240});
+  assert.deepEqual(await run(searchId, 1, id), {status:'applied', label:'사운드볼륨조절', current:140});
   assert.equal((await run(searchId, 1, id)).status, 'applied');
   assert.equal((await run(searchId, 2, 'b'.repeat(43))).status, 'no_result');
   assert.equal((await run('x'.repeat(43), 1, 'c'.repeat(43))).status, 'no_result');
@@ -101,7 +100,7 @@ test('changing the result selection during prepare cannot commit an ordinal writ
   const h = fixture();
   let row = target;
   const send = async (...args) => { const result = await h.deps.send(...args); row = null; return result; };
-  const result = await assignSpokenSetting(target, 240, id, Date.now()+5000,
+  const result = await assignSpokenSetting(target, 140, id, Date.now()+5000,
     { ...h.deps, send, language:'en', selected:() => row });
   assert.equal(result.status, 'unverified');
   assert.deepEqual(h.calls.map(c => c.operation), ['prepare']);

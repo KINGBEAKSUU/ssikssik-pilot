@@ -354,13 +354,6 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"LatSuspendAngleDeg", {PERSISTENT, INT, "300"}},
     {"CruiseOnDist", {PERSISTENT, INT, "400"}},
 
-    {"CruiseMaxVals0", {PERSISTENT, INT, "160"}},
-    {"CruiseMaxVals1", {PERSISTENT, INT, "200"}},
-    {"CruiseMaxVals2", {PERSISTENT, INT, "160"}},
-    {"CruiseMaxVals3", {PERSISTENT, INT, "130"}},
-    {"CruiseMaxVals4", {PERSISTENT, INT, "110"}},
-    {"CruiseMaxVals5", {PERSISTENT, INT, "95"}},
-    {"CruiseMaxVals6", {PERSISTENT, INT, "80"}},
 
     {"LongTuningKpV", {PERSISTENT, INT, "100"}},
     {"LongTuningKiV", {PERSISTENT, INT, "0"}},

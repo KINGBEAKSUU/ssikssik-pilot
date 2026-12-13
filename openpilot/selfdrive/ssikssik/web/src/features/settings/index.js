@@ -1,3 +1,4 @@
+import { groupSettingRows } from "./setting_groups.js";
 import { createSettingsAuxLoaders, createSettingsSnapshotLoader } from "./api.js";
 import * as units from "./units.js";
 import { createSettingsAuxState } from "./aux_state.js";
@@ -161,6 +162,7 @@ export function installSettingsRuntimeFacade(target = globalThis, options = {}) 
     }),
     view: Object.freeze({
       appendItemSection: appendSettingsItemSection,
+      groupSettingRows,
       createGroupPlan: createSettingsGroupRenderPlan,
       createItemLayoutPlan: createSettingsItemLayoutPlan,
       renderEmptyState: renderSettingsEmptyState,

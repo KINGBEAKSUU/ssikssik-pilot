@@ -1,0 +1,48 @@
+.page--setting #settingScreenItems .setting-bundle {
+  grid-column: 1 / -1;
+  min-width: 0;
+  background: var(--set-card);
+  border-radius: var(--set-radius);
+  overflow: hidden;
+}
+
+.page--setting #settingScreenItems .setting-bundle__button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--set-ink);
+  font-size: 17px;
+  font-weight: 700;
+  text-align: start;
+}
+
+.page--setting #settingScreenItems .setting-bundle__button:active {
+  background: var(--set-fill);
+}
+
+.setting-bundle__button span { color: var(--set-accent); }
+.setting-bundle__button::after {
+  content: "";
+  margin-inline-start: auto;
+  width: 8px;
+  height: 8px;
+  border: solid var(--set-ink3);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.setting-bundle__button[aria-expanded="true"]::after { transform: rotate(225deg); }
+.setting-bundle__body { border-top: 1px solid var(--set-line); }
+.setting-bundle__body > .setting-group-card__title { padding: 12px 18px 0; }
+
+.page--setting #settingScreenItems #items:not(.setting-items--changed-only) .setting-bundle__button[aria-expanded="false"] + .setting-bundle__body,
+.page--setting #settingScreenItems .setting-items--changed-only .setting-bundle__button,
+.page--setting #settingScreenItems .setting-items--changed-only .setting-bundle:not(:has(.setting.is-changed)),
+.page--setting #settingScreenItems .setting-items--changed-only .setting-bundle__body > .setting-group-card__title {
+  display: none;
+}

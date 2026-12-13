@@ -31,7 +31,7 @@ setting/value command authorizes internal prepare/commit without another questio
 values, bounds/increments, ownership and expiry, verifies
 readback and records voice change history. Defaults are not live values.
 Catalog unit/step is the web button increment, not an allowed-value lattice.
-Absolute requests preserve any in-range integer (e.g. CruiseMaxVals0 250 -> 240,
+Absolute requests preserve any in-range integer (e.g. 250 -> 240,
 with min=1 and unit=5); relative calculations round to the nearest integer,
 with ties away from zero. Fractional absolute values are rejected.
 All supported catalog edits, including driving settings, may be requested and

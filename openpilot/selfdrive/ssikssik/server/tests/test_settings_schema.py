@@ -39,6 +39,11 @@ def params(settings):
   return settings["params"]
 
 
+def test_fixed_acceleration_is_not_configurable(settings):
+  assert "CruiseMaxVals" not in json.dumps(settings)
+  assert "CruiseMaxVals" not in PARAMS_KEYS_PATH.read_text(encoding="utf-8")
+
+
 def test_c4_screen_modes_keep_their_saved_values(settings, params):
   screen = next(p for p in params if p["name"] == "NewUi")
   assert (screen["min"], screen["max"], screen["default"]) == (1, 3, 1)
@@ -47,6 +52,23 @@ def test_c4_screen_modes_keep_their_saved_values(settings, params):
     assert [label.split()[0] for label in screen["options"][language]] == ["1", "2", "3"]
   assert "ShowDebugUI" not in json.dumps(settings)
   assert '"ShowDebugUI"' not in PARAMS_KEYS_PATH.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("device_type", ["mici", "tici", ""])
+def test_c4_only_hides_unused_display_and_lite_settings(settings, device_type):
+  groups, by_name, counts = group_index(settings)
+  assert "ShowRouteInfo" not in by_name and "ShowRouteInfo" not in str(settings["menu"])
+  categories = build_menu_categories(settings, by_name)
+  filtered, _, menu, hidden = filter_settings_catalog_for_brand(
+    groups, counts, categories, "", hda1_ccnc=True, device_type=device_type,
+  )
+  expected = {"ShowTpms", "ShowDeviceState", "CarrotTireTrajectory", "HardwareC3xLite"}
+  assert hidden == (expected if device_type == "mici" else set())
+  names = {p["name"] for items in filtered.values() for p in items}
+  menu_names = {k for cat in menu for g in cat["groups"] for section in g["sections"] for k in section["items"]}
+  assert names == menu_names == set(by_name) - hidden
+  assert {"ObdBleDongle", "MapboxStyle", "HotspotOnBoot"} <= names
+  assert categories == build_menu_categories(settings, by_name)
 
 
 def test_the_catalogue_is_readable_and_populated(params):
@@ -382,7 +404,7 @@ def test_settings_catalog_and_snapshot_follow_ray_capability_changes(monkeypatch
   monkeypatch.setitem(feature.settings_cache, "categories", build_menu_categories(settings, by_name))
   monkeypatch.setattr(feature, "HAS_PARAMS", False)
   for name, result in (
-    ("get_ssh_key_status", {}), ("read_setting_favorites", {"favorites": ["LongTuningKiV"]}),
+    ("get_ssh_key_status", {}),
     ("read_setting_profiles", {}), ("read_popular_values_memory", {}), ("read_setting_unit_index", {}),
     ("get_device_network_snapshot", {}), ("get_device_setting_group_names", []),
   ):
@@ -392,14 +414,17 @@ def test_settings_catalog_and_snapshot_follow_ray_capability_changes(monkeypatch
   monkeypatch.setattr(feature, "get_param_values", lambda names, defaults: {
     name: 50 if name == "LongTuningKiV" else defaults[name] for name in names})
   tuning = {"LongTuningKpV", "LongTuningKiV", "LongTuningKf"}
-  for active in (True, False, True):
+  monkeypatch.setattr(feature, "read_setting_favorites", lambda: {"favorites": ["LongTuningKiV", "ShowTpms", "ObdBleDongle"]})
+  for active, device in ((True, "mici"), (False, "mici"), (True, "tici")):
+    monkeypatch.setattr(feature, "current_device_type", lambda device=device: device)
     monkeypatch.setattr(feature, "current_vehicle_settings_context", lambda active=active: ("hyundai", active))
     catalog = feature._settings_catalog_payload()
     snapshot = feature._settings_snapshot_payload()
     visible = {item["name"] for items in catalog["items_by_group"].values() for item in items}
     assert (tuning <= visible) == active
     assert (tuning <= snapshot["values"].keys()) == active
-    assert snapshot["favorites"] == (["LongTuningKiV"] if active else [])
+    assert ("ShowTpms" in visible) == ("ShowTpms" in snapshot["values"]) == (device != "mici")
+    assert snapshot["favorites"] == [name for name in ("LongTuningKiV", "ShowTpms", "ObdBleDongle") if name in visible]
     if active:
       assert snapshot["values"]["LongTuningKiV"] == 50
 
