@@ -1693,7 +1693,7 @@
     {
       "group": "크루즈",
       "name": "CarrotCruiseDecel",
-      "title": "씩씩크루즈감속도x0.01",
+      "title": "씩씩 크루즈 감속도",
       "descr": "씩씩크루즈 감속도 지정\n -1:크루즈OFF",
       "egroup": "CRUISE",
       "etitle": "ssikssik Cruise Deceleration",
@@ -1709,7 +1709,7 @@
     {
       "group": "크루즈",
       "name": "CarrotCruiseAtcDecel",
-      "title": "씩씩크루즈감속도ATCx0.01",
+      "title": "씩씩 크루즈 ATC 감속도",
       "descr": "씩씩크루즈 ATC 감속도 지정\n -1:변경안함",
       "egroup": "CRUISE",
       "etitle": "ssikssik Cruise ATC Deceleration ×0.01",
@@ -2026,7 +2026,7 @@
     {
       "group": "조향일반",
       "name": "AutoTurnControl",
-      "title": "ATC: AutoTurnControl",
+      "title": "자동 회전 제어 모드(ATC)",
       "descr": "0:사용안함\n1:차선변경·턴\n2:차선변경·턴+속도\n3:속도\n우회전 전 자동 차선변경 거리는 세부 설정에서 조정합니다. 0m는 끄기입니다. 추가 기능은 1·2번에서만 작동합니다. ATC가 시작한 차선변경 중 운전자의 반대 조향이 감지되면 차선변경과 자동 깜박이 요청을 함께 취소합니다. 차량의 잔여 점멸은 잠시 이어질 수 있습니다.",
       "egroup": "LATSET",
       "etitle": "ATC: AutoTurnControl",
@@ -3752,7 +3752,7 @@
     {
       "group": "시작",
       "name": "MaxAngleFrames",
-      "title": "MaxAngleFrames",
+      "title": "큰 조향각에서 연속 요청 한도(프레임)",
       "descr": "89 권장",
       "egroup": "START",
       "etitle": "MaxAngleFrames",
@@ -3784,7 +3784,7 @@
     {
       "group": "시작",
       "name": "IsLdwsCar",
-      "title": "HYUNDAI: LDWS ONLY CAR",
+      "title": "HKG 차선 이탈 경고 전용 차량(LDWS)",
       "descr": "LDWS ONLY CAR는 ON",
       "egroup": "START",
       "etitle": "HYUNDAI: LDWS ONLY CAR",
