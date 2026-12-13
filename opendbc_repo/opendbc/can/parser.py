@@ -117,10 +117,9 @@ class MessageState:
     if self.ignore_alive:
       return True
     if not self.timestamps:
-      if self.first_seen_nanos != 0 and (current_nanos - self.first_seen_nanos) < 2e9:  # 2초 유예
-        return True
-      #print(f"Not Seen {self.name} on bus {self.address} has no timestamps yet, first seen at {self.first_seen_nanos} ns")
-      return False
+      # A zero or earlier input timestamp must not extend the startup grace period.
+      elapsed_ns = current_nanos - self.first_seen_nanos
+      return self.first_seen_nanos != 0 and 0 <= elapsed_ns < 2_000_000_000
     if (current_nanos - self.timestamps[-1]) > self.timeout_threshold:
       #print(f"Timeout {self.name} on bus {self.address} timed out: {current_nanos - self.timestamps[-1]} ns since last update")
       return False
