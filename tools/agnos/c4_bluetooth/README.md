@@ -73,4 +73,4 @@ sudo ./build.sh /path/to/inputs /path/to/new-output
 - 시스템 이미지는 압축을 해제하고 원시 ext4로 복원해 원본 빌드 출력과 바이트 단위로 비교한다. `e2fsck`, ARM64 실행 파일과 라이브러리, systemd 서비스, D-Bus 설정을 확인한다. `test-slots.sh`는 슬롯 누락과 중복을 포함한 펌웨어 선택을 검사한다.
 - 별도 ARM64 VM에서 BlueZ의 가상 컨트롤러 두 개(`btvirt -l2`)를 사용해, 씩씩파일럿의 실제 D-Bus 클라이언트가 `comma` 계정으로 검색·페어링·신뢰 등록을 수행하는지 확인했다. 가상 장치 사이에서 RFCOMM 소켓 양방향 통신도 확인했다. 이 시험은 가상 머신의 커널을 사용한다.
 - 실제 배포할 boot와 system을 임시 파일에 기록해 전체 해시 대조, 중복 설치 방지, 공식 20.8 복귀를 모의 시험했다. 슬롯 전환 명령과 기기 상태는 모의 처리했다.
-- [공식 AGNOS 빌더](https://github.com/commaai/agnos-builder/tree/65b6cbf5e23514a2fed1c1ee79687364fda1e150), [공식 SDM845 커널](https://github.com/commaai/agnos-kernel-sdm845/tree/17cbf506c481e84827f309d5f55f7df71a0694f7), [당근 WCN3990 패치와 초기화 코드](https://github.com/ajouatom/agnos-builder/tree/f5b3f77e59f1917f95e0752630ca08050463eede).
+- [공식 AGNOS 빌더](https://github.com/commaai/agnos-builder/tree/65b6cbf5e23514a2fed1c1ee79687364fda1e150), [공식 SDM845 커널](https://github.com/commaai/agnos-kernel-sdm845/tree/17cbf506c481e84827f309d5f55f7df71a0694f7), [씩씩 WCN3990 패치와 초기화 코드](https://github.com/ajouatom/agnos-builder/tree/f5b3f77e59f1917f95e0752630ca08050463eede).

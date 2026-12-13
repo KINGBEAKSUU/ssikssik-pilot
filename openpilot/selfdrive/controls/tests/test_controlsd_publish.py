@@ -7,7 +7,7 @@ import pytest
 from openpilot.cereal import car, log
 from openpilot.common.constants import CV
 from openpilot.common.realtime import DT_CTRL
-from openpilot.selfdrive.carrot.carrot_man_input import get_carrot_man
+from openpilot.selfdrive.ssikssik.ssikssik_man_input import get_ssikssik_man
 from openpilot.selfdrive.monitoring.dm_alerts import driver_monitoring_hud_alert
 from opendbc.car.hyundai.stop_object import signal_stop_object_requested
 from opendbc.car.hyundai.values import HyundaiFlags
@@ -52,7 +52,7 @@ def publish_fixture(brand, flags, enabled):
   namespace = {
     'car': car, 'log': log, 'CV': CV, 'DT_CTRL': DT_CTRL,
     'State': log.SelfdriveState.OpenpilotState,
-    'get_carrot_man': get_carrot_man,
+    'get_ssikssik_man': get_ssikssik_man,
     'driver_monitoring_hud_alert': driver_monitoring_hud_alert,
     'signal_stop_object_requested': signal_stop_object_requested,
     'messaging': NS(new_message=new_message),

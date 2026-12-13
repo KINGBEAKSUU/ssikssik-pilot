@@ -768,11 +768,11 @@ class RadarInterface(RadarInterfaceBase):
       self.bosch.road_edge_filter.invalidate_model()
     self._bosch_context = (int(now_ns), yaw, cues, path, model_ns, source_ns)
 
-  def update_carrot(self, v_ego, a_ego, rcv_time, can_packets):
+  def update_ssikssik(self, v_ego, a_ego, rcv_time, can_packets):
     # Keep the legacy SCC/corner MyTrack processing intact. Bosch objects are
     # deliberately outside self.pts: MyTrack synthesizes lateral velocity and
     # acceleration, which have not been decoded for this sensor.
-    ret = super().update_carrot(v_ego, a_ego, rcv_time, can_packets)
+    ret = super().update_ssikssik(v_ego, a_ego, rcv_time, can_packets)
     if ret is not None and self.bosch is not None:
       scan_ns = self.bosch.last_scan_timestamp_ns
       objects = (self._bosch_objects if scan_ns is not None and 0 <= self._bosch_now_ns - scan_ns <= BOSCH_SAMPLE_HOLD_NS

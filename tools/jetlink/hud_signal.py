@@ -4,7 +4,7 @@ import math
 import sys
 import time
 
-from openpilot.selfdrive.carrot import signal_display as signals
+from openpilot.selfdrive.ssikssik import signal_display as signals
 
 MAX_WIRE_BYTES = 4096
 
@@ -152,7 +152,7 @@ def install(read_snapshot):
   remote = RemoteSignals(read_snapshot)
   signals.SignalDisplayReader = remote.reader
   # Handle either import order; the shared renderer imports this class by name.
-  for name in ('cluster_renderer', 'openpilot.selfdrive.carrot.cluster.cluster_renderer'):
+  for name in ('cluster_renderer', 'openpilot.selfdrive.ssikssik.cluster.cluster_renderer'):
     module = sys.modules.get(name)
     if module is not None:
       module.SignalDisplayReader = remote.reader

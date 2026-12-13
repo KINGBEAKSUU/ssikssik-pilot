@@ -160,7 +160,7 @@ class TestPicker(unittest.TestCase):
       self.assertEqual(dest.stat().st_size, len(record))
       self.assertFalse(source.exists())
 
-  def test_carrot_exports_are_distinct_and_pinned(self):
+  def test_ssikssik_exports_are_distinct_and_pinned(self):
     self.assertEqual({MODELS[sha][0] for sha in N16_SHAS}, {"N16 Nav", "N16 KR v5", "N16 KR v8"})
     paths, urls = set(), set()
     for sha in (N16_SHA, N16_KR5_SHA, N16_KR8_SHA):

@@ -171,7 +171,7 @@ def test_usb_probe_bounds_hello_and_clears_budget_afterwards(failure):
 
 
 def test_ffs_probe_caps_write_and_endpoint_readiness_without_unbind(monkeypatch):
-  owner = daemon.CarrotTransport.__new__(daemon.CarrotTransport)
+  owner = daemon.SsikssikTransport.__new__(daemon.SsikssikTransport)
   owner._send_deadline = None
   owner._probe_deadline = 13.
   monkeypatch.setattr(daemon.time, 'monotonic', lambda: 10.)
@@ -248,7 +248,7 @@ def test_cleanup_logs_all_failures_without_throwing_and_requests_blocking(caplog
 ])
 def test_native_owner_cleanup_is_verified_not_silently_retried(tmp_path, monkeypatch, bound, reader_alive, remembered_udc, unsafe):
   (tmp_path / 'UDC').write_text(bound)
-  owner = daemon.CarrotTransport.__new__(daemon.CarrotTransport)
+  owner = daemon.SsikssikTransport.__new__(daemon.SsikssikTransport)
   owner.gadget, owner.bound_udc = str(tmp_path), remembered_udc
   owner._reader = SimpleNamespace(is_alive=lambda: reader_alive)
   monkeypatch.setattr(FfsTransport, 'close', lambda self: None)

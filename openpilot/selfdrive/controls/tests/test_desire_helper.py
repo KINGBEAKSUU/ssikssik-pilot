@@ -51,7 +51,7 @@ class TestDesireHelperDriverIntent:
     side.lane_appeared = False
     side.lane_exist_count.counter = 10
 
-    self.carrot_man = SimpleNamespace(
+    self.ssikssik_man = SimpleNamespace(
       atcType="fork left",
       carrotCmdIndex=0,
       carrotCmd="",
@@ -64,7 +64,7 @@ class TestDesireHelperDriverIntent:
       SimpleNamespace(),
       lateral_active,
       0.1,
-      self.carrot_man,
+      self.ssikssik_man,
       SimpleNamespace(),
     )
 
@@ -99,15 +99,15 @@ class TestDesireHelperDriverIntent:
     state.canValid = block != 'can'
     state.vEgo = 0 if block == 'speed' else 20
     state.trailerConnected = block == 'trailer'
-    self.carrot_man.atcType = ''
+    self.ssikssik_man.atcType = ''
     seen = []
     self.helper.bluetooth_commands = SimpleNamespace(read=lambda allowed: seen.append(allowed))
-    self.helper.update(state, SimpleNamespace(), block != 'inactive', .1, self.carrot_man, SimpleNamespace())
+    self.helper.update(state, SimpleNamespace(), block != 'inactive', .1, self.ssikssik_man, SimpleNamespace())
     assert seen == [False]
     assert self.helper.lane_change_state == log.LaneChangeState.off
 
   def test_bluetooth_lane_request_does_not_skip_blindspot(self):
-    self.carrot_man.atcType = ''
+    self.ssikssik_man.atcType = ''
     self.helper.laneChangeBsd = 1
     self.helper.left.bsd_hold_counter = 10
     self.helper.left.lane_change_available = False
@@ -154,10 +154,10 @@ class TestAtcNoPreLaneMove:
                             wrongConfig=False, radarUnavailableTemporary=False),
                             leadsLeft=[], leadsRight=[], leadLeft=SimpleNamespace(status=False),
                             leadRight=SimpleNamespace(status=False))
-    carrot_man = SimpleNamespace(atcType=atc_type, xDistToTurn=dist, carrotCmdIndex=0, carrotCmd="", carrotArg="")
+    ssikssik_man = SimpleNamespace(atcType=atc_type, xDistToTurn=dist, carrotCmdIndex=0, carrotCmd="", carrotArg="")
     for _ in range(frames):
       car.laneLineInfoMonoTime = int((time.monotonic() - 0.01) * 1e9)
-      self.helper.update(car, SimpleNamespace(), True, 0.1, carrot_man, radar, atc_valid=True)
+      self.helper.update(car, SimpleNamespace(), True, 0.1, ssikssik_man, radar, atc_valid=True)
     return self.helper.lane_change_state, self.helper.lane_change_direction
 
   @pytest.mark.parametrize('atc_type,dist,highway', [
@@ -467,7 +467,7 @@ class TestAutoOvertakeAndReturn:
     # Minimum cooldown of 5 s is supported.
     self.helper.auto_overtake_in_progress = False
     self.helper.auto_overtake_cooldown = 0.0
-    self.helper.carrot_lane_change_count = 0
+    self.helper.ssikssik_lane_change_count = 0
     self.helper.lane_change_state = log.LaneChangeState.off
     self.helper.autoOvertakeCooldown = 5
     for _ in range(100):
@@ -578,7 +578,7 @@ class TestAutoOvertakeAndReturn:
     self.helper.update(_hw_car(), _clear_model(), True, 0.0, cm, _radar(85.0, 120.0))
     assert self.helper.auto_overtake_in_progress
     assert self.helper.auto_overtake_fast_triggered
-    assert self.helper.carrot_blinker_state == 1  # left
+    assert self.helper.ssikssik_blinker_state == 1  # left
     # Starts immediately without waiting for laneChangeDelay so LaneChangeIgnoreLead activates before braking.
     self.helper.update(_hw_car(), _clear_model(), True, 0.0, cm, _radar(85.0, 120.0))
     assert self.helper.lane_change_state == log.LaneChangeState.laneChangeStarting
@@ -587,7 +587,7 @@ class TestAutoOvertakeAndReturn:
     self.helper.auto_overtake_in_progress = False
     self.helper.auto_overtake_fast_triggered = False
     self.helper.auto_overtake_cooldown = 0.0
-    self.helper.carrot_lane_change_count = 0
+    self.helper.ssikssik_lane_change_count = 0
     self.helper.lane_change_state = log.LaneChangeState.off
     self.helper.autoOvertakeFastSpeedDiffKph = 0
     for _ in range(40):
@@ -779,7 +779,7 @@ class TestPostMergeLeftLaneChange:
     assert started
     assert self.helper.lane_change_direction == log.LaneChangeDirection.left
     assert self.helper.merge_lane_change_in_progress
-    assert self.helper.carrot_lane_change_count == 0
+    assert self.helper.ssikssik_lane_change_count == 0
 
     # Kicked left blinker lamp echo during execution must NOT cancel or re-trigger.
     self.helper.update(self._car(jtype=2, jside=1, jdist=0.0, left_blinker=True), SimpleNamespace(), True, 0.1, cm, radar)
@@ -1069,7 +1069,7 @@ class TestKeepRightFromLane1:
     assert started
     assert self.helper.lane_change_direction == log.LaneChangeDirection.right
     assert self.helper.keep_right_in_progress
-    assert self.helper.carrot_lane_change_count == 0
+    assert self.helper.ssikssik_lane_change_count == 0
 
     # Kicked right blinker lamp echo must NOT cancel executing maneuver.
     self.helper.update(self._car(v_kph=100.0, right_blinker=True), md, True, 0.1, cm, rs)

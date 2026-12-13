@@ -53,7 +53,7 @@ from enum import IntEnum
 import pyray as rl
 
 from openpilot.cereal import log
-from openpilot.selfdrive.ui.carrot_param_cache import (RobotFaceParamSnapshot, TimedSnapshotCache,
+from openpilot.selfdrive.ui.ssikssik_param_cache import (RobotFaceParamSnapshot, TimedSnapshotCache,
                                                       read_robot_face_params, write_robot_face_test)
 from openpilot.selfdrive.ui.onroad.alert_renderer import AlertRenderer
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -65,7 +65,7 @@ LaneChangeState = log.LaneChangeState
 LaneChangeDirection = log.LaneChangeDirection
 
 
-# 표정 번호 = RobotFaceTest 파라미터 값 (0은 실시간). carrot_settings.json의
+# 표정 번호 = RobotFaceTest 파라미터 값 (0은 실시간). ssikssik_settings.json의
 # RobotFaceTest options 순서와 반드시 일치해야 한다.
 class FaceState(IntEnum):
   IDLE = 1               # 평소

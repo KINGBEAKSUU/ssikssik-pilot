@@ -9,15 +9,15 @@ def configure(root, source):
   target = root / 'usr/local/lib/carrot-jetlink/boot-display'
   relative = ['openpilot/__init__.py', 'tools/jetlink/boot_display.py', 'tools/jetlink/boot_status.py',
               'tools/jetlink/display_owner.py', 'openpilot/common/usbgpu_bus_lock.py',
-              'openpilot/selfdrive/carrot/cluster/cluster_usb_display.py',
-              'openpilot/selfdrive/carrot/cluster/cluster_config.py',
-              'openpilot/selfdrive/carrot/cluster/cluster_utils.py',
+              'openpilot/selfdrive/ssikssik/cluster/cluster_usb_display.py',
+              'openpilot/selfdrive/ssikssik/cluster/cluster_config.py',
+              'openpilot/selfdrive/ssikssik/cluster/cluster_utils.py',
               'openpilot/selfdrive/assets/fonts/KaiGenGothicKR-Bold.ttf', 'LICENSE']
   for name in relative:
     path = target / name
     path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(repository / name, path)
-  vendor = 'openpilot/selfdrive/carrot/cluster/.vendor/turing-smart-screen-python-main'
+  vendor = 'openpilot/selfdrive/ssikssik/cluster/.vendor/turing-smart-screen-python-main'
   shutil.copytree(repository / vendor, target / vendor, dirs_exist_ok=True,
                   ignore=shutil.ignore_patterns('__pycache__', '*.pyc', 'log.log'))
   units = root / 'etc/systemd/system'

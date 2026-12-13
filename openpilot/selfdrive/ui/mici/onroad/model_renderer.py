@@ -240,7 +240,7 @@ class ModelRenderer(Widget):
       car_state = sm['carState'] if sm.valid['carState'] and sm.alive['carState'] else None
       self._update_model(lead_one, path_x_array, car_state)
       if render_lead_indicator and not ui_state.new_ui:
-        self._update_leads_carrot(radar_state, path_x_array)
+        self._update_leads_ssikssik(radar_state, path_x_array)
         
       if ui_state.show_radar_info > 0 and radar_state is not None:
         self._update_radar_info(radar_state, path_x_array)
@@ -292,7 +292,7 @@ class ModelRenderer(Widget):
         if point:
           self._lead_vehicles[i] = self._update_lead_vehicle(d_rel, v_rel, point, self._rect)
           
-  def _update_leads_carrot(self, radar_state, path_x_array):
+  def _update_leads_ssikssik(self, radar_state, path_x_array):
     """Carrot: draw leadOne as outline rectangle."""
     self._lead_vehicles = [LeadVehicle(), LeadVehicle()]
 

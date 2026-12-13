@@ -54,9 +54,9 @@ def test_pause_is_gray_with_two_bars_and_requires_live_plan(display):
 
 def test_c3_pause_replaces_red_and_green_icons(display):
   _, rl, ui = display
-  ns = methods(ROOT/'onroad/hud_renderer.py', {'_draw_carrot_traffic_light'}, dict(ui_state=ui))
-  renderer = NS(_get_traffic_state=Mock(), _get_traffic_state_carrot=Mock(), _draw_texture_rect=Mock())
-  ns['_draw_carrot_traffic_light'](renderer, 100, 200)
+  ns = methods(ROOT/'onroad/hud_renderer.py', {'_draw_ssikssik_traffic_light'}, dict(ui_state=ui))
+  renderer = NS(_get_traffic_state=Mock(), _get_traffic_state_ssikssik=Mock(), _draw_texture_rect=Mock())
+  ns['_draw_ssikssik_traffic_light'](renderer, 100, 200)
   assert rl.draw_circle.call_args.args[:3] == (100, 470, 32)
   renderer._get_traffic_state.assert_not_called()
   renderer._draw_texture_rect.assert_not_called()
@@ -113,9 +113,9 @@ def test_ring_reports_evidence_dot_reports_action(display, color, action, expect
 def test_usb_ring_is_visible_even_without_native_lamp(display):
   _, rl, ui = display
   ui.sm['longitudinalPlan'] = NS(signalDetectionSuspended=False, signalObservationColor=2, signalAssistAction=3)
-  ns = methods(ROOT/'onroad/hud_renderer.py', {'_draw_carrot_traffic_light'}, dict(ui_state=ui))
-  renderer = NS(_get_traffic_state=lambda:0, _get_traffic_state_carrot=lambda:0, _draw_texture_rect=Mock())
-  ns['_draw_carrot_traffic_light'](renderer, 100, 200)
+  ns = methods(ROOT/'onroad/hud_renderer.py', {'_draw_ssikssik_traffic_light'}, dict(ui_state=ui))
+  renderer = NS(_get_traffic_state=lambda:0, _get_traffic_state_ssikssik=lambda:0, _draw_texture_rect=Mock())
+  ns['_draw_ssikssik_traffic_light'](renderer, 100, 200)
   renderer._draw_texture_rect.assert_not_called()
   assert rl.draw_circle_lines.call_count == 3 and rl.draw_circle.call_count == 2
 

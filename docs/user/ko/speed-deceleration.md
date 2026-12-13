@@ -7,7 +7,7 @@
 
 이 페이지는 `carrot-wip`의 실제 코드를 기준으로 **속도·감속 설정**을 설명합니다. 카메라 목표속도, 감속 시작 거리, 차량 순정 내비 CAN, 도로 제한속도 연동, 방지턱, 커브·경로·모델 속도와 신호 정지 보정이 서로 어떻게 연결되는지 사용자 관점에서 정리했습니다.
 
-공용 카메라·방지턱 설정은 **설정 → 주행 제어 → 속도·감속**에서, 당근내비 ATC는 **설정 → 주행 제어 → 차량 조향**에서 변경합니다. **순정 내비 (vNAVI)** 카드의 맨 위 스위치를 켜면 vNAVI 전용 ATC 값을 사용하며, 끄면 당근내비 ATC 값을 따릅니다.
+공용 카메라·방지턱 설정은 **설정 → 주행 제어 → 속도·감속**에서, 씩씩내비 ATC는 **설정 → 주행 제어 → 차량 조향**에서 변경합니다. **순정 내비 (vNAVI)** 카드의 맨 위 스위치를 켜면 vNAVI 전용 ATC 값을 사용하며, 끄면 씩씩내비 ATC 값을 따릅니다.
 
 ### 속도·거리 표시 단위
 
@@ -43,11 +43,11 @@
 따라서 한 설정을 올렸는데 속도가 변하지 않으면 다른 후보가 이미 더 낮은지 확인해야 합니다. 화면에 표시되는 감속 소스, 이벤트 종류, 목표 제한속도와 남은 거리를 함께 보세요.
 
 > [!NOTE]
-> 당근맨(CarrotMan)과 CarrotLink는 현재 지원하지 않습니다. 외부 경로·TBT·도로 정보가 필요한 기능은 입력 환경에 따라 동작하지 않을 수 있으며, 이 페이지의 코드 설명이 해당 앱이나 연결 방식의 지원을 뜻하지 않습니다.
+> 씩씩맨(SsikssikMan)과 CarrotLink는 현재 지원하지 않습니다. 외부 경로·TBT·도로 정보가 필요한 기능은 입력 환경에 따라 동작하지 않을 수 있으며, 이 페이지의 코드 설명이 해당 앱이나 연결 방식의 지원을 뜻하지 않습니다.
 
 ### 초기값이 서로 다르게 보일 수 있습니다
 
-Carrot Web 기본값 복원에 쓰이는 `carrot_settings.json`과 Params 최초 생성에 쓰이는 `params_keys.h`의 값이 일부 다릅니다.
+ssikssik Web 기본값 복원에 쓰이는 `ssikssik_settings.json`과 Params 최초 생성에 쓰이는 `params_keys.h`의 값이 일부 다릅니다.
 
 | 파라미터 | 설정 카탈로그 기본값 | Params 최초값 |
 |---|---:|---:|
@@ -137,7 +137,7 @@ PV5 구간단속은 평균속도나 남은거리를 계산하지 않습니다. �
 
 ### `VehicleSpeedCameraControlMode`
 
-이 설정은 차량 CAN으로 받은 카메라·구간단속·30km/h 구간 감속에만 적용하며 Carrot Navi의 카메라 정보에는 영향을 주지 않습니다.
+이 설정은 차량 CAN으로 받은 카메라·구간단속·30km/h 구간 감속에만 적용하며 ssikssik Navi의 카메라 정보에는 영향을 주지 않습니다.
 
 | 값 | 가속페달 동작 |
 |---:|---|
@@ -436,7 +436,7 @@ Kia PV5는 순정 내비의 같은 단속 상태·제한속도가 계속 수신�
 - 100%: 받은 속도 그대로
 - 120%: 받은 속도보다 높게 반영
 
-그 결과에 `AutoCurveSpeedLowerLimit`이 최저값으로 적용됩니다. 설정 설명의 APN·외부 연결 문구와 별개로, 현재 지원되는 입력에서 유효한 경로 속도가 들어와야 동작합니다. 당근맨과 CarrotLink는 현재 지원하지 않습니다.
+그 결과에 `AutoCurveSpeedLowerLimit`이 최저값으로 적용됩니다. 설정 설명의 APN·외부 연결 문구와 별개로, 현재 지원되는 입력에서 유효한 경로 속도가 들어와야 동작합니다. 씩씩맨과 CarrotLink는 현재 지원하지 않습니다.
 
 경로 속도는 내비 경로를 10m 간격으로 다시 뽑아 40m 현으로 곡률을 계산합니다. 40m 현은 반경 50m 안팎의 급한 램프를 완만하게 읽으므로(2026-11-17 EV4 반경 45m 램프가 경로속도 48km/h), 같은 지점에서 20m 현 세 개의 중간값이 같은 방향으로 더 급할 때만 그 값을 씁니다. 경로 점 하나가 튀는 것은 중간값으로 걸러지고, 완만한 커브와 직선은 기존과 같습니다. 기록 재생에서 이 램프의 경로속도는 35~39km/h로 내려갔고(`AutoNaviSpeedDecelRate` 80·배율 100일 때), 경로가 있는 시속 40km 이상 397곳에서 불필요한 감속은 없었습니다. 고속도로 경로 데이터로는 아직 확인하지 않았습니다.
 
@@ -529,17 +529,17 @@ Kia PV5는 순정 내비의 같은 단속 상태·제한속도가 계속 수신�
 | 턴 모드 0인데 감속 | `ApplyModelSpeed`, 별도 ATC 확인 |
 | 신호에서 불필요한 정지·출발 | `TrafficLightDetectMode`, 주행 모드, 모델 판단 확인 |
 
-CAN 오류로 자동 전송되는 진단 로그는 현재 온로드에서 새로 수신 중인 차량 또는 레이더 상태가 실제 오류를 보고할 때만 생성됩니다. 이전 주행 종료 과정의 CAN timeout은 사용하지 않으며, 오류 뒤의 상황을 포함하도록 감지 5초 후 캡처합니다. 따라서 속도·감속 이상을 분석할 때 자동 진단 로그가 없더라도 필요한 주행 구간은 Carrot Web에서 별도로 전송해야 합니다.
+CAN 오류로 자동 전송되는 진단 로그는 현재 온로드에서 새로 수신 중인 차량 또는 레이더 상태가 실제 오류를 보고할 때만 생성됩니다. 이전 주행 종료 과정의 CAN timeout은 사용하지 않으며, 오류 뒤의 상황을 포함하도록 감지 5초 후 캡처합니다. 따라서 속도·감속 이상을 분석할 때 자동 진단 로그가 없더라도 필요한 주행 구간은 ssikssik Web에서 별도로 전송해야 합니다.
 
 ## 코드 기준
 
-- 카메라·도로 제한·방지턱·턴 후보 선택: `openpilot/selfdrive/carrot/carrot_serv.py`
-- 비전 커브 속도 계산: `openpilot/selfdrive/carrot/carrot_man.py`
+- 카메라·도로 제한·방지턱·턴 후보 선택: `openpilot/selfdrive/ssikssik/ssikssik_serv.py`
+- 비전 커브 속도 계산: `openpilot/selfdrive/ssikssik/ssikssik_man.py`
 - 모델 미래속도 계산: `openpilot/selfdrive/controls/lib/desire_helper.py`
 - 도로·모델 자동 설정속도: `openpilot/selfdrive/car/cruise.py`
-- 신호 정지 상태기계와 보정: `openpilot/selfdrive/carrot/carrot_functions.py`
+- 신호 정지 상태기계와 보정: `openpilot/selfdrive/ssikssik/ssikssik_functions.py`
 - 신호 정지 MPC 반영: `openpilot/selfdrive/controls/lib/longitudinal_mpc_lib/long_mpc.py`
-- 설정 범위와 기본값: `openpilot/selfdrive/carrot_settings.json`, `openpilot/common/params_keys.h`
+- 설정 범위와 기본값: `openpilot/selfdrive/ssikssik_settings.json`, `openpilot/common/params_keys.h`
 
 이 문서는 `carrot-wip`의 현재 구현을 설명합니다. 코드와 입력 방식이 변경되면 화면 설명과 실제 동작이 다시 달라질 수 있습니다.
 

@@ -18,7 +18,7 @@ from urllib.parse import quote
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_CATALOG = REPO_ROOT / "openpilot" / "selfdrive" / "carrot_settings.json"
+DEFAULT_CATALOG = REPO_ROOT / "openpilot" / "selfdrive" / "ssikssik_settings.json"
 INDEX_NAME = "Settings-Catalog.json"
 CATALOG_PAGE_NAME = "Settings-Catalog.md"
 SIDEBAR_NAME = "_Sidebar.md"
@@ -633,7 +633,7 @@ def _render_catalog_page(
     "<!-- CARROT:GENERATED-CATALOG -->",
     "# 전체 설정 · Settings catalog · 设置目录",
     "",
-    "Generated from `openpilot/selfdrive/carrot_settings.json`.",
+    "Generated from `openpilot/selfdrive/ssikssik_settings.json`.",
     "",
   ]
   for locale in locales:
@@ -797,7 +797,7 @@ def _load_existing_index(wiki_dir: Path | None) -> dict[str, Any] | None:
     or not isinstance(payload.get("settings"), dict)
   ):
     raise GenerationError(
-      f"existing {INDEX_NAME} is not a managed Carrot settings index; refusing to overwrite it"
+      f"existing {INDEX_NAME} is not a managed ssikssik settings index; refusing to overwrite it"
     )
   return payload
 
@@ -1015,7 +1015,7 @@ def generate(
       generated_name_owners[normalized_name] = (locale, setting.param)
       if page_name in existing_pages and page_name not in existing_managed_pages:
         raise GenerationError(
-          f"{page_name}: localized setting page already exists without Carrot markers; "
+          f"{page_name}: localized setting page already exists without ssikssik markers; "
           "refusing to overwrite it"
         )
       pages[page_name] = page
@@ -1120,9 +1120,9 @@ def write_result(result: GenerationResult, output_dir: Path) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
   parser = argparse.ArgumentParser(
-    description="Generate group and locale Wiki pages from carrot_settings.json without touching the Wiki by default."
+    description="Generate group and locale Wiki pages from ssikssik_settings.json without touching the Wiki by default."
   )
-  parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG, help="carrot_settings.json path")
+  parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG, help="ssikssik_settings.json path")
   parser.add_argument("--wiki-dir", type=Path, help="existing Wiki checkout used to preserve MANUAL regions")
   parser.add_argument("--index-dir", type=Path, help="optional existing Published index used for stable timestamps")
   parser.add_argument("--locales", nargs="+", default=list(DEFAULT_LOCALES), help="locales to generate")

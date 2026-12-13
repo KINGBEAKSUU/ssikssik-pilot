@@ -29,7 +29,7 @@ def step(radar, index, acceleration=-2.):
   for p in radar.pts.values():
     p.vLead = 20. + acceleration * index * .05
     p.vRel = p.vLead-20.
-  return radar.update_carrot(20., 0., index*.05, [])
+  return radar.update_ssikssik(20., 0., index*.05, [])
 
 
 def test_published_acceleration_and_jerk_are_from_the_current_track_update():
@@ -39,7 +39,7 @@ def test_published_acceleration_and_jerk_are_from_the_current_track_update():
       t = i*.05
       p.vLead = 20.-t*t
       p.vRel = p.vLead-20.
-    result = radar.update_carrot(20., 0., i*.05, [])
+    result = radar.update_ssikssik(20., 0., i*.05, [])
     if result is None:
       continue
     for p in result.points:
@@ -93,7 +93,7 @@ def test_acceleration_observer_does_not_delay_published_speed():
     speed = 10. + .1*min(i, 20) - .15*max(i-40, 0) + (.3 if i == 30 else 0.)
     for p in radar.pts.values():
       p.vLead, p.vRel = speed, speed-20.
-    result = radar.update_carrot(20., 0., i*.05, [])
+    result = radar.update_ssikssik(20., 0., i*.05, [])
     if result is None:  # Existing initial radar-period acquisition.
       continue
     published += 1

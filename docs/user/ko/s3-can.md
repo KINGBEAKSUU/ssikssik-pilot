@@ -4,9 +4,9 @@
 
 ESP32-S3 DevKitC-1 N16R8와 SN65HVD230 3.3 V 모듈을 연결하는 방식입니다. S3는 콤마 BLE에 연결되므로 이 통신 경로에 젯슨 USB CAN 어댑터는 필요하지 않습니다.
 
-**[사진을 보며 처음부터 만들기](../../../tools/carrot_b1/START.ko.md)** · **[PC 첫 설치 ZIP](https://github.com/ajouatom/openpilot/releases/download/carrot-b1-usb-v4/CarrotB1-Starter-v4.zip)**
+**[사진을 보며 처음부터 만들기](../../../tools/ssikssik_b1/START.ko.md)** · **[PC 첫 설치 ZIP](https://github.com/ajouatom/openpilot/releases/download/carrot-b1-usb-v4/CarrotB1-Starter-v4.zip)**
 
-![S3와 3.3 V 트랜시버의 실제 납땜 위치](../../../tools/carrot_b1/starter-photo.png)
+![S3와 3.3 V 트랜시버의 실제 납땜 위치](../../../tools/ssikssik_b1/starter-photo.png)
 
 | S3 | SN65HVD230 | 용도 |
 |---|---|---|

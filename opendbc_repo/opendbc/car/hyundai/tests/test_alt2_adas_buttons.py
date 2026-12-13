@@ -155,7 +155,7 @@ def cluster_main_request(monkeypatch, *, alt2=True, longitudinal=True, corner=2,
 
 
 @pytest.mark.parametrize("alt2", (False, True))
-def test_cluster_main_activates_with_carrot_disabled(monkeypatch, alt2):
+def test_cluster_main_activates_with_ssikssik_disabled(monkeypatch, alt2):
   frames = cluster_main_request(monkeypatch, alt2=alt2)
   if alt2:
     asserted = [frame for frame, values in frames if values["CRUISE_BUTTONS"] == 8]

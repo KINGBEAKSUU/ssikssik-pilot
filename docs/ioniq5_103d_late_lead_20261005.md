@@ -144,7 +144,7 @@ ID1456/1468의 불안정한 거리-속도 이력이 앞의 저속 프런트를 �
 
 ### 2. 불안정한 코너 레이더가 전방 저속 후보를 탈락시키는 구체적인 경로
 
-`openpilot/selfdrive/carrot/radar_motion/primary.py`의
+`openpilot/selfdrive/ssikssik/radar_motion/primary.py`의
 `VisionRadarMatcher._stationary_front_moving_vision_conflicts()`는 비전과 맞는
 별도의 움직이는 물체가 있으면 정지/저속 전방 반사점에 비전을 잘못 연결하지
 않도록 후보를 배제한다. 의도 자체는 필요한 오인식 방어이다.

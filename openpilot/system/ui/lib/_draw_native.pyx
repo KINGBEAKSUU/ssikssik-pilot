@@ -173,26 +173,26 @@ def clip_dashes(const coordinate[:, :, :] projected, const coordinate[:] forward
 
 cdef extern from *:
   """
-  struct CarrotVector2 { float x, y; };
-  struct CarrotColor { unsigned char r, g, b, a; };
-  typedef void (*CarrotLine)(CarrotVector2, CarrotVector2, float, CarrotColor);
-  typedef void (*CarrotStrip)(const CarrotVector2*, int, CarrotColor);
+  struct SsikssikVector2 { float x, y; };
+  struct SsikssikColor { unsigned char r, g, b, a; };
+  typedef void (*SsikssikLine)(SsikssikVector2, SsikssikVector2, float, SsikssikColor);
+  typedef void (*SsikssikStrip)(const SsikssikVector2*, int, SsikssikColor);
   """
-  cdef struct CarrotVector2:
+  cdef struct SsikssikVector2:
     float x
     float y
-  cdef struct CarrotColor:
+  cdef struct SsikssikColor:
     unsigned char r, g, b, a
-  ctypedef void (*CarrotLine)(CarrotVector2, CarrotVector2, float, CarrotColor) noexcept
-  ctypedef void (*CarrotStrip)(const CarrotVector2*, int, CarrotColor) noexcept
+  ctypedef void (*SsikssikLine)(SsikssikVector2, SsikssikVector2, float, SsikssikColor) noexcept
+  ctypedef void (*SsikssikStrip)(const SsikssikVector2*, int, SsikssikColor) noexcept
 
 
 def outline(const float[:, ::1] points, uintptr_t address, float width,
             unsigned char r, unsigned char g, unsigned char b, unsigned char a):
   cdef Py_ssize_t i, n = points.shape[0]
-  cdef CarrotVector2 p, q
-  cdef CarrotColor color
-  cdef CarrotLine draw = <CarrotLine>address
+  cdef SsikssikVector2 p, q
+  cdef SsikssikColor color
+  cdef SsikssikLine draw = <SsikssikLine>address
   if points.shape[1] != 2 or address == 0:
     raise ValueError('expected (N,2) points and a valid Raylib function')
   if n < 2:
@@ -207,9 +207,9 @@ def outline(const float[:, ::1] points, uintptr_t address, float width,
 def ribbon(const float[:, ::1] points, uintptr_t address,
            unsigned char r, unsigned char g, unsigned char b, unsigned char a):
   cdef Py_ssize_t i, n = (points.shape[0] // 2) * 2
-  cdef vector[CarrotVector2] strip
-  cdef CarrotColor color
-  cdef CarrotStrip draw = <CarrotStrip>address
+  cdef vector[SsikssikVector2] strip
+  cdef SsikssikColor color
+  cdef SsikssikStrip draw = <SsikssikStrip>address
   if points.shape[1] != 2 or address == 0 or n > INT_MAX:
     raise ValueError('expected (N,2) points and a valid Raylib function')
   if n == 0:
@@ -227,64 +227,64 @@ def ribbon(const float[:, ::1] points, uintptr_t address,
 # UTF-8 decoding stay with the installed library.
 cdef extern from *:
   """
-  struct CarrotRectangle { float x, y, width, height; };
-  struct CarrotTexture { unsigned int id; int width, height, mipmaps, format; };
-  struct CarrotImage { void *data; int width, height, mipmaps, format; };
-  struct CarrotGlyph { int value, offsetX, offsetY, advanceX; CarrotImage image; };
-  struct CarrotFont {
+  struct SsikssikRectangle { float x, y, width, height; };
+  struct SsikssikTexture { unsigned int id; int width, height, mipmaps, format; };
+  struct SsikssikImage { void *data; int width, height, mipmaps, format; };
+  struct SsikssikGlyph { int value, offsetX, offsetY, advanceX; SsikssikImage image; };
+  struct SsikssikFont {
     int baseSize, glyphCount, glyphPadding;
-    CarrotTexture texture; CarrotRectangle *recs; CarrotGlyph *glyphs;
+    SsikssikTexture texture; SsikssikRectangle *recs; SsikssikGlyph *glyphs;
   };
-  typedef void (*CarrotText)(CarrotFont, const char*, CarrotVector2, float, float, CarrotColor);
-  typedef void (*CarrotTexturePro)(CarrotTexture, CarrotRectangle, CarrotRectangle, CarrotVector2, float, CarrotColor);
-  typedef int (*CarrotGlyphIndex)(CarrotFont, int);
-  typedef int (*CarrotCodepoint)(const char*, int*);
+  typedef void (*SsikssikText)(SsikssikFont, const char*, SsikssikVector2, float, float, SsikssikColor);
+  typedef void (*SsikssikTexturePro)(SsikssikTexture, SsikssikRectangle, SsikssikRectangle, SsikssikVector2, float, SsikssikColor);
+  typedef int (*SsikssikGlyphIndex)(SsikssikFont, int);
+  typedef int (*SsikssikCodepoint)(const char*, int*);
   """
-  cdef struct CarrotRectangle:
+  cdef struct SsikssikRectangle:
     float x, y, width, height
-  cdef struct CarrotTexture:
+  cdef struct SsikssikTexture:
     unsigned int id
     int width, height, mipmaps, format
-  cdef struct CarrotImage:
+  cdef struct SsikssikImage:
     void *data
     int width, height, mipmaps, format
-  cdef struct CarrotGlyph:
+  cdef struct SsikssikGlyph:
     int value, offsetX, offsetY, advanceX
-    CarrotImage image
-  cdef struct CarrotFont:
+    SsikssikImage image
+  cdef struct SsikssikFont:
     int baseSize, glyphCount, glyphPadding
-    CarrotTexture texture
-    CarrotRectangle *recs
-    CarrotGlyph *glyphs
-  ctypedef void (*CarrotText)(CarrotFont, const char*, CarrotVector2, float, float, CarrotColor) noexcept
-  ctypedef void (*CarrotTexturePro)(CarrotTexture, CarrotRectangle, CarrotRectangle, CarrotVector2, float, CarrotColor) noexcept
-  ctypedef int (*CarrotGlyphIndex)(CarrotFont, int) noexcept
-  ctypedef int (*CarrotCodepoint)(const char*, int*) noexcept
+    SsikssikTexture texture
+    SsikssikRectangle *recs
+    SsikssikGlyph *glyphs
+  ctypedef void (*SsikssikText)(SsikssikFont, const char*, SsikssikVector2, float, float, SsikssikColor) noexcept
+  ctypedef void (*SsikssikTexturePro)(SsikssikTexture, SsikssikRectangle, SsikssikRectangle, SsikssikVector2, float, SsikssikColor) noexcept
+  ctypedef int (*SsikssikGlyphIndex)(SsikssikFont, int) noexcept
+  ctypedef int (*SsikssikCodepoint)(const char*, int*) noexcept
 
 
 def text_abi():
   return {
-    'Vector2': (sizeof(CarrotVector2), (<uintptr_t>&(<CarrotVector2*>0).x, <uintptr_t>&(<CarrotVector2*>0).y)),
-    'Color': (sizeof(CarrotColor), tuple(range(4))),
-    'Rectangle': (sizeof(CarrotRectangle), (<uintptr_t>&(<CarrotRectangle*>0).x, <uintptr_t>&(<CarrotRectangle*>0).y,
-                                         <uintptr_t>&(<CarrotRectangle*>0).width, <uintptr_t>&(<CarrotRectangle*>0).height)),
-    'Texture': (sizeof(CarrotTexture), (<uintptr_t>&(<CarrotTexture*>0).id, <uintptr_t>&(<CarrotTexture*>0).width,
-                                     <uintptr_t>&(<CarrotTexture*>0).height, <uintptr_t>&(<CarrotTexture*>0).mipmaps,
-                                     <uintptr_t>&(<CarrotTexture*>0).format)),
-    'Image': (sizeof(CarrotImage), (<uintptr_t>&(<CarrotImage*>0).data, <uintptr_t>&(<CarrotImage*>0).width,
-                                 <uintptr_t>&(<CarrotImage*>0).height, <uintptr_t>&(<CarrotImage*>0).mipmaps,
-                                 <uintptr_t>&(<CarrotImage*>0).format)),
-    'GlyphInfo': (sizeof(CarrotGlyph), (<uintptr_t>&(<CarrotGlyph*>0).value, <uintptr_t>&(<CarrotGlyph*>0).offsetX,
-                                     <uintptr_t>&(<CarrotGlyph*>0).offsetY, <uintptr_t>&(<CarrotGlyph*>0).advanceX,
-                                     <uintptr_t>&(<CarrotGlyph*>0).image)),
-    'Font': (sizeof(CarrotFont), (<uintptr_t>&(<CarrotFont*>0).baseSize, <uintptr_t>&(<CarrotFont*>0).glyphCount,
-                               <uintptr_t>&(<CarrotFont*>0).glyphPadding, <uintptr_t>&(<CarrotFont*>0).texture,
-                               <uintptr_t>&(<CarrotFont*>0).recs, <uintptr_t>&(<CarrotFont*>0).glyphs)),
+    'Vector2': (sizeof(SsikssikVector2), (<uintptr_t>&(<SsikssikVector2*>0).x, <uintptr_t>&(<SsikssikVector2*>0).y)),
+    'Color': (sizeof(SsikssikColor), tuple(range(4))),
+    'Rectangle': (sizeof(SsikssikRectangle), (<uintptr_t>&(<SsikssikRectangle*>0).x, <uintptr_t>&(<SsikssikRectangle*>0).y,
+                                         <uintptr_t>&(<SsikssikRectangle*>0).width, <uintptr_t>&(<SsikssikRectangle*>0).height)),
+    'Texture': (sizeof(SsikssikTexture), (<uintptr_t>&(<SsikssikTexture*>0).id, <uintptr_t>&(<SsikssikTexture*>0).width,
+                                     <uintptr_t>&(<SsikssikTexture*>0).height, <uintptr_t>&(<SsikssikTexture*>0).mipmaps,
+                                     <uintptr_t>&(<SsikssikTexture*>0).format)),
+    'Image': (sizeof(SsikssikImage), (<uintptr_t>&(<SsikssikImage*>0).data, <uintptr_t>&(<SsikssikImage*>0).width,
+                                 <uintptr_t>&(<SsikssikImage*>0).height, <uintptr_t>&(<SsikssikImage*>0).mipmaps,
+                                 <uintptr_t>&(<SsikssikImage*>0).format)),
+    'GlyphInfo': (sizeof(SsikssikGlyph), (<uintptr_t>&(<SsikssikGlyph*>0).value, <uintptr_t>&(<SsikssikGlyph*>0).offsetX,
+                                     <uintptr_t>&(<SsikssikGlyph*>0).offsetY, <uintptr_t>&(<SsikssikGlyph*>0).advanceX,
+                                     <uintptr_t>&(<SsikssikGlyph*>0).image)),
+    'Font': (sizeof(SsikssikFont), (<uintptr_t>&(<SsikssikFont*>0).baseSize, <uintptr_t>&(<SsikssikFont*>0).glyphCount,
+                               <uintptr_t>&(<SsikssikFont*>0).glyphPadding, <uintptr_t>&(<SsikssikFont*>0).texture,
+                               <uintptr_t>&(<SsikssikFont*>0).recs, <uintptr_t>&(<SsikssikFont*>0).glyphs)),
   }
 
 
 cdef struct TextQuad:
-  CarrotRectangle source
+  SsikssikRectangle source
   float advance, offset_x, offset_y, padding, width, height
 
 
@@ -299,20 +299,20 @@ cdef class TextRenderer:
   submit the same DrawTexturePro primitives, including all eight outlines.
   Multiline text uses DrawTextEx so global line spacing remains authoritative.
   """
-  cdef CarrotText text_fn
-  cdef CarrotTexturePro texture_fn
-  cdef CarrotGlyphIndex glyph_fn
-  cdef CarrotCodepoint codepoint_fn
+  cdef SsikssikText text_fn
+  cdef SsikssikTexturePro texture_fn
+  cdef SsikssikGlyphIndex glyph_fn
+  cdef SsikssikCodepoint codepoint_fn
   cdef object layouts
   cdef Py_ssize_t glyph_count, hits, misses
 
   def __init__(self, uintptr_t text_fn, uintptr_t texture_fn, uintptr_t glyph_fn, uintptr_t codepoint_fn):
     if not (text_fn and texture_fn and glyph_fn and codepoint_fn):
       raise ValueError('expected loaded Raylib functions')
-    self.text_fn = <CarrotText>text_fn
-    self.texture_fn = <CarrotTexturePro>texture_fn
-    self.glyph_fn = <CarrotGlyphIndex>glyph_fn
-    self.codepoint_fn = <CarrotCodepoint>codepoint_fn
+    self.text_fn = <SsikssikText>text_fn
+    self.texture_fn = <SsikssikTexturePro>texture_fn
+    self.glyph_fn = <SsikssikGlyphIndex>glyph_fn
+    self.codepoint_fn = <SsikssikCodepoint>codepoint_fn
     self.layouts = OrderedDict()
     self.glyph_count = self.hits = self.misses = 0
 
@@ -323,7 +323,7 @@ cdef class TextRenderer:
   def stats(self):
     return {'entries': len(self.layouts), 'glyphs': self.glyph_count, 'hits': self.hits, 'misses': self.misses}
 
-  cdef TextLayout layout(self, CarrotFont font, bytes text, float size, float spacing):
+  cdef TextLayout layout(self, SsikssikFont font, bytes text, float size, float spacing):
     cdef TextLayout result, removed
     cdef TextQuad quad
     cdef const char* encoded = text
@@ -371,12 +371,12 @@ cdef class TextRenderer:
       self.glyph_count -= removed.quads.size()
     return result
 
-  cdef void layer(self, CarrotFont font, bytes text, float size, CarrotVector2 position,
-                  CarrotColor color, TextLayout layout, float spacing=0):
+  cdef void layer(self, SsikssikFont font, bytes text, float size, SsikssikVector2 position,
+                  SsikssikColor color, TextLayout layout, float spacing=0):
     cdef size_t i
     cdef TextQuad quad
-    cdef CarrotRectangle dest
-    cdef CarrotVector2 origin
+    cdef SsikssikRectangle dest
+    cdef SsikssikVector2 origin
     cdef float glyph_x, glyph_y
     if layout is None:
       self.text_fn(font, text, position, size, spacing, color)
@@ -399,14 +399,14 @@ cdef class TextRenderer:
   def draw(self, uintptr_t font_address, bytes text, double x, double y, float size,
            const double[:, ::1] offsets, double border, double shadow, color, border_color, shadow_color,
            bint cache=True):
-    cdef CarrotFont font
-    cdef CarrotColor tint
-    cdef CarrotVector2 position
+    cdef SsikssikFont font
+    cdef SsikssikColor tint
+    cdef SsikssikVector2 position
     cdef TextLayout run = None
     cdef Py_ssize_t i
     if not font_address or offsets.shape[0] != 8 or offsets.shape[1] != 2:
       raise ValueError('expected a Font and eight outline directions')
-    font = (<CarrotFont*>font_address)[0]
+    font = (<SsikssikFont*>font_address)[0]
     if cache and len(text) <= 512 and b'\n' not in text and font.texture.id and font.baseSize > 0 and font.glyphCount > 0:
       if font.recs != NULL and font.glyphs != NULL:
         run = self.layout(font, text, size, 0)
@@ -427,13 +427,13 @@ cdef class TextRenderer:
     self.layer(font, text, size, position, tint, run)
 
   def draw_plain(self, uintptr_t font_address, bytes text, float x, float y, float size, float spacing, color, bint cache=True):
-    cdef CarrotFont font
-    cdef CarrotColor tint
-    cdef CarrotVector2 position
+    cdef SsikssikFont font
+    cdef SsikssikColor tint
+    cdef SsikssikVector2 position
     cdef TextLayout run = None
     if not font_address:
       raise ValueError('expected a Font')
-    font = (<CarrotFont*>font_address)[0]
+    font = (<SsikssikFont*>font_address)[0]
     if cache and len(text) <= 512 and b'\n' not in text and font.texture.id and font.baseSize > 0 and font.glyphCount > 0:
       if font.recs != NULL and font.glyphs != NULL:
         run = self.layout(font, text, size, spacing)

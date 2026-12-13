@@ -49,7 +49,7 @@ def send(camera, CS, smooth):
   packer = CANPacker("hyundai_canfd_generated")
   can = SimpleNamespace(ECAN=0)
   hud = SimpleNamespace(leadDistanceBars=2, leadVisible=False)
-  jerk = SimpleNamespace(carrot_cruise=0, jerk_u=2.0, jerk_l=1.0)
+  jerk = SimpleNamespace(ssikssik_cruise=0, jerk_u=2.0, jerk_l=1.0)
   if camera:
     msg, _ = create_acc_control_scc2(packer, can, True, -0.2, -0.2, True, False, 30.0, hud, jerk, CS, CanfdStopping(),
                                      smooth_lead_stop=smooth)

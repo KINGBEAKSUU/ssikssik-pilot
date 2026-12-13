@@ -13,7 +13,7 @@ def setup(monkeypatch):
   fixture.setup_method()
   fixture.helper.tesla_auto_signals = True
   fixture.test_monkeypatch = monkeypatch
-  fixture.carrot_man.atcType = "fork left"
+  fixture.ssikssik_man.atcType = "fork left"
   return fixture
 
 
@@ -29,7 +29,7 @@ def test_received_stalk_frame_selects_matching_lane_change(setup, monkeypatch, p
   from opendbc.car.tesla.tests.test_auto_turn_signals import N, params, stalk_frame
 
   ci = CarInterface(params())
-  setup.carrot_man.atcType = ""
+  setup.ssikssik_man.atcType = ""
   h = setup.helper
   packer = CANPacker("tesla_model3_party")
   monkeypatch.setattr("opendbc.car.tesla.carstate.time.clock_gettime_ns", lambda clock: N)
@@ -40,7 +40,7 @@ def test_received_stalk_frame_selects_matching_lane_change(setup, monkeypatch, p
                                                       "rightBlinkerBlinking": 2 if lamp_direction == 2 else 0}))
     cs = ci.update([(N, frames)])
     cs.canValid, cs.vEgo = True, 25.
-    h.update(cs, NS(), True, .5, setup.carrot_man, NS())
+    h.update(cs, NS(), True, .5, setup.ssikssik_man, NS())
 
   receive([0])
   receive([position, 0] if release_in_batch else [position], direction)
@@ -57,7 +57,7 @@ def test_untrusted_stalk_cannot_start_a_manual_lane_change(setup, monkeypatch, i
   from opendbc.car.tesla.tests.test_auto_turn_signals import N, params, stalk_frame
 
   ci = CarInterface(params())
-  setup.carrot_man.atcType = ""
+  setup.ssikssik_man.atcType = ""
   frame = stalk_frame(9 if invalid == "sna" else 4)
   if invalid == "crc":
     frame = (frame[0], bytes((frame[1][0] ^ 1,)) + frame[1][1:], frame[2])
@@ -69,7 +69,7 @@ def test_untrusted_stalk_cannot_start_a_manual_lane_change(setup, monkeypatch, i
   for packet in (stalk_frame(0), frame, frame):
     cs = ci.update([(N, [packet])])
     cs.canValid, cs.vEgo = True, 25.
-    setup.helper.update(cs, NS(), True, .5, setup.carrot_man, NS())
+    setup.helper.update(cs, NS(), True, .5, setup.ssikssik_man, NS())
   assert setup.helper.lane_change_state == log.LaneChangeState.off
   assert not setup.helper.auto_signal_request_id
   assert cs.leftBlinkerStalkCount == cs.rightBlinkerStalkCount == 0
@@ -105,15 +105,15 @@ def step(f, lamp=False, owned=0, driver=0, active=True, prob=.5, valid=True, tra
     radar = NS(radarErrors=NS(canError=False, radarFault=False, wrongConfig=False, radarUnavailableTemporary=False),
                leadsLeft=[], leadsRight=[], leadLeft=none, leadRight=none)
     extra['atc_valid'] = True
-  f.helper.update(cs, model or NS(), active, prob, f.carrot_man, radar, turn_hold_allowed=turn_hold_allowed, turn_pose=turn_pose, **extra)
+  f.helper.update(cs, model or NS(), active, prob, f.ssikssik_man, radar, turn_hold_allowed=turn_hold_allowed, turn_pose=turn_pose, **extra)
   return f.helper
 
 
 def app_request(f, direction):
-  f.carrot_man.atcType = ""
-  f.carrot_man.carrotCmd = "LANECHANGE"
-  f.carrot_man.carrotCmdIndex = 1
-  f.carrot_man.carrotArg = "LEFT" if direction == 1 else "RIGHT"
+  f.ssikssik_man.atcType = ""
+  f.ssikssik_man.carrotCmd = "LANECHANGE"
+  f.ssikssik_man.carrotCmdIndex = 1
+  f.ssikssik_man.carrotArg = "LEFT" if direction == 1 else "RIGHT"
 
 
 @pytest.mark.parametrize("enabled", [False, True])
@@ -122,7 +122,7 @@ def app_request(f, direction):
 @pytest.mark.parametrize("press", [False, True])
 def test_hazards_preserve_manual_interlock_and_consume_stalk_presses(setup, enabled, direction, valid, press):
   setup.helper.tesla_auto_signals = enabled
-  setup.carrot_man.atcType = ""
+  setup.ssikssik_man.atcType = ""
   h = step(setup)
   counts = {"leftBlinkerStalkCount": int(press and direction == 1),
             "rightBlinkerStalkCount": int(press and direction == 2)}
@@ -165,7 +165,7 @@ def test_hazard_stalk_press_is_consumed_without_confirmation_or_replay(setup, di
 
 @pytest.mark.parametrize("direction", [1, 2])
 def test_hazards_clear_existing_manual_signal_latch(setup, direction):
-  setup.carrot_man.atcType = ""
+  setup.ssikssik_man.atcType = ""
   step(setup, driver=direction)
   assert setup.helper._manual_signal_direction == direction
   h = step(setup, driver=direction, leftBlinker=True, rightBlinker=True)
@@ -205,7 +205,7 @@ def test_single_app_action_waits_then_emits_through_all_lane_phases_with_native_
 
   app_request(setup, direction)
   if source == "bluetooth":
-    setup.carrot_man.carrotCmd = ""
+    setup.ssikssik_man.carrotCmd = ""
     setup.helper.bluetooth_commands.read.side_effect = ["laneLeft" if direction == 1 else "laneRight"] + [None] * 199
   h = setup.helper
   side = h.left if direction == 1 else h.right
@@ -358,7 +358,7 @@ def test_app_recorded_two_one_feedback_runs_full_fsm_with_native_safety(setup, d
 
 @pytest.mark.parametrize("direction", [1, 2])
 def test_manual_driver_bypasses_automatic_lamp_readiness_gate(setup, direction):
-  setup.carrot_man.atcType = ""
+  setup.ssikssik_man.atcType = ""
   step(setup, driver=direction, autoTurnSignalReadyRequestId=0)
   h = step(setup, driver=direction, autoTurnSignalReadyRequestId=0)
   assert h.lane_change_state == log.LaneChangeState.laneChangeStarting
@@ -402,7 +402,7 @@ def test_pending_app_is_consumed_on_expiry_or_terminal_cancel_without_delayed_su
   for _ in range(50):
     assert not step(setup).auto_signal_request_id
     assert h.lane_change_state == log.LaneChangeState.off
-  setup.carrot_man.carrotCmdIndex = 2
+  setup.ssikssik_man.carrotCmdIndex = 2
   assert step(setup).auto_signal_request_id > request
 
 
@@ -451,7 +451,7 @@ def test_app_execution_keeps_original_fsm_completion_when_speed_drops(setup, dir
 ])
 def test_explicit_app_request_does_not_inherit_navigation_only_confirmation_rules(setup, direction, navigation_type):
   app_request(setup, direction)
-  setup.carrot_man.atcType = navigation_type
+  setup.ssikssik_man.atcType = navigation_type
   h = step(setup)
   request = h.auto_signal_request_id
   assert h.lane_change_state == log.LaneChangeState.preLaneChange and request
@@ -473,7 +473,7 @@ def test_initially_rejected_app_command_is_not_replayed_after_recovery(setup, ga
   for _ in range(50):
     assert not step(setup).auto_signal_request_id
   assert h.lane_change_state == log.LaneChangeState.off
-  setup.carrot_man.carrotCmdIndex = 2
+  setup.ssikssik_man.carrotCmdIndex = 2
   assert step(setup).auto_signal_request_id
 
 
@@ -488,7 +488,7 @@ def test_non_tesla_app_pulse_behavior_is_unchanged(setup, direction):
     assert h.lane_change_state != log.LaneChangeState.laneChangeStarting
     assert not h.auto_signal_request_id and not h._auto_app_direction
   assert h.lane_change_state == log.LaneChangeState.off
-  assert h.carrot_lane_change_count == 0
+  assert h.ssikssik_lane_change_count == 0
 
 
 @pytest.mark.parametrize("direction", [1, 2])
@@ -531,7 +531,7 @@ def test_app_owns_its_lane_change_when_navigation_changes_to_a_turn(setup, direc
   request = h.auto_signal_request_id
   for frame in range(60):
     if frame == 10:
-      setup.carrot_man.atcType = "turn left" if direction == 1 else "turn right"
+      setup.ssikssik_man.atcType = "turn left" if direction == 1 else "turn right"
       h.left.dist_to_edge_far = h.right.dist_to_edge_far = 5.
     step(setup, prob=.5 if frame < 20 else 0.)
     if not h.auto_signal_request_id:
@@ -548,9 +548,9 @@ def test_navigation_lane_change_holds_lamps_from_preparation_to_finishing(setup,
 
   h = setup.helper
   side = h.left if direction == 1 else h.right
-  setup.carrot_man.atcType = "atc left" if direction == 1 else "atc right"
-  setup.carrot_man.xTurnInfo = direction
-  setup.carrot_man.xDistToTurn = 100
+  setup.ssikssik_man.atcType = "atc left" if direction == 1 else "atc right"
+  setup.ssikssik_man.xTurnInfo = direction
+  setup.ssikssik_man.xDistToTurn = 100
   core = TeslaTurnSignals(True)
   request = None
   phases = set()
@@ -655,7 +655,7 @@ def test_automatic_lamp_never_substitutes_driver_confirmation(setup):
 
 
 def test_cancellation_tail_cannot_start_a_second_change(setup):
-  setup.carrot_man.atcType = ""
+  setup.ssikssik_man.atcType = ""
   for _ in range(4):
     h = step(setup, lamp=True, owned=1)
     assert h.lane_change_state == log.LaneChangeState.off
@@ -671,7 +671,7 @@ def test_real_driver_still_confirms_despite_owned_feedback(setup):
 
 
 def test_turn_desire_can_request_lamp_while_lane_change_is_off(setup):
-  setup.carrot_man.atcType = "turn left"
+  setup.ssikssik_man.atcType = "turn left"
   setup.helper.left.dist_to_edge_far = 5.
   step(setup)
   h = step(setup)
@@ -702,9 +702,9 @@ def test_finishing_does_not_cancel_early_and_completed_pre_does_not_rearm(setup)
 @pytest.mark.parametrize("side,direction", [("left", 1), ("right", 2)])
 @pytest.mark.parametrize("distance", [1, 40, 100, 250])
 def test_turn_preparation_and_distance_never_start_lamps(setup, side, direction, distance):
-  setup.carrot_man.atcType = f"turn {side} prepare"
-  setup.carrot_man.xTurnInfo = direction
-  setup.carrot_man.xDistToTurn = distance
+  setup.ssikssik_man.atcType = f"turn {side} prepare"
+  setup.ssikssik_man.xTurnInfo = direction
+  setup.ssikssik_man.xDistToTurn = distance
   for _ in range(5):
     h = step(setup)
     assert h.desire == log.Desire.none
@@ -714,9 +714,9 @@ def test_turn_preparation_and_distance_never_start_lamps(setup, side, direction,
 
 
 def test_driver_rejection_does_not_rearm_the_same_atc_pre_signal(setup):
-  setup.carrot_man.atcType = "atc left"
-  setup.carrot_man.xTurnInfo = 1
-  setup.carrot_man.xDistToTurn = 100
+  setup.ssikssik_man.atcType = "atc left"
+  setup.ssikssik_man.xTurnInfo = 1
+  setup.ssikssik_man.xDistToTurn = 100
   step(setup)
   step(setup)
   step(setup, driver=2)
@@ -725,9 +725,9 @@ def test_driver_rejection_does_not_rearm_the_same_atc_pre_signal(setup):
 
 
 def test_completion_latch_survives_off_until_a_new_navigation_request(setup):
-  setup.carrot_man.atcType = "atc left"
-  setup.carrot_man.xTurnInfo = 1
-  setup.carrot_man.xDistToTurn = 100
+  setup.ssikssik_man.atcType = "atc left"
+  setup.ssikssik_man.xTurnInfo = 1
+  setup.ssikssik_man.xDistToTurn = 100
   step(setup)
   h = step(setup)
   h.lane_change_state = log.LaneChangeState.laneChangeFinishing
@@ -736,11 +736,11 @@ def test_completion_latch_survives_off_until_a_new_navigation_request(setup):
   assert h.auto_signal_request_id == 0
   step(setup, active=False)
   assert not step(setup).auto_signal_request_id
-  setup.carrot_man.atcType = ""
+  setup.ssikssik_man.atcType = ""
   step(setup)
-  setup.carrot_man.atcType = "turn left prepare"
+  setup.ssikssik_man.atcType = "turn left prepare"
   assert not step(setup).auto_signal_request_id
-  setup.carrot_man.atcType = "turn left"
+  setup.ssikssik_man.atcType = "turn left"
   setup.helper.left.dist_to_edge_far = 5.
   step(setup)
   assert step(setup).auto_signal_request_id
@@ -748,10 +748,10 @@ def test_completion_latch_survives_off_until_a_new_navigation_request(setup):
 
 @pytest.mark.parametrize("argument,direction", [("LEFT", 1), ("RIGHT", 2)])
 def test_app_short_command_lamp_lasts_until_fsm_completion(setup, argument, direction):
-  setup.carrot_man.atcType = ""
-  setup.carrot_man.carrotCmd = "LANECHANGE"
-  setup.carrot_man.carrotCmdIndex = 1
-  setup.carrot_man.carrotArg = argument
+  setup.ssikssik_man.atcType = ""
+  setup.ssikssik_man.carrotCmd = "LANECHANGE"
+  setup.ssikssik_man.carrotCmdIndex = 1
+  setup.ssikssik_man.carrotArg = argument
   h = step(setup)
   request = h.auto_signal_request_id
   assert request
@@ -760,7 +760,7 @@ def test_app_short_command_lamp_lasts_until_fsm_completion(setup, argument, dire
     assert h.lane_change_state == log.LaneChangeState.laneChangeStarting
     assert h.auto_signal_direction == direction
     assert h.auto_signal_request_id == request
-  assert h.carrot_lane_change_count == 0
+  assert h.ssikssik_lane_change_count == 0
   for _ in range(40):
     h = step(setup, prob=0.)
     if h.lane_change_state == log.LaneChangeState.off:
@@ -771,16 +771,16 @@ def test_app_short_command_lamp_lasts_until_fsm_completion(setup, argument, dire
   assert not h.auto_signal_request_id
   for _ in range(5):
     assert not step(setup, lamp=True, owned=direction).auto_signal_request_id
-  setup.carrot_man.carrotCmdIndex = 2
+  setup.ssikssik_man.carrotCmdIndex = 2
   assert step(setup).auto_signal_request_id > request
 
 
 @pytest.mark.parametrize("gate", ["lateral", "driver", "can", "trailer"])
 def test_app_latch_does_not_survive_cancellation_or_resume_same_session(setup, gate):
-  setup.carrot_man.atcType = ""
-  setup.carrot_man.carrotCmd = "LANECHANGE"
-  setup.carrot_man.carrotCmdIndex = 1
-  setup.carrot_man.carrotArg = "LEFT"
+  setup.ssikssik_man.atcType = ""
+  setup.ssikssik_man.carrotCmd = "LANECHANGE"
+  setup.ssikssik_man.carrotCmdIndex = 1
+  setup.ssikssik_man.carrotArg = "LEFT"
   for _ in range(8):
     step(setup)
   h = step(setup, active=gate != "lateral", driver=2 if gate == "driver" else 0,
@@ -794,10 +794,10 @@ def test_app_can_send_when_vehicle_feedback_arrives_after_command_pulse(setup, a
   from openpilot.selfdrive.car.tests.test_tesla_turn_signals import N, feedback, state
   from openpilot.selfdrive.car.tesla_turn_signals import TeslaTurnSignals
 
-  setup.carrot_man.atcType = ""
-  setup.carrot_man.carrotCmd = "LANECHANGE"
-  setup.carrot_man.carrotCmdIndex = 1
-  setup.carrot_man.carrotArg = argument
+  setup.ssikssik_man.atcType = ""
+  setup.ssikssik_man.carrotCmd = "LANECHANGE"
+  setup.ssikssik_man.carrotCmdIndex = 1
+  setup.ssikssik_man.carrotArg = argument
   core = TeslaTurnSignals(True)
   for frame in range(12):
     h = step(setup)
@@ -806,7 +806,7 @@ def test_app_can_send_when_vehicle_feedback_arrives_after_command_pulse(setup, a
     meta.autoTurnSignalRequestId = h.auto_signal_request_id
     now = N + frame * 50_000_000
     if frame == 7:
-      assert h.carrot_lane_change_count == 0
+      assert h.ssikssik_lane_change_count == 0
       feedback(core, now)
     sends = core.update(state(), NS(latActive=True), meta.as_reader(), True, now)
     if frame < 7:
@@ -819,13 +819,13 @@ def test_app_can_send_when_vehicle_feedback_arrives_after_command_pulse(setup, a
 
 @pytest.mark.parametrize("side,direction", [("left", 1), ("right", 2)])
 def test_turn_starts_only_after_preparation_and_maneuver_suppression(setup, side, direction):
-  setup.carrot_man.atcType = f"turn {side} prepare"
-  setup.carrot_man.xTurnInfo = direction
-  setup.carrot_man.xDistToTurn = 100
+  setup.ssikssik_man.atcType = f"turn {side} prepare"
+  setup.ssikssik_man.xTurnInfo = direction
+  setup.ssikssik_man.xDistToTurn = 100
   getattr(setup.helper, side).dist_to_edge_far = 5.
   h = step(setup)
   assert not h.auto_signal_request_id
-  setup.carrot_man.atcType = f"turn {side}"
+  setup.ssikssik_man.atcType = f"turn {side}"
   h = step(setup)
   assert h.desire == log.Desire.none  # Keep the original one-frame maneuver suppression.
   assert not h.auto_signal_request_id
@@ -839,7 +839,7 @@ def test_turn_starts_only_after_preparation_and_maneuver_suppression(setup, side
 
 
 def test_unknown_lamp_is_not_driver_even_without_an_automatic_owner(setup):
-  setup.carrot_man.atcType = ""
+  setup.ssikssik_man.atcType = ""
   for _ in range(5):
     h = step(setup, lamp=True)
     assert h.driver_blinker_state == 0
@@ -881,7 +881,7 @@ def test_real_turn_disable_and_stopped_lateral_reset_do_not_complete_lamps(setup
 
   h = setup.helper
   sign = 1 if direction == 1 else -1
-  setup.carrot_man.atcType = "turn left" if direction == 1 else "turn right"
+  setup.ssikssik_man.atcType = "turn left" if direction == 1 else "turn right"
   getattr(h, "left" if direction == 1 else "right").dist_to_edge_far = 5.
   turn_step(setup)
   request = turn_step(setup).auto_signal_request_id
@@ -907,7 +907,7 @@ def test_real_turn_disable_and_stopped_lateral_reset_do_not_complete_lamps(setup
 @pytest.mark.parametrize("reader", [False, True], ids=["builder", "reader"])
 def test_turn_lifecycle_uses_measured_heading_not_capnp_model_predictions(setup, direction, reader):
   sign = 1 if direction == 1 else -1
-  setup.carrot_man.atcType = "turn left" if direction == 1 else "turn right"
+  setup.ssikssik_man.atcType = "turn left" if direction == 1 else "turn right"
   getattr(setup.helper, "left" if direction == 1 else "right").dist_to_edge_far = 5.
   model = log.ModelDataV2.new_message()
   model.meta.desireState = [0.] * 8
@@ -937,9 +937,9 @@ def test_real_turn_model_roundtrip_reaches_lamp_controller(setup, direction, tem
   from openpilot.selfdrive.car.tesla_turn_signals import TeslaTurnSignals
 
   sign = 1 if direction == 1 else -1
-  setup.carrot_man.atcType = "turn left prepare" if direction == 1 else "turn right prepare"
-  setup.carrot_man.xTurnInfo = direction
-  setup.carrot_man.xDistToTurn = 30
+  setup.ssikssik_man.atcType = "turn left prepare" if direction == 1 else "turn right prepare"
+  setup.ssikssik_man.xTurnInfo = direction
+  setup.ssikssik_man.xDistToTurn = 30
   getattr(setup.helper, "left" if direction == 1 else "right").dist_to_edge_far = 5.
   signals = TeslaTurnSignals(True)
   lamp_on = cancelled = False
@@ -948,9 +948,9 @@ def test_real_turn_model_roundtrip_reaches_lamp_controller(setup, direction, tem
   for frame in range(150):
     now = N + frame * 50_000_000
     if frame == 20:
-      setup.carrot_man.atcType = "turn left" if direction == 1 else "turn right"
+      setup.ssikssik_man.atcType = "turn left" if direction == 1 else "turn right"
     elif frame == 60:
-      setup.carrot_man.atcType = "none"
+      setup.ssikssik_man.atcType = "none"
     turning = 20 <= frame < 70
     stopped = frame < 20 or 70 <= frame < 100
     model = log.ModelDataV2.new_message()
@@ -996,14 +996,14 @@ def test_real_turn_model_roundtrip_reaches_lamp_controller(setup, direction, tem
 @pytest.mark.parametrize("direction", [1, 2])
 def test_turn_navigation_can_end_before_geometry_settles_and_abort_does_not_relight(setup, navigation_type, direction):
   sign = 1 if direction == 1 else -1
-  setup.carrot_man.atcType = "turn left" if direction == 1 else "turn right"
+  setup.ssikssik_man.atcType = "turn left" if direction == 1 else "turn right"
   getattr(setup.helper, "left" if direction == 1 else "right").dist_to_edge_far = 5.
   turn_step(setup)
   request = turn_step(setup).auto_signal_request_id
   model = NS(orientationRate=NS(z=[sign * .2] * 16), orientation=NS(z=[sign * .2] * 16))
   for i in range(10):
     assert turn_step(setup, yaw=-sign * (i + 1) * .05, model=model, speed=4., angle=sign * 90.).auto_signal_request_id == request
-  setup.carrot_man.atcType = navigation_type
+  setup.ssikssik_man.atcType = navigation_type
   for _ in range(100):
     assert turn_step(setup, yaw=-sign * .5, model=model, speed=4., angle=sign * 90.).auto_signal_request_id == request
   assert not turn_step(setup, yaw=-sign * .5, model=model, active=False).auto_signal_request_id
@@ -1012,14 +1012,14 @@ def test_turn_navigation_can_end_before_geometry_settles_and_abort_does_not_reli
 
 @pytest.mark.parametrize("navigation_type", ["", "none", "none prepare", "straight", "straight prepare"])
 def test_navigation_exit_lamp_hold_finishes_after_measured_wheel_return(setup, navigation_type):
-  setup.carrot_man.atcType = "turn left"
+  setup.ssikssik_man.atcType = "turn left"
   setup.helper.left.dist_to_edge_far = 5.
   turn_step(setup)
   request = turn_step(setup).auto_signal_request_id
   model = NS(orientationRate=NS(z=[.2] * 16), orientation=NS(z=[.2] * 16))
   for i in range(10):
     turn_step(setup, yaw=-(i + 1) * .05, model=model, speed=4., angle=90.)
-  setup.carrot_man.atcType = navigation_type
+  setup.ssikssik_man.atcType = navigation_type
   assert turn_step(setup, yaw=-.5, model=model, speed=4., angle=90.).auto_signal_request_id == request
   assert not turn_step(setup, yaw=-.5, model=model, speed=4., angle=10.).auto_signal_request_id
   for _ in range(10):
@@ -1030,15 +1030,15 @@ def test_navigation_exit_lamp_hold_finishes_after_measured_wheel_return(setup, n
 def test_opposite_navigation_turn_waits_for_current_completion_and_resets_geometry(setup, direction):
   h = setup.helper
   sign = 1 if direction == 1 else -1
-  setup.carrot_man.atcType = "turn left" if direction == 1 else "turn right"
+  setup.ssikssik_man.atcType = "turn left" if direction == 1 else "turn right"
   h.left.dist_to_edge_far = h.right.dist_to_edge_far = 5.
   turn_step(setup)
   request = turn_step(setup).auto_signal_request_id
   model = NS(orientationRate=NS(z=[sign * .2] * 16), orientation=NS(z=[sign * .2] * 16))
   for i in range(10):
     turn_step(setup, yaw=-sign * (i + 1) * .05, model=model, speed=4., angle=sign * 90.)
-  setup.carrot_man.atcType = "turn right" if direction == 1 else "turn left"
-  setup.carrot_man.xTurnInfo = 3 - direction
+  setup.ssikssik_man.atcType = "turn right" if direction == 1 else "turn left"
+  setup.ssikssik_man.xTurnInfo = 3 - direction
   turn_step(setup, yaw=-sign * .5, model=model, speed=4., angle=sign * 90.)
   for _ in range(10):
     turn_step(setup, yaw=-sign * .5, model=model, speed=4., angle=sign * 90.)
@@ -1057,7 +1057,7 @@ def test_opposite_navigation_turn_waits_for_current_completion_and_resets_geomet
 @pytest.mark.parametrize("opposite_input", ["angle", "yaw"])
 def test_turn_start_geometry_must_match_requested_direction(setup, direction, opposite_input):
   sign = 1 if direction == 1 else -1
-  setup.carrot_man.atcType = "turn left" if direction == 1 else "turn right"
+  setup.ssikssik_man.atcType = "turn left" if direction == 1 else "turn right"
   getattr(setup.helper, "left" if direction == 1 else "right").dist_to_edge_far = 5.
   turn_step(setup)
   request = turn_step(setup).auto_signal_request_id
@@ -1074,7 +1074,7 @@ def test_turn_start_geometry_must_match_requested_direction(setup, direction, op
 
 @pytest.mark.parametrize("geometry", ["missing", "repeated", "jump", "not_started"])
 def test_turn_completion_requires_continuous_measured_pose_not_model_geometry(setup, geometry):
-  setup.carrot_man.atcType = "turn left"
+  setup.ssikssik_man.atcType = "turn left"
   setup.helper.left.dist_to_edge_far = 5.
   turn_step(setup)
   request = turn_step(setup).auto_signal_request_id
@@ -1098,7 +1098,7 @@ def test_turn_completion_requires_continuous_measured_pose_not_model_geometry(se
 
 @pytest.mark.parametrize("gate", ["", "unconfirmed", "permission", "moving", "not_stopped"])
 def test_stopped_approach_only_retains_confirmed_turn_with_explicit_permission(setup, gate):
-  setup.carrot_man.atcType = "turn left"
+  setup.ssikssik_man.atcType = "turn left"
   setup.helper.left.dist_to_edge_far = 5.
   turn_step(setup)
   request = turn_step(setup).auto_signal_request_id
@@ -1115,19 +1115,19 @@ def test_stopped_approach_only_retains_confirmed_turn_with_explicit_permission(s
 @pytest.mark.parametrize("direction", [1, 2])
 def test_same_side_following_turn_keeps_id_without_extending_sixty_second_limit(setup, direction):
   sign = 1 if direction == 1 else -1
-  setup.carrot_man.atcType = "turn left" if direction == 1 else "turn right"
-  setup.carrot_man.xDistToTurn = 20
+  setup.ssikssik_man.atcType = "turn left" if direction == 1 else "turn right"
+  setup.ssikssik_man.xDistToTurn = 20
   getattr(setup.helper, "left" if direction == 1 else "right").dist_to_edge_far = 5.
   turn_step(setup)
   request = turn_step(setup).auto_signal_request_id
   for i in range(10):
     turn_step(setup, yaw=-sign * (i + 1) * .05, angle=sign * 90., speed=5.)
-  setup.carrot_man.xDistToTurn = 100
+  setup.ssikssik_man.xDistToTurn = 100
   turn_step(setup, yaw=-sign * .5, angle=sign * 90., speed=5.)
   h = turn_step(setup, yaw=-sign * .5, angle=0., speed=5.)
   assert h.auto_signal_request_id == request
   assert not h.auto_turn_journey.entered
   setup.turn_clock += 60
   assert not turn_step(setup, yaw=-sign * .5, angle=0., speed=5.).auto_signal_request_id
-  setup.carrot_man.xDistToTurn = 200
+  setup.ssikssik_man.xDistToTurn = 200
   assert not turn_step(setup).auto_signal_request_id

@@ -1,4 +1,4 @@
-"""CANable 2.0 SLCAN transport using the verified Carrot firmware."""
+"""CANable 2.0 SLCAN transport using the verified ssikssik firmware."""
 import binascii
 import os
 from pathlib import Path
@@ -99,7 +99,7 @@ class Bus:
       self.ev4_tx = self.ev4 and self.version in (EV4_TX, EV4_SYNC)
       self.receive_only = self.ev4 and not self.ev4_tx
       if not self.ev4 and self.version != self.index[3]+REMOTE:
-        raise ValueError('USB CAN adapter requires matching Carrot firmware with hardware mode and TX reporting')
+        raise ValueError('USB CAN adapter requires matching ssikssik firmware with hardware mode and TX reporting')
       self.mode(False)
     except BaseException:
       self.close()

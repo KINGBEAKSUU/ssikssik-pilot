@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from openpilot.selfdrive.ui.mici.tests.test_vision_renderer import mici_modules as mici_modules
-from openpilot.selfdrive.ui.tests.test_carrot_model_renderer_lane_visibility import model_renderer_module as model_renderer_module
+from openpilot.selfdrive.ui.tests.test_ssikssik_model_renderer_lane_visibility import model_renderer_module as model_renderer_module
 
 
 @pytest.fixture

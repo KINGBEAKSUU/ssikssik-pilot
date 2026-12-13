@@ -179,7 +179,7 @@ const LogCameraInfo stream_driver_camera_info{
   .encoder_infos = {stream_driver_encoder_info}
 };
 
-// Carrot Vision only requests the road track. Keep the generic three-camera
+// ssikssik Vision only requests the road track. Keep the generic three-camera
 // --stream mode intact for other WebRTC users, while avoiding two unused
 // hardware encoder sessions on C3/C3X/C4.
 const LogCameraInfo carrot_vision_road_camera_info{

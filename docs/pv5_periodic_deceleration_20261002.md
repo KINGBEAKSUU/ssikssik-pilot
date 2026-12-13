@@ -47,7 +47,7 @@ releases `e2eStop`; it is not a ten-second timer from pedal release.
 
 ## Mechanism in the recorded revision
 
-`openpilot/selfdrive/carrot/carrot_functions.py:321` (`check_model_stopping`)
+`openpilot/selfdrive/ssikssik/ssikssik_functions.py:321` (`check_model_stopping`)
 uses the model's predicted trajectory, not a direct observation of red-light
 color. Below 82 km/h, stop classification can occur when:
 

@@ -53,7 +53,7 @@ jobs:
           openpilot/selfdrive/modeld/tests/test_internal_model_warmup.py
           openpilot/selfdrive/modeld/tests/test_precompiled_model.py
           openpilot/selfdrive/modeld/tests/test_precompiled_rejection_retry.py
-          openpilot/selfdrive/carrot/server/tests/test_egpu_model.py
+          openpilot/selfdrive/ssikssik/server/tests/test_egpu_model.py
           openpilot/selfdrive/modeld/tests/test_precompiled_runner.py
           openpilot/selfdrive/modeld/tests/test_egpu_output_recovery.py
           openpilot/selfdrive/modeld/tests/test_egpu_recovery.py
@@ -118,7 +118,7 @@ jobs:
         with:
           node-version: '22'
       - name: Check Web model name and generated assets
-        working-directory: openpilot/selfdrive/carrot/web
+        working-directory: openpilot/selfdrive/ssikssik/web
         run: |
           npm ci
           node --test tests/egpu_model.test.mjs tests/egpu_model_status.test.mjs

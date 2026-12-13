@@ -1,8 +1,8 @@
 import cv2,numpy as np,pytest
 from unittest.mock import patch
 from tools.signal_analysis import signal_tracker as tracker_module
-from openpilot.selfdrive.carrot.signal_assist import SignalAssist
-from openpilot.selfdrive.carrot.tests.test_signal_assist import observation,step
+from openpilot.selfdrive.ssikssik.signal_assist import SignalAssist
+from openpilot.selfdrive.ssikssik.tests.test_signal_assist import observation,step
 
 def supported_red(t,**changes):
  o=observation(t);o['tracks'][0].update(seen_red=True,support_state='red',support_since=t-.4,support_count=3)

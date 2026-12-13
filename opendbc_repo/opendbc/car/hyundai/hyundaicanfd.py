@@ -533,13 +533,13 @@ def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopp
   acc_mode = 0 if not enabled else (2 if gas_override else 1)
   previous_value = accel_value_last
 
-  if hyundai_jerk.carrot_cruise == 1:
+  if hyundai_jerk.ssikssik_cruise == 1:
     acc_mode = 4 if enabled else 0
     enabled = False
     accel = accel_value_last = 0.5
 
-  elif hyundai_jerk.carrot_cruise == 2:
-    accel = accel_value_last = hyundai_jerk.carrot_cruise_accel
+  elif hyundai_jerk.ssikssik_cruise == 2:
+    accel = accel_value_last = hyundai_jerk.ssikssik_cruise_accel
 
   jerk_u = 2.0 if stopping or soft_hold_active else hyundai_jerk.jerk_u
   jerk_l = hyundai_jerk.jerk_l

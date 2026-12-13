@@ -86,12 +86,12 @@ MyTrack에 전달되는 것을 확인했다. 사용자도 차량에서 정상 �
 입력 장애 후 복구 및 일반 Toyota의 기존 생성자 보존을 다룬다. 빌드된 Linux에서:
 
 ```bash
-pytest opendbc_repo/opendbc/car/toyota/tests/test_ars510_carrot.py
-pytest openpilot/selfdrive/carrot/tests/test_radarcan_process.py
+pytest opendbc_repo/opendbc/car/toyota/tests/test_ars510_ssikssik.py
+pytest openpilot/selfdrive/ssikssik/tests/test_radarcan_process.py
 pytest openpilot/selfdrive/car/tests/test_toyota_pcm_mode0.py openpilot/selfdrive/car/tests/test_toyota_pcm_speed.py
-pytest openpilot/selfdrive/carrot/tests/test_rav4_radar_slowdown.py
+pytest openpilot/selfdrive/ssikssik/tests/test_rav4_radar_slowdown.py
 pytest opendbc_repo/opendbc/car/toyota/tests/test_ars510_display.py
-pytest openpilot/selfdrive/ui/tests/test_radar_display.py openpilot/selfdrive/carrot/tests/test_radar_display_flip.py
+pytest openpilot/selfdrive/ui/tests/test_radar_display.py openpilot/selfdrive/ssikssik/tests/test_radar_display_flip.py
 ```
 
 미빌드 수신기 검사에는 `tools/ars510_validation/offline_io.py`를 명시적으로

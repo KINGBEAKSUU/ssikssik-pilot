@@ -69,7 +69,7 @@
 | `openpilot/cereal/log.capnp` | 追加 model meta 的方向及 UInt64 请求编号；不更改旧字段编号 |
 | `opendbc_repo/opendbc/safety/safety/safety_tesla_turn_signals.h` | 真实模板约束、可修改位、计数/校验、会话和取消重试限制 |
 | `opendbc_repo/opendbc/safety/safety/safety_tesla.h` | 独立权限接入；保留 Summon、转向、纵向、AEB 等原规则 |
-| `openpilot/common/params_keys.h`、`openpilot/selfdrive/carrot_settings.json` | 注册默认关闭的持久参数；接入启动设置菜单和中英韩说明 |
+| `openpilot/common/params_keys.h`、`openpilot/selfdrive/ssikssik_settings.json` | 注册默认关闭的持久参数；接入启动设置菜单和中英韩说明 |
 | `docs/user/{en,ko}/{settings,tesla}.md` | 默认值、生效方式、能力要求、诊断和安全边界 |
 | `tools/docs/wiki_settings/patches/tesla-auto-turn-signals.patch`、`README.md` | 三语 Wiki MANUAL 区域补丁及本地应用方式；不发布远端 |
 

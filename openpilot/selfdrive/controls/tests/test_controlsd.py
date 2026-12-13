@@ -47,7 +47,7 @@ def run_lateral_gate(*, brand="tesla", supported=True, speed=0.0, stopped=True, 
     result.append(lat_active)
     raise ReachedLateralGate
 
-  controls.carrot_controls = SimpleNamespace(lat_suspend_control=capture)
+  controls.ssikssik_controls = SimpleNamespace(lat_suspend_control=capture)
   with pytest.raises(ReachedLateralGate):
     controls.state_control()
   return result[0]

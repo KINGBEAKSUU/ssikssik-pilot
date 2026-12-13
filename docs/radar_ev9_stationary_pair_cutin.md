@@ -58,7 +58,7 @@ decoding, scheduling, model artifacts, sensitivity settings or validity limits.
   not a claim that the entire corpus passes.
 
 Reproduce full comparison with
-`python openpilot/selfdrive/carrot/radar/tools/validate_radar_lead_model.py --shadow-only --enable-radar-tracks 2 --report result.json`
+`python openpilot/selfdrive/ssikssik/radar/tools/validate_radar_lead_model.py --shadow-only --enable-radar-tracks 2 --report result.json`
 and repeat with mode 3. Use `--case ev9-125-20 --strict-shadow --strict-predecel`
 for the focused maintained case.
 

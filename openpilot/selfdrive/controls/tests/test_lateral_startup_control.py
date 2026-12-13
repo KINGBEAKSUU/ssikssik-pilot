@@ -11,7 +11,7 @@ import pytest
 from openpilot.cereal import car, log
 from openpilot.common.realtime import DT_CTRL
 from openpilot.common.constants import CV
-from openpilot.selfdrive.carrot.carrot_man_input import curve_speed_kph
+from openpilot.selfdrive.ssikssik.ssikssik_man_input import curve_speed_kph
 from openpilot.selfdrive.car.voice_indicator import set_lane_change_blinkers
 from openpilot.selfdrive.selfdrived.vehicle_faults import inhibit_faulted_controls
 from opendbc.car.vehicle_model import VehicleModel
@@ -38,7 +38,7 @@ def control_fixture():
         'LaneChangeDirection': log.LaneChangeDirection, 'ACTUATOR_FIELDS': tuple(car.CarControl.Actuators.schema.fields),
         'clip_curvature': clip_curvature, 'read_lat_accel_limits': read_lat_accel_limits,
         'laneless_curvature_smooth_tau': laneless_curvature_smooth_tau,
-        'get_carrot_man': lambda sm: None, 'curve_speed_kph': curve_speed_kph,
+        'get_ssikssik_man': lambda sm: None, 'curve_speed_kph': curve_speed_kph,
         'resolve_vehicle_model_steer_ratio': resolve_vehicle_model_steer_ratio,
         'lateral_vehicle_parameters': lateral_vehicle_parameters,
         'set_lane_change_blinkers': set_lane_change_blinkers,
@@ -72,7 +72,7 @@ def control_fixture():
   control = NS(CP=cp, CI=ci, sm=sm, params=params, VM=VehicleModel(cp), LaC=LatControlTorque(cp, ci),
                LoC=NS(reset=lambda: None, update=lambda *args, **kwargs: (0.0, 0.0, 0.0), long_control_state='off',
                       smooth_lead_stop=False),
-               carrot_controls=NS(lat_suspend_control=lambda cs, active: active), is_vw_meb=False,
+               ssikssik_controls=NS(lat_suspend_control=lambda cs, active: active), is_vw_meb=False,
                desired_curvature=0.0, lateral_startup=LateralStartupGate(), lateral_started=False,
                early_route_turn=None, narrow_curve=None, steer_limited_by_safety=False,
                clamp_steer_corrector=ClampSteerCorrector(params),

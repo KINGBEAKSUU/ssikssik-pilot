@@ -4,7 +4,7 @@ import pyray as rl
 from openpilot.cereal import log, messaging
 from msgq.visionipc import VisionStreamType
 from openpilot.selfdrive.ui import UI_BORDER_SIZE
-from openpilot.selfdrive.ui.carrot_param_cache import BorderParamSnapshot, TimedSnapshotCache, read_border_params
+from openpilot.selfdrive.ui.ssikssik_param_cache import BorderParamSnapshot, TimedSnapshotCache, read_border_params
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.onroad.alert_renderer import AlertRenderer
 from openpilot.selfdrive.ui.onroad.driver_preview import DriverPreview
@@ -149,7 +149,7 @@ class AugmentedRoadView(CameraView):
 
     # Draw colored border based on driving state
     _t = time.monotonic()
-    timing.call('border', self._draw_border_carrot, rect)
+    timing.call('border', self._draw_border_ssikssik, rect)
     extras_ms = (time.monotonic() - _t) * 1000.0
 
     # publish uiDebug
@@ -292,7 +292,7 @@ class AugmentedRoadView(CameraView):
     return BORDER_COLORS.get(status, BORDER_COLORS[UIStatus.DISENGAGED])
 
 
-  def _draw_border_carrot(self, rect: rl.Rectangle):
+  def _draw_border_ssikssik(self, rect: rl.Rectangle):
     sm = ui_state.sm
     if not sm.alive["carState"]:
       self._draw_border(rect)

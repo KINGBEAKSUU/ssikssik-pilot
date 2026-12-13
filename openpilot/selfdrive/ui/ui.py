@@ -4,7 +4,7 @@ import gc
 from openpilot.system.hardware import HARDWARE, TICI
 from openpilot.common.realtime import set_core_affinity
 from openpilot.common.display_scheduling import DisplayScheduler
-from openpilot.selfdrive.ui.carrot_ui_sched import ensure_ui_sched_other
+from openpilot.selfdrive.ui.ssikssik_ui_sched import ensure_ui_sched_other
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.layouts.main import MainLayout
 from openpilot.selfdrive.ui.mici.layouts.main import MiciMainLayout

@@ -15,7 +15,7 @@ def native():
   return pytest.importorskip("openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc")
 
 
-def carrot_for(mode="acc", stop_distance=6.):
+def ssikssik_for(mode="acc", stop_distance=6.):
   return NS(mode=mode, comfort_brake=2.5, stop_distance=stop_distance, v_cruise=20., stop_dist=1000.,
             trafficStopDistanceAdjust=100., trafficStopModelLeadOffset=2.,
             get_T_FOLLOW=lambda *args: 1.45, jerk_factor=1., leadAccelResponse=0,
@@ -30,7 +30,7 @@ def solve(native, *, mode="acc", distance=None, stop_distance=6., lead=False, re
   if lead:
     radar.leadOne = {"status": True, "radar": True, "radarTrackId": 1, "dRel": 18., "vLead": 0., "aLeadTau": 1.5}
   times = native.T_IDXS
-  mpc.update(carrot_for(mode, stop_distance), reset, radar, 20., times * 10., np.full(13, 10.),
+  mpc.update(ssikssik_for(mode, stop_distance), reset, radar, 20., times * 10., np.full(13, 10.),
              np.zeros(13), np.zeros(13), tesla_stop_distance=distance)
   assert mpc.solution_status == 0
   return mpc
@@ -91,14 +91,14 @@ def planner_factory(native, monkeypatch):
     cp = car.CarParams.new_message(brand=brand, openpilotLongitudinalControl=True,
                                   flags=int(TeslaFlags.CAN_TRAFFIC_STOP) if enabled else 0)
     planner = module.LongitudinalPlanner(cp, init_v=speed)
-    carrot = carrot_for(mode)
-    carrot.soft_hold_active = False
-    carrot.get_carrot_accel = lambda v: 1.6
-    carrot.aChangeCostStarting = 10.
-    carrot.start_decision = carrot.prepare_decision = None
-    carrot.prepare_control_active = False
-    carrot.events = set()
-    carrot.update = lambda *args: 72.
+    ssikssik = ssikssik_for(mode)
+    ssikssik.soft_hold_active = False
+    ssikssik.get_ssikssik_accel = lambda v: 1.6
+    ssikssik.aChangeCostStarting = 10.
+    ssikssik.start_decision = ssikssik.prepare_decision = None
+    ssikssik.prepare_control_active = False
+    ssikssik.events = set()
+    ssikssik.update = lambda *args: 72.
     model = log.ModelDataV2.new_message()
     times = np.asarray(module.ModelConstants.T_IDXS)
     model.position.x = (speed * times).tolist()
@@ -120,10 +120,10 @@ def planner_factory(native, monkeypatch):
       sm['carState'].teslaTrafficControl.sampleMonoTime = clock[0]
       sm['carState'].teslaTrafficControl.light = light
       sm['carState'].teslaTrafficControl.stopLineDistance = distance
-      carrot.events.clear()
-      planner.update(sm, carrot)
+      ssikssik.events.clear()
+      planner.update(sm, ssikssik)
       return planner
-    return planner, sm, carrot, update
+    return planner, sm, ssikssik, update
   return create
 
 
@@ -131,9 +131,9 @@ def planner_factory(native, monkeypatch):
 def test_complete_planner_stop_go_preserves_other_obstacles(planner_factory, blocked):
   cases = []
   for mode in (1, 2):
-    planner, sm, carrot, update = planner_factory('hyundai', False, speed=.5)
-    carrot.stopGoAssist = mode
-    carrot.xState, carrot.trafficState = NS(name='lead'), NS(name='off')
+    planner, sm, ssikssik, update = planner_factory('hyundai', False, speed=.5)
+    ssikssik.stopGoAssist = mode
+    ssikssik.xState, ssikssik.trafficState = NS(name='lead'), NS(name='off')
     planner.since_standstill = 0.
     radar = log.RadarState.new_message()
     radar.leadOne = {'status':True, 'radar':True, 'radarTrackId':1, 'dRel':3.3,
@@ -207,17 +207,17 @@ def test_final_hold_is_same_cycle_and_fault_reaches_existing_soft_disable(planne
   from openpilot.selfdrive.selfdrived.state import StateMachine, SOFT_DISABLE_TIME
   from openpilot.common.realtime import DT_CTRL
   monkeypatch.setattr(events_module, "tr", lambda text: text)
-  planner, sm, carrot, update = planner_factory(speed=0.)
+  planner, sm, ssikssik, update = planner_factory(speed=0.)
   for i in range(5):
     update(.05 * i, distance=1.)
   assert planner.output_should_stop and planner.output_v_target_now == 0.
   assert planner.output_a_target <= 0. and planner.coasting_target == 0.
   assert planner.tesla_traffic_decision.hold
   update(.25, distance=100.)
-  assert log.OnroadEvent.EventName.teslaTrafficStopTakeover in carrot.events
+  assert log.OnroadEvent.EventName.teslaTrafficStopTakeover in ssikssik.events
   assert planner.tesla_traffic_decision.fault
   events = events_module.Events()
-  for event in carrot.events:
+  for event in ssikssik.events:
     events.add(event)
   machine = StateMachine()
   machine.state = log.SelfdriveState.OpenpilotState.enabled
@@ -239,11 +239,11 @@ def test_late_red_creates_warning_without_automatically_disabling_control(planne
   from openpilot.selfdrive.selfdrived.state import StateMachine
   monkeypatch.setattr(events_module, "tr", lambda text: text)
   speed = 80 / 3.6
-  _, _, carrot, update = planner_factory(speed=speed)
+  _, _, ssikssik, update = planner_factory(speed=speed)
   for i in range(5):
     update(.05 * i, distance=30. - speed * .05 * i)
   events = events_module.Events()
-  for event in carrot.events:
+  for event in ssikssik.events:
     events.add(event)
   alert, = events.create_alerts([events_module.ET.WARNING])
   assert "BRAKE!" in alert.alert_text_1

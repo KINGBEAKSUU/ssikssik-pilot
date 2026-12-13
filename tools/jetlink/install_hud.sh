@@ -10,7 +10,7 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="1cbe", ATTR{idProduct}=="0123", GROUP="plugde
 EOF
 cat > /etc/systemd/system/carrot-jetlink-hud.service <<EOF
 [Unit]
-Description=Carrot USB cluster renderer
+Description=ssikssik USB cluster renderer
 After=display-manager.service carrot-jetlink.service
 StartLimitIntervalSec=0
 

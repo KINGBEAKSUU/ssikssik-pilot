@@ -1,7 +1,7 @@
 """RAV4 mode0의 PCM 관측·입력 우선순위·공통 감속 상한 회귀.
 
 Params와 블루투스 입출력은 메모리에 격리한다. 순항 클래스는 전체 메서드를,
-당근 상한은 원형 AST 본문과 실제 get_carrot_man을 실행한다.
+씩씩 상한은 원형 AST 본문과 실제 get_ssikssik_man을 실행한다.
 MPC·호스트 권한·IPC·CAN 송신·실차 검증은 아니다.
 """
 
@@ -18,7 +18,7 @@ import pytest
 from openpilot.cereal import car, log
 import openpilot.selfdrive.car.cruise as cruise
 from openpilot.selfdrive.car.toyota_pcm_speed import ToyotaPcmSetSpeedSync
-from openpilot.selfdrive.carrot.carrot_man_input import get_carrot_man
+from openpilot.selfdrive.ssikssik.ssikssik_man_input import get_ssikssik_man
 
 
 class MemoryParams:
@@ -84,7 +84,7 @@ def make_cs(speed=75., *, enabled=False, cluster=None):
 def full_helper(monkeypatch):
   monkeypatch.setattr(cruise, "Params", MemoryParams)
   monkeypatch.setattr(cruise, "CommandReader", MemoryReader)
-  value = cruise.VCruiseCarrot(make_cp())
+  value = cruise.VCruiseSsikssik(make_cp())
   value.v_cruise_kph = value.v_cruise_cluster_kph = 83.
   value.cruise_state_available_last = True
   # 페달 초기 경계가 아닌, 두 페달을 계속 놓고 있는 관측 상태다.
@@ -102,17 +102,17 @@ def step(helper, cs, sm=None):
 @cache
 def cap_function():
   root = Path(__file__).resolve().parents[4]
-  tree = ast.parse((root / "openpilot/selfdrive/carrot/carrot_functions.py").read_text(encoding="utf-8"))
+  tree = ast.parse((root / "openpilot/selfdrive/ssikssik/ssikssik_functions.py").read_text(encoding="utf-8"))
   enum_node = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "XState")
-  planner = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "CarrotPlanner")
-  method = next(node for node in planner.body if isinstance(node, ast.FunctionDef) and node.name == "_update_carrot_man")
+  planner = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "SsikssikPlanner")
+  method = next(node for node in planner.body if isinstance(node, ast.FunctionDef) and node.name == "_update_ssikssik_man")
   realtime = ast.parse((root / "openpilot/common/realtime.py").read_text(encoding="utf-8"))
   dt_node = next(node for node in realtime.body if isinstance(node, ast.Assign)
                  and any(isinstance(target, ast.Name) and target.id == "DT_MDL" for target in node.targets))
-  namespace = {"Enum": Enum, "get_carrot_man": get_carrot_man, "EventName": log.OnroadEvent.EventName,
+  namespace = {"Enum": Enum, "get_ssikssik_man": get_ssikssik_man, "EventName": log.OnroadEvent.EventName,
                "DT_MDL": ast.literal_eval(dt_node.value)}
   # 상한 판단 본문은 그대로 실행하고, 무관한 Events/IPC 모듈을 불러오지 않는다.
-  exec(compile(ast.Module(body=[enum_node, method], type_ignores=[]), "<원형 당근 상한 메서드>", "exec"), namespace)
+  exec(compile(ast.Module(body=[enum_node, method], type_ignores=[]), "<원형 씩씩 상한 메서드>", "exec"), namespace)
   return namespace
 
 
@@ -120,10 +120,10 @@ def cap(sm, base):
   namespace = cap_function()
   value = SimpleNamespace()
   value.signal_detection_suspended = False
-  value.trafficState_carrot = 0
+  value.trafficState_ssikssik = 0
   value.soft_hold_active = 0
   value.xState = namespace["XState"].e2eCruise
-  return namespace["_update_carrot_man"](value, sm, 75.6, base)[0]
+  return namespace["_update_ssikssik_man"](value, sm, 75.6, base)[0]
 
 
 def test_first_enabled_and_stable_stock_only_establish_a_baseline(full_helper):
@@ -170,7 +170,7 @@ def test_real_bluetooth_button_wins_over_same_frame_pcm_and_stable_followup(full
   assert not cs.buttonEvents
 
 
-def test_direct_carrot_speed_command_wins_and_refreshes_pcm_baseline(full_helper):
+def test_direct_ssikssik_speed_command_wins_and_refreshes_pcm_baseline(full_helper):
   cs = make_cs(enabled=True)
   sm = SubMaster(cs)
   step(full_helper, cs, sm)

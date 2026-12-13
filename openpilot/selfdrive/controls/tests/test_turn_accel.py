@@ -172,8 +172,8 @@ def test_planner_passes_preview_ceiling_to_mpc_with_existing_slew_limit(previous
         'carState': SimpleNamespace(vEgo=10., vCruise=72., vCluRatio=1., standstill=False, gasPressed=False),
         'carControl': SimpleNamespace(orientationNED=[]), 'radarState': None,
         'controlsState': SimpleNamespace(longControlState='pid', forceDecel=False, desiredCurvature=0., curvature=0.)}
-  carrot = SimpleNamespace(update=lambda *args: 72., mode='acc', soft_hold_active=False,
-                           get_carrot_accel=lambda _: 1.6, leadAccelResponse=5, lane_change_active=False)
+  ssikssik = SimpleNamespace(update=lambda *args: 72., mode='acc', soft_hold_active=False,
+                           get_ssikssik_accel=lambda _: 1.6, leadAccelResponse=5, lane_change_active=False)
   captured = []
 
   class StopBeforeSolver(Exception):
@@ -188,6 +188,6 @@ def test_planner_passes_preview_ceiling_to_mpc_with_existing_slew_limit(previous
                             v_desired_filter=SimpleNamespace(update=lambda value: value),
                             parse_model=lambda _: (0., 0., 0., 0., 1.), update_lead_tracks=lambda _: (0, 0))
   with pytest.raises(StopBeforeSolver):
-    namespace['update'](planner, sm, carrot)
+    namespace['update'](planner, sm, ssikssik)
   assert captured[0] == -2.
   assert captured[1] == pytest.approx(max(limit(m)[1], previous_accel - .05))

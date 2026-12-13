@@ -18,7 +18,7 @@ def sample(seconds):
   while time.monotonic() < deadline:
     for process in psutil.process_iter(['pid', 'name', 'cmdline']):
       label = ' '.join(process.info['cmdline'] or [process.info['name'] or ''])
-      if any(name in label for name in ('mapsd', 'modeld', 'carrot_man', 'controlsd', 'radard', 'camerad', 'cluster')):
+      if any(name in label for name in ('mapsd', 'modeld', 'ssikssik_man', 'controlsd', 'radard', 'camerad', 'cluster')):
         if process.pid not in processes:
           process.cpu_percent()
           processes[process.pid] = process

@@ -183,7 +183,7 @@ def test_live_setting_refresh_keeps_retry_independent(monkeypatch, stored, expec
 
 def test_stopping_setting_catalog_bounds_and_menu():
   root = Path(__file__).resolve().parents[4]
-  catalog = json.loads((root / 'openpilot/selfdrive/carrot_settings.json').read_text(encoding='utf-8'))
+  catalog = json.loads((root / 'openpilot/selfdrive/ssikssik_settings.json').read_text(encoding='utf-8'))
   def objects(value):
     if isinstance(value, dict):
       yield value

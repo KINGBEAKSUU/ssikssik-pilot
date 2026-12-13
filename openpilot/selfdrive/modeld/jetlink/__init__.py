@@ -1,4 +1,4 @@
-"""Carrot adapter for the pinned, interoperable Jetlink wire protocol."""
+"""ssikssik adapter for the pinned, interoperable Jetlink wire protocol."""
 from pathlib import Path
 import sys
 

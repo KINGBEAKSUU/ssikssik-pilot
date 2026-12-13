@@ -21,7 +21,7 @@ class TestLaneChangeAcceleration:
   def setup_method(self):
     self.limit = load_accel_limiter()
     self.cs = NS(vEgo=24., gasPressed=False, brakePressed=False)
-    self.carrot = NS(lane_change_accel_boost=True, lane_change_ignore_lead_active=True)
+    self.ssikssik = NS(lane_change_accel_boost=True, lane_change_ignore_lead_active=True)
     self.planner = NS(CP=NS(carFingerprint='KIA_EV4', openpilotLongitudinalControl=True),
                       mpc=NS(mode='acc', source='cruise'), dt=.05, fcw=False,
                       output_should_stop=False, output_a_target=0., _lane_change_accel_releasing=False)
@@ -31,7 +31,7 @@ class TestLaneChangeAcceleration:
     previous = p.output_a_target
     p.output_a_target = p.a_desired = target
     p.output_v_target_now, p.output_j_target_now = self.cs.vEgo + .2, 1.5
-    self.limit(p, self.cs, self.carrot, previous, reset)
+    self.limit(p, self.cs, self.ssikssik, previous, reset)
     return p.output_a_target
 
   def test_caps_initial_acceleration_and_ramps_out(self):
@@ -42,7 +42,7 @@ class TestLaneChangeAcceleration:
     for _ in range(30):
       target = self.step(1.2)
     assert target == pytest.approx(.8)
-    self.carrot.lane_change_accel_boost = self.carrot.lane_change_ignore_lead_active = False
+    self.ssikssik.lane_change_accel_boost = self.ssikssik.lane_change_ignore_lead_active = False
     assert self.step(1.2) == pytest.approx(.845)
     for _ in range(30):
       target = self.step(1.2)
@@ -53,7 +53,7 @@ class TestLaneChangeAcceleration:
     for _ in range(30):
       self.step(1.2)
     self.planner.mpc.source = 'lead0'
-    self.carrot.lane_change_ignore_lead_active = False
+    self.ssikssik.lane_change_ignore_lead_active = False
     assert self.step(.1) == .1
     assert self.step(-2.0) == -2.0
     assert self.step(.8) == pytest.approx(.045)
@@ -72,7 +72,7 @@ class TestLaneChangeAcceleration:
     if reason == 'other_car':
       self.planner.CP.carFingerprint = 'OTHER'
     if reason == 'inactive':
-      self.carrot.lane_change_accel_boost = self.carrot.lane_change_ignore_lead_active = False
+      self.ssikssik.lane_change_accel_boost = self.ssikssik.lane_change_ignore_lead_active = False
       self.planner._lane_change_accel_releasing = False
     assert self.step(.9, reset=reason == 'reset') == .9
     assert not self.planner._lane_change_accel_releasing

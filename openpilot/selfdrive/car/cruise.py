@@ -4,12 +4,12 @@ import numpy as np
 
 from openpilot.cereal import car
 from openpilot.common.constants import CV
-from openpilot.selfdrive.carrot.carrot_man_input import get_carrot_man
-from openpilot.selfdrive.carrot.cruise_gap import cruise_gap_levels, next_gap_personality, supported_gap_levels
-from openpilot.selfdrive.carrot.bluetooth.model import BLUETOOTH_CANCEL, CommandReader, REMOTE_BUTTONS
-from openpilot.selfdrive.carrot.assistant_speed import AssistantSpeed
+from openpilot.selfdrive.ssikssik.ssikssik_man_input import get_ssikssik_man
+from openpilot.selfdrive.ssikssik.cruise_gap import cruise_gap_levels, next_gap_personality, supported_gap_levels
+from openpilot.selfdrive.ssikssik.bluetooth.model import BLUETOOTH_CANCEL, CommandReader, REMOTE_BUTTONS
+from openpilot.selfdrive.ssikssik.assistant_speed import AssistantSpeed
 from openpilot.selfdrive.car.toyota_pcm_speed import ToyotaPcmSetSpeedSync
-from openpilot.selfdrive.carrot.signal_road_policy import signal_detection_suspended
+from openpilot.selfdrive.ssikssik.signal_road_policy import signal_detection_suspended
 
 from opendbc.car import structs
 GearShifter = structs.CarState.GearShifter
@@ -160,7 +160,7 @@ from openpilot.common.params import Params
 #from openpilot.selfdrive.selfdrived.events import Events
 #EventName = log.OnroadEvent.EventName
 
-class VCruiseCarrot:
+class VCruiseSsikssik:
   def __init__(self, CP):
     self.CP = CP
     self.bluetooth_commands = CommandReader('cruise')
@@ -223,22 +223,22 @@ class VCruiseCarrot:
     self._paddle_decel_active = False
     self._paddle_resume_kph = 0
     self._paddle_resume_cnt = 0
-    self.carrot_cruise_active = False
+    self.ssikssik_cruise_active = False
 
     #self.events = []
     self.xState = 0
     self.trafficState = 0
     self.aTarget = 0
     self.nRoadLimitSpeed = 30
-    self._road_limit_live = False  # carrot_serv keeps the last limit (boot 30) after its source goes quiet
+    self._road_limit_live = False  # ssikssik_serv keeps the last limit (boot 30) after its source goes quiet
     self.desiredSpeed = 250
     self.road_limit_kph = 30
     self.nRoadLimitSpeed_last = 30
 
-    self.carrot_cmd_index_last = 0
-    self.carrot_cmd_index = 0
-    self.carrot_cmd = ""
-    self.carrot_arg = ""
+    self.ssikssik_cmd_index_last = 0
+    self.ssikssik_cmd_index = 0
+    self.ssikssik_cmd = ""
+    self.ssikssik_arg = ""
 
 
     self._cancel_timer = 0
@@ -314,21 +314,21 @@ class VCruiseCarrot:
           cruiseSpeed1 = self.nRoadLimitSpeed + self.autoRoadSpeedLimitOffset
       self._cruise_speed_table = [cruiseSpeed1, cruiseSpeed2, cruiseSpeed3, cruiseSpeed4, cruiseSpeed5]
 
-  def _update_carrot_man(self, sm):
-    carrot_man = get_carrot_man(sm)
-    if carrot_man is not None:
-      self.nRoadLimitSpeed = carrot_man.nRoadLimitSpeed
-      self._road_limit_live = carrot_man.activeCarrot >= 2  # navigation app / KISA limit refreshed recently
-      self.desiredSpeed = carrot_man.desiredSpeed
-      self.carrot_cmd_index = carrot_man.carrotCmdIndex
-      self.carrot_cmd = carrot_man.carrotCmd
-      self.carrot_arg = carrot_man.carrotArg
+  def _update_ssikssik_man(self, sm):
+    ssikssik_man = get_ssikssik_man(sm)
+    if ssikssik_man is not None:
+      self.nRoadLimitSpeed = ssikssik_man.nRoadLimitSpeed
+      self._road_limit_live = ssikssik_man.activeCarrot >= 2  # navigation app / KISA limit refreshed recently
+      self.desiredSpeed = ssikssik_man.desiredSpeed
+      self.ssikssik_cmd_index = ssikssik_man.carrotCmdIndex
+      self.ssikssik_cmd = ssikssik_man.carrotCmd
+      self.ssikssik_arg = ssikssik_man.carrotArg
     else:
       self.nRoadLimitSpeed = 0
       self._road_limit_live = False
       self.desiredSpeed = 250
-      self.carrot_cmd = ""
-      self.carrot_arg = ""
+      self.ssikssik_cmd = ""
+      self.ssikssik_arg = ""
 
   def update_v_cruise(self, CS, sm, is_metric):
     cruise_start, cruise_cpu_start = time.monotonic_ns(), time.thread_time_ns()
@@ -347,7 +347,7 @@ class VCruiseCarrot:
     CC = sm['carControl']
     self.assistant_speed_valid = bool(getattr(sm, 'valid', {}).get('carControl', False) and sm.alive['carControl'] and
                                      0 <= time.monotonic() - getattr(sm, 'recv_time', {}).get('carControl', 0) < .35)
-    self._update_carrot_man(sm)
+    self._update_ssikssik_man(sm)
     self._paddle_highway = signal_detection_suspended(sm, car_state=CS)  # card's sm has no carState: pass the HDA road class
     if sm.alive['longitudinalPlan']:
       lp = sm['longitudinalPlan']
@@ -417,7 +417,7 @@ class VCruiseCarrot:
       else:
         if self.speed_from_pcm == 1 or (self.speed_from_pcm == 3 and self.CP.brand == "toyota"):
           # Toyota reports RES/SET through the PCM set speed, not buttonEvents.
-          # Its dedicated mode must not retain an unrelated Carrot set speed.
+          # Its dedicated mode must not retain an unrelated ssikssik set speed.
           self.v_cruise_kph = CS.cruiseState.speed * CV.MS_TO_KPH
           self.v_cruise_cluster_kph = CS.cruiseState.speedCluster * CV.MS_TO_KPH
         else:
@@ -578,35 +578,35 @@ class VCruiseCarrot:
       return (math.floor(selected / 10) + 1) * 10 * factor
     return (math.ceil(selected / 10) - 1) * 10 * factor
 
-  def _carrot_command(self, v_cruise_kph, button_type, long_pressed):
-    if self.carrot_cmd_index_last != self.carrot_cmd_index:
-      self.carrot_cmd_index_last = self.carrot_cmd_index
-      print(f"Carrot command(cruise.py): {self.carrot_cmd} {self.carrot_arg}")
-      if self.carrot_cmd == "CRUISE":
-        if self.carrot_arg == "OFF":
+  def _ssikssik_command(self, v_cruise_kph, button_type, long_pressed):
+    if self.ssikssik_cmd_index_last != self.ssikssik_cmd_index:
+      self.ssikssik_cmd_index_last = self.ssikssik_cmd_index
+      print(f"ssikssik command(cruise.py): {self.ssikssik_cmd} {self.ssikssik_arg}")
+      if self.ssikssik_cmd == "CRUISE":
+        if self.ssikssik_arg == "OFF":
           self._cruise_control(-2, -1, "Cruise off (carrot command)")
-        elif self.carrot_arg == "ON":
+        elif self.ssikssik_arg == "ON":
           self._cruise_control(1, -1, "Cruise on (carrot command)")
-        elif self.carrot_arg == "GO":
+        elif self.ssikssik_arg == "GO":
           if button_type == 0:
             button_type = ButtonType.accelCruise
             long_pressed = False
             self._add_log("Cruise accelCruise (carrot command)")
-        elif self.carrot_arg == "STOP":
+        elif self.ssikssik_arg == "STOP":
           v_cruise_kph = 5
           self._cruise_speed_initialized = False
           self._add_log("Cruise stop (carrot command)")
 
-      elif self.carrot_cmd == "SPEED":
-        if self.carrot_arg == "UP":
+      elif self.ssikssik_cmd == "SPEED":
+        if self.ssikssik_arg == "UP":
           v_cruise_kph = self._auto_speed_up(v_cruise_kph)
           self._add_log("Cruise speed up (carrot command)")
-        elif self.carrot_arg == "DOWN":
+        elif self.ssikssik_arg == "DOWN":
           if v_cruise_kph > 20:
             v_cruise_kph -= 10
             self._add_log("Cruise speed downup (carrot command)")
         else:
-          speed_kph = int(self.carrot_arg)
+          speed_kph = int(self.ssikssik_arg)
           if 0 < speed_kph < 200:
             v_cruise_kph = speed_kph
             self._add_log(f"Cruise speed set to {v_cruise_kph} (carrot command)")       
@@ -624,7 +624,7 @@ class VCruiseCarrot:
                  not (self._paddle_decel_active or self._paddle_resume_kph > 0) and
                  self._soft_hold_active == 0 and minimum <= v_cruise_kph <= self._cruise_speed_max and
                  not (self.CP.pcmCruise and (self.speed_from_pcm == 1 or (self.speed_from_pcm == 3 and self.CP.brand == 'toyota'))) and
-                 self.carrot_cmd_index_last == self.carrot_cmd_index)
+                 self.ssikssik_cmd_index_last == self.ssikssik_cmd_index)
       voice_speed = self.assistant_speed.read(allowed=allowed, current=v_cruise_kph, minimum=minimum, maximum=self._cruise_speed_max,
                                              gap_state=lambda: (self.params.get_int('LongitudinalPersonality') + 1,
                                                cruise_gap_levels(self.params.get_int('CruiseGapLevels'), self.params.get_int('LongitudinalPersonalityMax'))))
@@ -666,7 +666,7 @@ class VCruiseCarrot:
     if remote == 'decelCruise' and self._soft_hold_active > 0:
       remote_enable = False
 
-    v_cruise_kph, button_type, long_pressed = self._carrot_command(v_cruise_kph, button_type, long_pressed)
+    v_cruise_kph, button_type, long_pressed = self._ssikssik_command(v_cruise_kph, button_type, long_pressed)
     if voice_speed and 'target' in voice_speed:
       v_cruise_kph = voice_speed['target']
       self._pause_auto_speed_up = True
@@ -687,7 +687,7 @@ class VCruiseCarrot:
         self._lat_enabled = True
         self._soft_hold_active = 0
         self._cruise_ready = False
-        self.carrot_cruise_active = False
+        self.ssikssik_cruise_active = False
         self._pause_auto_speed_up = button_type == ButtonType.setCruise
         if button_type == ButtonType.setCruise:
           v_cruise_kph = self._current_speed_for_initial_resume()
@@ -703,7 +703,7 @@ class VCruiseCarrot:
         self._pause_auto_speed_up = False
         if self._soft_hold_active > 0:
           self._soft_hold_active = 0
-        elif self.carrot_cruise_active:
+        elif self.ssikssik_cruise_active:
           self._v_cruise_kph_at_brake = 0
         elif not CC.enabled and self._last_engaged_kph > 0:
           # RES+ engage returns to the set speed last used while engaged, not a road limit (11-05 user)
@@ -732,12 +732,12 @@ class VCruiseCarrot:
           else:
             v_cruise_kph = self._v_cruise_desired(CS, v_cruise_kph)
         self._cruise_speed_initialized = True
-        self.carrot_cruise_active = False
+        self.ssikssik_cruise_active = False
 
       elif button_type == ButtonType.decelCruise:
         self._lat_enabled = True
         self._pause_auto_speed_up = True
-        #self.carrot_cruise_active = False
+        #self.ssikssik_cruise_active = False
 
         if self._soft_hold_active > 0:
           self._cruise_control(-1, -1, "Cruise off,softhold mode (decelCruise)")
@@ -754,12 +754,12 @@ class VCruiseCarrot:
         elif self._cruise_button_mode in [0, 1]:
           v_cruise_kph = button_kph
         elif self.v_ego_kph_set < 1.0:
-          self.carrot_cruise_active = True
+          self.ssikssik_cruise_active = True
         elif self.v_ego_kph_set > self._cruise_speed_min and v_cruise_kph > self.v_ego_kph_set:
           v_cruise_kph = self.v_ego_kph_set
         else:
           #self._cruise_control(-2, -1, "Cruise off (decelCruise)")
-          self.carrot_cruise_active = True
+          self.ssikssik_cruise_active = True
           #self.events.append(EventName.audioPrompt)
         self._v_cruise_kph_at_brake = 0
         self._cruise_speed_initialized = True
@@ -780,7 +780,7 @@ class VCruiseCarrot:
           self._lat_enabled = not self._lat_enabled
           self._add_log("Lateral " + "enabled" if self._lat_enabled else "disabled")
         elif self._lfa_button_mode == 2:
-          self.carrot_cruise_active = True
+          self.ssikssik_cruise_active = True
         else:
           if False: #CC.enabled and self._paddle_decel_active:  # 수정필요...
             self._paddle_decel_active = False
@@ -814,7 +814,7 @@ class VCruiseCarrot:
     if remote == 'carrotCruise':
       # Same acceleration-limiting mode as LFA mode 2 / paddle mode 3.
       # Repeated requests keep the mode on; RES/+ retains its existing exit path.
-      self.carrot_cruise_active = True
+      self.ssikssik_cruise_active = True
     elif remote == 'paddleDecel':
       if self._paddle_highway:
         self._add_log("Paddle stop ignored (highway)")
@@ -823,7 +823,7 @@ class VCruiseCarrot:
         self._paddle_decel_active = True
     elif self._paddle_mode > 0 and button_type in [ButtonType.paddleLeft, ButtonType.paddleRight]:  # paddle button
       if self._paddle_mode == 3:
-        self.carrot_cruise_active = True
+        self.ssikssik_cruise_active = True
       elif self._paddle_mode == 2 and self._paddle_highway:
         self._add_log("Paddle stop ignored (highway)")  # stop requests are for city lights, not motorways
       elif self._paddle_mode == 2 and button_type == ButtonType.paddleRight:
@@ -1112,11 +1112,11 @@ class VCruiseCarrot:
       self._soft_hold_active = 0
       if cancel_soft_hold:
         self._cruise_ready = False
-        self.carrot_cruise_active = False
+        self.ssikssik_cruise_active = False
         self._cruise_control(-1, -1, "Cruise off (cancel soft hold released)", allow_cancel_state=True)
       elif gas_pressed_start and self.disengage_on_accelerator:
         self._cruise_ready = False
-        self.carrot_cruise_active = False
+        self.ssikssik_cruise_active = False
         self._cruise_control(-1, 0, "Cruise off (gas pressed)")
     else:
       self._gas_tok = True if 0 < self._gas_pressed_count < self._gas_tok_timer and not self.speedcam_gas_tok_consumed else False

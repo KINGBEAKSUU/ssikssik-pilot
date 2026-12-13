@@ -812,7 +812,7 @@ class CameraOffsetCorrector:
     전에도 이 폴백으로 오프셋 값을 읽을 수 있다. 1초마다 다시 읽는다
     (매 사이클 파일 읽기는 금지). 없거나 읽을 수 없으면 마지막으로 읽은
     값을 유지하고, 한 번도 못 읽었으면 None.
-    carrot_param_cache.py의 _read_param_file과 동일한 경로 검증
+    ssikssik_param_cache.py의 _read_param_file과 동일한 경로 검증
     (경로 이탈 방지).
     """
     now = time.monotonic()

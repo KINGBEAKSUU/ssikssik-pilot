@@ -229,10 +229,10 @@ def test_stale_sender_buffer_is_never_forwarded(monkeypatch):
 
 def test_server_accepts_provisioning_without_engine(tmp_path, monkeypatch):
   from types import SimpleNamespace
-  from server import CarrotSession
+  from server import SsikssikSession
   monkeypatch.setattr(protocol, 'PACKET', tmp_path/'wifi.packet')
   monkeypatch.setattr(protocol, 'CONTROL', tmp_path/'control.json')
-  session = object.__new__(CarrotSession)
+  session = object.__new__(SsikssikSession)
   session.last_seq = 0
   session.handle(SimpleNamespace(msg_type=protocol.MESSAGE, seq=1, payload=memoryview(json.dumps(config()).encode())))
   assert protocol.read_packet()[1] == config()

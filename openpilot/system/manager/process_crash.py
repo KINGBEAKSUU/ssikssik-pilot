@@ -108,7 +108,7 @@ def upload_report(target, payload, path):
   if target != 'dsm' or os.environ.get('FAKEUPLOAD') == '1':
     return False
   import requests
-  from openpilot.selfdrive.carrot.web_upload import (
+  from openpilot.selfdrive.ssikssik.web_upload import (
     DEFAULT_WEB_UPLOAD_URL, create_web_upload_session_sync, post_tmux_web, tmux_web_target,
   )
   token = create_web_upload_session_sync(DEFAULT_WEB_UPLOAD_URL, payload, requests.post)

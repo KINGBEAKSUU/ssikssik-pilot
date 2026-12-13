@@ -125,7 +125,7 @@ def test_arrival_clears_temporary_destination_without_restarting_route(engine, m
   assert engine.route is None and engine.pending is None
 
 
-def test_waze_does_not_pause_mapbox_but_carrot_route_owner_does(engine, monkeypatch):
+def test_waze_does_not_pause_mapbox_but_ssikssik_route_owner_does(engine, monkeypatch):
   engine, _, published = engine
 
   class SM(dict):

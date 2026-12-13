@@ -621,7 +621,7 @@ class TestBoschCameraPublicationSafety:
       data = structs.RadarData.new_message()
       data.points = [dict(trackId=0, dRel=80., vRel=0., radarSource='scc', measured=True)]
       return data
-    monkeypatch.setattr(module.RadarInterfaceBase, 'update_carrot', base_update)
+    monkeypatch.setattr(module.RadarInterfaceBase, 'update_ssikssik', base_update)
     interfaces = []
     for mode in (BOSCH_CAMERA_EXTENDED_OFF, BOSCH_CAMERA_EXTENDED_ACTIVE):
       interface = RadarInterface.__new__(RadarInterface)
@@ -646,7 +646,7 @@ class TestBoschCameraPublicationSafety:
         interface._bosch_objects = objects
         if p.camera_extended.mode == BOSCH_CAMERA_EXTENDED_ACTIVE:
           self.group(p.camera_extended, objects, ns)
-        outputs.append(interface.update_carrot(10., 0., ns * 1e-9, []))
+        outputs.append(interface.update_ssikssik(10., 0., ns * 1e-9, []))
       a, b = (x.bosch.publication_aliases for x in interfaces)
       assert a.physical_to_alias == b.physical_to_alias
       assert a.last_published_ns == b.last_published_ns
@@ -924,7 +924,7 @@ class TestBoschActiveTestPublication:
       result = structs.RadarData.new_message()
       result.points = [dict(trackId=0, dRel=80., vRel=0., radarSource='scc', measured=True)]
       return result
-    monkeypatch.setattr(module.RadarInterfaceBase, 'update_carrot', baseline)
+    monkeypatch.setattr(module.RadarInterfaceBase, 'update_ssikssik', baseline)
     interfaces = []
     for mode in (BOSCH_CAMERA_EXTENDED_OFF, BOSCH_CAMERA_EXTENDED_PUBLICATION):
       ri = RadarInterface.__new__(RadarInterface)
@@ -947,7 +947,7 @@ class TestBoschActiveTestPublication:
         p.tracker.group_manager.states = {o.physical_track_id: None for o in objects}
         p.last_scan_timestamp_ns = ri._bosch_now_ns = ns
         ri._bosch_objects = objects
-        outputs.append(ri.update_carrot(10., 0., ns * 1e-9, []))
+        outputs.append(ri.update_ssikssik(10., 0., ns * 1e-9, []))
       a, b = (ri.bosch.publication_aliases for ri in interfaces)
       assert a.physical_to_alias == b.physical_to_alias
       assert a.last_published_ns == b.last_published_ns
@@ -2132,16 +2132,16 @@ def test_real_radar_interface_control_input_filters_bosch_and_keeps_scc(monkeypa
     ret=structs.RadarData.new_message();point=ret.init('points',1)[0]
     point.trackId=0;point.dRel=10.;point.vRel=-1.;point.measured=True;point.radarSource='scc'
     return ret
-  monkeypatch.setattr(RadarInterfaceBase,'update_carrot',legacy_result)
+  monkeypatch.setattr(RadarInterfaceBase,'update_ssikssik',legacy_result)
   interface=RadarInterface.__new__(RadarInterface)
   p,obj=_unsupported_birth_fixture();p.publication_aliases.physical_to_alias={}
   p.tracker.group_manager.states={obj.physical_track_id:object()}
   interface.bosch=p;interface._bosch_objects=(obj,);interface._bosch_now_ns=_UNSUPPORTED_BIRTH_NS+50_000_000
   interface.v_ego=20.
-  filtered=interface.update_carrot(20.,0.,1.05,[])
+  filtered=interface.update_ssikssik(20.,0.,1.05,[])
   assert len(filtered.points)==1 and filtered.points[0].radarSource=='scc'
   p.unsupported_birth.enabled=False
-  unfiltered=interface.update_carrot(20.,0.,1.05,[])
+  unfiltered=interface.update_ssikssik(20.,0.,1.05,[])
   assert len(unfiltered.points)==2
   assert unfiltered.points[0].to_dict()==filtered.points[0].to_dict()
   assert unfiltered.points[1].trackId==32 and unfiltered.points[1].radarSource=='frontRadar'
@@ -2311,7 +2311,7 @@ def test_current_native_edge_real_interface_preserves_scc_control_point(monkeypa
     point.measured = True
     point.radarSource = 'scc'
     return ret
-  monkeypatch.setattr(RadarInterfaceBase, 'update_carrot', legacy_result)
+  monkeypatch.setattr(RadarInterfaceBase, 'update_ssikssik', legacy_result)
   interface = RadarInterface.__new__(RadarInterface)
   p, obj = _unsupported_birth_fixture()
   obj = replace(obj, age_scans=20)
@@ -2323,7 +2323,7 @@ def test_current_native_edge_real_interface_preserves_scc_control_point(monkeypa
   interface._bosch_objects = (obj,)
   interface._bosch_now_ns = ns
   interface.v_ego = 20.
-  result = interface.update_carrot(20., 0., 1.05, [])
+  result = interface.update_ssikssik(20., 0., 1.05, [])
   assert len(result.points) == 1 and result.points[0].radarSource == 'scc'
   assert result.points[0].trackId == 0 and result.points[0].dRel == 10.
 

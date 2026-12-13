@@ -15,7 +15,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from openpilot.selfdrive.carrot.signal_start_guard import SignalStartGuard
+from openpilot.selfdrive.ssikssik.signal_start_guard import SignalStartGuard
 from tools.signal_analysis.signal_central_selection import CentralSignalSelector, RoadSignalRegion
 
 

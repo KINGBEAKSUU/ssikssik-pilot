@@ -51,7 +51,7 @@ def test_incomplete_usb_receiver_does_not_send_display(missing):
 def test_jetson_rejects_both_usb_display_messages(tmp_path, monkeypatch, negotiated):
   import server
   monkeypatch.setattr(server, 'HUD_PACKET', tmp_path/'snapshot')
-  session = object.__new__(server.CarrotSession)
+  session = object.__new__(server.SsikssikSession)
   session.last_seq = 0
   session.usb_display = False
   session.hud_wifi = object() if negotiated else None

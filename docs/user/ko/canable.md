@@ -59,7 +59,7 @@ sudo python3 /tmp/Carrot-CANable-v2/install_canable.py --install --board mks-can
 sudo python3 /tmp/Carrot-CANable-v2/install_canable.py --verify-runtime
 ```
 
-이미 제어 프로그램이 사용 중이라는 안내가 나오면 장치를 강제로 닫지 않고 확인을 건너뜁니다. Carrot 젯슨 이미지의 백업은 `/opt/carrot-jetlink/canable-날짜-…/original.bin`에 남습니다.
+이미 제어 프로그램이 사용 중이라는 안내가 나오면 장치를 강제로 닫지 않고 확인을 건너뜁니다. ssikssik 젯슨 이미지의 백업은 `/opt/carrot-jetlink/canable-날짜-…/original.bin`에 남습니다.
 
 ## 4. 차량 배선
 
@@ -79,7 +79,7 @@ H/L은 꼬임선 한 쌍으로 짧게 연결하고 단자 나사를 조입니다
 
 차량의 기존 종단을 유지하고 CANable의 **120Ω은 OFF**로 둡니다. 실험용으로 별도 CAN 버스를 만드는 경우는 차량 분기 배선과 다르며 양 끝의 종단 구성을 따로 맞춰야 합니다.
 
-## 5. Carrot에서 사용
+## 5. ssikssik에서 사용
 
 1. CANable 지원이 포함된 carrot-wip을 **Git Pull**하고 콤마와 젯슨을 재시작합니다. 정상 젯슨 업데이트 과정에서 USB 접근 규칙과 제어 코드가 적용됩니다.
 2. BOOT 점퍼가 빠진 CANable을 젯슨 USB에 연결합니다. 일반 모드에서는 USB CAN 장치로 자동 탐색합니다. COM 번호나 MAC 주소를 등록하지 않습니다.
@@ -95,7 +95,7 @@ H/L은 꼬임선 한 쌍으로 짧게 연결하고 단자 나사를 조입니다
 | BOOT 점퍼를 뺐는데 DFU로 남음 | USB와 CAN을 모두 분리해 전원을 완전히 끈 뒤 USB부터 다시 연결합니다. |
 | USB만 인식되고 램프가 안 켜짐 | 지원 차량/프로필, 같은 버스의 H/L, 500 kbit/s, 대상 메시지와 현재 선택된 장치를 확인합니다. |
 | S3와 USB를 모두 연결함 | 먼저 준비된 한 장치가 사용됩니다. 장치가 바뀔 때는 짧은 대기 시간이 있습니다. |
-| 업데이트 후에도 전용 펌웨어가 필요하다고 표시됨 | Carrot Git Pull은 CANable의 BOOT 점퍼를 대신 움직이지 못합니다. 이 도구로 CANable 펌웨어를 설치하세요. |
+| 업데이트 후에도 전용 펌웨어가 필요하다고 표시됨 | ssikssik Git Pull은 CANable의 BOOT 점퍼를 대신 움직이지 못합니다. 이 도구로 CANable 펌웨어를 설치하세요. |
 | 기록이나 검증 실패 | BOOT 상태를 유지하고 USB 연결을 확인하여 다시 설치합니다. 원본 백업과 로그를 보관합니다. |
 
 [제조사 자료](https://github.com/makerbase-mks/CANable-MKS) · [펌웨어 소스 및 빌드 설명](../../../tools/jetlink/canable/README.md) · [English](../en/canable.md)

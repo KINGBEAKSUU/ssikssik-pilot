@@ -4,7 +4,7 @@
 
 | 장치와 설명서 | 연결 방법 | 지원 범위 |
 |---|---|---|
-| **[CANable 2.0 설치하기](canable.md)** | CANable → 젯슨 USB | MKS V2.0 / V2.0 S 기본형의 STM32G431·호환 DFU 구성. Carrot 전용 펌웨어 필요. 좌·우 실차 점멸 확인. |
+| **[CANable 2.0 설치하기](canable.md)** | CANable → 젯슨 USB | MKS V2.0 / V2.0 S 기본형의 STM32G431·호환 DFU 구성. ssikssik 전용 펌웨어 필요. 좌·우 실차 점멸 확인. |
 | **[S3 BLE 장치 만들기](s3-can.md)** | S3 → 콤마 BLE | ESP32-S3 DevKitC-1 N16R8 + SN65HVD230 3.3 V. 보드 사이 네 가닥 납땜 필요. |
 | **[PEAK PCAN-USB 연결하기](peak-can.md)** | PCAN-USB → 젯슨 USB | 기존 클래식 PCAN-USB, USB 식별값 `0c72:000c`. PEAK 펌웨어 교체 불필요. |
 

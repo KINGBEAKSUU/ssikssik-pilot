@@ -257,8 +257,8 @@ def test_radar_state_timestamp_uses_deprecated_schema_group():
 
 
 def test_fast_radar_shares_confirmed_braking_policy_and_changes_only_tau():
-  from openpilot.selfdrive.carrot.radar_motion.controller import RadarLeadDynamics
-  from openpilot.selfdrive.carrot.radar_motion.primary import RadarPointSnapshot
+  from openpilot.selfdrive.ssikssik.radar_motion.controller import RadarLeadDynamics
+  from openpilot.selfdrive.ssikssik.radar_motion.primary import RadarPointSnapshot
 
   state = make_radar_state()
   overlay = FastRadarOverlay(front_radar_delay_s=.05)

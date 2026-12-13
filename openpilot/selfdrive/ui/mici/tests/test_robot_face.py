@@ -68,7 +68,7 @@ def test_inputs_read_engagement_alerts_and_motion(face):
   sm = face.ui.sm
   inp = face.f._inputs()
   assert not inp.engaged and not inp.dm_alert and not inp.fcw and inp.v_ego == 10.0
-  sm['carControl'].latActive = True                     # Carrot can steer without ACC: still "driving"
+  sm['carControl'].latActive = True                     # ssikssik can steer without ACC: still "driving"
   sm['selfdriveState'].alertType = 'driverDistracted2/warning'
   sm['carState'].leftBlinker = True
   sm['carState'].steeringAngleDeg = 30.0                   # wheel turned left

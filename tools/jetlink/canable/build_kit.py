@@ -26,10 +26,10 @@ def guide(target):
   (target/'assets').mkdir(exist_ok=True)
   for name in ('canable-mks-board.png', 'wiring-canable.svg'):
     shutil.copyfile(REPO/'docs/user/assets'/name, target/'assets'/name)
-  shutil.copyfile(REPO/'tools/carrot_b1/starter-photo.png', target/'assets/s3-starter-photo.png')
+  shutil.copyfile(REPO/'tools/ssikssik_b1/starter-photo.png', target/'assets/s3-starter-photo.png')
   for name in ('indicator-adapters', 'canable', 's3-can', 'peak-can'):
     text = (REPO/'docs/user/ko'/f'{name}.md').read_text(encoding='utf8')
-    text = text.replace('../assets/', 'assets/').replace('../../../tools/carrot_b1/starter-photo.png', 'assets/s3-starter-photo.png')
+    text = text.replace('../assets/', 'assets/').replace('../../../tools/ssikssik_b1/starter-photo.png', 'assets/s3-starter-photo.png')
     for page in ('indicator-adapters', 'canable', 's3-can', 'peak-can'):
       text = text.replace(']('+page+'.md)', ']('+('START' if page=='indicator-adapters' else page)+'.html)')
     text = text.replace('../../../tools/', 'https://github.com/ajouatom/openpilot/blob/carrot-wip/tools/')
@@ -53,7 +53,7 @@ def main():
     directory = a.output/('Carrot-CANable-v2-'+platform)
     directory.mkdir(exist_ok=False)
     guide(directory)
-    for name in ('install_canable.py','canable2-carrot-b1-slcan-2.bin','firmware.json','README.md','LICENSE.md'):
+    for name in ('install_canable.py','canable2-ssikssik-b1-slcan-2.bin','firmware.json','README.md','LICENSE.md'):
       shutil.copyfile(ROOT/name,directory/name)
     with zipfile.ZipFile(a.serial_wheel) as wheel:
       for name in wheel.namelist():

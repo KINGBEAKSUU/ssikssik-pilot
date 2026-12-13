@@ -325,7 +325,7 @@ def automatic_stage():
     return
   manifest = snapshot[1].get('jetson_release')
   if manifest is not None:
-    # Carrot selects the compatible signed host/model release. Never silently
+    # ssikssik selects the compatible signed host/model release. Never silently
     # fall back to a different channel if that selection fails verification.
     stage_manifest(manifest)
   else:

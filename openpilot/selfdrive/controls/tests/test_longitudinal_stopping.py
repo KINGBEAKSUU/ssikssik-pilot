@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from openpilot.cereal import log
-from openpilot.selfdrive.carrot.carrot_man_input import curve_speed_kph
+from openpilot.selfdrive.ssikssik.ssikssik_man_input import curve_speed_kph
 from openpilot.selfdrive.controls.lib.drive_helpers import get_accel_from_plan
 
 
@@ -72,7 +72,7 @@ def test_controlsd_publishes_new_longitudinal_state_in_same_cycle():
   nav = SimpleNamespace(desiredSpeed=90, desiredSource='route')
   model = SimpleNamespace(meta=SimpleNamespace(laneChangeState=log.LaneChangeState.laneChangeStarting))
   ns = {'self': SimpleNamespace(LoC=control, sm=Inputs(radarState=None)), 'long_active': True,
-        'log': log, 'model_v2': model, 'DT_CTRL': .01, 'curve_speed_kph': curve_speed_kph, 'get_carrot_man': lambda sm: nav,
+        'log': log, 'model_v2': model, 'DT_CTRL': .01, 'curve_speed_kph': curve_speed_kph, 'get_ssikssik_man': lambda sm: nav,
         'CS': None, 'long_plan': None, 'pid_accel_limits': None, 't_since_plan': 0., 'actuators': actuators}
   exec(compile(ast.Module(body=method.body[start:end+1], type_ignores=[]), str(path), 'exec'), ns)
   assert actuators.longControlState == 'stopping'

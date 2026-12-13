@@ -48,7 +48,7 @@ def is_dirty(cwd: str = BASEDIR) -> bool:
       if not branch:
         return True
       # Compare actual content without updating/locking the shared index. This
-      # runs in multiple startup processes while Carrot Web is already alive.
+      # runs in multiple startup processes while ssikssik Web is already alive.
       dirty = subprocess.call(["git", "--no-optional-locks", "diff", "--quiet", branch, "--"], cwd=cwd) != 0
   except subprocess.CalledProcessError:
     cloudlog.exception("git subprocess failed while checking dirty")

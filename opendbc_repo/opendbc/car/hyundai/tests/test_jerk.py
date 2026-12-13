@@ -180,7 +180,7 @@ def test_camera_scc_accel_value_keeps_ramping_from_previous_value():
                         cruiseState=SimpleNamespace(available=True)),
   )
   hud_control = SimpleNamespace(leadDistanceBars=2, leadVisible=False)
-  jerk = SimpleNamespace(carrot_cruise=0, jerk_u=1.0, jerk_l=5.0)
+  jerk = SimpleNamespace(ssikssik_cruise=0, jerk_u=1.0, jerk_l=5.0)
 
   first_msg, first_value = create_acc_control_scc2(
     FakePacker(), CAN, True, 0.0, -4.0, False, False, 100.0, hud_control, jerk, CS,
@@ -210,7 +210,7 @@ def test_held_paddle_keeps_scc_off_through_its_signal_dropouts(paddle, hold_fram
   )
   msg, _ = create_acc_control_scc2(FakePacker(), SimpleNamespace(ECAN=0), True, 0.0, 0.0, False, False, 30.0,
                                    SimpleNamespace(leadDistanceBars=2, leadVisible=False),
-                                   SimpleNamespace(carrot_cruise=0, jerk_u=1.0, jerk_l=5.0), CS)
+                                   SimpleNamespace(ssikssik_cruise=0, jerk_u=1.0, jerk_l=5.0), CS)
   assert msg[2]["ACCMode"] == acc_mode
 
 
@@ -233,7 +233,7 @@ def test_canfd_hold_interlock_blocks_acc_control(camera_scc, brake_hold_active, 
   hud_control = SimpleNamespace(leadDistanceBars=2, leadVisible=False)
 
   if camera_scc:
-    jerk = SimpleNamespace(carrot_cruise=0, jerk_u=1.0, jerk_l=5.0)
+    jerk = SimpleNamespace(ssikssik_cruise=0, jerk_u=1.0, jerk_l=5.0)
     msg, accel_value = create_acc_control_scc2(
       FakePacker(), CAN, True, -0.5, 1.0, True, False, 30.0, hud_control, jerk, CS,
     )
@@ -268,7 +268,7 @@ def test_canfd_cruise_unavailable_blocks_soft_hold_acc_control(camera_scc):
   hud_control = SimpleNamespace(leadDistanceBars=2, leadVisible=False)
 
   if camera_scc:
-    jerk = SimpleNamespace(carrot_cruise=0, jerk_u=1.0, jerk_l=5.0)
+    jerk = SimpleNamespace(ssikssik_cruise=0, jerk_u=1.0, jerk_l=5.0)
     msg, accel_value = create_acc_control_scc2(
       FakePacker(), CAN, False, -0.5, 0.0, False, False, 30.0, hud_control, jerk, CS,
     )

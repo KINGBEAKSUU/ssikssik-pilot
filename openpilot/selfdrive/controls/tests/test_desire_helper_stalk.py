@@ -39,7 +39,7 @@ def test_manual_turn_signal_remains_isolated_during_acceleration_with_atc_off():
         cs.vEgo = 12. if i >= 55 else 5.
         cs.leftBlinker = i >= 50
         with patch('openpilot.selfdrive.controls.lib.desire_helper.time.monotonic', return_value=now):
-          helper.update(cs, md, lateral_active, 0., harness.carrot_man, SimpleNamespace(),
+          helper.update(cs, md, lateral_active, 0., harness.ssikssik_man, SimpleNamespace(),
                         indicator_valid=True, indicator_yaw_rate=-.2 if i >= 29 else 0.)
         saw_request |= helper.model_indicator.active is not None
         assert helper.lane_change_state == LCS.off
@@ -76,7 +76,7 @@ class TestDesireHelperStalkRequest:
       side.lane_available_trigger = False
       side.lane_appeared = False
       side.lane_exist_count.counter = 10
-    self.carrot_man = SimpleNamespace(atcType="", carrotCmdIndex=0, carrotCmd="", carrotArg="")
+    self.ssikssik_man = SimpleNamespace(atcType="", carrotCmdIndex=0, carrotCmd="", carrotArg="")
     self.left_count = 0
 
   def update(self, left_blinker=True, lane_change_prob=0.5, press=False, counters=True, lever=0, v_kph=90.0, lines=None,
@@ -101,7 +101,7 @@ class TestDesireHelperStalkRequest:
       radar = SimpleNamespace(radarErrors=SimpleNamespace(canError=False, radarFault=False, wrongConfig=False, radarUnavailableTemporary=False),
                               leadsLeft=[], leadsRight=[], leadLeft=none, leadRight=none)
       extra['atc_valid'] = True
-    self.helper.update(car, model, True, lane_change_prob, self.carrot_man, radar, indicator_valid=indicator_fresh, **extra)
+    self.helper.update(car, model, True, lane_change_prob, self.ssikssik_man, radar, indicator_valid=indicator_fresh, **extra)
     return self.helper.lane_change_state
 
   def start_and_cross(self, counters=True):
@@ -326,12 +326,12 @@ class TestBlinkerLatchedTurn:
 
   def test_latched_lever_above_the_set_speed_is_a_lane_change(self):
     # At 80 km/h the classifier calls a navigation turn with a far road edge a turn; the lever setting overrides it.
-    self.carrot_man.atcType = "turn left"
+    self.ssikssik_man.atcType = "turn left"
     self.helper.left.dist_to_edge_far = 5.0
     self.lever_on(2, v_kph=80.0, steps=3)
     assert self.helper.maneuver_type == "turn"               # off: the classifier's guess
     self.setup_method()
-    self.carrot_man.atcType = "turn left"
+    self.ssikssik_man.atcType = "turn left"
     self.helper.left.dist_to_edge_far = 5.0
     self.helper.blinkerLatchedTurn = 50 / 3.6
     self.lever_on(2, v_kph=80.0, steps=3)
@@ -347,7 +347,7 @@ class TestBlinkerLatchedTurn:
 
   def test_lever_turn_flag_only_for_a_lever_made_turn(self):
     # off: a navigation turn guessed by the classifier is a turn, but not the lever's
-    self.carrot_man.atcType = "turn left"
+    self.ssikssik_man.atcType = "turn left"
     self.helper.left.dist_to_edge_far = 5.0
     self.lever_on(2, v_kph=80.0, steps=3)
     assert self.helper.maneuver_type == "turn" and not self.helper.lever_turn
@@ -447,7 +447,7 @@ class TestAtcPhysicalIndicator:
   ])
   @pytest.mark.parametrize("finishing", [False, True])
   def test_driver_veto_stops_atc_change_and_signal_even_if_fork_cue_already_cleared(self, cue, torque, pressed, finishing):
-    self.carrot_man.atcType = "fork right"
+    self.ssikssik_man.atcType = "fork right"
     self.update(left_blinker=False)
     assert self.update(left_blinker=False) == LCS.preLaneChange
     self.helper.right.lane_line_info_edge_detect = True
@@ -457,7 +457,7 @@ class TestAtcPhysicalIndicator:
       for _ in range(12):
         self.update(left_blinker=False, lane_change_prob=0.)
       assert self.helper.lane_change_state == LCS.laneChangeFinishing
-    self.carrot_man.atcType = cue
+    self.ssikssik_man.atcType = cue
     for _ in range(5):
       assert self.update(left_blinker=False, torque=torque, pressed=pressed) == LCS.off
       assert self.helper.desire == log.Desire.none
@@ -467,21 +467,21 @@ class TestAtcPhysicalIndicator:
 
   def test_fork_cancellation_does_not_cancel_driver_change(self):
     self.start_and_cross()
-    self.carrot_man.atcType = "fork left canceled"
+    self.ssikssik_man.atcType = "fork left canceled"
     assert self.update() == LCS.laneChangeStarting
 
   def test_cue_loss_alone_is_not_a_driver_veto(self):
-    self.carrot_man.atcType = "fork right"
+    self.ssikssik_man.atcType = "fork right"
     self.update(left_blinker=False)
     self.update(left_blinker=False)
     self.helper.right.lane_line_info_edge_detect = True
     assert self.update(left_blinker=False) == LCS.laneChangeStarting
-    self.carrot_man.atcType = ""
+    self.ssikssik_man.atcType = ""
     assert self.update(left_blinker=False, torque=20.) == LCS.laneChangeStarting
     assert self.update(left_blinker=False, torque=-500., pressed=True) == LCS.laneChangeStarting
 
   def test_turn_origin_persists_through_lamp_feedback_and_ends_with_desire(self):
-    self.carrot_man.atcType = "turn left"
+    self.ssikssik_man.atcType = "turn left"
     self.helper.left.dist_to_edge_far = 8.0
     self.update(left_blinker=False, v_kph=10)
     self.update(left_blinker=False, v_kph=10)
@@ -500,7 +500,7 @@ class TestAtcPhysicalIndicator:
     assert self.helper.auto_turn_signal == LCD.none
 
   def test_atc_waits_until_actual_start_and_holds_through_finishing(self):
-    self.carrot_man.atcType = "atc right"
+    self.ssikssik_man.atcType = "atc right"
     # City ATC starts on its own only across a steady white dashed line that passes the stable admission
     self.fresh_lines = True
     self.atc_ready = True
@@ -600,7 +600,7 @@ class TestKickModelOwnership:
     car = SimpleNamespace(canValid=True, leftBlinker=left, rightBlinker=right, vEgo=25., aEgo=0., trailerConnected=False, leftBlindspot=False, rightBlindspot=False,
                           steeringTorque=0., steeringPressed=False, blinkerLever=0, naviTunnel=False, naviRoundabout=False)
     self.helper.bluetooth_commands = SimpleNamespace(read=lambda allowed: cmd if allowed else None)
-    self.helper.update(car, SimpleNamespace(), lateral, prob, self.carrot_man, SimpleNamespace())
+    self.helper.update(car, SimpleNamespace(), lateral, prob, self.ssikssik_man, SimpleNamespace())
     return self.helper.lane_change_state
 
   def test_remote_start_owns_its_side(self):
@@ -717,9 +717,9 @@ class TestKickTbtTurnStandstillHold:
             lateral_active=True, lat_enabled=True, left_blinker=False, right_blinker=False,
             blinker_lever=0, cruise_cancel=False, gear="drive",
             steer_deg=0.0, steer_pressed=False, steer_torque=0.0):
-    self.carrot_man.atcType = atc_type
-    self.carrot_man.xTurnInfo = x_turn_info
-    self.carrot_man.xDistToTurn = x_dist
+    self.ssikssik_man.atcType = atc_type
+    self.ssikssik_man.xTurnInfo = x_turn_info
+    self.ssikssik_man.xDistToTurn = x_dist
     cs = SimpleNamespace(
       vEgo=v_kph / 3.6, aEgo=0.0, standstill=standstill, latEnabled=lat_enabled,
       steerFaultTemporary=False, steerFaultPermanent=False, gearShifter=gear,
@@ -740,7 +740,7 @@ class TestKickTbtTurnStandstillHold:
       laneLineProbs=[0.9, 0.9, 0.9, 0.9],
       roadEdges=[SimpleNamespace(y=[-5.4] * 33), SimpleNamespace(y=[5.4] * 33)],
     )
-    self.helper.update(cs, md, lateral_active, 0.0, self.carrot_man, SimpleNamespace())
+    self.helper.update(cs, md, lateral_active, 0.0, self.ssikssik_man, SimpleNamespace())
 
   def test_holds_blinker_through_red_light_standstill_and_brake_hold(self):
     self.helper.kick_model = True

@@ -10,7 +10,7 @@ from test_nav_rl import SPEC
 from test_output_projection import pair
 from jetlink import deferred_map as D, packed_codec as C, protocol as P
 from jetlink.transport.base import Message, LinkError
-from tools.jetlink.server import CarrotSession
+from tools.jetlink.server import SsikssikSession
 
 
 def packed(value):
@@ -138,7 +138,7 @@ def test_noncanonical_new_map_cannot_be_published_as_success():
 
 def test_real_session_uses_old_map_current_camera_and_cancels(monkeypatch):
   client,session,loaded,outputs=pair()
-  session.__class__=CarrotSession
+  session.__class__=SsikssikSession
   session.deferred_maps=D.Receiver()
   session.deferred_negotiated=True
   session.telemetry.health=None
@@ -189,7 +189,7 @@ def test_local_metadata_requires_peer_and_retains_explicit_off(monkeypatch,enabl
 def test_hello_and_model_request_retire_cache(monkeypatch):
   from jetlink.server.session import Session
   from jetlink import request_chunks
-  client,session,loaded,_=pair();session.__class__=CarrotSession
+  client,session,loaded,_=pair();session.__class__=SsikssikSession
   session.deferred_maps=D.Receiver();session.request_chunks=request_chunks.Receiver()
   session.deferred_negotiated=True;session.power_lease=None
   monkeypatch.setattr(Session,'handle',lambda *a:None)

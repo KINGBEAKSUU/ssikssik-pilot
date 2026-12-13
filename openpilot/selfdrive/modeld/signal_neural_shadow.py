@@ -37,7 +37,7 @@ def run_selected(directory, backend):
 
 
 def automatic_backend(params):
-  from openpilot.selfdrive.carrot.signal_mode import read_mode
+  from openpilot.selfdrive.ssikssik.signal_mode import read_mode
   if read_mode(params) == 2:
     # Preparation requires the measured-housing CPU evidence contract.
     return 'tracking_cpu'
@@ -139,10 +139,10 @@ def run(directory=DIRECTORY, duration=None, backend_override=None):
     from openpilot.common.swaglog import cloudlog
     from tools.signal_analysis import neural_signal
     from openpilot.selfdrive.modeld.signal_tracking_shadow import copy_nv12_rgb, next_delay, MAX_INPUT_AGE_MS
-    from openpilot.selfdrive.carrot.signal_display import display_requested, publish_display
-    from openpilot.selfdrive.carrot.signal_start_guard import publish_start_observation
-    from openpilot.selfdrive.carrot.signal_assist_runtime import requested as flag_requested
-    from openpilot.selfdrive.carrot.lead_brake_lights import BrakeRuntime
+    from openpilot.selfdrive.ssikssik.signal_display import display_requested, publish_display
+    from openpilot.selfdrive.ssikssik.signal_start_guard import publish_start_observation
+    from openpilot.selfdrive.ssikssik.signal_assist_runtime import requested as flag_requested
+    from openpilot.selfdrive.ssikssik.lead_brake_lights import BrakeRuntime
     brake_observer = BrakeRuntime()
     cv2.setNumThreads(1)
     cv2.ocl.setUseOpenCL(False)
@@ -164,7 +164,7 @@ def run(directory=DIRECTORY, duration=None, backend_override=None):
                    detector_sha256=network.DETECTOR_SHA, classifier_sha256=network.CLASSIFIER_SHA,
                    pid=os.getpid(), control_permission=False, assist_transport=False)
     previous_id, last_file = None, 0.
-    from openpilot.selfdrive.carrot.signal_mode import signal_mode
+    from openpilot.selfdrive.ssikssik.signal_mode import signal_mode
     selected_mode = signal_mode() if directory == DIRECTORY else None
     while (requested(directory) and neural_requested(directory) and backend_requested(directory) == selection
            and (selected_mode is None or signal_mode() == selected_mode)

@@ -170,7 +170,7 @@ def test_usb_ring_wrap_cast_zero_uses_usb_fill(monkeypatch):
 
   original = Compiled.pm_lower
   monkeypatch.setattr(Compiled, 'pm_lower', original)
-  monkeypatch.setattr(usb, '_carrot_sdma_wrap_fixed', False, raising=False)
+  monkeypatch.setattr(usb, '_ssikssik_sdma_wrap_fixed', False, raising=False)
   destination = UOp.alloc((16,), dtypes.uint8, device='AMD', name='ring').index(0)
   zeros = UOp.alloc((16,), dtypes.uint8, device='CPU', name='zeros')
   sentinel = UOp(Ops.NOOP)

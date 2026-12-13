@@ -5,36 +5,36 @@
 
 [English](../en/settings.md)
 
-CarrotAssist 0.2.8의 **폰 직접 음성**에서는 “가속도 설정을 찾아줘”로 관련 항목을 볼 수 있습니다. 기기에서 설정값 조회·변경을 한 번 허용하면 “가속도 설정 0을 240으로 바꿔줘”처럼 이름과 정수를 지정해 변경할 수 있습니다. ChatGPT 계정이나 MCP 등록은 필요 없습니다. 같은 음성 세션에서 “첫 번째 거 240으로 바꿔줘”라고 해도 됩니다. [폰 직접 음성 사용법](carrot-assist.md)
+ssikssik Assist 0.2.8의 **폰 직접 음성**에서는 “가속도 설정을 찾아줘”로 관련 항목을 볼 수 있습니다. 기기에서 설정값 조회·변경을 한 번 허용하면 “가속도 설정 0을 240으로 바꿔줘”처럼 이름과 정수를 지정해 변경할 수 있습니다. ChatGPT 계정이나 MCP 등록은 필요 없습니다. 같은 음성 세션에서 “첫 번째 거 240으로 바꿔줘”라고 해도 됩니다. [폰 직접 음성 사용법](ssikssik-assist.md)
 
-Android [CarrotAssist](carrot-assist.md)에서는 ChatGPT로 설정을 찾고 설명을 듣거나 화면을 열 수 있습니다. 기기와 ChatGPT 양쪽에서 별도 허용하면 현재 값을 조회하고, 대상과 값·증감량이 명확한 명령은 범위 검사 후 재질문 없이 변경합니다(중계 서버0.7.3). 예를 들어 “가속도설정 0을 240으로 변경해”는 저장값을 확인한 뒤 결과만 안내합니다. 모호한 요청이나 AI 추천값은 확인하며, 범위 밖이면 변경하지 않습니다. 지원하는 주행 관련 설정도 같은 방식으로 변경할 수 있습니다. 최초 권한 허용만 정차·주행 보조 해제 상태에서 진행하며, 각 설정의 실제 반영 시점은 기존과 같습니다.
+Android [ssikssik Assist](ssikssik-assist.md)에서는 ChatGPT로 설정을 찾고 설명을 듣거나 화면을 열 수 있습니다. 기기와 ChatGPT 양쪽에서 별도 허용하면 현재 값을 조회하고, 대상과 값·증감량이 명확한 명령은 범위 검사 후 재질문 없이 변경합니다(중계 서버0.7.3). 예를 들어 “가속도설정 0을 240으로 변경해”는 저장값을 확인한 뒤 결과만 안내합니다. 모호한 요청이나 AI 추천값은 확인하며, 범위 밖이면 변경하지 않습니다. 지원하는 주행 관련 설정도 같은 방식으로 변경할 수 있습니다. 최초 권한 허용만 정차·주행 보조 해제 상태에서 진행하며, 각 설정의 실제 반영 시점은 기존과 같습니다.
 
-ChatGPT 자체의 실행 승인은 위 기기 허용과 별개입니다. 반복 승인을 원하지 않는 사용자는 본인 ChatGPT의 **설정 → 플러그인 → CarrotAssist → 권한 → 모두 허용**을 선택합니다. 이 플러그인에 허용된 작업 전체에 적용되며, 당근앱이 자동 선택하지 않습니다. 예전 확인 지침이 남으면 **도구 새로 고침 → 새 대화**로 시험하며 코드를 다시 만들지 않습니다. 웹을 터치하면서 대화하려면 전체 ChatGPT 앱에서 백그라운드 음성을 시작하고 CarrotAssist로 돌아오는 [사용 순서](carrot-assist.md)를 따르세요.
+ChatGPT 자체의 실행 승인은 위 기기 허용과 별개입니다. 반복 승인을 원하지 않는 사용자는 본인 ChatGPT의 **설정 → 플러그인 → ssikssik Assist → 권한 → 모두 허용**을 선택합니다. 이 플러그인에 허용된 작업 전체에 적용되며, 씩씩앱이 자동 선택하지 않습니다. 예전 확인 지침이 남으면 **도구 새로 고침 → 새 대화**로 시험하며 코드를 다시 만들지 않습니다. 웹을 터치하면서 대화하려면 전체 ChatGPT 앱에서 백그라운드 음성을 시작하고 ssikssik Assist로 돌아오는 [사용 순서](ssikssik-assist.md)를 따르세요.
 
-같은 음성대화에서 차선변경·크루즈 설정속도를 요청하는 시험 기능은 **음성 차선변경·설정속도 명령 허용** 권한을 양쪽에서 별도로 추가해야 합니다. 설정 변경 권한은 자동으로 확대되지 않습니다. 설정은 내부 현재값·범위 검사와 저장값 검증을 유지하며, 운전 명령은 별도 실행 조건을 따릅니다. [연속 음성대화 사용법과 지원 조건](carrot-assist.md)을 확인하세요.
+같은 음성대화에서 차선변경·크루즈 설정속도를 요청하는 시험 기능은 **음성 차선변경·설정속도 명령 허용** 권한을 양쪽에서 별도로 추가해야 합니다. 설정 변경 권한은 자동으로 확대되지 않습니다. 설정은 내부 현재값·범위 검사와 저장값 검증을 유지하며, 운전 명령은 별도 실행 조건을 따릅니다. [연속 음성대화 사용법과 지원 조건](ssikssik-assist.md)을 확인하세요.
 
-CarrotAssist 0.2.4에서는 주황색 마이크를 끌어 원하는 곳에 놓으면 위치가 저장됩니다. 짧게 누르면 화면에 열린 당근웹의 계정 연결과 온라인 상태를 확인한 뒤 미니 음성창을 엽니다. 실패하면 ‘다시 확인’을 누르거나 ‘음성비서만 열기’를 선택할 수 있습니다. 휴대폰 측면 버튼으로 직접 호출할 때는 이 앱의 시작 검사를 거치지 않습니다. 0.2.5부터 시작 인사는 새 Git 업데이트가 있을 때 한 번 알려줍니다. 최신 당근웹에서 도구 권한을 허용하면 “네이버지도 띄워줘”로 휴대폰 앱을 열 수 있습니다. 0.2.6부터 기기 내 음성 인식을 지원하는 폰은 “깜박이 설정 열어줘”와 좌우 차로변경을 ChatGPT 등록 없이 직접 요청할 수 있습니다.
+ssikssik Assist 0.2.4에서는 주황색 마이크를 끌어 원하는 곳에 놓으면 위치가 저장됩니다. 짧게 누르면 화면에 열린 씩씩웹의 계정 연결과 온라인 상태를 확인한 뒤 미니 음성창을 엽니다. 실패하면 ‘다시 확인’을 누르거나 ‘음성비서만 열기’를 선택할 수 있습니다. 휴대폰 측면 버튼으로 직접 호출할 때는 이 앱의 시작 검사를 거치지 않습니다. 0.2.5부터 시작 인사는 새 Git 업데이트가 있을 때 한 번 알려줍니다. 최신 씩씩웹에서 도구 권한을 허용하면 “네이버지도 띄워줘”로 휴대폰 앱을 열 수 있습니다. 0.2.6부터 기기 내 음성 인식을 지원하는 폰은 “깜박이 설정 열어줘”와 좌우 차로변경을 ChatGPT 등록 없이 직접 요청할 수 있습니다.
 
-도구 버튼의 음성 실행은 별도 **도구 화면·작업 실행 허용**이 필요합니다. 설정 백업·복원 화면 안내와 GitPull·재시작 등의 확인 절차, 처음 연결과 기존 사용자의 재연결 순서는 [CarrotAssist 설명서](carrot-assist.md)에 정리되어 있습니다. 승인 코드는 음성 대화창이 아닌 기기 연결 승인 웹페이지에 입력합니다.
+도구 버튼의 음성 실행은 별도 **도구 화면·작업 실행 허용**이 필요합니다. 설정 백업·복원 화면 안내와 GitPull·재시작 등의 확인 절차, 처음 연결과 기존 사용자의 재연결 순서는 [ssikssik Assist 설명서](ssikssik-assist.md)에 정리되어 있습니다. 승인 코드는 음성 대화창이 아닌 기기 연결 승인 웹페이지에 입력합니다.
 
 > [!NOTE]
 > 이 문서는 `carrot-wip` 코드와 함께 관리하는 사용자 설명서 원본입니다. 사용자 동작이 바뀌면 관련 코드·테스트와 같은 변경에서 이 문서도 갱신합니다.
 
-carrotpilot의 세부 설정은 **Carrot Web에서 모두 확인하고 변경하는 것**을 기준으로 합니다. 장치 자체의 기본 설정 화면은 Wi-Fi, 장치 정보, openpilot 기본 토글과 소프트웨어 업데이트에 사용하고, 아래에서 설명하는 `carrot_settings.json`의 파라미터는 Carrot Web의 **설정** 화면에서 관리합니다.
+ssikssik pilot의 세부 설정은 **ssikssik Web에서 모두 확인하고 변경하는 것**을 기준으로 합니다. 장치 자체의 기본 설정 화면은 Wi-Fi, 장치 정보, openpilot 기본 토글과 소프트웨어 업데이트에 사용하고, 아래에서 설명하는 `ssikssik_settings.json`의 파라미터는 ssikssik Web의 **설정** 화면에서 관리합니다.
 
 주행 중 가속도센서로 1.5g 이상의 수평 충격이 의심되면 경고와 10초 취소 안내를 표시합니다. 터치가 없으면 `OpenpilotEnabledToggle`을 꺼짐으로 저장하고 Dashcam 모드로 재부팅하며, 다시 켤 때까지 제어를 사용할 수 없습니다. [감지 조건·취소·복구와 녹화 공백](dashcam-log-sharing.md#충격-의심-시-자동-dashcam-모드)을 확인하세요.
 
 > [!IMPORTANT]
 > **현재 지원 상태**
 >
-> - 설정 변경에 사용하는 인터페이스: **Carrot Web**
-> - 당근맨(CarrotMan): 현재 사용자용 앱·외부 연동으로 지원하지 않음
+> - 설정 변경에 사용하는 인터페이스: **ssikssik Web**
+> - 씩씩맨(SsikssikMan): 현재 사용자용 앱·외부 연동으로 지원하지 않음
 > - CarrotLink: 현재 지원하지 않음
-> - 예전 문서의 CarrotMan·CarrotLink 접속·설정 안내는 현재 사용 방법이 아님
+> - 예전 문서의 SsikssikMan·CarrotLink 접속·설정 안내는 현재 사용 방법이 아님
 >
-> 코드나 메시지 내부에 `carrotMan`이라는 이름이 남아 있을 수 있지만, 사용자용 CarrotMan 앱을 지원한다는 뜻은 아닙니다.
+> 코드나 메시지 내부에 `carrotMan`이라는 이름이 남아 있을 수 있지만, 사용자용 SsikssikMan 앱을 지원한다는 뜻은 아닙니다.
 
-## Carrot Web 접속
+## ssikssik Web 접속
 
 1. comma 장치와 휴대폰 또는 PC를 같은 네트워크에 연결합니다.
 2. 브라우저에서 `http://장치-IP:7000`을 엽니다.
@@ -44,15 +44,15 @@ carrotpilot의 세부 설정은 **Carrot Web에서 모두 확인하고 변경하
 
     http://192.168.0.25:7000
 
-접속 문제와 다른 화면의 설명은 [Carrot Web](https://github.com/ajouatom/openpilot/wiki/Guide-Carrot-Web)을 참고하세요.
+접속 문제와 다른 화면의 설명은 [ssikssik Web](https://github.com/ajouatom/openpilot/wiki/Guide-Carrot-Web)을 참고하세요.
 
 ### 웹 화면 구성 기본값
 
-`도구 > Web Settings > 화면 구성`의 처음 설치 기본값은 가로·세로 모두 **영역 1 전체**이며, 영역 1은 **당근비전**, 영역 2는 **당근네비**입니다. `기본값` 버튼은 두 방향을 모두 **영역 1 전체 + 영역 1 당근비전 + 영역 2 당근네비**로 되돌립니다. 화면별 설명은 [Carrot Web 화면 구성](carrot-web.md#화면-구성)을 참고하세요.
+`도구 > Web Settings > 화면 구성`의 처음 설치 기본값은 가로·세로 모두 **영역 1 전체**이며, 영역 1은 **씩씩비전**, 영역 2는 **씩씩네비**입니다. `기본값` 버튼은 두 방향을 모두 **영역 1 전체 + 영역 1 씩씩비전 + 영역 2 씩씩네비**로 되돌립니다. 화면별 설명은 [ssikssik Web 화면 구성](ssikssik-web.md#화면-구성)을 참고하세요.
 
 ## 설정 화면 사용법
 
-Carrot Web 설정 화면에서는 다음 기능을 사용할 수 있습니다.
+ssikssik Web 설정 화면에서는 다음 기능을 사용할 수 있습니다.
 
 - **분류 탐색**에서는 대분류 제목을 눌러 안의 메뉴를 접거나 펼칩니다. 처음에는 모두 펼쳐져 있고, 이후에는 브라우저가 분류별 상태를 기억합니다. 접힌 분류의 항목도 검색이나 즐겨찾기에서 열 수 있습니다.
 - **검색**: 화면 제목이나 파라미터 이름으로 원하는 항목을 찾습니다.
@@ -75,9 +75,9 @@ Carrot Web 설정 화면에서는 다음 기능을 사용할 수 있습니다.
 - **인기값**은 수집된 차량의 값 분포를 참고용으로 표시하며 권장값을 뜻하지 않습니다.
 - **이력**은 최근 변경 3건을 먼저 표시하고, 기록이 더 있으면 전체 이력을 열 수 있습니다.
 - 네트워크나 문서 처리에 문제가 생겨도 설정값 확인·변경 기능은 계속 사용할 수 있습니다.
-- Carrot Web이 한국어이면 한국어 원문, 영어이면 영어 원문을 표시합니다.
+- ssikssik Web이 한국어이면 한국어 원문, 영어이면 영어 원문을 표시합니다.
 - 중국어 상세 원문이 아직 없으면 중국어 제목·짧은 설명은 유지하고 상세 설명만 영어로 표시합니다.
-- GitHub Wiki의 우측 `사용 설명서 > 설정 이해하기 > 전체 설정`에서는 Carrot Web과
+- GitHub Wiki의 우측 `사용 설명서 > 설정 이해하기 > 전체 설정`에서는 ssikssik Web과
   같은 한국어 메뉴 계층·순서로 개별 설정 페이지를 찾을 수 있습니다. 중앙 전체 설정
   문서에서는 한국어·영어·중국어 목록을 함께 제공합니다.
 
@@ -87,12 +87,12 @@ Carrot Web 설정 화면에서는 다음 기능을 사용할 수 있습니다.
 
 ## 숫자와 기본값 읽는 법
 
-`carrot_settings.json`의 각 항목에는 다음 정보가 들어 있습니다.
+`ssikssik_settings.json`의 각 항목에는 다음 정보가 들어 있습니다.
 
 | 필드 | 의미 |
 |---|---|
 | `name` | 코드와 Params에서 사용하는 고유 이름 |
-| `title` | Carrot Web에 표시되는 한국어 제목 |
+| `title` | ssikssik Web에 표시되는 한국어 제목 |
 | `descr` | 값의 방향, 모드 번호와 주의사항 |
 | `min` / `max` | 입력 가능한 범위 |
 | `unit` | `+`와 `-` 버튼으로 한 번에 움직이는 단위 |
@@ -100,9 +100,9 @@ Carrot Web 설정 화면에서는 다음 기능을 사용할 수 있습니다.
 
 ### 현재 값이 가장 우선입니다
 
-2026 스타리아 EV는 차량 선택에서 `Hyundai Staria EV 2026`을 사용합니다. 기존 스타리아 선택은 자동 변경되지 않으며, HDA2·카메라 SCC 설정은 차량 배선에 맞춰 별도로 확인합니다. [차량 선택 안내](carrot-web.md#도구-화면)를 참고하세요.
+2026 스타리아 EV는 차량 선택에서 `Hyundai Staria EV 2026`을 사용합니다. 기존 스타리아 선택은 자동 변경되지 않으며, HDA2·카메라 SCC 설정은 차량 배선에 맞춰 별도로 확인합니다. [차량 선택 안내](ssikssik-web.md#도구-화면)를 참고하세요.
 
-업데이트 후에도 장치에 저장된 영구 설정은 유지될 수 있습니다. JSON의 `default`, 제목 괄호 안 숫자, 다른 사용자의 설정값보다 **내 장치의 Carrot Web에 표시된 현재 값**을 먼저 기록하세요.
+업데이트 후에도 장치에 저장된 영구 설정은 유지될 수 있습니다. JSON의 `default`, 제목 괄호 안 숫자, 다른 사용자의 설정값보다 **내 장치의 ssikssik Web에 표시된 현재 값**을 먼저 기록하세요.
 
 `default`는 모든 차량에 권장되는 튜닝값이라는 뜻이 아닙니다. 차종 기본 튜닝, 기존 Params와 브랜치에 따라 실제 시작값이 다를 수 있습니다.
 
@@ -120,7 +120,7 @@ Carrot Web 설정 화면에서는 다음 기능을 사용할 수 있습니다.
 
 ## 전체 설정 지도
 
-Carrot Web에는 287개 설정이 있습니다. 모든 항목은 기존 네 분류에 기능별로 나뉩니다. 차종과 장치 상태에 따라 보이는 항목은 달라집니다.
+ssikssik Web에는 287개 설정이 있습니다. 모든 항목은 기존 네 분류에 기능별로 나뉩니다. 차종과 장치 상태에 따라 보이는 항목은 달라집니다.
 
 | 대분류 | 항목 수 | 주요 내용 |
 |---|---:|---|
@@ -140,7 +140,7 @@ Carrot Web에는 287개 설정이 있습니다. 모든 항목은 기존 네 분�
 | 자동회전·차선변경 | `AutoTurnControl`, `AutoTurnControlSpeedTurn`, `AutoTurnControlTurnEnd`, `AutoTurnMapChange`, `AutoTurnControlHighwaySpeed`, `AtcPreLaneChange`, `AtcPreLaneChangeDistance`, `AtcCityPreLaneChangeDistance`; 우회전 전 차로변경 거리는 `AutoTurnControl` 상세의 `AutoTurnControlRightLaneChange` |
 | 순정 내비 연동 | `VehicleNaviRouteDrive`, `VehicleNaviForkShadow`, `UseHiPass` |
 
-당근 내비와 순정 내비는 기존 공통 ATC 값을 함께 사용합니다. 이전 vNAVI 전용 값은 저장된 상태로 남지만 적용되지 않습니다. 일반 차로변경의 토크·지연·차선·BSD 조건은 **주행 제어 → 차량 조향 → 차로 변경**에 있습니다. [ATC 동작과 제한](lane-change.md)을 확인하세요.
+씩씩 내비와 순정 내비는 기존 공통 ATC 값을 함께 사용합니다. 이전 vNAVI 전용 값은 저장된 상태로 남지만 적용되지 않습니다. 일반 차로변경의 토크·지연·차선·BSD 조건은 **주행 제어 → 차량 조향 → 차로 변경**에 있습니다. [ATC 동작과 제한](lane-change.md)을 확인하세요.
 
 ## 주행 제어
 
@@ -163,7 +163,7 @@ Carrot Web에는 287개 설정이 있습니다. 모든 항목은 기존 네 분�
 - `TeslaCanTrafficStop`: 독립적인 기본 꺼짐 Tesla CAN 빨간불 정지이며 재시작이 필요합니다. 순정 TACC가 아닌 실제 openpilot 종제어와 지원 8바이트 비전 APP 프로필이 필요합니다. 126m 미만에서 확인된 빨간불 제약을 추가하고 초록불은 이 제약만 해제합니다. 신호 고장은 인계·soft-disable을 요청하고 다른 차종은 무시합니다. 프로토콜·페달 개입·폐쇄 시험장 한계는 [Tesla CAN 정지](tesla.md#can-빨간불-정지)를 참고하세요.
 - `TeslaManualLaneSignals`, `TeslaModelDesireSignals`, `TeslaModelPathSignals`: 독립적인 기본 꺼짐 Tesla 램프 관찰 옵션이며 재부팅이 필요합니다. 모두 `TeslaAutoTurnSignals`·`ShareData`와 30km/h 이상에서 신선한 ONNX 연속 점선·인접 차로 형상이 필요합니다. 수동 토크·접근은 크루즈 없이 가능하고 모델 의도·경로 예측은 횡제어 활성이 필요하며 오점등할 수 있습니다. 점선은 색상·진행 방향 증거가 아닙니다. 조향 권한·내비 회전 사전점등·유턴 기능은 추가하지 않습니다. 완료·시각·실차 검증 한계는 [Tesla 안내](tesla.md#선택형-차로변경-램프-관찰)를 참고하세요.
 - `AutoCruiseControl`: 현대·기아 차량용 오토크루즈와 소프트홀드 관련 설정입니다.
-- `TeslaAutoSpeedLimit`: 기본 꺼짐, 전체 재시작 필요. 켜면 추가 차량 CAN·alpha 종제어 조건에서 차량 DAS 제한속도에 맞춰 자동 휠 조절을 허용합니다. 끄면 자동 송신만 중지하며 수동 휠은 유지합니다. 기존 자동 활성화도 이제 직접 켜야 합니다. 내비·Carrot 속도 제어 중에도 설정속도를 조절하며 실제 주행 목표에는 기존 내비 감속 제한을 유지합니다. [자동 설정속도 안내](tesla.md#automatic-cruise-speed)를 참고하세요.
+- `TeslaAutoSpeedLimit`: 기본 꺼짐, 전체 재시작 필요. 켜면 추가 차량 CAN·alpha 종제어 조건에서 차량 DAS 제한속도에 맞춰 자동 휠 조절을 허용합니다. 끄면 자동 송신만 중지하며 수동 휠은 유지합니다. 기존 자동 활성화도 이제 직접 켜야 합니다. 내비·ssikssik 속도 제어 중에도 설정속도를 조절하며 실제 주행 목표에는 기존 내비 감속 제한을 유지합니다. [자동 설정속도 안내](tesla.md#automatic-cruise-speed)를 참고하세요.
 - `DisableMinSteerSpeed`: SMDPS 장착 차량의 저속 조향 제한과 관련된 차량별 설정입니다.
 
 ### 버튼·프리셋 — 15개
@@ -219,7 +219,7 @@ VW MEB(ID.4 포함)에도 수동 조향비와 학습 비율이 적용됩니다. 
 
 GV80은 전용 NNFF v4 모델을 지원합니다. 이 모델은 평지 직진 입력에서 속도별로 남는 출력을 뺍니다. 토크 조향의 NNFF와 NNFFLite에서 `SteerActuatorDelay`를 0으로 두면 유효한 실시간 추정 지연을 사용합니다. 첫 추정 전에는 차종 기본값을 쓰고, 추정이 끊기면 마지막 유효값을 유지합니다. 양수로 설정하면 수동값이 우선합니다.
 
-웹당근 **설정 → 주행 제어 → 차량 조향 → 광각 모델 입력**에서 `ModelWideFov`를 선택합니다. 기본(약 59°), 65°, 70°, 75°, 80°를 지원합니다. 캘리브레이션이 완료된 광각 카메라의 모델 입력에만 약 0.25초 안에 반영되며, 기본으로 돌아가면 원래 투영을 사용합니다. 일반각 입력과 카메라 화면에는 적용되지 않습니다. 조향·감속 동작은 실차 검증 전입니다.
+웹씩씩 **설정 → 주행 제어 → 차량 조향 → 광각 모델 입력**에서 `ModelWideFov`를 선택합니다. 기본(약 59°), 65°, 70°, 75°, 80°를 지원합니다. 캘리브레이션이 완료된 광각 카메라의 모델 입력에만 약 0.25초 안에 반영되며, 기본으로 돌아가면 원래 투영을 사용합니다. 일반각 입력과 카메라 화면에는 적용되지 않습니다. 조향·감속 동작은 실차 검증 전입니다.
 
 #### 운전자 개입 후 조향 복구
 
@@ -296,7 +296,7 @@ GV80은 전용 NNFF v4 모델을 지원합니다. 이 모델은 평지 직진 �
 | [차간거리](cruise-gap.md#following-gap) | `TFollowGap1`, `TFollowGap2`, `TFollowGap3`, `TFollowGap4`, `DynamicTFollowLC`, `SpeedTFFactor`, `TFollowDecelBoost` | 차간 단계별 시간, 정상 선택 앞차 기준 차로 변경 완화와 감속 여유(기본 0%) |
 | [추종응답성](cruise-gap.md#lead-response) | `LeadAccelResponse`, `LeadAccelResponseTF1`–`LeadAccelResponseTF4` | 모든 차간 단계의 앞차 출발·가속 추종과 접근 반응 |
 | 앞의 앞차 선행 대응 | `Lead2PreDecelEnable` | 앞의 앞차가 감속하면 재가속을 억제하고 차간시간을 일시적으로 늘립니다. 기본값은 꺼짐입니다. |
-| [당근 크루즈](cruise-gap.md#carrot-cruise) | `CruiseEcoControl`, `CruiseCoastingPercent`, `CarrotCruiseDecel`, `CarrotCruiseAtcDecel` | 연비 제어, 진입 기준속도를 고정하는 코스팅 여유(기본 0%: 기존 제어), 당근 크루즈 감속 특성 |
+| [씩씩 크루즈](cruise-gap.md#carrot-cruise) | `CruiseEcoControl`, `CruiseCoastingPercent`, `CarrotCruiseDecel`, `CarrotCruiseAtcDecel` | 연비 제어, 진입 기준속도를 고정하는 코스팅 여유(기본 0%: 기존 제어), 씩씩 크루즈 감속 특성 |
 
 `MyDrivingMode`는 `1` 연비, `2` 안전, `3` 일반, `4` 고속 모드입니다. 고속 모드는 신호 감지를 무시하고 가속 성향을 높이므로 모드 이름만 보고 선택하지 말고 설명을 확인하세요.
 
@@ -320,7 +320,7 @@ GV80은 전용 NNFF v4 모델을 지원합니다. 이 모델은 평지 직진 �
 
 현대·기아 CANFD 오픈파일럿 종방향 제어에서는 StopReq를 켜는 첫 프레임부터 aReqRaw·aReqValue를 0으로 보내므로, 이 설정은 StopReq 유지 중 송신 가속도를 바꾸지 않습니다. 자동 해제·재시도는 제거되었습니다.
 
-지원되는 Tesla 차량에서 추가 차량 버스와 **alpha longitudinal**(`AlphaLongitudinalEnabled`)뿐 아니라 Carrot Web의 `TeslaAutoSpeedLimit`도 켜야 [크루즈 설정속도 자동 조절](tesla.md#automatic-cruise-speed)이 활성화됩니다. 기본 꺼짐이며 변경 후 전체 재시작이 필요합니다. 내비게이션·Carrot 속도 제어가 활성 상태이면 DAS 기반 조절을 중지하고, 해당 제어가 끝난 뒤 제한속도가 다시 안정되면 재개합니다. 수동 조작에 따른 중지는 그대로 유지됩니다. 오른쪽 속도 휠을 직접 돌리면 일시 중지하며, 1초 안에 반대 방향으로 돌리거나 제어를 해제했다가 다시 켜면 재개합니다. 끄면 자동 휠 송신만 중지하며 수동 휠은 유지됩니다.
+지원되는 Tesla 차량에서 추가 차량 버스와 **alpha longitudinal**(`AlphaLongitudinalEnabled`)뿐 아니라 ssikssik Web의 `TeslaAutoSpeedLimit`도 켜야 [크루즈 설정속도 자동 조절](tesla.md#automatic-cruise-speed)이 활성화됩니다. 기본 꺼짐이며 변경 후 전체 재시작이 필요합니다. 내비게이션·ssikssik 속도 제어가 활성 상태이면 DAS 기반 조절을 중지하고, 해당 제어가 끝난 뒤 제한속도가 다시 안정되면 재개합니다. 수동 조작에 따른 중지는 그대로 유지됩니다. 오른쪽 속도 휠을 직접 돌리면 일시 중지하며, 1초 안에 반대 방향으로 돌리거나 제어를 해제했다가 다시 켜면 재개합니다. 끄면 자동 휠 송신만 중지하며 수동 휠은 유지됩니다.
 
 <a id="vehicle-hardware"></a>
 ## 차량·하드웨어
@@ -331,7 +331,7 @@ GV80은 전용 NNFF v4 모델을 지원합니다. 이 모델은 평지 직진 �
 |---|---|---|
 | 현대·기아 | `HyundaiCameraSCC`, `IsLdwsCar`, `HapticFeedbackWhenSpeedCamera` | SCC 연결 방식, LDWS 차량과 카메라 구간 햅틱 |
 | CANFD·HDA | `CanfdHDA2`, `HyundaiCanfdClusterDirectTx`, `CanfdDebug`, `HDPuse`, `ClusterLaneTest`, `ClusterLaneTestValue` | HDA2 차량, 계기판 직접 송신과 CAN FD 디버그·HDP 기능, 계기판 표시 테스트 |
-| 레이더 | `EnableRadarTracks`, `RadarTrackFlip`, `EnableCornerRadar`, `CarrotRadarMode`, `CarrotRadarCutInSensitivity` | SCC 레이더, 전방 트랙 좌우 보정, 코너 레이더와 당근레이더 처리·컷인 감도 |
+| 레이더 | `EnableRadarTracks`, `RadarTrackFlip`, `EnableCornerRadar`, `SsikssikRadarMode`, `SsikssikRadarCutInSensitivity` | SCC 레이더, 전방 트랙 좌우 보정, 코너 레이더와 씩씩레이더 처리·컷인 감도 |
 | 운전자 모니터링 | `DriverMonitoringEnabled`(검색 전용), `DriverMonitoringMode`, `CarrotVisionEnabled`, `MuteDoor`, `MuteSeatbelt` | 운전자 모니터링과 일부 차량 경고음 처리 |
 | 차량 보조 | `MaxAngleFrames`, `SpeedFromPCM` | 최대 조향각 관련 프레임과 순정 SCC 속도 제어 방식 |
 | 기기 하드웨어 | `CommaPedalEnabled`, `HardwareC3xLite`, `ObdBleDongle` | Comma Pedal 허용, C3X Lite 구성, OBD 동글 수집 |
@@ -339,10 +339,10 @@ GV80은 전용 NNFF v4 모델을 지원합니다. 이 모델은 평지 직진 �
 **OBD 동글 수집**(`ObdBleDongle`)은 기본적으로 꺼져 있습니다. 지원 동글을 선택하고 켜면 차종별로 읽을 수 있는 값을 주행 로그에 저장합니다. 진단기의 고장코드 삭제는 P단 정차 상태에서 목록을 읽고 백업한 뒤에만 진행됩니다. 백업은 확인용 기록이며 삭제한 코드를 복원하지 않습니다.
 
 > [!CAUTION]
-> `HyundaiCameraSCC`, `CanfdHDA2`, `EnableRadarTracks`, `CarrotRadarMode`, `CarrotRadarCutInSensitivity`, `SpeedFromPCM`은 잘못 설정하면 차량 인식, SCC, 레이더와 가감속 동작이 달라질 수 있습니다. 차종, 연식, HDA 구성, 하네스 연결 위치와 순정 ACC 사용 여부를 확인한 뒤 변경하세요.
+> `HyundaiCameraSCC`, `CanfdHDA2`, `EnableRadarTracks`, `SsikssikRadarMode`, `SsikssikRadarCutInSensitivity`, `SpeedFromPCM`은 잘못 설정하면 차량 인식, SCC, 레이더와 가감속 동작이 달라질 수 있습니다. 차종, 연식, HDA 구성, 하네스 연결 위치와 순정 ACC 사용 여부를 확인한 뒤 변경하세요.
 
 - `HyundaiCameraSCC`: 현대·기아 차량의 롱컨, 크루즈 동기화와 CAN FD 배선 구성에 따라 모드가 달라집니다.
-  CAN-FD CameraSCC에서 캐럿 롱컨과 코너레이더가 켜져 있으면, 정상 CAN·D단·브레이크 해제·시속 10.8km 초과 조건에서 꺼진 순정 SCC MAIN을 주기적으로 켜도록 요청합니다. AutoEngage와 캐럿 크루즈 활성 여부에 관계없이 적용하며, MAIN이 이미 켜져 있으면 이 경로의 추가 요청은 끝납니다. SET·재출발 요청에는 기존 캐럿 크루즈 활성 조건이 적용됩니다. CAN-FD CameraSCC에서 캐럿 롱컨을 사용하는 경우 계기판용 순정 SCC MAIN 상태와 캐럿의 활성 선택을 분리해 처리합니다. 조향 활성은 AutoEngage 초기 설정과 기존 운전자 버튼 설정을 따릅니다.
+  CAN-FD CameraSCC에서 씩씩 롱컨과 코너레이더가 켜져 있으면, 정상 CAN·D단·브레이크 해제·시속 10.8km 초과 조건에서 꺼진 순정 SCC MAIN을 주기적으로 켜도록 요청합니다. AutoEngage와 씩씩 크루즈 활성 여부에 관계없이 적용하며, MAIN이 이미 켜져 있으면 이 경로의 추가 요청은 끝납니다. SET·재출발 요청에는 기존 씩씩 크루즈 활성 조건이 적용됩니다. CAN-FD CameraSCC에서 씩씩 롱컨을 사용하는 경우 계기판용 순정 SCC MAIN 상태와 씩씩의 활성 선택을 분리해 처리합니다. 조향 활성은 AutoEngage 초기 설정과 기존 운전자 버튼 설정을 따릅니다.
   설정이 `0`이고 차량에 카메라 SCC가 적용되지 않은 상태에서, 이번 onroad의 카메라 버스(bus2, 다중 Panda에서는 해당 카메라 버스)에서 `SCC_CONTROL`(CAN-FD) 또는 `SCC12`(일반 CAN)를 수신하면 CAN 오류 화면에 **CameraSCC 설정을 켜 주세요** 안내가 표시됩니다. 수신 이력에 따른 설정 확인 안내이며 모든 CAN 오류의 원인을 확정하지는 않습니다. 설정을 자동 변경하지 않으며, 기존 제어 해제와 진입 차단은 유지됩니다. 정차 후 차량·배선에 맞는 모드를 설정하고 다음 onroad에서 확인하세요.
 - `CanfdHDA2`: HDA2 차량·하네스에서만 활성화합니다. `HyundaiCameraSCC=0`이면 차종의 HDA1 CameraSCC 기본값 대신 순정 HDA2 SCC 연결을 사용합니다. CameraSCC 개조 설정을 켠 경우에는 해당 연결 방식을 유지합니다. 정차 상태에서 차종과 하네스를 확인해 설정하고 재시작하세요.
 - **계기판 CAN 직접 송신** (`HyundaiCanfdClusterDirectTx`): 현대·기아·제네시스 CAN-FD CameraSCC 차량에서 간헐적인 계기판 경고가 발생할 때 기존 직접 송신 방식과 비교하는 설정입니다. 모든 차량에서 기본 꺼짐이며 증상 차량에서 직접 켭니다. 변경 후 기기를 재부팅해야 적용됩니다. 이 설정을 지원하는 Panda 펌웨어가 필요하며, 경고 원인 해결이 검증된 것은 아닙니다.
@@ -377,11 +377,11 @@ GV80에서 `EnableCornerRadar`를 `1` 또는 `2`로 설정하면 다음 차량 �
 Bosch MRRevo14F 수신을 지원하는 버전에서 Bosch MRRevo14F 후보 차종(실차 검증은 아반떼 AD뿐)의 Bosch 메시지 그룹이 감지되고 `EnableRadarTracks=1`~`3`이면, 이미 전송 중인 트랙을 passive 방식으로 수신하며 시작 시 레이더 활성화 UDS 쓰기와 SCC ECU 통신 비활성화를 건너뜁니다. `EnableRadarTracksResult`는 갱신하지 않으므로 실제 수신·CAN 유효성·레이더 오류로 확인하세요. passive는 차량 제어 전체가 꺼진다는 뜻이 아닙니다. [Bosch passive 수신 예외](radar.md#bosch-passive-reception)를 참고하세요.
 
 `EnableRadarTracks=1`~`3`에서는 확인된 프런트 선행차의 바깥쪽 레이더 움직임과 비전의 먼 차량 전환이 일치하면 ACC의 미래 추종 거리 요구를 제한적으로 완화합니다. [CUT-OUT 예측 처리](radar.md)를 참고하세요.
-- `CarrotRadarMode`: 전방·코너 레이더로 차량의 움직임을 계속 추적해 끼어드는 차량을 감지하고, 카메라 영상과 레이더 정보를 새로운 방식으로 맞춰 앞차를 선택합니다. 코너 레이더와 레이더 트랙 기능이 모두 없는 차량에서는 기존 방식과 동일하게 동작합니다. 가감속 동작이 달라질 수 있으므로 검증을 마친 동일 차량에서만 켭니다. 변경값은 다음 OnRoad가 시작될 때 고정되므로, 변경 후 현재 주행을 끝내고 차량을 재시동하거나 기기를 재부팅해야 적용됩니다. 기존 `RadarMotionMode` 값은 업데이트 후 처음 시작할 때 새 이름으로 한 번 자동 이관됩니다.
-- `CarrotRadarCutInSensitivity`: 당근레이더모드 전용 CUT-IN 감도입니다. `0`은 사용 안 함, `1`은 둔감, `3`은 보통(기본값), `5`는 아주 민감이며 `2`와 `4`는 중간 단계입니다. 단계 `1`~`5`는 실제 측정 움직임이 각각 `0.50`, `0.40`, `0.35`, `0.25`, `0.20초` 계속될 때 확정하며, 물리 미래 예측시간은 5.0초로 고정합니다. 전방 레이더의 최근 실측 이력에서 0.50m 이상 강한 단방향 진입이 확인되면 timestamp 양자화로 확정을 놓치지 않도록 최대 20Hz 레이더 한 프레임만 반영하며, 작은 인접 차로 흔들림에는 적용하지 않습니다. 기존 레이더모드와 `EnableCornerRadar`에는 영향을 주지 않습니다. 다음 OnRoad 시작 때 읽으므로 변경 후 차량을 재시동하거나 기기를 재부팅해야 적용됩니다.
-`DriverMonitoringEnabled`의 기본값은 켜짐이며 Carrot Web 설정 검색에서만 찾을 수 있습니다. 파라미터 이름으로 검색하세요. 끄기 기능은 DM 카메라가 없거나 고장 난 경우를 위한 것으로, 기본 켜짐을 변경하지 않는 것을 권장합니다. 끄면 일반 주행 중 운전자 감시 경고·감시로 인한 강제 감속·재사용 제한이 사라지며, 사용 지역과 조건에 따라 적용 법규나 운행 요건에 위배될 수 있습니다. Driver View에서는 얼굴 미리보기만 유지하고 판정은 중립입니다. Web에서 끈 설정은 다음 주행과 재시작 후에도 유지되므로 직접 다시 켜야 합니다. 파일·QR 백업, 복원 및 설정 프로필은 이 값을 제외합니다. 복원 작업은 현재 값을 바꾸지 않으며 다른 기기의 끄기 값을 가져오지 않습니다.
+- `SsikssikRadarMode`: 전방·코너 레이더로 차량의 움직임을 계속 추적해 끼어드는 차량을 감지하고, 카메라 영상과 레이더 정보를 새로운 방식으로 맞춰 앞차를 선택합니다. 코너 레이더와 레이더 트랙 기능이 모두 없는 차량에서는 기존 방식과 동일하게 동작합니다. 가감속 동작이 달라질 수 있으므로 검증을 마친 동일 차량에서만 켭니다. 변경값은 다음 OnRoad가 시작될 때 고정되므로, 변경 후 현재 주행을 끝내고 차량을 재시동하거나 기기를 재부팅해야 적용됩니다. 기존 `RadarMotionMode` 값은 업데이트 후 처음 시작할 때 새 이름으로 한 번 자동 이관됩니다.
+- `SsikssikRadarCutInSensitivity`: 씩씩레이더모드 전용 CUT-IN 감도입니다. `0`은 사용 안 함, `1`은 둔감, `3`은 보통(기본값), `5`는 아주 민감이며 `2`와 `4`는 중간 단계입니다. 단계 `1`~`5`는 실제 측정 움직임이 각각 `0.50`, `0.40`, `0.35`, `0.25`, `0.20초` 계속될 때 확정하며, 물리 미래 예측시간은 5.0초로 고정합니다. 전방 레이더의 최근 실측 이력에서 0.50m 이상 강한 단방향 진입이 확인되면 timestamp 양자화로 확정을 놓치지 않도록 최대 20Hz 레이더 한 프레임만 반영하며, 작은 인접 차로 흔들림에는 적용하지 않습니다. 기존 레이더모드와 `EnableCornerRadar`에는 영향을 주지 않습니다. 다음 OnRoad 시작 때 읽으므로 변경 후 차량을 재시동하거나 기기를 재부팅해야 적용됩니다.
+`DriverMonitoringEnabled`의 기본값은 켜짐이며 ssikssik Web 설정 검색에서만 찾을 수 있습니다. 파라미터 이름으로 검색하세요. 끄기 기능은 DM 카메라가 없거나 고장 난 경우를 위한 것으로, 기본 켜짐을 변경하지 않는 것을 권장합니다. 끄면 일반 주행 중 운전자 감시 경고·감시로 인한 강제 감속·재사용 제한이 사라지며, 사용 지역과 조건에 따라 적용 법규나 운행 요건에 위배될 수 있습니다. Driver View에서는 얼굴 미리보기만 유지하고 판정은 중립입니다. Web에서 끈 설정은 다음 주행과 재시작 후에도 유지되므로 직접 다시 켜야 합니다. 파일·QR 백업, 복원 및 설정 프로필은 이 값을 제외합니다. 복원 작업은 현재 값을 바꾸지 않으며 다른 기기의 끄기 값을 가져오지 않습니다.
 
-실제 차량 CANCEL 버튼을 3초 안에 세 번 누르면 `DriverMonitoringEnabled=False`를 저장합니다. 시동을 다시 켜거나 manager/기기를 재시작해도 감시는 꺼진 상태를 유지합니다. 다시 켜려면 Carrot Web 설정 검색에서 `DriverMonitoringEnabled`를 찾아 직접 켜세요. 기어와 속도에 관계없이 동작하며, 버튼을 놓았다 다시 눌러야 횟수로 인정합니다. 자동 제어 CANCEL 반사와 BT CANCEL은 세지 않으며, 다른 차량 버튼 입력·무효 또는 오래된 차량 상태·입력 끊김·시간 초과는 횟수를 초기화합니다. `DriverMonitoringMode`와 `CarrotVisionEnabled`는 바꾸지 않습니다.
+실제 차량 CANCEL 버튼을 3초 안에 세 번 누르면 `DriverMonitoringEnabled=False`를 저장합니다. 시동을 다시 켜거나 manager/기기를 재시작해도 감시는 꺼진 상태를 유지합니다. 다시 켜려면 ssikssik Web 설정 검색에서 `DriverMonitoringEnabled`를 찾아 직접 켜세요. 기어와 속도에 관계없이 동작하며, 버튼을 놓았다 다시 눌러야 횟수로 인정합니다. 자동 제어 CANCEL 반사와 BT CANCEL은 세지 않으며, 다른 차량 버튼 입력·무효 또는 오래된 차량 상태·입력 끊김·시간 초과는 횟수를 초기화합니다. `DriverMonitoringMode`와 `CarrotVisionEnabled`는 바꾸지 않습니다.
 
 - `DriverMonitoringMode`: 운전자 감시가 켜져 있을 때 적용됩니다. 기본값 0은 카메라 사용 시 콤마 순정 감시 기준이며, 카메라 미장착·고장 시에는 15·30·45초 조작 감시로 전환합니다. 1은 빈 도로 시간 완화와 조작 후 카메라 경고 유예를 적용하는 시험 전용 실험 모드입니다. 공통 예외로 P단·완전 정차·인게이지 해제가 유효한 신호로 1초간 확인되면 재사용 제한을 초기화합니다. 모드 변경은 재부팅 없이 약 0.5초 주기로 적용됩니다. 전환해도 누적 감시시간·경고 횟수·재사용 제한은 초기화되지 않으며, 이전 조작 유예와 전방주시 연속 판정은 종료됩니다. [운전자 감시와 실험 모드 조건](driver-monitoring.md)을 확인하세요. 현대·기아·제네시스 CAN-FD의 검증된 원본 `STEER_TOUCH_2AF` 수신 신호를 차종명 제한 없이 처리하며 카메라·모드에 따라 유지와 새 접촉을 구분합니다.
 - `CarrotVisionEnabled`: 운전자 감시와 별도로 웹 도로 영상을 켭니다. `DisableDM`은 이관 전용이며, 기존 `DisableDM=2`의 영상 기능만 최초 전환 시 `CarrotVisionEnabled`로 승계합니다.
@@ -389,7 +389,7 @@ Bosch MRRevo14F 수신을 지원하는 버전에서 Bosch MRRevo14F 후보 차�
 
 - `CommaPedalEnabled`: 기본값은 꺼짐입니다. `CC_ONLY_CAR` 플래그가 있는 ACC 미장착 차량에서 명시적인 차량별 페달 설정, 장치 CAN 수신 조건, 기존 제어·안전 조건을 만족할 때 Comma Pedal 종방향 경로를 허용합니다. 차량의 **Cruise ready가 꺼져 있을 때에만** 작동하며, Cruise ready 상태에서는 순정 크루즈 컨트롤이 우선하여 Comma Pedal 제어를 사용할 수 없습니다. 공통 프로토콜을 재사용할 수 있으며, 현재 제공되는 DBC·튜닝·safety profile은 Kia Ray EV용입니다. 다른 차량에는 해당 차량의 설정이 필요하고 Ray 값을 자동 적용하지 않습니다.
 
-저장한 값은 **다음 차량 파라미터 초기화**부터 적용되며, 실행 중인 제어 경로는 즉시 바뀌지 않습니다. CarrotPilot에서의 Comma Pedal 실차 정상 작동은 아직 확인되지 않았습니다. 장치 펌웨어·전압 보정은 변경하지 않으며, 작동 단계별 확인 항목은 [Comma Pedal 점검 가이드](../../comma_pedal.md)를 참고하세요.
+저장한 값은 **다음 차량 파라미터 초기화**부터 적용되며, 실행 중인 제어 경로는 즉시 바뀌지 않습니다. ssikssik pilot에서의 Comma Pedal 실차 정상 작동은 아직 확인되지 않았습니다. 장치 펌웨어·전압 보정은 변경하지 않으며, 작동 단계별 확인 항목은 [Comma Pedal 점검 가이드](../../comma_pedal.md)를 참고하세요.
 
 `HardwareC3xLite`는 일반 C3/C3X에서는 반드시 꺼 두고 C3X Lite에서만 켠 뒤 기기를 재부팅하세요. 이 설정을 켜면 존재하지 않는 앰프를 초기화하지 않아 I2C 재시도로 인한 시작 지연을 없애고, 경고음을 GPIO 부저로 출력합니다. 또한 `micd`, `soundd`, `loggerd`를 실행하지 않고 `RecordAudio`를 끄므로 이 하드웨어 모드에서는 일반 주행 로그 기록을 사용할 수 없습니다.
 
@@ -405,7 +405,7 @@ ESP32-S3 Wi-Fi 디스플레이 지원은 제거되었습니다. USB 디스플레
 
 Jetson HUD에는 `jetSON` 아래에 Jetson 내부 센서의 최고 온도가 표시됩니다. 전체 내비게이션·그래프 화면에서는 우측 상단에 표시하며, 온도 정보가 3초 이상 갱신되지 않으면 `--°C`로 바뀝니다. 각 센서의 장치 설정 온도 한계보다 5°C 낮은 지점부터 상단에 온도 높음 경고, 한계 도달 시 과열 경고를 표시합니다. 예를 들어 성능 제한 온도가 99°C인 장치는 94°C부터 사전 경고합니다. 경고가 나타나면 팬과 통풍 상태를 확인하세요. 차량 운전 경고가 우선 표시되며, 이 온도 표시는 본체 온도·메모리 통계와 구분됩니다. 이 기능은 업데이트된 Jetson HUD 소프트웨어가 필요합니다.
 
-`CarrotVisionEnabled`를 켜면 외부 HUD와 웹 카메라뷰를 함께 사용할 수 있습니다. 동시 영상 사용 시 기기 부하가 증가할 수 있습니다. 사용 방법은 [웹당근 안내](carrot-web.md)를 참고하세요.
+`CarrotVisionEnabled`를 켜면 외부 HUD와 웹 카메라뷰를 함께 사용할 수 있습니다. 동시 영상 사용 시 기기 부하가 증가할 수 있습니다. 사용 방법은 [웹씩씩 안내](ssikssik-web.md)를 참고하세요.
 
 | 중분류 | 파라미터 | 용도 |
 |---|---|---|
@@ -418,7 +418,7 @@ Jetson HUD에는 `jetSON` 아래에 Jetson 내부 센서의 최고 온도가 표
 | 외부 HUD·레이더 표시 | `ClusterHudRadarInfo`, `ClusterHudRadarDisplay`, `ClusterHudRadarSourceColor` | 외부 HUD의 레이더 정보와 색상 |
 | 외부 HUD·디버그 | `ClusterHudDebug` | 진단 정보 |
 
-C4의 기본값은 Wayon 전체 화면(1)입니다. 화면 설정의 **new ui**에서 당근 기본(0), 시계(2), 로봇(3)으로 바꾸면 곧바로 적용됩니다. **앞차 상대속도·거리 표시**를 끄면 Wayon 화면에 앞차 표시 막대만 남습니다.
+C4의 기본값은 Wayon 전체 화면(1)입니다. 화면 설정의 **new ui**에서 씩씩 기본(0), 시계(2), 로봇(3)으로 바꾸면 곧바로 적용됩니다. **앞차 상대속도·거리 표시**를 끄면 Wayon 화면에 앞차 표시 막대만 남습니다.
 
 ARS 표시 스트림을 지원하는 RAV4 2022에서는 장치 기본 주행 화면의 `ShowRadarInfo=3`이
 제어용 앞차 목록과 분리한 옆 차선 객체도 표시합니다. 1/2와 다른 수신기의 동작은 유지합니다.
@@ -438,7 +438,7 @@ Onroad에서는 본체 UI가 CPU 6번, 외부 HUD가 CPU 7번을 일반 스케�
 
 상대속도는 음수일 때 앞차와 가까워지고 양수일 때 멀어집니다. 앞차가 검출되지 않으면 앞차 값은 0으로 표시되며, 이 설정은 진단 표시만 바꾸고 차량 제어에는 영향을 주지 않습니다.
 
-`ShowRouteInfo` 설명에 남아 있는 APN 표기는 경로 정보 입력 상태를 뜻합니다. 이를 CarrotMan 또는 CarrotLink 지원 안내로 해석하면 안 됩니다.
+`ShowRouteInfo` 설명에 남아 있는 APN 표기는 경로 정보 입력 상태를 뜻합니다. 이를 SsikssikMan 또는 CarrotLink 지원 안내로 해석하면 안 됩니다.
 
 `ShowCustomBrightness=0`은 주변 밝기에 따른 자동 조절입니다. `ShowCameraWithCluster=0`은 외부 HUD 연결 중 본체 카메라를 숨기는 기존 기본 동작이고, `1`은 본체 카메라 영상을 표시합니다. `ClusterHud` 계열은 지원되는 외부 HUD를 연결한 경우에만 사용하세요.
 
@@ -482,11 +482,11 @@ CAN FD 현대·기아 하이브리드 차량에서 외부 HUD의 초록색 `EV` 
 
 일반 화면과 도로 카메라 화면의 TPMS는 가속·조향·연료·요소수 게이지 아래에서 같은 고정형 차량 그림과 위치를 사용합니다. 네 압력값이 모두 없을 때만 전체 표시를 숨기며, 일부 값만 없으면 해당 위치에 `--`를 표시합니다. 31 psi 미만은 빨간색이고 차량 그림 바깥에는 별도 배경이나 외곽선을 그리지 않습니다. 외부 내비가 활성화됐거나 내비 대시보드가 연결되면 기존 우측 하단 `NAVI` 대신 Wi-Fi 아이콘 아래에 초록색 `NAV`를 표시합니다. 중앙 시계와 EV·연료·요소수 표시는 그대로 유지됩니다.
 
-### Carrot Vision AR과 리플레이 내비 이벤트
+### ssikssik Vision AR과 리플레이 내비 이벤트
 
-Carrot Vision에는 `carrot_settings.json` 카탈로그와 별도로 **AR 표시**와 **AR 디버그** 설정이 있습니다. **AR 표시**를 켜면 Vision 영상 위에 주행 안내를 표시하며, 켜져 있는 동안에만 추가 실시간 데이터를 요청합니다. **AR 디버그**는 표지·앵커·렌더 수, 현재 차단 사유와 복사 가능한 변화 이력을 진단 패널에 표시합니다.
+ssikssik Vision에는 `ssikssik_settings.json` 카탈로그와 별도로 **AR 표시**와 **AR 디버그** 설정이 있습니다. **AR 표시**를 켜면 Vision 영상 위에 주행 안내를 표시하며, 켜져 있는 동안에만 추가 실시간 데이터를 요청합니다. **AR 디버그**는 표지·앵커·렌더 수, 현재 차단 사유와 복사 가능한 변화 이력을 진단 패널에 표시합니다.
 
-리플레이 이벤트 타임라인은 당근내비 연결과 경로 세션 변경, 현재·다음 주행 안내, 권장 차선, 도로 안전 안내, 구간단속, 신호와 교차로 안내의 변화를 구분해 표시합니다. 이 항목들은 리플레이에 기록된 상태 변화를 검토하기 위한 이벤트 라벨입니다.
+리플레이 이벤트 타임라인은 씩씩내비 연결과 경로 세션 변경, 현재·다음 주행 안내, 권장 차선, 도로 안전 안내, 구간단속, 신호와 교차로 안내의 변화를 구분해 표시합니다. 이 항목들은 리플레이에 기록된 상태 변화를 검토하기 위한 이벤트 라벨입니다.
 
 <a id="system"></a>
 ## 시스템
@@ -498,12 +498,12 @@ Carrot Vision에는 `carrot_settings.json` 카탈로그와 별도로 **AR 표시
 | 녹화·전원 | `RecordRoadCam`, `MaxTimeOffroadMin` | 도로 카메라 저장과 시동 OFF 후 자동 전원 종료 시간 |
 | 네트워크·지도 | `HotspotOnBoot`, `MapboxStyle` | 부팅 시 핫스팟과 지도 배경 스타일 |
 | 사운드 | `SoundLanguageSetting`, `SoundVolumeAdjust`, `SoundVolumeAdjustEngage` | 안내음 언어와 일반·인게이지 볼륨 |
-| 소프트웨어 | `SoftwareMenu` | Carrot Web의 소프트웨어 메뉴 활성화 |
+| 소프트웨어 | `SoftwareMenu` | ssikssik Web의 소프트웨어 메뉴 활성화 |
 
 - `RecordRoadCam`: `0` 녹화 안 함, `1` 일반 카메라, `2` 일반+광각 카메라입니다. 저장 공간 사용량을 확인하세요.
 - `MaxTimeOffroadMin`: 시동이 꺼진 뒤 장치가 자동으로 꺼질 때까지의 시간입니다.
 - `HotspotOnBoot`: USIM을 장착한 장치에서 자동 핫스팟을 사용할 때의 설정입니다.
-- `SoftwareMenu`: 메모리 문제가 있을 때 끌 수 있는 Carrot Web 메뉴 설정입니다.
+- `SoftwareMenu`: 메모리 문제가 있을 때 끌 수 있는 ssikssik Web 메뉴 설정입니다.
 
 `SoundVolumeAdjust`와 `SoundVolumeAdjustEngage`는 0~200% 범위이며, 0%로 설정하면 각각 일반 안내음과 인게이지·해제음을 끕니다. DM 첫 경고음은 출력 음량 최소 70%, 마지막 경고음은 항상 100%이며 볼륨 설정이나 주변 소음에 의해 낮아지지 않습니다. 그보다 앞선 화면 예고는 무음입니다. 자세한 내용은 [운전자 모니터링](driver-monitoring.md)을 참고하세요.
 
@@ -528,7 +528,7 @@ Carrot Vision에는 `carrot_settings.json` 카탈로그와 별도로 **AR 표시
 ### 차량 구성을 확인해야 하는 설정
 
 - `HyundaiCameraSCC`, `CanfdHDA2`
-- `EnableRadarTracks`, `RadarTrackFlip`, `EnableCornerRadar`, `CarrotRadarMode`, `CarrotRadarCutInSensitivity`
+- `EnableRadarTracks`, `RadarTrackFlip`, `EnableCornerRadar`, `SsikssikRadarMode`, `SsikssikRadarCutInSensitivity`
 - `SpeedFromPCM`, `DisableMinSteerSpeed`
 - `LateralTorqueCustom`, `CustomSteer*`
 - `DriverMonitoringMode`
@@ -545,7 +545,7 @@ Carrot Vision에는 `carrot_settings.json` 카탈로그와 별도로 **AR 표시
 
 ## 안전한 변경 순서
 
-1. Carrot Web에서 현재 값을 확인합니다.
+1. ssikssik Web에서 현재 값을 확인합니다.
 2. 기준 프로필과 파일 백업을 모두 만듭니다.
 3. 변경할 파라미터 이름, 이전 값과 변경 이유를 기록합니다.
 4. 한 번에 한 항목만 `unit` 한 단계만큼 바꿉니다.
@@ -557,7 +557,7 @@ Carrot Vision에는 `carrot_settings.json` 카탈로그와 별도로 **AR 표시
 
 ### carrot-wip의 Nav 지도와 목적지
 
-Carrot Web의 **도구 → Nav Map / 내비 지도**에서 지도를 보고 목적지를 검색·선택하거나 취소합니다. **설정 → 네트워크 → Mapbox**에 Public 키를 먼저 등록하세요. Secret 키는 이 기능에 필요하지 않습니다. 목적지는 재시작 후에도 유지합니다. Waze 제한속도·단속 정보와 Mapbox 경로·회전 안내를 함께 사용할 수 있습니다. 당근내비가 연결되면 당근내비 속도·TBT·경로를 우선하며, 당근내비 경로가 비어 있어도 저장된 Mapbox 경로를 섞어 쓰지 않습니다.
+ssikssik Web의 **도구 → Nav Map / 내비 지도**에서 지도를 보고 목적지를 검색·선택하거나 취소합니다. **설정 → 네트워크 → Mapbox**에 Public 키를 먼저 등록하세요. Secret 키는 이 기능에 필요하지 않습니다. 목적지는 재시작 후에도 유지합니다. Waze 제한속도·단속 정보와 Mapbox 경로·회전 안내를 함께 사용할 수 있습니다. 씩씩내비가 연결되면 씩씩내비 속도·TBT·경로를 우선하며, 씩씩내비 경로가 비어 있어도 저장된 Mapbox 경로를 섞어 쓰지 않습니다.
 
 지도는 onroad에서 위치와 안내가 유효할 때 생성됩니다. 순정 내비가 경로 이탈이나 미등록 도로를 알리거나 도로 매칭이 안 되면, vNAVI 경로주행을 켠 상태에서 현재 위치와 주변 도로만 표시합니다. 웹에 ‘주변 지도 표시 중’이 뜨는 동안에는 경로선이 없으며 이 화면은 주행 모델에 전달되지 않습니다. 위치와 주변 도로 데이터가 필요합니다. USB 화면은 `ClusterHudScreenMode=7`로 주행 화면 오른쪽에 같은 이미지를 표시합니다. N16 Nav는 eGPU와 Jetson 모두에서 내비 경로 입력을 사용합니다. Flip Flop, Light speed, Light speed 2는 NOO를 지원하지 않으며 콤마 내부 주행 모델과 운전자 감시 모델은 별도로 유지됩니다. Mapbox 검색·경로·타일은 네트워크와 사용 가능한 계정/키가 필요하며, 저장 가능한 검색 결과를 요청하므로 Permanent Geocoding 권한이 필요합니다. [설계·검증 범위](../../nav_model_integration_20261012.md)를 참고하세요.
 # 앞차 브레이크등 관찰 (시험)

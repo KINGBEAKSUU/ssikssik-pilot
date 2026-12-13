@@ -8,7 +8,7 @@ import pytest
 import hud_signal as h
 import hud_protocol as protocol
 import hud_camera
-from openpilot.selfdrive.carrot import signal_display as signals
+from openpilot.selfdrive.ssikssik import signal_display as signals
 
 
 def observation(stamp=10., frame=20, raw='red', session='observer'):

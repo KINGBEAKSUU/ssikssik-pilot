@@ -82,12 +82,12 @@ def test_partial_request_does_not_cross_hello_and_old_replays_do_not_reassemble(
 
 def test_actual_session_executes_one_owned_input_after_reader_reassembly():
   from types import SimpleNamespace
-  from server import CarrotSession
+  from server import SsikssikSession
   raw = b'camera' * 75000
   msgs = envelopes(P.Msg.INFER_REQ, 7, raw)
   source = Input([m for msg in msgs for m in (msg, msg)])
   reader = ReadAheadTransport(source)
-  session = object.__new__(CarrotSession)
+  session = object.__new__(SsikssikSession)
   session.request_chunks = C.Receiver(); session.last_seq = 0
   session.t = SimpleNamespace(protocol_version=2); session.client = 'test'
   outputs = []; session.on_infer = lambda msg: outputs.append(bytes(msg.payload))

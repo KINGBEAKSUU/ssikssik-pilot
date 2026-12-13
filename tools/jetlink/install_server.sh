@@ -14,7 +14,7 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="1209", ATTR{idProduct}=="0001", GROUP="plugde
 EOF
 cat > /etc/systemd/system/carrot-jetlink.service <<EOF
 [Unit]
-Description=Carrot Jetlink inference server
+Description=ssikssik Jetlink inference server
 After=local-fs.target carrot-jetlink-performance.service
 RequiresMountsFor=$ROOT
 StartLimitIntervalSec=0

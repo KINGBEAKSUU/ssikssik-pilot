@@ -83,7 +83,7 @@ def refresh(root, setup, bundle):
   from install_boot_display import configure as configure_boot_display
   configure_boot_display(root, release/'tools/jetlink')
   (setup/'README.txt').write_text(
-    'Carrot Jetson image. Connect USB to a compatible Carrot comma device.\n'
+    'ssikssik Jetson image. Connect USB to a compatible ssikssik comma device.\n'
     'Saved Wi-Fi client profiles are imported automatically over USB.\n'
     'No owner Wi-Fi, SSH key or default password is included.\n'
     'Optional SSH access: put your public key in setup.json.\n'

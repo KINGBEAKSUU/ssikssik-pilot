@@ -7,7 +7,7 @@ import time
 
 POWER_ROLE = Path('/sys/class/usbpd/usbpd0/current_pr')
 HELPER = Path(__file__).resolve().parents[4] / 'tools/jetlink/usb_power.py'
-log = logging.getLogger('carrot.jetlink')
+log = logging.getLogger('ssikssik.jetlink')
 
 
 def cut_input():

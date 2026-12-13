@@ -1,4 +1,4 @@
-"""Pinned upstream server with negotiated Carrot extensions; CAN output is opt-in."""
+"""Pinned upstream server with negotiated ssikssik extensions; CAN output is opt-in."""
 import os
 import json
 from pathlib import Path
@@ -54,7 +54,7 @@ class DisplayTelemetry:
             **({'carrot_health': self.health.read()} if self.health else {})}
 
 
-class CarrotSession(Session):
+class SsikssikSession(Session):
   def _send(self, msg_type, seq, parts=(), flags=0):
     if msg_type == P.Msg.INFER_RESP and self.telemetry.health is not None:
       status = P.unpack_infer_resp(parts[0])[1]
@@ -276,5 +276,5 @@ if __name__ == '__main__':
     from blink_driver import prepare_optional
     prepare_optional()
     health_worker()
-  server.Session = CarrotSession
+  server.Session = SsikssikSession
   raise SystemExit(server.main())

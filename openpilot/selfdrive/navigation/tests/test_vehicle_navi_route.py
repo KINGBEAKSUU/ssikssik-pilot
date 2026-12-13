@@ -371,7 +371,7 @@ def test_route_source_stock_navi_priority_and_map_input_handshake(monkeypatch):
   assert out['navigation'][10] == 1.0  # Valhalla 'right' turn
 
 
-def test_navd_ignores_vehicle_navi_bump_and_curve_active_carrot():
+def test_navd_ignores_vehicle_navi_bump_and_curve_active_ssikssik():
   class SM(dict):
     pass
 

@@ -79,18 +79,18 @@ class TestManager:
     ]
 
 
-  def test_radard_is_always_carrot_radar(self):
+  def test_radard_is_always_ssikssik_radar(self):
     CP = car.CarParams.new_message()
     params = Params()
     process = managed_processes["radard"]
 
     assert "radard_dpath" not in managed_processes
-    assert process.module == "openpilot.selfdrive.carrot.radar.radard_dpath"
+    assert process.module == "openpilot.selfdrive.ssikssik.radar.radard_dpath"
     assert not process.should_run(False, params, CP)
     assert process.should_run(True, params, CP)
 
-  def test_carrot_navi_is_permanent_7714_owner(self):
-    process = managed_processes["carrot_navi"]
+  def test_ssikssik_navi_is_permanent_7714_owner(self):
+    process = managed_processes["ssikssik_navi"]
     CP = car.CarParams.new_message()
     params = Params()
 
@@ -99,7 +99,7 @@ class TestManager:
     params.put("ClusterHud", "1")
     assert process.should_run(False, params, CP)
 
-  def test_cluster_hud_allows_carrot_vision_processes(self):
+  def test_cluster_hud_allows_ssikssik_vision_processes(self):
     CP = car.CarParams.new_message()
     CP.notCar = False
     params = Params()
@@ -107,24 +107,24 @@ class TestManager:
     params.put_bool("CarrotVisionActive", False)
 
     params.put("ClusterHud", "0")
-    assert not managed_processes["carrot_vision_encoderd"].should_run(False, params, CP)
-    assert managed_processes["carrot_webrtcd"].should_run(True, params, CP)
-    assert managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
+    assert not managed_processes["ssikssik_vision_encoderd"].should_run(False, params, CP)
+    assert managed_processes["ssikssik_webrtcd"].should_run(True, params, CP)
+    assert managed_processes["ssikssik_vision_encoderd"].should_run(True, params, CP)
     params.put_bool("CarrotVisionActive", True)
-    assert managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
+    assert managed_processes["ssikssik_vision_encoderd"].should_run(True, params, CP)
 
     params.put("ClusterHud", "1")
-    assert managed_processes["carrot_cluster"].should_run(True, params, CP)
-    assert managed_processes["carrot_webrtcd"].should_run(True, params, CP)
-    assert managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
-    assert not managed_processes["carrot_vision_encoderd"].should_run(False, params, CP)
+    assert managed_processes["ssikssik_cluster"].should_run(True, params, CP)
+    assert managed_processes["ssikssik_webrtcd"].should_run(True, params, CP)
+    assert managed_processes["ssikssik_vision_encoderd"].should_run(True, params, CP)
+    assert not managed_processes["ssikssik_vision_encoderd"].should_run(False, params, CP)
 
     params.put_bool("CarrotVisionActive", False)
-    assert managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
+    assert managed_processes["ssikssik_vision_encoderd"].should_run(True, params, CP)
     params.put_bool("CarrotVisionEnabled", False)
-    assert managed_processes["carrot_cluster"].should_run(True, params, CP)
-    assert not managed_processes["carrot_webrtcd"].should_run(True, params, CP)
-    assert not managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
+    assert managed_processes["ssikssik_cluster"].should_run(True, params, CP)
+    assert not managed_processes["ssikssik_webrtcd"].should_run(True, params, CP)
+    assert not managed_processes["ssikssik_vision_encoderd"].should_run(True, params, CP)
 
   def test_removed_cluster_hud_mode_is_inactive(self):
     CP = car.CarParams.new_message()
@@ -134,9 +134,9 @@ class TestManager:
     params.put_bool("CarrotVisionActive", True)
     params.put("ClusterHud", "2")
 
-    assert not managed_processes["carrot_cluster"].should_run(True, params, CP)
-    assert managed_processes["carrot_webrtcd"].should_run(True, params, CP)
-    assert managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
+    assert not managed_processes["ssikssik_cluster"].should_run(True, params, CP)
+    assert managed_processes["ssikssik_webrtcd"].should_run(True, params, CP)
+    assert managed_processes["ssikssik_vision_encoderd"].should_run(True, params, CP)
 
   def test_blacklisted_procs(self):
     # TODO: ensure there are blacklisted procs until we have a dedicated test

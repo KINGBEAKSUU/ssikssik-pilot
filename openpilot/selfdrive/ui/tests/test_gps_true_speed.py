@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 
 from openpilot.common.constants import CV
-from openpilot.selfdrive.carrot.speed_calib import K_MAX, K_MIN
+from openpilot.selfdrive.ssikssik.speed_calib import K_MAX, K_MIN
 
 UI_DIR = Path(__file__).resolve().parents[1]
 HUD = UI_DIR / "mici" / "onroad" / "hud_renderer.py"

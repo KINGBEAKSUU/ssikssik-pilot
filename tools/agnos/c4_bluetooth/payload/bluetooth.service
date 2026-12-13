@@ -1,5 +1,5 @@
 [Unit]
-Description=BlueZ for the Carrot Bluetooth remote
+Description=BlueZ for the ssikssik Bluetooth remote
 After=boot.service dbus.service
 ConditionPathIsMountPoint=/data
 ConditionPathExists=/data/bluetooth/ENABLED

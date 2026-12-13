@@ -975,13 +975,13 @@ class TestBoschPublicationAlias:
       data = structs.RadarData.new_message()
       data.points = [dict(trackId=0, dRel=80., vRel=0., radarSource='scc', measured=True)]
       return data
-    monkeypatch.setattr(radar_interface_module.RadarInterfaceBase, 'update_carrot', base_update)
+    monkeypatch.setattr(radar_interface_module.RadarInterfaceBase, 'update_ssikssik', base_update)
     for index, lateral in enumerate((-4.5, 1.5)):
       now = 1_000_000_000 + index * 100_000_000
       objects = provider.tracker.update(now, [BoschRawDetection(now, 9, 30., lateral, 0., raw_word=1)])
       interface._bosch_objects = provider.qualifier.update(objects, now, 0.)
       provider.last_scan_timestamp_ns = interface._bosch_now_ns = now
-      data = interface.update_carrot(0., 0., now * 1e-9, [])
+      data = interface.update_ssikssik(0., 0., now * 1e-9, [])
       assert data.points[0].to_dict() == base_update().points[0].to_dict()
       assert len(data.points) == 2
       alias = 32 + index
@@ -990,7 +990,7 @@ class TestBoschPublicationAlias:
     # Empty/stale publications still age bindings, including a stalled provider
     # whose group state has not been advanced by another CAN scan.
     interface._bosch_now_ns += 600_000_000
-    data = interface.update_carrot(0., 0., interface._bosch_now_ns * 1e-9, [])
+    data = interface.update_ssikssik(0., 0., interface._bosch_now_ns * 1e-9, [])
     assert data.to_bytes() == base_update().to_bytes()
     assert provider.publication_aliases.current_usage == 0
 
@@ -1026,7 +1026,7 @@ class TestBoschPublicationAlias:
         messages.append((0x612, bytes([0]) + frame.to_bytes(3, 'little') + bytes(4), interface.bosch.bus))
         packets = [(now, messages)]
       interface.set_bosch_context(now)
-      result = interface.update_carrot(10., 0., now * 1e-9, packets)
+      result = interface.update_ssikssik(10., 0., now * 1e-9, packets)
       if result is not None:
         front = [p for p in result.points if str(p.radarSource) == 'frontRadar']
         assert len(front) == 1
@@ -3736,8 +3736,8 @@ class TestBoschIncompleteScanGrace:
           pkts_rem = [(now, msgs)]
       ri_incomplete.set_bosch_context(now)
       ri_removed.set_bosch_context(now)
-      res_inc = ri_incomplete.update_carrot(20.0, 0.0, now * 1e-9, pkts_inc)
-      res_rem = ri_removed.update_carrot(20.0, 0.0, now * 1e-9, pkts_rem)
+      res_inc = ri_incomplete.update_ssikssik(20.0, 0.0, now * 1e-9, pkts_inc)
+      res_rem = ri_removed.update_ssikssik(20.0, 0.0, now * 1e-9, pkts_rem)
       if res_inc is not None:
         assert res_rem is not None
         assert not res_inc.errors.canError

@@ -146,7 +146,7 @@ def test_source_and_wire_drop_old_future_disconnected_and_cancelled_input():
 
 def test_host_ignores_old_sequence_and_does_not_start_without_negotiation():
   import server
-  session = object.__new__(server.CarrotSession)
+  session = object.__new__(server.SsikssikSession)
   session.last_seq = 4
   sent = []
   session.blinker = SimpleNamespace(send=sent.append)
@@ -285,7 +285,7 @@ def test_source_uses_time_after_receiving_vehicle_messages(monkeypatch, ble, fin
   import blink_source as source
   import types
   from contextlib import nullcontext
-  from openpilot.selfdrive.carrot.bluetooth import model
+  from openpilot.selfdrive.ssikssik.bluetooth import model
   clock, sent = [10.], []
   sm = Vehicle()
   def update(_):

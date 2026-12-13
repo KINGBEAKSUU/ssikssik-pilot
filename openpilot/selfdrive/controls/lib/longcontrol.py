@@ -3,7 +3,7 @@ import numpy as np
 from openpilot.cereal import car
 from openpilot.common.realtime import DT_CTRL
 from openpilot.common.constants import CV
-from openpilot.selfdrive.carrot.carrot_man_input import LANE_CHANGE_BOOST_HOLD_S
+from openpilot.selfdrive.ssikssik.ssikssik_man_input import LANE_CHANGE_BOOST_HOLD_S
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N
 from openpilot.common.pid import PIDController
 from openpilot.selfdrive.modeld.constants import ModelConstants

@@ -4,7 +4,7 @@ Choose a device to open its photographs, wiring, firmware installer and checks. 
 
 | Device and guide | Connection | Supported scope |
 |---|---|---|
-| **[Install CANable 2.0](canable.md)** | Jetson USB | MKS V2.0 / V2.0 S standard STM32G431 boards with the verified DFU layout. Carrot firmware required; parked left/right lamp test completed. |
+| **[Install CANable 2.0](canable.md)** | Jetson USB | MKS V2.0 / V2.0 S standard STM32G431 boards with the verified DFU layout. ssikssik firmware required; parked left/right lamp test completed. |
 | **[Build an S3 BLE adapter](s3-can.md)** | comma BLE | ESP32-S3 DevKitC-1 N16R8 plus SN65HVD230 3.3 V. Four soldered interconnects. |
 | **[Connect PEAK PCAN-USB](peak-can.md)** | Jetson USB | Original classic PCAN-USB, USB `0c72:000c`. Keep its manufacturer firmware. |
 

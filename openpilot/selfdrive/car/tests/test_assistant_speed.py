@@ -4,8 +4,8 @@ import time
 import pytest
 
 from openpilot.selfdrive.car.tests.test_toyota_pcm_mode0 import full_helper, make_cs, SubMaster, step  # noqa: F401
-from openpilot.selfdrive.carrot.assistant_speed import AssistantSpeed
-from openpilot.selfdrive.carrot.bluetooth.model import atomic_json, read_json
+from openpilot.selfdrive.ssikssik.assistant_speed import AssistantSpeed
+from openpilot.selfdrive.ssikssik.bluetooth.model import atomic_json, read_json
 
 
 @pytest.fixture

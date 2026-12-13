@@ -8,7 +8,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from openpilot.common.atc_params import right_lane_change_distance
-from openpilot.selfdrive.carrot.signal_road_policy import signal_detection_suspended as confirmed_highway
+from openpilot.selfdrive.ssikssik.signal_road_policy import signal_detection_suspended as confirmed_highway
 from blink_protocol import LIMIT, encode, finite, fresh
 from blink_policy import Policy, AutomaticSignals
 from blink_voice import VoiceLaneSignal
@@ -89,8 +89,8 @@ def main(fd, ble=False, kick=False):
     except (AttributeError, OSError):
       pass
   from openpilot.cereal import messaging
-  from openpilot.selfdrive.carrot.bluetooth.model import RUNTIME, config, read_json, atomic_json
-  from openpilot.selfdrive.carrot.bluetooth.physical import HOLD_PATH, native_hold_supported
+  from openpilot.selfdrive.ssikssik.bluetooth.model import RUNTIME, config, read_json, atomic_json
+  from openpilot.selfdrive.ssikssik.bluetooth.physical import HOLD_PATH, native_hold_supported
   from openpilot.common.params import Params
   from openpilot.cereal import car
   with car.CarParams.from_bytes(Params().get('CarParams')) as cp:

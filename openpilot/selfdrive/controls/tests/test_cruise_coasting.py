@@ -234,7 +234,7 @@ def planner_gate():
   cls = next(n for n in ast.parse(path.read_text(encoding='utf-8')).body
              if isinstance(n, ast.ClassDef) and n.name == 'LongitudinalPlanner')
   method = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == 'update_coasting')
-  ns = {'CV': SimpleNamespace(KPH_TO_MS=1 / 3.6), 'get_carrot_man': lambda sm: sm.nav,
+  ns = {'CV': SimpleNamespace(KPH_TO_MS=1 / 3.6), 'get_ssikssik_man': lambda sm: sm.nav,
         'no_coasting_lead': no_coasting_lead}
   exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
   state = SimpleNamespace(coasting_percent=5, coasting=CruiseCoastingPlan(), dt=.05,
@@ -249,20 +249,20 @@ def planner_gate():
     def all_checks(self, service_list):
       return self.valid
   sm = SM(carState=cs, radarState=radar)
-  carrot = SimpleNamespace(soft_hold_active=0, atc_active=False, lane_change_active=False,
+  ssikssik = SimpleNamespace(soft_hold_active=0, atc_active=False, lane_change_active=False,
                            xState=SimpleNamespace(name='e2eCruise'), eco_target_speed=0, v_cruise=100 / 3.6)
   args = {'v_cruise_kph': 100., 'v_cruise': 100 / 3.6, 'reset_state': False, 'force_slow_decel': False,
           'coasting_turn_blocked': False, 'cutin_predecel_limit': None}
   def step():
-    ns['update_coasting'](state, sm, carrot, **args)
+    ns['update_coasting'](state, sm, ssikssik, **args)
     return state.coasting_target
-  return step, state, sm, carrot, args
+  return step, state, sm, ssikssik, args
 
 
 @pytest.mark.parametrize('veto', ['lead', 'nav', 'stale_nav', 'invalid', 'turn', 'stop', 'source',
                                   'blended', 'solver', 'eco', 'atc', 'lane', 'cutin', 'force', 'reset'])
 def test_planner_permission_vetoes_even_if_source_was_cruise(planner_gate, veto):
-  step, state, sm, carrot, args = planner_gate
+  step, state, sm, ssikssik, args = planner_gate
   for _ in range(21):
     value = step()
   assert value == pytest.approx(100 / 3.6)
@@ -277,7 +277,7 @@ def test_planner_permission_vetoes_even_if_source_was_cruise(planner_gate, veto)
   elif veto == 'turn':
     args['coasting_turn_blocked'] = True
   elif veto == 'stop':
-    carrot.xState.name = 'e2eStop'
+    ssikssik.xState.name = 'e2eStop'
   elif veto == 'source':
     state.mpc.source = 'lead1'
   elif veto == 'blended':
@@ -285,11 +285,11 @@ def test_planner_permission_vetoes_even_if_source_was_cruise(planner_gate, veto)
   elif veto == 'solver':
     state.mpc.solution_status = 1
   elif veto == 'eco':
-    carrot.eco_target_speed = 100
+    ssikssik.eco_target_speed = 100
   elif veto == 'atc':
-    carrot.atc_active = True
+    ssikssik.atc_active = True
   elif veto == 'lane':
-    carrot.lane_change_active = True
+    ssikssik.lane_change_active = True
   elif veto == 'cutin':
     args['cutin_predecel_limit'] = -.5
   elif veto == 'force':
@@ -301,7 +301,7 @@ def test_planner_permission_vetoes_even_if_source_was_cruise(planner_gate, veto)
 
 @pytest.mark.parametrize('veto', ['disabled', 'reset', 'source', 'gas', 'lead', 'turn'])
 def test_early_veto_skips_subscriber_scan_and_navigation(planner_gate, veto):
-  step, state, sm, carrot, args = planner_gate
+  step, state, sm, ssikssik, args = planner_gate
   for _ in range(21):
     step()
   if veto == 'disabled':
@@ -325,18 +325,18 @@ def test_early_veto_skips_subscriber_scan_and_navigation(planner_gate, veto):
 
 @pytest.mark.parametrize('field', ['planner', 'carrot'])
 def test_nonfinite_target_difference_still_vetoes(planner_gate, field):
-  step, state, _, carrot, _ = planner_gate
+  step, state, _, ssikssik, _ = planner_gate
   for _ in range(21):
     step()
   if field == 'planner':
     state.v_cruise_kph = float('nan')
   else:
-    carrot.v_cruise = float('nan')
+    ssikssik.v_cruise = float('nan')
   assert step() == 0 and state.coasting.stable_time == 0
 
 
 def test_planner_and_controller_coast_with_a_changing_live_ratio(planner_gate, control):
-  step, state, sm, carrot, args = planner_gate
+  step, state, sm, ssikssik, args = planner_gate
   c = control()
   cs, plan, radar = inputs()
   initial_ratio = .968
@@ -344,7 +344,7 @@ def test_planner_and_controller_coast_with_a_changing_live_ratio(planner_gate, c
   for frame in range(100):
     ratio = initial_ratio + .006 * np.sin(frame * .9)
     sm['carState'].vCluRatio = ratio
-    carrot.v_cruise = args['v_cruise'] = args['v_cruise_kph'] / 3.6 * ratio
+    ssikssik.v_cruise = args['v_cruise'] = args['v_cruise_kph'] / 3.6 * ratio
     plan.cruiseCoastingTarget = step()
     assert plan.cruiseCoastingTarget == (0 if frame < 20 else reference)
     cs.vEgo = reference * 1.02
@@ -384,7 +384,7 @@ def test_camera_bump_and_external_caps_restore_unmodified_braking(planner_gate, 
 
 @pytest.mark.parametrize('stop_state', ['e2eStop', 'e2eStopped', 'e2ePrepare'])
 def test_signal_stop_restores_braking_before_should_stop_flag(planner_gate, control, stop_state):
-  step, state, _, carrot, _ = planner_gate
+  step, state, _, ssikssik, _ = planner_gate
   cs, plan, radar = inputs()
   c = control()
   for _ in range(21):
@@ -393,7 +393,7 @@ def test_signal_stop_restores_braking_before_should_stop_flag(planner_gate, cont
     c.update(True, cs, plan, (-3.5, 2.), .01, radar)
   assert c.last_output_accel == 0
   # Distant red-light deceleration can still have cruise source and shouldStop=False.
-  carrot.xState.name = stop_state
+  ssikssik.xState.name = stop_state
   assert not state.output_should_stop and state.mpc.source == 'cruise'
   plan.cruiseCoastingTarget = step()
   assert plan.cruiseCoastingTarget == 0
@@ -422,7 +422,7 @@ def test_zero_setting_skips_planner_coasting_inputs(planner_gate):
 
 def test_catalog_and_persistent_default_agree():
   root = Path(__file__).resolve().parents[4]
-  catalog = json.loads((root / 'openpilot/selfdrive/carrot_settings.json').read_text(encoding='utf-8'))
+  catalog = json.loads((root / 'openpilot/selfdrive/ssikssik_settings.json').read_text(encoding='utf-8'))
   def objects(value):
     if isinstance(value, dict):
       yield value
@@ -441,7 +441,7 @@ def test_catalog_and_persistent_default_agree():
 @pytest.mark.parametrize('source', ['route', 'vturn', 'hda_curve', 'hda_ramp'])
 @pytest.mark.parametrize('ratio', [.96, 1., 1.02])
 def test_curve_caps_lane_change_propulsion_and_boost_tail(control, source, ratio):
-  from openpilot.selfdrive.carrot.carrot_man_input import curve_speed_kph
+  from openpilot.selfdrive.ssikssik.ssikssik_man_input import curve_speed_kph
   c = control()
   cs, plan, radar = inputs()
   cs.vCluRatio = ratio

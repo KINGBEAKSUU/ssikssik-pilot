@@ -1365,7 +1365,7 @@ class CarController(CarControllerBase):
         if (self.depart_jerk and accel > 0.0 and CS.out.vEgo < CANFD_DEPART_SPEED
             and (self.frame - self.standstill_frame) * DT_CTRL < CANFD_DEPART_TIME):
           self.hyundai_jerk.jerk_u = max(self.hyundai_jerk.jerk_u, CANFD_DEPART_JERK_UPPER)
-        self.hyundai_jerk.check_carrot_cruise(CC, CS, hud_control, stopping, accel, actuators.aTarget)
+        self.hyundai_jerk.check_ssikssik_cruise(CC, CS, hud_control, stopping, accel, actuators.aTarget)
         self.runtime_timing.mark('hyundai_jerk')
 
         if True: #not camera_scc:
@@ -1439,7 +1439,7 @@ class CarController(CarControllerBase):
       casper_ev = self.CP.carFingerprint == CAR.HYUNDAI_CASPER_EV
       if self.frame % 2 == 0 and self.CP.openpilotLongitudinalControl and self.pedal_interceptor is None:
         self.hyundai_jerk.make_jerk(self.CP, CS, accel, actuators, hud_control)
-        self.hyundai_jerk.check_carrot_cruise(CC, CS, hud_control, stopping, accel, actuators.aTarget)
+        self.hyundai_jerk.check_ssikssik_cruise(CC, CS, hud_control, stopping, accel, actuators.aTarget)
         #jerk = 3.0 if actuators.longControlState == LongCtrlState.pid else 1.0
         use_fca = self.CP.flags & _HF.USE_FCA
         if camera_scc:
@@ -1711,30 +1711,30 @@ class HyundaiJerk:
     self.jerk_u = self.jerk_l = 0.0
     self.cb_upper = self.cb_lower = 0.0
     self.jerk_u_min = 0.5
-    self.carrot_cruise = 1
-    self.carrot_cruise_accel = 0.0
+    self.ssikssik_cruise = 1
+    self.ssikssik_cruise_accel = 0.0
     self.accel_request_history = deque(maxlen=max(1, round(CANFD_JERK_ERROR_DELAY / DT_CTRL)))
     self.jerk_error_filter = MyMovingAverage(max(1, round(CANFD_JERK_ERROR_FILTER_TIME / DT_CTRL)), 0.0)
 
-  def check_carrot_cruise(self, CC, CS, hud_control, stopping, accel, a_target):
-    carrot_cruise_decel = self.params.get_float("CarrotCruiseDecel")
-    carrot_cruise_atc_decel = self.params.get_float("CarrotCruiseAtcDecel")
-    if carrot_cruise_atc_decel >= 0 and 0 < hud_control.atcDistance < 500:
-      carrot_cruise_decel = max(carrot_cruise_decel, carrot_cruise_atc_decel)
-    self.carrot_cruise = 0
+  def check_ssikssik_cruise(self, CC, CS, hud_control, stopping, accel, a_target):
+    ssikssik_cruise_decel = self.params.get_float("CarrotCruiseDecel")
+    ssikssik_cruise_atc_decel = self.params.get_float("CarrotCruiseAtcDecel")
+    if ssikssik_cruise_atc_decel >= 0 and 0 < hud_control.atcDistance < 500:
+      ssikssik_cruise_decel = max(ssikssik_cruise_decel, ssikssik_cruise_atc_decel)
+    self.ssikssik_cruise = 0
     if CS.out.carrotCruise > 0 and not CC.cruiseControl.override:
       if CS.softHoldActive == 0 and not stopping:
         if CS.out.vEgo > 10/3.6:
-          if carrot_cruise_decel < 0:
+          if ssikssik_cruise_decel < 0:
             if (a_target > -0.1 or accel > -0.1):
-              self.carrot_cruise = 1
-              self.carrot_cruise_accel = 0.0
+              self.ssikssik_cruise = 1
+              self.ssikssik_cruise_accel = 0.0
           else:
-            self.carrot_cruise = 2
-            carrot_cruise = min(accel, -carrot_cruise_decel * 0.01)
-            self.carrot_cruise_accel = max(carrot_cruise, self.carrot_cruise_accel - 1.0 * DT_CTRL) #  점진적으로 줄임.
-    if self.carrot_cruise == 0:
-      self.carrot_cruise_accel = CS.out.aEgo
+            self.ssikssik_cruise = 2
+            ssikssik_cruise = min(accel, -ssikssik_cruise_decel * 0.01)
+            self.ssikssik_cruise_accel = max(ssikssik_cruise, self.ssikssik_cruise_accel - 1.0 * DT_CTRL) #  점진적으로 줄임.
+    if self.ssikssik_cruise == 0:
+      self.ssikssik_cruise_accel = CS.out.aEgo
 
   def make_jerk(self, CP, CS, accel, actuators, hud_control):
     canfd = bool(CP.flags & _HF.CANFD)

@@ -110,7 +110,7 @@ def test_kernel_usb_events_survive_large_unrelated_tail(monkeypatch):
 def test_main_web_capture_upload_file_contains_report(tmp_path, monkeypatch):
   # Exercise the actual capture function without importing platform-only web/Params dependencies.
   import os
-  source = Path('openpilot/selfdrive/carrot/server/features/tools/dispatcher.py')
+  source = Path('openpilot/selfdrive/ssikssik/server/features/tools/dispatcher.py')
   tree = ast.parse(source.read_text(encoding='utf-8'))
   function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'capture_tmux_log_sync')
   imports = [n for n in tree.body if isinstance(n, ast.ImportFrom) and n.module == 'openpilot.common.egpu_diagnostics']
@@ -126,7 +126,7 @@ def test_main_web_capture_upload_file_contains_report(tmp_path, monkeypatch):
 
 def test_recovery_capture_uses_standalone_reporter_and_survives_timeout(tmp_path):
   import os
-  source = Path('openpilot/selfdrive/carrot/recovery/server.py')
+  source = Path('openpilot/selfdrive/ssikssik/recovery/server.py')
   tree = ast.parse(source.read_text(encoding='utf-8'))
   function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == '_capture_tmux_log')
   calls = []

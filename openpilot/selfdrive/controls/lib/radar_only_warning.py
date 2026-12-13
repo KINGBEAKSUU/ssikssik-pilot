@@ -6,9 +6,9 @@ The detector never changes radar selection, longitudinal targets or FCW.
 import math
 from typing import Any
 
-from openpilot.selfdrive.carrot.radar_motion.primary import snapshot_live_radar_points
-from openpilot.selfdrive.carrot.radar_motion.stationary_lane import confident_ego_lane
-from openpilot.selfdrive.carrot.radar_motion.controller import CORNER_RADAR_MEASUREMENT_DELAY_S
+from openpilot.selfdrive.ssikssik.radar_motion.primary import snapshot_live_radar_points
+from openpilot.selfdrive.ssikssik.radar_motion.stationary_lane import confident_ego_lane
+from openpilot.selfdrive.ssikssik.radar_motion.controller import CORNER_RADAR_MEASUREMENT_DELAY_S
 
 
 class RadarOnlyWarning:

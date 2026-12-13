@@ -54,30 +54,30 @@ class TestStreamSession:
     session.stop = mocker.AsyncMock()
     return session
 
-  def test_carrot_vision_rejects_foreign_road_without_takeover(self, mocker):
+  def test_ssikssik_vision_rejects_foreign_road_without_takeover(self, mocker):
     owner = self._stream_session(mocker, "owner")
     owner.client_key = "client:owner"
     streams = {owner.identifier: owner}
     request = self._stream_request(mocker, streams, client_id="viewer")
     session_factory = mocker.patch.object(webrtcd, "StreamSession")
-    mocker.patch.object(webrtcd, "_carrot_vision_mode", True)
+    mocker.patch.object(webrtcd, "_ssikssik_vision_mode", True)
 
     with pytest.raises(web.HTTPConflict) as exc_info:
       self.loop.run_until_complete(webrtcd.get_stream(request))
 
     payload = json.loads(exc_info.value.text)
-    assert payload["code"] == webrtcd.CARROT_VISION_BUSY_CODE
+    assert payload["code"] == webrtcd.SSIKSSIK_VISION_BUSY_CODE
     owner.stop.assert_not_awaited()
     session_factory.assert_not_called()
 
-  def test_carrot_vision_takeover_replaces_foreign_road(self, mocker):
+  def test_ssikssik_vision_takeover_replaces_foreign_road(self, mocker):
     owner = self._stream_session(mocker, "owner")
     owner.client_key = "client:owner"
     replacement = self._stream_session(mocker, "replacement")
     streams = {owner.identifier: owner}
     request = self._stream_request(mocker, streams, client_id="viewer", takeover=True)
     mocker.patch.object(webrtcd, "StreamSession", return_value=replacement)
-    mocker.patch.object(webrtcd, "_carrot_vision_mode", True)
+    mocker.patch.object(webrtcd, "_ssikssik_vision_mode", True)
 
     response = self.loop.run_until_complete(webrtcd.get_stream(request))
 
@@ -88,14 +88,14 @@ class TestStreamSession:
     assert owner.identifier not in streams
     assert streams[replacement.identifier] is replacement
 
-  def test_carrot_vision_reconnect_replaces_same_client_without_takeover(self, mocker):
+  def test_ssikssik_vision_reconnect_replaces_same_client_without_takeover(self, mocker):
     owner = self._stream_session(mocker, "owner")
     owner.client_key = "client:viewer"
     replacement = self._stream_session(mocker, "replacement")
     streams = {owner.identifier: owner}
     request = self._stream_request(mocker, streams, client_id="viewer")
     mocker.patch.object(webrtcd, "StreamSession", return_value=replacement)
-    mocker.patch.object(webrtcd, "_carrot_vision_mode", True)
+    mocker.patch.object(webrtcd, "_ssikssik_vision_mode", True)
 
     response = self.loop.run_until_complete(webrtcd.get_stream(request))
 
@@ -104,7 +104,7 @@ class TestStreamSession:
     replacement.start.assert_called_once()
     assert owner.identifier not in streams
 
-  def test_carrot_vision_ignores_foreign_non_road_session(self, mocker):
+  def test_ssikssik_vision_ignores_foreign_non_road_session(self, mocker):
     state_only = self._stream_session(mocker, "state-only")
     state_only.client_key = "client:owner"
     state_only.uses_road_camera = False
@@ -112,7 +112,7 @@ class TestStreamSession:
     streams = {state_only.identifier: state_only}
     request = self._stream_request(mocker, streams, client_id="viewer")
     mocker.patch.object(webrtcd, "StreamSession", return_value=replacement)
-    mocker.patch.object(webrtcd, "_carrot_vision_mode", True)
+    mocker.patch.object(webrtcd, "_ssikssik_vision_mode", True)
 
     response = self.loop.run_until_complete(webrtcd.get_stream(request))
 

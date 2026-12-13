@@ -262,7 +262,7 @@ restart/reboot offroad before retrying.
 ## Confirmation and limits
 
 Check the comma's `/dev/shm/carrot-jetlink.json` and host app logs. A successful
-session has `hello from carrot-jetlink/...` on the host and `Jetlink ready` on
+session has `hello from ssikssik-jetlink/...` on the host and `Jetlink ready` on
 the comma, followed by a READY badge. READY means preparation finished, not
 that the external model is active. The existing guarded switch conditions
 still apply. Phone labels use the configured transport so an M-series iPad

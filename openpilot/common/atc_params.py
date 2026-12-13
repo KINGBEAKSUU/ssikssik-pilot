@@ -3,7 +3,7 @@ RIGHT_LANE_CHANGE_LOCAL_MAX_M = 500
 
 
 def right_lane_change_distance(params, *, highway=False):
-  """Read metres, including the legacy toggle used by Carrot navigation."""
+  """Read metres, including the legacy toggle used by ssikssik navigation."""
   distance = params.get_int("AutoTurnControlRightLaneChange")
   if distance == 1:
     return 250

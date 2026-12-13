@@ -7,7 +7,7 @@ on:
       - 'SConstruct'
       - 'site_scons/**'
       - 'opendbc_repo/opendbc/can/**'
-      - 'openpilot/selfdrive/carrot/radar_motion/**'
+      - 'openpilot/selfdrive/ssikssik/radar_motion/**'
       - 'openpilot/system/ui/lib/**'
       - 'openpilot/selfdrive/ui/onroad/path_geometry.py'
       - 'openpilot/selfdrive/ui/road_markings.py'
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: pip install Cython==3.2.9 setuptools scons pytest -r tools/carrot_route_vault/requirements.txt
+      - run: pip install Cython==3.2.9 setuptools scons pytest -r tools/ssikssik_route_vault/requirements.txt
       - name: Build the device SConscript targets
         run: scons -f tools/native_cpu/SConstruct -j2
       - run: python opendbc_repo/opendbc/dbc/generator/generator.py
@@ -50,12 +50,12 @@ jobs:
           -k 'not test_parser_can_valid'
       - name: Radar regression tests
         run: >-
-          python -m pytest -q -c /dev/null --rootdir=. --confcutdir=openpilot/selfdrive/carrot/tests
-          openpilot/selfdrive/carrot/tests/test_trajectory_cutin.py
-          openpilot/selfdrive/carrot/tests/test_radar_compute_reuse.py
-          openpilot/selfdrive/carrot/tests/test_trajectory_cutout.py
-          openpilot/selfdrive/carrot/tests/test_radar_motion_predictor.py
-          openpilot/selfdrive/carrot/tests/test_radar_cutout_fast_path.py
-          openpilot/selfdrive/carrot/tests/test_scc_lead_policy.py
-          openpilot/selfdrive/carrot/tests/test_radar_forced_scc_gate.py
-          openpilot/selfdrive/carrot/tests/test_radard_dpath.py
+          python -m pytest -q -c /dev/null --rootdir=. --confcutdir=openpilot/selfdrive/ssikssik/tests
+          openpilot/selfdrive/ssikssik/tests/test_trajectory_cutin.py
+          openpilot/selfdrive/ssikssik/tests/test_radar_compute_reuse.py
+          openpilot/selfdrive/ssikssik/tests/test_trajectory_cutout.py
+          openpilot/selfdrive/ssikssik/tests/test_radar_motion_predictor.py
+          openpilot/selfdrive/ssikssik/tests/test_radar_cutout_fast_path.py
+          openpilot/selfdrive/ssikssik/tests/test_scc_lead_policy.py
+          openpilot/selfdrive/ssikssik/tests/test_radar_forced_scc_gate.py
+          openpilot/selfdrive/ssikssik/tests/test_radard_dpath.py

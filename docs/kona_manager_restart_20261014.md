@@ -19,7 +19,7 @@ file's contents. Times below are approximate KST from logged wall/monotonic time
 | 10:33:07.475 | Last `carrotMan` / `navInstructionCarrot` publication in segment 131. |
 | 10:33:08.979 onward | `carrot_man` PID 48695 repeatedly appears in D state. |
 | 10:33:20.446 | Last `managerState` publication. |
-| 10:33:20.971 | Manager logs `carrot_man is dead with -6`, then `starting python openpilot.selfdrive.carrot.carrot_man`. |
+| 10:33:20.971 | Manager logs `carrot_man is dead with -6`, then `starting python openpilot.selfdrive.ssikssik.ssikssik_man`. |
 | 10:33:25.455 | `commIssue/softDisable`: managerState receipt age exceeds five seconds. |
 | 10:33:28.455 | selfdriveState becomes disabled; longitudinal control deactivates. |
 | 10:33:32.894 onward | Reengagement attempts show `managerState` / process-operation-error text. |

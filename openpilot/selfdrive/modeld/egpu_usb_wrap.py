@@ -21,7 +21,7 @@ def configure_usb_wrap(manifest):
   from tinygrad.uop.ops import PatternMatcher, UPat
   from tinygrad.runtime.support import usb
 
-  if getattr(usb, '_carrot_sdma_wrap_fixed', False):
+  if getattr(usb, '_ssikssik_sdma_wrap_fixed', False):
     return True
   # Upstream's UPat.const(0).or_casted() catches the CAST(0) generated when
   # padding a wrapped SDMA ring. Otherwise it falls through to host memset
@@ -32,5 +32,5 @@ def configure_usb_wrap(manifest):
      _usb_zero_fill),
   ])
   Compiled.pm_lower = fixed + Compiled.pm_lower
-  usb._carrot_sdma_wrap_fixed = True
+  usb._ssikssik_sdma_wrap_fixed = True
   return True

@@ -7,7 +7,7 @@ import importlib.util
 from openpilot import jetlink_adapter
 from openpilot.cereal import car
 from openpilot.common.params import Params
-from openpilot.selfdrive.carrot.bluetooth.support import bt2_status
+from openpilot.selfdrive.ssikssik.bluetooth.support import bt2_status
 from openpilot.common.api import comma_connect_enabled
 from openpilot.system.hardware import HARDWARE, PC, TICI
 from openpilot.system.manager.process import PythonProcess, NativeProcess, DaemonProcess
@@ -18,7 +18,7 @@ except ModuleNotFoundError:
   BODYTELEOP_AVAILABLE = False
 
 WEBCAM = os.getenv("USE_WEBCAM") is not None
-CARROT_WEB_EXTERNAL = os.getenv("CARROT_WEB_EXTERNAL") == "1"
+SSIKSSIK_WEB_EXTERNAL = os.getenv("CARROT_WEB_EXTERNAL") == "1"
 
 def driverview(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started or params.get_bool("IsDriverViewEnabled")
@@ -105,7 +105,7 @@ def enable_ccnc_lane_type(started, params, CP: car.CarParams) -> bool:
   if not started:
     return False
   from opendbc.car.hyundai.values import is_hda1_ccnc
-  from openpilot.selfdrive.carrot.lane_type.marking import RATES  # json only, no OpenCV
+  from openpilot.selfdrive.ssikssik.lane_type.marking import RATES  # json only, no OpenCV
   try:
     return is_hda1_ccnc(CP) and params.get_int("CcncLaneTypeDetection") in RATES
   except (TypeError, ValueError):
@@ -118,8 +118,8 @@ def cluster_hud_active(params: Params) -> bool:
     return False
 
 def enable_webrtc(started, params, CP: car.CarParams) -> bool:
-  # Cluster HUD and Carrot Vision can consume the road camera concurrently.
-  # The web encoder remains idle until a Carrot Vision session requests it.
+  # Cluster HUD and ssikssik Vision can consume the road camera concurrently.
+  # The web encoder remains idle until a ssikssik Vision session requests it.
   return params.get_bool("CarrotVisionEnabled")
 
 def c3x_lite(started: bool, params: Params, CP: car.CarParams) -> bool:
@@ -166,12 +166,12 @@ procs = [
 
   NativeProcess("loggerd", "openpilot/system/loggerd", ["./loggerd"], logging),
   NativeProcess("encoderd", "openpilot/system/loggerd", ["./encoderd"], only_onroad),
-  # Preserve generic multi-camera WebRTC for notCar users. Carrot Vision on a
+  # Preserve generic multi-camera WebRTC for notCar users. ssikssik Vision on a
   # real device is road-only and independently enabled by CarrotVisionEnabled.
   NativeProcess("stream_encoderd", "openpilot/system/loggerd", ["./encoderd", "--stream"], notcar),
   # Prewarm the hardware encoder with the rest of the onroad stack. The
   # encoder process stays idle until CarrotVisionActive is set by a session.
-  NativeProcess("carrot_vision_encoderd", "openpilot/system/loggerd", ["./encoderd", "--carrot-vision-road"], and_(iscar, enable_webrtc)),
+  NativeProcess("ssikssik_vision_encoderd", "openpilot/system/loggerd", ["./encoderd", "--carrot-vision-road"], and_(iscar, enable_webrtc)),
   PythonProcess("logmessaged", "openpilot.system.logmessaged", always_run),
 
   NativeProcess("camerad", "openpilot/system/camerad", ["./camerad"], driverview, enabled=not WEBCAM),
@@ -213,8 +213,8 @@ procs = [
   PythonProcess("plannerd", "openpilot.selfdrive.controls.plannerd", not_long_maneuver),
   PythonProcess("maneuversd", "openpilot.tools.longitudinal_maneuvers.maneuversd", long_maneuver),
   PythonProcess("lateral_maneuversd", "openpilot.tools.lateral_maneuvers.lateral_maneuversd", lat_maneuver),
-  PythonProcess("radard", "openpilot.selfdrive.carrot.radar.radard_dpath", only_onroad),
-  PythonProcess("radarcan", "openpilot.selfdrive.carrot.radar.radarcan", only_onroad),
+  PythonProcess("radard", "openpilot.selfdrive.ssikssik.radar.radard_dpath", only_onroad),
+  PythonProcess("radarcan", "openpilot.selfdrive.ssikssik.radar.radarcan", only_onroad),
   PythonProcess("hardwared", "openpilot.system.hardware.hardwared", always_run),
   PythonProcess("modem", "openpilot.system.hardware.tici.modem", always_run, enabled=TICI and HARDWARE.get_device_type() != "tici"),
   PythonProcess("tombstoned", "openpilot.system.tombstoned", always_run, enabled=not PC),
@@ -226,28 +226,28 @@ procs = [
   # debug procs
   NativeProcess("bridge", "openpilot/cereal/messaging", ["./bridge"], notcar),
   PythonProcess("webrtcd", "openpilot.system.webrtc.webrtcd", notcar),
-  PythonProcess("carrot_webrtcd", "openpilot.system.webrtc.carrot_webrtcd", and_(iscar, enable_webrtc)),
+  PythonProcess("ssikssik_webrtcd", "openpilot.system.webrtc.ssikssik_webrtcd", and_(iscar, enable_webrtc)),
   PythonProcess("webjoystick", "openpilot.tools.bodyteleop.web", notcar, enabled=BODYTELEOP_AVAILABLE),
   PythonProcess("joystick", "openpilot.tools.joystick.joystick_control", and_(joystick, iscar)),
 
   # Recovery happens after manager's IPC threads are running. Do not fork that
   # live interpreter: a blocked restart also stops managerState publication.
-  PythonProcess("carrot_man", "openpilot.selfdrive.carrot.carrot_man", always_run, restart_if_crash=True, spawn=True),
-  # carrot_navi permanently owns TCP 7714 and publishes navigation data over cereal.
-  PythonProcess("carrot_navi", "openpilot.selfdrive.carrot.carrot_navi", always_run, restart_if_crash=True),
+  PythonProcess("ssikssik_man", "openpilot.selfdrive.ssikssik.ssikssik_man", always_run, restart_if_crash=True, spawn=True),
+  # ssikssik_navi permanently owns TCP 7714 and publishes navigation data over cereal.
+  PythonProcess("ssikssik_navi", "openpilot.selfdrive.ssikssik.ssikssik_navi", always_run, restart_if_crash=True),
 
-  PythonProcess("carrot_server", "openpilot.selfdrive.carrot.carrot_server", always_run, enabled=not CARROT_WEB_EXTERNAL),
-  PythonProcess("carrot_bluetooth", "openpilot.selfdrive.carrot.bluetooth.daemon", always_run, enabled=TICI, restart_if_crash=True),
-  PythonProcess("cweb_push", "openpilot.selfdrive.carrot.cweb_push", always_run, enabled=not PC),
-  PythonProcess("carrot_cluster", "openpilot.selfdrive.carrot.cluster_autorun", enable_cluster_hud, restart_if_crash=True),
+  PythonProcess("ssikssik_server", "openpilot.selfdrive.ssikssik.ssikssik_server", always_run, enabled=not SSIKSSIK_WEB_EXTERNAL),
+  PythonProcess("ssikssik_bluetooth", "openpilot.selfdrive.ssikssik.bluetooth.daemon", always_run, enabled=TICI, restart_if_crash=True),
+  PythonProcess("cweb_push", "openpilot.selfdrive.ssikssik.cweb_push", always_run, enabled=not PC),
+  PythonProcess("ssikssik_cluster", "openpilot.selfdrive.ssikssik.cluster_autorun", enable_cluster_hud, restart_if_crash=True),
 
   #Xiaoge data broadcaster (conditional on ShareData param)
   # Starts after onroad readiness, when manager already has live IPC mappings.
   # Launch a fresh interpreter instead of forking that running manager state.
-  PythonProcess("xiaoge_data", "openpilot.selfdrive.carrot.xiaoge_data", enable_xiaoge_data, spawn=True),
-  PythonProcess("ccnc_lane_type", "openpilot.selfdrive.carrot.lane_type.marking_daemon", enable_ccnc_lane_type, spawn=True),
+  PythonProcess("xiaoge_data", "openpilot.selfdrive.ssikssik.xiaoge_data", enable_xiaoge_data, spawn=True),
+  PythonProcess("ccnc_lane_type", "openpilot.selfdrive.ssikssik.lane_type.marking_daemon", enable_ccnc_lane_type, spawn=True),
   # BLE ELM327 OBD dongle -> obdData (display/logging only). Can start mid-drive, so a fresh interpreter like xiaoge_data.
-  PythonProcess("obdd", "openpilot.selfdrive.carrot.obd.obdd", enable_obd_ble, enabled=TICI, spawn=True),
+  PythonProcess("obdd", "openpilot.selfdrive.ssikssik.obd.obdd", enable_obd_ble, enabled=TICI, spawn=True),
 
   # C3x lite has no speaker; mirror alerts to the GPIO buzzer instead.
   PythonProcess("beep", "openpilot.selfdrive.controls.beep", c3x_lite, enabled=TICI),

@@ -12,7 +12,7 @@ import math
 import numpy as np
 
 from openpilot.common.transformations.orientation import rot_from_euler
-from openpilot.selfdrive.carrot.signal_stop_prepare import road_corridor
+from openpilot.selfdrive.ssikssik.signal_stop_prepare import road_corridor
 
 
 class RoadSignalRegion:

@@ -115,8 +115,8 @@ def test_actual_source_model_roundtrip_survives_echo_and_waits_for_ack(monkeypat
   from contextlib import nullcontext
   import blink_source as source
   from test_blinker import Vehicle
-  from openpilot.selfdrive.carrot.bluetooth import model
-  from openpilot.selfdrive.carrot.bluetooth.physical import HOLD_PATH
+  from openpilot.selfdrive.ssikssik.bluetooth import model
+  from openpilot.selfdrive.ssikssik.bluetooth.physical import HOLD_PATH
   clock,sent,saved=[10.],[],{}
   sm=Vehicle();cs,md=scene();cs.leftBlinkerStalkCount=0;cs.rightBlinkerStalkCount=0
   sm['carState']=cs;sm['modelV2']=md

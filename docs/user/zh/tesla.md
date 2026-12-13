@@ -38,9 +38,9 @@
 
 Model X 虽有平台定义，但接口明确设置为 `dashcamOnly`，不属于本文可驾驶控制的支持范围；Model S 也没有相应平台定义。不要通过选择相近车型或打开开关绕过这些限制。
 
-原厂 Autosteer/FSD 与 carrotpilot 不应同时控制转向。在能读到原厂 Autosteer 设置的车辆上，该设置必须关闭；普通 TACC 巡航本身不被当成 Autosteer 冲突。代码针对部分已识别 EPS 固件提供 FSD 14 控制类型兼容，这不等于所有 FSD 14 版本均已适配。出现未知固件、`invalidLkasSetting` 或 `FSD 14 detected, but FW not in FSD_14_FW set` 时，应检查车辆设置和固件匹配，不要关闭冲突检查。
+原厂 Autosteer/FSD 与 ssikssik pilot 不应同时控制转向。在能读到原厂 Autosteer 设置的车辆上，该设置必须关闭；普通 TACC 巡航本身不被当成 Autosteer 冲突。代码针对部分已识别 EPS 固件提供 FSD 14 控制类型兼容，这不等于所有 FSD 14 版本均已适配。出现未知固件、`invalidLkasSetting` 或 `FSD 14 detected, but FW not in FSD_14_FW set` 时，应检查车辆设置和固件匹配，不要关闭冲突检查。
 
-被识别为原厂 Summon/Autopark 会话时，Panda 停止本方控制发送并保留原厂通信。这不是 carrotpilot 实现了召唤或自动泊车，也不能用它与原厂自动驾驶同时操作。
+被识别为原厂 Summon/Autopark 会话时，Panda 停止本方控制发送并保留原厂通信。这不是 ssikssik pilot 实现了召唤或自动泊车，也不能用它与原厂自动驾驶同时操作。
 
 <a id="features"></a>
 ## 功能总览
@@ -49,9 +49,9 @@ Model X 虽有平台定义，但接口明确设置为 `dashcamOnly`，不属于�
 |---|---|---|
 | 横向控制 | 按规划角度发送转向请求 | 支持车型、有效车辆输入、横向许可、无 EPS/原厂转向冲突 |
 | 原厂纵向模式 | 由原厂 ACC/TACC 负责加减速 | 不启用 alpha longitudinal；不启用 DAS 限速自动滚轮 |
-| carrotpilot 纵向模式 | 发送加减速和取消请求 | `AlphaLongitudinalEnabled`、可用的开发配置及匹配 Panda 固件 |
+| ssikssik pilot 纵向模式 | 发送加减速和取消请求 | `AlphaLongitudinalEnabled`、可用的开发配置及匹配 Panda 固件 |
 | 协同转向 | 在规划转向上叠加驾驶员扭矩意图 | 仅车速严格大于 25 km/h 时使用扭矩叠加；低速仍可正常横向控制 |
-| 手机导航与 App 变道 | 使用现有 Carrot 导航、ATC 和变道状态机 | App 通信正常；保留原有使能、盲点和确认规则 |
+| 手机导航与 App 变道 | 使用现有 ssikssik 导航、ATC 和变道状态机 | App 通信正常；保留原有使能、盲点和确认规则 |
 | DAS 限速自动滚轮 | 按车辆限速逐格调整巡航设置速度 | 纵向模式、额外车辆 CAN、有效目标和原厂滚轮模板 |
 | 自动转向灯 | 对现有转弯、变道请求管理灯光会话 | Model 3/Y 的已适配拨杆布局、额外 CAN、开关及完整反馈；持续闪灯待实车验收 |
 | CAN 红灯停车 | 默认关闭，补充停止线约束 | 仅实际激活的 openpilot 纵向、严格8字节视觉来源协议；需实车核对和封闭场地验证 |
@@ -77,14 +77,14 @@ Model X 虽有平台定义，但接口明确设置为 `dashcamOnly`，不属于�
 | `TeslaModelPathSignals` | 默认关闭；“特斯拉模型路径灯” | 重启后使用相对车道曲率的连续路径越线预测；要求横向激活 |
 | `TeslaAutoSpeedLimit` | 默认关闭；“特斯拉自动滚轮调速” | 重启后允许按原车 DAS 限速逐格调巡航设定速度；仍需额外车辆 CAN 和 alpha 纵向 |
 | `AlwaysLateral` | 保留既有值；“全时横向控制” | 三指触屏可实时切换；允许巡航未激活时使用已开启的横向控制，仍受前进挡、输入就绪和故障检查约束 |
-| `AlphaLongitudinalEnabled` | 开发设置中的 alpha longitudinal | 决定是否申请 carrotpilot 纵向控制；受平台和构建限制，不等同实验驾驶模式 |
+| `AlphaLongitudinalEnabled` | 开发设置中的 alpha longitudinal | 决定是否申请 ssikssik pilot 纵向控制；受平台和构建限制，不等同实验驾驶模式 |
 | `ExperimentalMode` | 共享实验模式设置 | Tesla 三指触屏不再修改此参数；实验/Chill 模式由原有设置入口管理 |
 | `ExperimentalModeConfirmed` | 用户确认实验模式说明后的状态 | 三指切换 `AlwaysLateral` 不再依赖此状态；实验模式设置入口保留原有确认规则 |
 | `TeslaWakeOnCAN` | 参数默认开启 | 只对已识别/选定的受支持 Model 3/Y 选择 Tesla CAN 唤醒固件；不是自动灯或驾驶使能开关 |
 
-上述六个 Tesla 开关集中在 Carrot Web 的 **驾驶控制 > 特斯拉专用 > 特斯拉功能**。关闭自动滚轮只停用自动滚轮输出和对应 Panda 权限，不影响人工滚轮、普通纵向控制或其他限速功能。协同转向的 Tesla 实现仍无独立用户开关。
+上述六个 Tesla 开关集中在 ssikssik Web 的 **驾驶控制 > 特斯拉专用 > 特斯拉功能**。关闭自动滚轮只停用自动滚轮输出和对应 Panda 权限，不影响人工滚轮、普通纵向控制或其他限速功能。协同转向的 Tesla 实现仍无独立用户开关。
 
-原厂纵向与 carrotpilot 纵向是不同配置。开启 alpha longitudinal 后，Tesla 接口申请纵向控制；仅在检测到额外车辆 CAN 且 `TeslaAutoSpeedLimit` 开启时申请自动限速滚轮权限。Panda 只在 `ALLOW_DEBUG` 构建中接受该纵向权限，不能仅凭参数已开启就认定纵向已生效。纵向控制请求的加速度限制为 `-3.48～+2.0 m/s²`，仍受规划、驾驶员输入及安全层约束，不是车辆必然能实现的制动力保证。
+原厂纵向与 ssikssik pilot 纵向是不同配置。开启 alpha longitudinal 后，Tesla 接口申请纵向控制；仅在检测到额外车辆 CAN 且 `TeslaAutoSpeedLimit` 开启时申请自动限速滚轮权限。Panda 只在 `ALLOW_DEBUG` 构建中接受该纵向权限，不能仅凭参数已开启就认定纵向已生效。纵向控制请求的加速度限制为 `-3.48～+2.0 m/s²`，仍受规划、驾驶员输入及安全层约束，不是车辆必然能实现的制动力保证。
 
 **关闭巡航不一定关闭横向控制**，因为 `AlwaysLateral` 可以让横向继续工作。应查看实际横向状态，不能仅凭巡航图标判断是否仍有转向或自动灯请求。
 
@@ -107,7 +107,7 @@ ESP 的 `ESP_vehicleStandstillSts` 用于真实静止判断，不再把原厂巡
 
 EPS 的正常 `IDLE`、`MIN_SPEED` 抑制状态不再一概当成临时故障；永久故障及其他异常仍受处理。代码也没有仅因部分新 Model Y 的 SCCM 角度有效位为零就判定全部车辆传感器失效。
 
-原厂 ACC 连续处于空闲状态时，不再持续取消新的巡航接入；从原厂 ACC 活动/保持状态真正转入取消状态时，仍短暂转发取消事件。实际使用仍遵守该车辆和当前 Carrot 配置的接入操作，不因本项兼容而自动接入。
+原厂 ACC 连续处于空闲状态时，不再持续取消新的巡航接入；从原厂 ACC 活动/保持状态真正转入取消状态时，仍短暂转发取消事件。实际使用仍遵守该车辆和当前 ssikssik 配置的接入操作，不因本项兼容而自动接入。
 
 <a id="cooperative-steering"></a>
 ## 协同转向与驾驶员接管
@@ -123,7 +123,7 @@ EPS 强人工干预或高角速度安全抑制仍会停止相应转向请求。�
 <a id="navigation"></a>
 ## 手机导航、App 变道与 ATC
 
-Tesla 沿用 carrotpilot 现有的手机导航链路、`carrotMan` 数据和 `DesireHelper` 决策，不要求安装 xpilot 的导航、模型或其他控制状态机。现有 App 通信入口包括 UDP `7706`，但“已连上 App”不等于已获得导航指令或控制许可。
+Tesla 沿用 ssikssik pilot 现有的手机导航链路、`carrotMan` 数据和 `DesireHelper` 决策，不要求安装 xpilot 的导航、模型或其他控制状态机。现有 App 通信入口包括 UDP `7706`，但“已连上 App”不等于已获得导航指令或控制许可。
 
 App 左右变道按钮使用 `LANECHANGE` 请求；短命令只发出约 0.2 秒的变道意图，是否开始和完成仍由原变道状态机决定。导航可提供转弯、准备转弯、分流和 ATC 意图，具体行为仍取决于现有设置及状态。
 
@@ -136,7 +136,7 @@ App 左右变道按钮使用 `LANECHANGE` 请求；短命令只发出约 0.2 秒
 
 本功能模拟右侧速度滚轮，依据车辆 DAS 的 `DAS_fusedSpeedLimit` 调整巡航**设置速度**，不是直接把某个 CAN 字段当作油门或刹车命令。
 
-它要求 `TeslaAutoSpeedLimit` 开启、支持车型、检测到额外车辆 CAN、启用 alpha longitudinal、巡航和 carrotpilot 均已接入，并具有有效限速和新鲜原厂空闲 `0x3C2` 滚轮模板。原厂纵向模式不启用此功能。
+它要求 `TeslaAutoSpeedLimit` 开启、支持车型、检测到额外车辆 CAN、启用 alpha longitudinal、巡航和 ssikssik pilot 均已接入，并具有有效限速和新鲜原厂空闲 `0x3C2` 滚轮模板。原厂纵向模式不启用此功能。
 
 此开关默认关闭，修改后需完整重启设备。此前符合条件就自动启用的车辆，更新后也需要主动打开并重启，才能保持之前的行为。它不会自行开启巡航，也不代表实车速度响应或道路验收。
 
@@ -146,7 +146,7 @@ App 左右变道按钮使用 `LANECHANGE` 请求；短命令只发出约 0.2 秒
 
 如果车辆没有响应，不会对不变的目标和设置速度无限重试。限速缺失、数据过期、踩刹车、取消或退出控制都会停止自动输出。车辆 DAS 限速也可能识别错误，驾驶员仍须核对道路限速和实际设置速度。
 
-导航/Carrot 速度控制生效时，DAS 自动滚轮仍会调整巡航设定速度，因此仪表显示的设定速度可能高于导航减速目标。实际行驶目标仍受现有导航减速限制约束；导航状态变化不会解除手动滚轮暂停，也不会重置车辆反馈等待。
+导航/ssikssik 速度控制生效时，DAS 自动滚轮仍会调整巡航设定速度，因此仪表显示的设定速度可能高于导航减速目标。实际行驶目标仍受现有导航减速限制约束；导航状态变化不会解除手动滚轮暂停，也不会重置车辆反馈等待。
 
 ### 人工暂停与恢复
 
@@ -263,9 +263,9 @@ ONNX 时间戳是**推理完成时间，不是相机拍摄时间**；0.8 秒上�
 
 额外车辆 CAN 提供 `VCSEC_TPMSDisplay` 时，四轮胎压可进入共享显示。Tesla 原始压力转换为 psi，传感器不可用值转换为不可用结果，而不是显示成异常高胎压。没有扩展线或 TPMS 消息时，不能承诺能显示四轮数值。
 
-原厂 `DAS_status` 提供左右后方盲点和前碰撞预警，`DAS_control` 提供 AEB 状态。是否阻止变道仍依赖现有 Carrot 盲点设置和状态机；没有告警不等于周围无人或可以安全变道。
+原厂 `DAS_status` 提供左右后方盲点和前碰撞预警，`DAS_control` 提供 AEB 状态。是否阻止变道仍依赖现有 ssikssik 盲点设置和状态机；没有告警不等于周围无人或可以安全变道。
 
-原厂 AEB 激活时，纵向安全逻辑会阻止本方纵向/取消消息并保留原厂 AEB 消息的转发；本方不合成 AEB 事件。原厂紧急转向也有独立的转发优先处理。这是避免控制冲突的规则，不是 carrotpilot 新增了 AEB、FCW 或自动避障能力。
+原厂 AEB 激活时，纵向安全逻辑会阻止本方纵向/取消消息并保留原厂 AEB 消息的转发；本方不合成 AEB 事件。原厂紧急转向也有独立的转发优先处理。这是避免控制冲突的规则，不是 ssikssik pilot 新增了 AEB、FCW 或自动避障能力。
 
 相关数据共享服务运行时，还可从 CAN2 的 `DAS_road` 提供停止线距离和原厂信号灯颜色；超过一秒没有更新时不继续提供旧数据。这不等于导航已接管，也不构成红灯停车或绿灯起步许可。自动转向灯不以开启数据共享服务为前提。
 
@@ -275,7 +275,7 @@ ONNX 时间戳是**推理完成时间，不是相机拍摄时间**；0.8 秒上�
 
 额外 CAN 的 `UI_status2.UI_activeTouchPoints` 变化到三指时会产生按键事件，实时切换 `AlwaysLateral` 的 0/1，下一控制周期读取新值。持续接触、空事件帧和重复按下不会重复切换，松开后才能再次切换。保留既有初始化默认值与已保存值。此手势不再修改实验/Chill 模式，也不依赖实验模式确认状态。
 
-关闭 `AlwaysLateral` 只移除“巡航未激活时”的横向许可；主控制仍处于激活状态时，正常转向可以继续。因此这不是紧急接管、巡航取消、纵向控制权或自动灯开关。前进挡、横向已开启、启动输入就绪和故障检查继续生效。当前 Tesla 驱动没有实现完整的原厂按钮映射，跟车距离按键仍标为待实现；控制器的 Tesla HUD 输出也仍有 TODO，不应把数据可读取误认为可向原厂仪表显示全部 Carrot 信息。
+关闭 `AlwaysLateral` 只移除“巡航未激活时”的横向许可；主控制仍处于激活状态时，正常转向可以继续。因此这不是紧急接管、巡航取消、纵向控制权或自动灯开关。前进挡、横向已开启、启动输入就绪和故障检查继续生效。当前 Tesla 驱动没有实现完整的原厂按钮映射，跟车距离按键仍标为待实现；控制器的 Tesla HUD 输出也仍有 TODO，不应把数据可读取误认为可向原厂仪表显示全部 ssikssik 信息。
 
 <a id="wake-and-park"></a>
 ## 唤醒、P 挡与设备电源
@@ -341,11 +341,11 @@ ONNX 时间戳是**推理完成时间，不是相机拍摄时间**；0.8 秒上�
 | 控制器、协同转向和 DAS 自动滚轮 | [`carcontroller.py`](../../../opendbc_repo/opendbc/car/tesla/carcontroller.py)、[`coop_steering.py`](../../../opendbc_repo/opendbc/car/tesla/coop_steering.py)、[`speed_limit_controller.py`](../../../opendbc_repo/opendbc/car/tesla/speed_limit_controller.py) |
 | CAN 封装、FSD 14 类型兼容和前向雷达 | [`teslacan.py`](../../../opendbc_repo/opendbc/car/tesla/teslacan.py)、[`radar_interface.py`](../../../opendbc_repo/opendbc/car/tesla/radar_interface.py) |
 | 三指全时横向切换、静止横向和实际状态 | [`car_specific.py`](../../../openpilot/selfdrive/car/car_specific.py)、[`controlsd.py`](../../../openpilot/selfdrive/controls/controlsd.py)、[`card.py`](../../../openpilot/selfdrive/car/card.py) |
-| 手机链路、变道/转弯与独立灯光意图 | [`carrot_man.py`](../../../openpilot/selfdrive/carrot/carrot_man.py)、[`desire_helper.py`](../../../openpilot/selfdrive/controls/lib/desire_helper.py) |
-| 原厂 DAS 道路信息的新鲜度处理 | [`xiaoge_data.py`](../../../openpilot/selfdrive/carrot/xiaoge_data.py) |
+| 手机链路、变道/转弯与独立灯光意图 | [`ssikssik_man.py`](../../../openpilot/selfdrive/ssikssik/ssikssik_man.py)、[`desire_helper.py`](../../../openpilot/selfdrive/controls/lib/desire_helper.py) |
+| 原厂 DAS 道路信息的新鲜度处理 | [`xiaoge_data.py`](../../../openpilot/selfdrive/ssikssik/xiaoge_data.py) |
 | 自动灯执行、人工交接、取消和故障 | [`tesla_turn_signals.py`](../../../openpilot/selfdrive/car/tesla_turn_signals.py) |
 | Panda 转向/纵向、原厂优先及灯光独立门禁 | [`safety_tesla.h`](../../../opendbc_repo/opendbc/safety/safety/safety_tesla.h)、[`safety_tesla_turn_signals.h`](../../../opendbc_repo/opendbc/safety/safety/safety_tesla_turn_signals.h) |
-| 默认参数和本地化设置说明 | [`params_keys.h`](../../../openpilot/common/params_keys.h)、[`carrot_settings.json`](../../../openpilot/selfdrive/carrot_settings.json) |
+| 默认参数和本地化设置说明 | [`params_keys.h`](../../../openpilot/common/params_keys.h)、[`ssikssik_settings.json`](../../../openpilot/selfdrive/ssikssik_settings.json) |
 | 唤醒固件选择和电源/挡位逻辑 | [`pandad.py`](../../../openpilot/selfdrive/pandad/pandad.py)、[`can_common.h`](../../../panda/board/drivers/can_common.h) |
 | 自动灯移植、测试范围与实车限制 | [移植与测试报告](../../tesla_auto_turn_signals_migration_20261023.md) |
-| 共享功能补充 | [English 变道](../en/lane-change.md)、[速度与减速](../en/speed-deceleration.md)、[巡航与跟车距离](../en/cruise-gap.md)、[雷达](../en/radar.md)、[Carrot Web](../en/carrot-web.md) |
+| 共享功能补充 | [English 变道](../en/lane-change.md)、[速度与减速](../en/speed-deceleration.md)、[巡航与跟车距离](../en/cruise-gap.md)、[雷达](../en/radar.md)、[ssikssik Web](../en/ssikssik-web.md) |

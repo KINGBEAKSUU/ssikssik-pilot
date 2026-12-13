@@ -5,7 +5,7 @@ import pytest
 from tools.signal_analysis.signal_motion_gate import GreenMotionGate, GreenPoseGate
 from tools.signal_analysis import signal_tracker as module
 from tools.signal_analysis.test_signal_revalidation import picture
-from openpilot.selfdrive.carrot.signal_start_guard import SignalStartGuard
+from openpilot.selfdrive.ssikssik.signal_start_guard import SignalStartGuard
 
 
 def straight_gate():

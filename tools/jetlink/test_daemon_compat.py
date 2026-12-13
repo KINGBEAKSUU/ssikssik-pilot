@@ -145,7 +145,7 @@ def test_daemon_wires_mode_protocol_and_separate_ios_owner(tmp_path, monkeypatch
     if scenario == 'constructor-unsafe':
       raise daemon.UnsafeCleanupError('constructor could not release controller')
     return owner
-  monkeypatch.setattr(daemon, 'CarrotTransport', make_owner)
+  monkeypatch.setattr(daemon, 'SsikssikTransport', make_owner)
   class Cable:
     def __init__(self, value):
       assert value is owner

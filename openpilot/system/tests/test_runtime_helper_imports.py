@@ -16,11 +16,11 @@ ROOT = Path(__file__).resolve().parents[3]
 CASES = [
   ('openpilot/system/hardware/tici/hardware.py', 'Tici', 'reboot',
    'openpilot.common.reboot', 'reboot_device', 'caller.reboot(None)'),
-  ('openpilot/selfdrive/carrot/signal_display.py', None, 'display_requested',
-   'openpilot.selfdrive.carrot.signal_mode', 'flag_override', 'assert caller.display_requested() is False'),
-  ('openpilot/selfdrive/carrot/carrot_man.py', 'CarrotMan', 'make_tmux_data',
+  ('openpilot/selfdrive/ssikssik/signal_display.py', None, 'display_requested',
+   'openpilot.selfdrive.ssikssik.signal_mode', 'flag_override', 'assert caller.display_requested() is False'),
+  ('openpilot/selfdrive/ssikssik/ssikssik_man.py', 'SsikssikMan', 'make_tmux_data',
    'openpilot.common.egpu_diagnostics', 'append_report', 'assert caller.make_tmux_data(None) is True'),
-  ('openpilot/selfdrive/carrot/server/features/tools/dispatcher.py', None, 'capture_tmux_log_sync',
+  ('openpilot/selfdrive/ssikssik/server/features/tools/dispatcher.py', None, 'capture_tmux_log_sync',
    'openpilot.common.egpu_diagnostics', 'append_report', 'assert caller.capture_tmux_log_sync() == (0, "")'),
 ]
 

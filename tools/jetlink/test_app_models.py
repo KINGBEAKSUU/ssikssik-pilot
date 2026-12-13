@@ -1,4 +1,4 @@
-"""App-selected models, offroad approval, dynamic IPC and Carrot parsing."""
+"""App-selected models, offroad approval, dynamic IPC and ssikssik parsing."""
 from dataclasses import replace
 import json
 from pathlib import Path

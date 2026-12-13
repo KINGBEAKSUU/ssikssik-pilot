@@ -8,9 +8,9 @@ on:
       - 'openpilot/selfdrive/car/**'
       - 'openpilot/selfdrive/controls/**'
       - 'openpilot/selfdrive/modeld/modeld.py'
-      - 'openpilot/selfdrive/carrot/xiaoge_data.py'
-      - 'openpilot/selfdrive/carrot/assistant_speed.py'
-      - 'openpilot/selfdrive/carrot/tests/test_xiaoge_data.py'
+      - 'openpilot/selfdrive/ssikssik/xiaoge_data.py'
+      - 'openpilot/selfdrive/ssikssik/assistant_speed.py'
+      - 'openpilot/selfdrive/ssikssik/tests/test_xiaoge_data.py'
       - 'tools/signal_validation/**'
       - '.github/workflows/signal-checks.yaml'
   workflow_dispatch:
@@ -68,7 +68,7 @@ jobs:
             openpilot/selfdrive/car/tests/test_cruise_timing.py \
             openpilot/common/tests/test_runtime_diagnostics.py \
             openpilot/selfdrive/controls/tests/test_lever_forced_turn.py \
-            openpilot/selfdrive/carrot/tests/test_xiaoge_data.py \
+            openpilot/selfdrive/ssikssik/tests/test_xiaoge_data.py \
             tools/signal_validation/test_trial_integration.py \
             tools/signal_validation/test_lane_line_time.py \
             tools/jetlink/test_blinker.py tools/jetlink/test_blinker_auto.py
@@ -100,12 +100,12 @@ jobs:
             opendbc_repo/opendbc/car/hyundai/tests/test_pv5_stock_cluster_lanes.py \
             opendbc_repo/opendbc/car/hyundai/tests/test_stock_cruise_adopt.py \
             opendbc_repo/opendbc/safety/tests/test_hyundai_canfd_spas_piggyback.py \
-            openpilot/selfdrive/carrot/tests/test_radar_moving_lead_shield.py \
-            openpilot/selfdrive/carrot/tests/test_red_stop_hold.py \
+            openpilot/selfdrive/ssikssik/tests/test_radar_moving_lead_shield.py \
+            openpilot/selfdrive/ssikssik/tests/test_red_stop_hold.py \
             openpilot/selfdrive/controls/tests/test_stop_go_assist.py \
             openpilot/selfdrive/controls/tests/test_lead_close_brake.py
           python tools/signal_validation/run.py \
-            openpilot/selfdrive/carrot/bluetooth/tests/test_b1.py tools/jetlink/test_blink_owner.py
+            openpilot/selfdrive/ssikssik/bluetooth/tests/test_b1.py tools/jetlink/test_blink_owner.py
       - name: Vehicle fault admission and CAN FD signal-stop object
         run: |
           python tools/signal_validation/run.py \

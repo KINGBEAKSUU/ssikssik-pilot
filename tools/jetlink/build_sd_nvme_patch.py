@@ -34,7 +34,7 @@ def fit_text(body, size):
 def packed_python(body, size):
   compile(body, '<reviewed-source>', 'exec')
   packed = base64.b85encode(zlib.compress(body, 9))
-  code = (b'# Carrot R2 SD/NVMe patch; source: tools/jetlink in carrot-wip.\n'
+  code = (b'# ssikssik R2 SD/NVMe patch; source: tools/jetlink in carrot-wip.\n'
           b'import base64,zlib\nexec(compile(zlib.decompress(base64.b85decode(' + repr(packed).encode()
           + b')),__file__,"exec"))\n')
   return fit_text(code, size)

@@ -14,8 +14,8 @@ import pytest
 from opendbc.car import structs
 from opendbc.car.toyota.ars510.interface import FUSED_CONFIG
 from opendbc.car.toyota.ars510.objects import encode_slot
-from opendbc.car.toyota.ars510_carrot import Ars510RadarInterface, TRACK_ID_LIMIT
-from opendbc.car.toyota.tests.test_ars510_carrot import make_record, speed_frame, to_frames
+from opendbc.car.toyota.ars510_ssikssik import Ars510RadarInterface, TRACK_ID_LIMIT
+from opendbc.car.toyota.tests.test_ars510_ssikssik import make_record, speed_frame, to_frames
 from opendbc.car.toyota.values import CAR, ToyotaFlags
 
 
@@ -43,7 +43,7 @@ def packets(start=1., *, slots=None, ego=15., yaw=True):
 
 
 def step(radar, start=1., *, slots=None, ego=15., yaw=True):
-  return radar.update_carrot(ego, 0., start + .0315, packets(start, slots=slots, ego=ego, yaw=yaw))
+  return radar.update_ssikssik(ego, 0., start + .0315, packets(start, slots=slots, ego=ego, yaw=yaw))
 
 
 def wire(cp):
@@ -128,7 +128,7 @@ def test_cold_start_empty_publication_keeps_display_marker():
   radar = Ars510RadarInterface(make_cp())
   published = []
   for index in range(1, 11):
-    result = radar.update_carrot(0., 0., index * .01, [])
+    result = radar.update_ssikssik(0., 0., index * .01, [])
     if result is not None:
       published.append(result)
   assert len(published) == 2
@@ -142,7 +142,7 @@ def test_common_input_fault_clears_control_and_display(fault):
   assert len(step(radar).displayPoints) == 2
   bad = packets(1.06)
   if fault == "receive_time":
-    result = radar.update_carrot(15., 0., 1., [])
+    result = radar.update_ssikssik(15., 0., 1., [])
   else:
     if fault == "sequence":
       bad.pop(8)
@@ -160,7 +160,7 @@ def test_common_input_fault_clears_control_and_display(fault):
       if fault == "speed_checksum":
         # 뒤의 새 정상 CRC record는 원형 복구 조건이다. 장애 직후를 따로 검사한다.
         bad = bad[:1]
-    result = radar.update_carrot(15., 0., 1.0915, bad)
+    result = radar.update_ssikssik(15., 0., 1.0915, bad)
   assert result.hasDisplayData and result.errors.canError
   assert result.errors.radarUnavailableTemporary
   assert not result.points and not result.displayPoints
@@ -172,7 +172,7 @@ def test_timeout_clears_both_and_next_record_uses_new_independent_ids():
   previous = step(radar)
   control_max = max(point.trackId for point in previous.points)
   display_max = max(point.trackId for point in previous.displayPoints)
-  result = radar.update_carrot(15., 0., 1.51, [])
+  result = radar.update_ssikssik(15., 0., 1.51, [])
   assert result.hasDisplayData and result.errors.radarUnavailableTemporary
   assert not result.points and not result.displayPoints
   result = step(radar, 1.6)
@@ -190,7 +190,7 @@ def test_input_recovery_preserves_separate_display_namespace_and_waits_for_crc()
   recovered = Ars510RadarInterface(cp)
   recovered.recover_from_input_fault(previous)
   for index in range(5):
-    waiting = recovered.update_carrot(15., 0., 1.1 + index * .01, [])
+    waiting = recovered.update_ssikssik(15., 0., 1.1 + index * .01, [])
   assert waiting.hasDisplayData and waiting.errors.canError and waiting.errors.radarUnavailableTemporary
   assert not waiting.displayPoints and not waiting.points
   result = step(recovered, 1.2)

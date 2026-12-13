@@ -1,4 +1,4 @@
-"""Carrot CANable 2.0 installer: Windows GUI or Linux CLI; never writes option bytes."""
+"""ssikssik CANable 2.0 installer: Windows GUI or Linux CLI; never writes option bytes."""
 import argparse
 from datetime import datetime
 import hashlib
@@ -155,7 +155,7 @@ def gui():
   import tkinter as tk
   from tkinter import ttk, scrolledtext
   window = tk.Tk()
-  window.title('Carrot CANable 2.0 설치')
+  window.title('ssikssik CANable 2.0 설치')
   window.geometry('820x590')
   frame = ttk.Frame(window, padding=20);frame.pack(fill='both', expand=True)
   ttk.Label(frame, text='CANable 2.0 펌웨어 설치', font=('Malgun Gothic', 20, 'bold')).pack(anchor='w')

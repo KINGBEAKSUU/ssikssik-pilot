@@ -79,8 +79,8 @@ openpilot의 종방향 제어는 활성 상태였다.
   수정 후 감속 결과로 해석하지 않는다.
 
 ```powershell
-.venv\Scripts\python.exe -X utf8 openpilot/selfdrive/carrot/radar/tools/validate_radar_lead_model.py --shadow-only --enable-radar-tracks 2 --report .tmp_radar_review/bridge_92_69/full-final-mode2.json
-.venv\Scripts\python.exe -X utf8 openpilot/selfdrive/carrot/radar/tools/validate_radar_lead_model.py --shadow-only --enable-radar-tracks 3 --report .tmp_radar_review/bridge_92_69/full-final-mode3.json
+.venv\Scripts\python.exe -X utf8 openpilot/selfdrive/ssikssik/radar/tools/validate_radar_lead_model.py --shadow-only --enable-radar-tracks 2 --report .tmp_radar_review/bridge_92_69/full-final-mode2.json
+.venv\Scripts\python.exe -X utf8 openpilot/selfdrive/ssikssik/radar/tools/validate_radar_lead_model.py --shadow-only --enable-radar-tracks 3 --report .tmp_radar_review/bridge_92_69/full-final-mode3.json
 ```
 
 설정값이나 모드 선택을 변경하는 수정은 아니다. 사용자 가이드에 이미 명시된

@@ -19,12 +19,12 @@ BOOT_PATH = f'/opt/carrot-jetlink/releases/{RELEASE}/tools/jetlink/image_first_b
 
 def bootstrap(original, installer, helper):
   payload = base64.b85encode(zlib.compress(b'\0'.join([original, installer, helper]), 9)).decode()
-  code = '''# Carrot v0.2.0 offline USB-C bootstrap; see OFFLINE-HOTFIX.md.
+  code = '''# ssikssik v0.2.0 offline USB-C bootstrap; see OFFLINE-HOTFIX.md.
 import base64,zlib,tempfile,subprocess,os
 from pathlib import Path
 a,b,c=zlib.decompress(base64.b85decode(PAYLOAD)).split(b'\\0')
 if os.geteuid()!=0 or not Path('/etc/carrot-jetlink-image.json').is_file():
- raise RuntimeError('Not a Carrot SD image')
+ raise RuntimeError('Not a ssikssik SD image')
 try:
  with tempfile.TemporaryDirectory() as d:
   Path(d,'usbc_host.py').write_bytes(c)

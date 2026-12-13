@@ -5,9 +5,9 @@ import numpy as np
 import pyray as rl
 from dataclasses import dataclass
 from typing import Optional
-from openpilot.selfdrive.carrot.speed_calib import K_MIN, K_MAX, MIN_SAMPLES as SPEED_CALIB_MIN_SAMPLES
+from openpilot.selfdrive.ssikssik.speed_calib import K_MIN, K_MAX, MIN_SAMPLES as SPEED_CALIB_MIN_SAMPLES
 from openpilot.common.constants import CV
-from openpilot.selfdrive.carrot.deceleration_source import (
+from openpilot.selfdrive.ssikssik.deceleration_source import (
   deceleration_source_presentation,
   external_navigation_connected,
   format_vehicle_navi_junction,
@@ -130,7 +130,7 @@ COLORS = Colors()
 def true_speed_text(v_ego: float, ratio: float, is_metric: bool, shown: float) -> str:
   """GpsSpeedCalib: "95" = true speed (vEgo x learned GPS ratio, speed_calib.py), drawn centred under the big number.
 
-  Owner 12-09: just "100" over the true speed; owner 12-11: no parentheses. The km / % gap is in Carrot Web > 설정 >
+  Owner 12-09: just "100" over the true speed; owner 12-11: no parentheses. The km / % gap is in ssikssik Web > 설정 >
   기기 > 캘리브레이션 상태.
   "" while off or not learned. `shown` (the big number) is kept in the signature for the call site / tests.
   """
@@ -274,22 +274,22 @@ def _navigation_status(sm) -> tuple[str, int] | None:
   # Navigation availability is independent of speed-control state. Vehicle
   # CAN candidates also change activeCarrot, so it cannot identify an
   # external navigation connection.
-  carrot_man = sm['carrotMan']
-  vehicle_navi_available = bool(getattr(carrot_man, "vehicleNaviAvailable", False))
+  ssikssik_man = sm['carrotMan']
+  vehicle_navi_available = bool(getattr(ssikssik_man, "vehicleNaviAvailable", False))
   try:
-    carrot_man_fresh = bool(sm.alive['carrotMan'] and sm.valid['carrotMan'])
+    ssikssik_man_fresh = bool(sm.alive['carrotMan'] and sm.valid['carrotMan'])
   except (AttributeError, KeyError):
-    carrot_man_fresh = False
+    ssikssik_man_fresh = False
   try:
-    carrot_navi_connected = bool(
+    ssikssik_navi_connected = bool(
       sm.alive['carrotNavi']
       and sm.valid['carrotNavi']
       and getattr(sm['carrotNavi'], "connected", False)
     )
   except Exception:
-    carrot_navi_connected = False
+    ssikssik_navi_connected = False
   external_navi_connected = external_navigation_connected(
-    getattr(carrot_man, "remote", "") if carrot_man_fresh else "", carrot_navi_connected,
+    getattr(ssikssik_man, "remote", "") if ssikssik_man_fresh else "", ssikssik_navi_connected,
   )
   return navigation_status_presentation(vehicle_navi_available, external_navi_connected)
 
@@ -332,11 +332,10 @@ class HudRenderer(Widget):
     # self._torque_bar = TorqueBar() # 아이콘에 토크 적용: 토크바 미사용
     self._torque_filter = FirstOrderFilter(0, 0.1, 1 / gui_app.target_fps) # 아이콘에 토크 적용: LowPassFilter
 
-    # 휠 당근 휠로 변경
-    self._txt_wheel: rl.Texture = gui_app.texture('icons_mici/carrot_wheel.png', 50, 50) # 당근 휠
-    self._txt_wheel_critical: rl.Texture = gui_app.texture('icons_mici/carrot_wheel_critical.png', 50, 50) # 당근 휠 위험
-    self._txt_wheel_lane: rl.Texture = gui_app.texture('icons_mici/carrot_wheel_lane.png', 100, 50) # 당근 레인모드
-    self._txt_wheel_cap: rl.Texture = gui_app.texture('icons_mici/carrot_wheel_cap.png', 50, 50) # 당근 휠 중앙 당근맨
+    # 휠 씩씩 휠로 변경
+    self._txt_wheel: rl.Texture = gui_app.texture('icons_mici/wheel.png', 50, 50) # 씩씩 휠
+    self._txt_wheel_critical: rl.Texture = gui_app.texture('icons_mici/wheel_critical.png', 50, 50) # 씩씩 휠 위험
+    self._txt_wheel_lane: rl.Texture = gui_app.texture('icons_mici/ssikssik_wheel_lane.png', 100, 50) # 씩씩 레인모드
 
     self._txt_exclamation_point: rl.Texture = gui_app.texture('icons_mici/exclamation_point.png', 44, 44)
 
@@ -735,8 +734,6 @@ class HudRenderer(Widget):
       wheel_color = rl.Color(230, 230, 230, int(self._wheel_alpha_filter.x))
 
     rl.draw_texture_pro(wheel_txt, src_rect, dest_rect, origin, rotation, wheel_color)
-    # 당근맨은 틴팅 없이 덧대서 그리기
-    rl.draw_texture_pro(self._txt_wheel_cap, src_rect, dest_rect, origin, rotation, rl.WHITE)
 
     if self._show_wheel_critical:
       EXCLAMATION_POINT_SPACING = 10
@@ -1179,7 +1176,7 @@ class HudRenderer(Widget):
     elif carState.softHoldActive:
       return tr("soft hold"), rl.Color(255, 165, 0, 230)
     elif carState.carrotCruise:
-      return tr("carrot"), rl.Color(0, 255, 0, 230)
+      return "ssikssik", rl.Color(0, 255, 0, 230)
 
     try:
       mode_val = int(ui_state.sm["longitudinalPlan"].myDrivingMode)

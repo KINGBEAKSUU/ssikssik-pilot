@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download and select the optional Carrot USB-eGPU driving model.
+"""Download and select the optional ssikssik USB-eGPU driving model.
 
 The large model artifact is deliberately kept outside the git checkout.  A small remote
 manifest selects the model, while verified files live on persistent device

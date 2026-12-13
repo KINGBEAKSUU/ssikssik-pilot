@@ -257,7 +257,7 @@ def extract_gps_position(carstate, carrotMan) -> tuple[float, float, float | Non
 
 
 def external_sdi_bus_lane_active(carrotMan) -> bool:
-  """True when external navigation (e.g. CarrotMan/TMAP) reports a bus-only lane enforcement zone."""
+  """True when external navigation (e.g. SsikssikMan/TMAP) reports a bus-only lane enforcement zone."""
   if carrotMan is None:
     return False
   sdi_type = int(getattr(carrotMan, "xSpdType", -1) or -1)

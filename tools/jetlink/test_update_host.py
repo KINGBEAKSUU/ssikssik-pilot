@@ -48,7 +48,7 @@ def test_protected_image_rejects_old_comma_release_before_download(tmp_path, mon
   update.validate_storage_compatibility(manifest())
 
 
-def test_carrot_selected_release_takes_precedence_and_failure_does_not_fallback(monkeypatch):
+def test_ssikssik_selected_release_takes_precedence_and_failure_does_not_fallback(monkeypatch):
   import hud_protocol
   selected = manifest()
   monkeypatch.setattr(hud_protocol, 'read_snapshot', lambda: (1., {

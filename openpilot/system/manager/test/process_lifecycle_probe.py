@@ -29,7 +29,7 @@ def worker(directory, name):
     time.sleep(0.01)
 
 
-def main(directory, legacy_fork, service='carrot_man'):
+def main(directory, legacy_fork, service='ssikssik_man'):
   global PARENT_ONLY
   PARENT_ONLY = True
   path = Path(__file__).parents[1] / 'process.py'
@@ -123,4 +123,4 @@ def main(directory, legacy_fork, service='carrot_man'):
 
 
 if __name__ == '__main__':
-  main(sys.argv[1], bool(int(sys.argv[2])), sys.argv[3] if len(sys.argv) > 3 else 'carrot_man')
+  main(sys.argv[1], bool(int(sys.argv[2])), sys.argv[3] if len(sys.argv) > 3 else 'ssikssik_man')

@@ -73,7 +73,7 @@ def test_independent_rules_each_require_a_document():
   mapping = load_mapping(MAP_PATH)
   changed = [
     "openpilot/selfdrive/controls/radard.py",
-    "openpilot/selfdrive/carrot_settings.json",
+    "openpilot/selfdrive/ssikssik_settings.json",
     "docs/user/ko/radar.md",
     "docs/user/en/radar.md",
   ]
@@ -97,8 +97,8 @@ def clear_pr_body(monkeypatch):
 
 def test_internal_radar_and_web_changes_are_advisory(capsys):
   assert CHECKER.main([
-    "--changed-file", "openpilot/selfdrive/carrot/radar_motion/primary.py",
-    "--changed-file", "openpilot/selfdrive/carrot/web/src/features/tools/egpu_model.js",
+    "--changed-file", "openpilot/selfdrive/ssikssik/radar_motion/primary.py",
+    "--changed-file", "openpilot/selfdrive/ssikssik/web/src/features/tools/egpu_model.js",
   ]) == 0
   output = capsys.readouterr().out
   assert "Docs review suggested [radar]" in output
@@ -106,7 +106,7 @@ def test_internal_radar_and_web_changes_are_advisory(capsys):
 
 
 def test_settings_still_require_both_languages():
-  changed = ["--changed-file", "openpilot/selfdrive/carrot_settings.json"]
+  changed = ["--changed-file", "openpilot/selfdrive/ssikssik_settings.json"]
   assert CHECKER.main(changed) == 1
   changed += ["--changed-file", "docs/user/ko/settings.md"]
   assert CHECKER.main(changed) == 1
@@ -116,14 +116,14 @@ def test_settings_still_require_both_languages():
 
 def test_advisory_change_does_not_hide_missing_settings_docs():
   assert CHECKER.main([
-    "--changed-file", "openpilot/selfdrive/carrot/radar_motion/primary.py",
-    "--changed-file", "openpilot/selfdrive/carrot_settings.json",
+    "--changed-file", "openpilot/selfdrive/ssikssik/radar_motion/primary.py",
+    "--changed-file", "openpilot/selfdrive/ssikssik_settings.json",
   ]) == 1
 
 
 def test_settings_internal_change_accepts_pr_reason(monkeypatch):
   monkeypatch.setenv("PR_BODY", "Docs-Not-Needed: Internal refactor with unchanged settings behavior.")
-  assert CHECKER.main(["--changed-file", "openpilot/selfdrive/carrot_settings.json"]) == 0
+  assert CHECKER.main(["--changed-file", "openpilot/selfdrive/ssikssik_settings.json"]) == 0
 
 
 def test_invalid_enforcement_is_rejected(tmp_path):
@@ -160,7 +160,7 @@ def git_repo(tmp_path, monkeypatch):
 
 def test_push_accepts_reason_only_when_explicitly_enabled(git_repo):
   _, commit, base = git_repo
-  commit("openpilot/selfdrive/carrot_settings.json", "{}", "Refactor\n\nDocs-Not-Needed: Settings behavior is unchanged.")
+  commit("openpilot/selfdrive/ssikssik_settings.json", "{}", "Refactor\n\nDocs-Not-Needed: Settings behavior is unchanged.")
   assert CHECKER.main(["--base", base]) == 1
   assert CHECKER.main(["--base", base, "--commit-overrides"]) == 0
 
@@ -172,13 +172,13 @@ def test_one_commit_reason_cannot_hide_another_settings_change(git_repo, exempt_
   if not exempt_first:
     reasons.reverse()
   for index, reason in enumerate(reasons):
-    commit("openpilot/selfdrive/carrot_settings.json", str(index), reason)
+    commit("openpilot/selfdrive/ssikssik_settings.json", str(index), reason)
   assert CHECKER.main(["--base", base, "--commit-overrides"]) == 1
 
 
 def test_push_can_supply_bilingual_docs_in_a_later_commit(git_repo):
   _, commit, base = git_repo
-  commit("openpilot/selfdrive/carrot_settings.json", "{}", "Change default")
+  commit("openpilot/selfdrive/ssikssik_settings.json", "{}", "Change default")
   commit("docs/user/ko/settings.md", "Korean guide", "Document Korean settings")
   commit("docs/user/en/settings.md", "English guide", "Document English settings")
   assert CHECKER.main(["--base", base, "--commit-overrides"]) == 0
@@ -187,7 +187,7 @@ def test_push_can_supply_bilingual_docs_in_a_later_commit(git_repo):
 def test_merge_changes_require_docs_or_a_reason_on_the_merge(git_repo):
   git, commit, base = git_repo
   git("checkout", "-b", "feature")
-  commit("openpilot/selfdrive/carrot_settings.json", "{}", "Change default")
+  commit("openpilot/selfdrive/ssikssik_settings.json", "{}", "Change default")
   git("checkout", "main")
   commit("README", "main changed", "Main branch work")
   git("merge", "--no-ff", "feature", "-m", "Merge feature")
@@ -196,4 +196,4 @@ def test_merge_changes_require_docs_or_a_reason_on_the_merge(git_repo):
 
 def test_commit_override_cannot_be_combined_with_explicit_paths():
   with pytest.raises(ValueError, match="Git change range"):
-    CHECKER.main(["--commit-overrides", "--changed-file", "openpilot/selfdrive/carrot_settings.json"])
+    CHECKER.main(["--commit-overrides", "--changed-file", "openpilot/selfdrive/ssikssik_settings.json"])

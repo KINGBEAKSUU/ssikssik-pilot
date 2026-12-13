@@ -1,8 +1,8 @@
 # openpilot releases
 
-## Carrot device release branch
+## ssikssik device release branch
 
-`build_carrot.sh` creates a dated prebuilt branch from the current device tree.
+`build_ssikssik.sh` creates a dated prebuilt branch from the current device tree.
 Before changing anything, it copies the complete `/data/openpilot` directory to
 `/data/openpilot_bak` with `cp -a`. The original tree is restored automatically
 after a successful push, a build error, or Ctrl-C.
@@ -12,23 +12,23 @@ cd /data/openpilot
 
 # Check paths, branch name, and GitHub authentication without changing anything.
 # A GitHub token is requested without displaying the input.
-release/build_carrot.sh --dry-run
+release/build_ssikssik.sh --dry-run
 
 # Prompt for a token, push carrot_vYYMMDD, and restore automatically.
-release/build_carrot.sh
+release/build_ssikssik.sh
 
 # Use an already configured Git credential without prompting.
-release/build_carrot.sh --no-prompt-token
+release/build_ssikssik.sh --no-prompt-token
 
 # Use an explicit name when more than one release is needed on the same day.
-release/build_carrot.sh --branch carrot_v260717_2
+release/build_ssikssik.sh --branch carrot_v260717_2
 ```
 
 The configured `origin` push URL is used by default. It can be overridden for a
 single run without modifying the restored checkout:
 
 ```bash
-RELEASE_REMOTE_URL=https://github.com/ajouatom/openpilot.git release/build_carrot.sh
+RELEASE_REMOTE_URL=https://github.com/ajouatom/openpilot.git release/build_ssikssik.sh
 ```
 
 Token prompting is enabled by default and uses a temporary `GIT_ASKPASS` helper.
@@ -41,7 +41,7 @@ placing it inline in the command:
 ```bash
 read -rsp "GitHub token: " GITHUB_TOKEN; echo
 export GITHUB_TOKEN
-release/build_carrot.sh
+release/build_ssikssik.sh
 unset GITHUB_TOKEN
 ```
 
@@ -52,7 +52,7 @@ If the device loses power or the process receives `SIGKILL`, the exit trap canno
 run. The backup is intentionally left untouched. Recover it with:
 
 ```bash
-/data/openpilot_bak/release/build_carrot.sh --recover
+/data/openpilot_bak/release/build_ssikssik.sh --recover
 ```
 
 The script refuses to overwrite an existing backup and refuses to run while the

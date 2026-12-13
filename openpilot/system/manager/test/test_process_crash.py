@@ -19,7 +19,7 @@ from openpilot.system.manager import process_crash as crash
 
 
 def event(index=1):
-  return {'id': f'1-2-{index}', 'name': 'carrot_man', 'pid': 2, 'exitcode': -int(signal.SIGABRT),
+  return {'id': f'1-2-{index}', 'name': 'ssikssik_man', 'pid': 2, 'exitcode': -int(signal.SIGABRT),
           'git_branch': 'test', 'git_commit': 'test-commit', 'dongle_id': 'test-device'}
 
 

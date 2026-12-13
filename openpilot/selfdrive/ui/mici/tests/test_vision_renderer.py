@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from openpilot.selfdrive.ui.tests.test_carrot_model_renderer_lane_visibility import model_renderer_module as model_renderer_module
+from openpilot.selfdrive.ui.tests.test_ssikssik_model_renderer_lane_visibility import model_renderer_module as model_renderer_module
 from openpilot.selfdrive.ui.tests.test_vision_status import NOW, packet
 
 

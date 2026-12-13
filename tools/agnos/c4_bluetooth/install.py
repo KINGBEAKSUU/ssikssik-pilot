@@ -10,7 +10,7 @@ import time
 
 from openpilot.common.repo_update import repo_lock
 from openpilot.common.utils import atomic_write
-from openpilot.selfdrive.carrot.bluetooth import support
+from openpilot.selfdrive.ssikssik.bluetooth import support
 from openpilot.system.hardware.tici import agnos
 
 MANIFEST = Path(__file__).with_name('agnos-bt2.json')

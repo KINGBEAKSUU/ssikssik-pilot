@@ -13,7 +13,7 @@ from openpilot.selfdrive.ui.mici.layouts.settings.settings import SettingsLayout
 from openpilot.selfdrive.ui.mici.layouts.offroad_alerts import MiciOffroadAlerts
 from openpilot.selfdrive.ui.mici.onroad.augmented_road_view import AugmentedRoadView
 from openpilot.selfdrive.ui.ui_state import device, ui_state
-from openpilot.selfdrive.ui.widgets.carrot_web_dialog import CarrotWebDialog
+from openpilot.selfdrive.ui.widgets.ssikssik_web_dialog import SsikssikWebDialog
 from openpilot.selfdrive.ui.mici.layouts.onboarding import OnboardingWindow
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.scroller import Scroller
@@ -81,8 +81,8 @@ class MiciMainLayout(Scroller):
     if not self._onboarding_window.completed:
       gui_app.push_widget(self._onboarding_window)
 
-    # carrot_man
-    self._last_carrot_cmd_idx = -1
+    # ssikssik_man
+    self._last_ssikssik_cmd_idx = -1
 
   @staticmethod
   def _sync_screen_record_state(requested: bool) -> bool:
@@ -91,7 +91,7 @@ class MiciMainLayout(Scroller):
       ui_state.params.put_bool_nonblocking("ScreenRecord", recording)
     return recording
 
-  def _handle_carrot_record_cmd(self, sm) -> bool:
+  def _handle_ssikssik_record_cmd(self, sm) -> bool:
     screen_record = ui_state.params.get_bool("ScreenRecord")
     if screen_record:
       gui_app.start_recording()
@@ -108,11 +108,11 @@ class MiciMainLayout(Scroller):
       print(f"Error reading carrotMan message: {e}")
       return recording
 
-    if cmd_idx == self._last_carrot_cmd_idx or self._last_carrot_cmd_idx == -1:
-      self._last_carrot_cmd_idx = cmd_idx
+    if cmd_idx == self._last_ssikssik_cmd_idx or self._last_ssikssik_cmd_idx == -1:
+      self._last_ssikssik_cmd_idx = cmd_idx
       return recording
-    print(f"CarrotMan command received: {cmd} {arg} (index {cmd_idx})")
-    self._last_carrot_cmd_idx = cmd_idx
+    print(f"SsikssikMan command received: {cmd} {arg} (index {cmd_idx})")
+    self._last_ssikssik_cmd_idx = cmd_idx
 
     if not ui_state.started:
       gui_app.stop_recording()
@@ -136,7 +136,7 @@ class MiciMainLayout(Scroller):
     self._home_layout.set_callbacks(on_settings=lambda: gui_app.push_widget(self._settings_layout))
     self._info_layout.set_callbacks(
       on_settings=lambda: gui_app.push_widget(self._settings_layout),
-      on_carrot_web=lambda: gui_app.push_widget(CarrotWebDialog()),
+      on_ssikssik_web=lambda: gui_app.push_widget(SsikssikWebDialog()),
     )
     # Like Wayon, road-view taps never navigate to the welcome surface.
     device.add_interactive_timeout_callback(self._on_interactive_timeout)
@@ -227,7 +227,7 @@ class MiciMainLayout(Scroller):
     if alpha > 0:
       rl.draw_rectangle_rec(self._rect, rl.Color(0, 0, 0, int(255 * alpha)))
 
-    self._handle_carrot_record_cmd(ui_state.sm)
+    self._handle_ssikssik_record_cmd(ui_state.sm)
 
   def _handle_transitions(self):
     now = time.monotonic()

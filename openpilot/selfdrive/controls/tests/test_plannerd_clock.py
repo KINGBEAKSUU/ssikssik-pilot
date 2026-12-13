@@ -6,8 +6,8 @@ import pytest
 
 from openpilot.cereal import car, log
 from openpilot.common.runtime_diagnostics import RuntimeDiagnostics
-from openpilot.selfdrive.carrot.radar import effective_radar_track_mode
-from openpilot.selfdrive.carrot.radar_motion.timing import front_radar_distance_delay_s
+from openpilot.selfdrive.ssikssik.radar import effective_radar_track_mode
+from openpilot.selfdrive.ssikssik.radar_motion.timing import front_radar_distance_delay_s
 from openpilot.selfdrive.controls.lib.longitudinal_fast_radar import RadarStateOverride
 from openpilot.selfdrive.controls.lib.longitudinal_stopping_lead import StoppingLeadFilter
 
@@ -92,7 +92,7 @@ def run_planner_events(mocker, brand, configured_mode, radar_period_ms, *, stopp
     'RadarStateOverride': RadarStateOverride,
     'StoppingLeadFilter': StoppingLeadFilter,
     'LaneDepartureWarning': mocker.Mock(),
-    'CarrotPlanner': lambda: SimpleNamespace(mode='acc'),
+    'SsikssikPlanner': lambda: SimpleNamespace(mode='acc'),
     'effective_radar_track_mode': effective_radar_track_mode,
     'front_radar_distance_delay_s': front_radar_distance_delay_s,
     'messaging': SimpleNamespace(

@@ -17,16 +17,16 @@ class BlinkerOutput:
 class BlinkerManager:
   def __init__(self):
     self.driver_blinker_state = BLINKER_NONE
-    self.carrot_blinker_state = BLINKER_NONE
-    self.carrot_lane_change_count = 0
-    self.carrot_cmd_index_last = 0
+    self.ssikssik_blinker_state = BLINKER_NONE
+    self.ssikssik_lane_change_count = 0
+    self.ssikssik_cmd_index_last = 0
 
     self.atc_type = ""
     self.atc_active = 0  # 0: 없음, 1: ATC 동작, 2: 충돌
     self.blinker_ignore = False
 
   def tick(self):
-    self.carrot_lane_change_count = max(0, self.carrot_lane_change_count - 1)
+    self.ssikssik_lane_change_count = max(0, self.ssikssik_lane_change_count - 1)
 
   def update_driver(self, carstate, laneChangeNeedTorque: int):
     st = carstate.leftBlinker * 1 + carstate.rightBlinker * 2
@@ -42,14 +42,14 @@ class BlinkerManager:
     atc_type = carrotMan.atcType
     atc_blinker_state = BLINKER_NONE
 
-    if self.carrot_lane_change_count > 0:
-      atc_blinker_state = self.carrot_blinker_state
+    if self.ssikssik_lane_change_count > 0:
+      atc_blinker_state = self.ssikssik_blinker_state
 
-    elif carrotMan.carrotCmdIndex != self.carrot_cmd_index_last and carrotMan.carrotCmd == "LANECHANGE":
-      self.carrot_cmd_index_last = carrotMan.carrotCmdIndex
-      self.carrot_lane_change_count = int(0.2 / carrotMan.DT_MDL) if hasattr(carrotMan, "DT_MDL") else 0
-      self.carrot_blinker_state = BLINKER_LEFT if carrotMan.carrotArg == "LEFT" else BLINKER_RIGHT
-      atc_blinker_state = self.carrot_blinker_state
+    elif carrotMan.carrotCmdIndex != self.ssikssik_cmd_index_last and carrotMan.carrotCmd == "LANECHANGE":
+      self.ssikssik_cmd_index_last = carrotMan.carrotCmdIndex
+      self.ssikssik_lane_change_count = int(0.2 / carrotMan.DT_MDL) if hasattr(carrotMan, "DT_MDL") else 0
+      self.ssikssik_blinker_state = BLINKER_LEFT if carrotMan.carrotArg == "LEFT" else BLINKER_RIGHT
+      atc_blinker_state = self.ssikssik_blinker_state
 
     elif atc_type in ("turn left", "turn right"):
       if self.atc_active != 2:

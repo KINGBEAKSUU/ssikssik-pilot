@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from opendbc.car.hyundai.radar_group3 import Group3Object, Group3TrackIds, decode_group3
-from openpilot.selfdrive.carrot.radar.tools.radar_group3_replay import Group3Replay
+from openpilot.selfdrive.ssikssik.radar.tools.radar_group3_replay import Group3Replay
 
 
 ACTIVE = bytes.fromhex("e1043b0f02590e692a227e16f80fe00f28fcc753a20a0000")

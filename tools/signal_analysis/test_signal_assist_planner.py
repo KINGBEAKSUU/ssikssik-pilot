@@ -2,7 +2,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 
 from tools.signal_analysis.replay_signal_assist import planner_class, REPO
-from openpilot.selfdrive.carrot.signal_assist import SignalAssist
+from openpilot.selfdrive.ssikssik.signal_assist import SignalAssist
 
 
 def inputs(speed=0., distance=100., lead=False):
@@ -22,7 +22,7 @@ def run(p, sm, state, start=0., count=20):
 
 
 def planner():
-  cls, _ = planner_class((REPO/'openpilot/selfdrive/carrot/carrot_functions.py').read_text(encoding='utf-8'))
+  cls, _ = planner_class((REPO/'openpilot/selfdrive/ssikssik/ssikssik_functions.py').read_text(encoding='utf-8'))
   return cls(SignalAssist())
 
 

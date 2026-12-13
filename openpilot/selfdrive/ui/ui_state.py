@@ -12,7 +12,7 @@ from openpilot.common.egpu_recovery_status import read_status as read_egpu_recov
 from openpilot.selfdrive.modeld.helpers import active_usbgpu_compiled_path, usbgpu_compile_pending
 from openpilot.selfdrive.modeld.big_model import model_cache_dir
 from openpilot.selfdrive.modeld.big_model_status import delivery_badge, read_big_model_status
-from openpilot.selfdrive.ui.carrot_param_cache import RealtimeUiParamSnapshot, TimedSnapshotCache, read_realtime_ui_params
+from openpilot.selfdrive.ui.ssikssik_param_cache import RealtimeUiParamSnapshot, TimedSnapshotCache, read_realtime_ui_params
 from openpilot.selfdrive.ui.lib.prime_state import PrimeState
 from openpilot.selfdrive.ui.device_temperature import comma_temperature_badge
 from openpilot.system.ui.lib.application import gui_app
@@ -23,8 +23,8 @@ BACKLIGHT_OFFROAD = 65 if IS_MICI else 50
 SCREEN_OFF_TOUCH_WAKE_S = 5.0
 
 
-# NewUi: 0 = Carrot UI, 1 = Wayon/sunnypilot-style UI, 2 = clock face, 3 = robot face.
-NEW_UI_CARROT = 0
+# NewUi: 0 = ssikssik UI, 1 = Wayon/sunnypilot-style UI, 2 = clock face, 3 = robot face.
+NEW_UI_SSIKSSIK = 0
 NEW_UI_WAYON = 1
 NEW_UI_CLOCK = 2
 NEW_UI_ROBOT = 3
@@ -34,9 +34,9 @@ def new_ui_mode(value) -> int:
   """Map a stored NewUi value to a mode. Older BOOL builds return True/False."""
   if isinstance(value, bool):
     return int(value)
-  if isinstance(value, int) and NEW_UI_CARROT <= value <= NEW_UI_ROBOT:
+  if isinstance(value, int) and NEW_UI_SSIKSSIK <= value <= NEW_UI_ROBOT:
     return value
-  return NEW_UI_CARROT
+  return NEW_UI_SSIKSSIK
 
 
 class UIStatus(Enum):

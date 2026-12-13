@@ -113,7 +113,7 @@ function ensure_python_package {
 }
 
 function bootstrap_runtime_dependencies {
-  # The Carrot camera widgets import DMA-BUF frames through EGL. AGNOS 20.8
+  # The ssikssik camera widgets import DMA-BUF frames through EGL. AGNOS 20.8
   # also ships a CPU-only raylib that imports successfully but has no EGL display.
   if [[ -f /AGNOS ]] && grep -aq 'comma mici' /sys/firmware/devicetree/base/model; then
     ensure_python_package "pyray; from raylib._backend import BACKEND_LINK_ARGS, COMMA; assert '-lEGL' in BACKEND_LINK_ARGS[COMMA]" \
@@ -235,26 +235,26 @@ function agnos_init {
   fi
 }
 
-function start_carrot_recovery {
-  local recovery_script="$DIR/openpilot/selfdrive/carrot/recovery/server.py"
+function start_ssikssik_recovery {
+  local recovery_script="$DIR/openpilot/selfdrive/ssikssik/recovery/server.py"
   local py_bin
 
   [ -f "$recovery_script" ] || return
   py_bin="$(command -v python3 || command -v python || true)"
   [ -n "$py_bin" ] || return
 
-  if command -v pgrep >/dev/null 2>&1 && pgrep -f "openpilot/selfdrive/carrot/recovery/server.py" >/dev/null 2>&1; then
+  if command -v pgrep >/dev/null 2>&1 && pgrep -f "openpilot/selfdrive/ssikssik/recovery/server.py" >/dev/null 2>&1; then
     return
   fi
 
-  echo "Starting carrot recovery server on 6999."
+  echo "Starting ssikssik recovery server on 6999."
   (cd "$DIR" && "$py_bin" "$recovery_script" --port 6999 >> /tmp/carrot_recovery.log 2>&1 &)
 }
 
-function start_carrot_web {
+function start_ssikssik_web {
   [ "$CARROT_WEB_EXTERNAL" = "1" ] || return
 
-  local watchdog_script="$DIR/scripts/carrot_web_watchdog.sh"
+  local watchdog_script="$DIR/scripts/ssikssik_web_watchdog.sh"
   local pid_file="${CARROT_WEB_PID_FILE:-/tmp/carrot_web_watchdog.pid}"
   local py_bin
 
@@ -263,7 +263,7 @@ function start_carrot_web {
   # The watchdog survives tmux/openpilot restarts. The pid file can be lost or
   # replaced while that old process is still alive, so also check the process
   # table before starting another watchdog.
-  if command -v pgrep >/dev/null 2>&1 && pgrep -f '[c]arrot_web_watchdog[.]sh' >/dev/null 2>&1; then
+  if command -v pgrep >/dev/null 2>&1 && pgrep -f '([s]sikssik|[c]arrot)_web_watchdog[.]sh' >/dev/null 2>&1; then
     return
   fi
 
@@ -278,7 +278,7 @@ function start_carrot_web {
   py_bin="$(command -v python3 || command -v python || true)"
   [ -n "$py_bin" ] || return
 
-  echo "Starting external carrot web server on 7000."
+  echo "Starting external ssikssik web server on 7000."
   if command -v setsid >/dev/null 2>&1; then
     setsid bash "$watchdog_script" "$DIR" "$py_bin" >> /tmp/carrot_server.log 2>&1 &
   else
@@ -651,7 +651,7 @@ function show_startup_failure {
   exec 9>&-
   unset CARROT_BOOT_LOCK_FD
   export CARROT_STARTUP_RECOVERY=1
-  start_carrot_recovery
+  start_ssikssik_recovery
   while true; do
     python3 "$DIR/openpilot/system/ui/startup_recovery.py" --reason "$reason" --log /tmp/carrot_startup_failure.log
     echo "Recovery display stopped; checking for a fix without graphics. Web recovery remains on port 6999."
@@ -669,7 +669,7 @@ function launch {
   if ! flock -w 300 9; then
     echo "Another repository operation is still running; launch deferred."
     exec 9>&-
-    start_carrot_recovery
+    start_ssikssik_recovery
     while true; do sleep 1; done
   fi
   export CARROT_BOOT_LOCK_FD=9
@@ -728,7 +728,7 @@ function launch {
   (
     exec 9>&-
     unset CARROT_BOOT_LOCK_FD
-    start_carrot_recovery
+    start_ssikssik_recovery
   )
 
   # hardware specific init
@@ -780,12 +780,12 @@ function launch {
 
   # Export in the parent so manager also knows the external watchdog owns the
   # web server. An export inside the subshell never reaches manager and causes
-  # a second carrot_server to crash repeatedly on the occupied port 7000.
+  # a second ssikssik_server to crash repeatedly on the occupied port 7000.
   export CARROT_WEB_EXTERNAL="${CARROT_WEB_EXTERNAL:-1}"
   (
     exec 9>&-
     unset CARROT_BOOT_LOCK_FD
-    start_carrot_web
+    start_ssikssik_web
   )
 
 

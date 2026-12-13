@@ -1,4 +1,4 @@
-"""Run the existing Carrot renderer using read-only, Wi-Fi-forwarded cereal data."""
+"""Run the existing ssikssik renderer using read-only, Wi-Fi-forwarded cereal data."""
 import base64
 import json
 import os
@@ -9,7 +9,7 @@ import types
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / 'openpilot/selfdrive/carrot/cluster'))
+sys.path.insert(0, str(ROOT / 'openpilot/selfdrive/ssikssik/cluster'))
 from hud_protocol import read_snapshot, SERVICES
 
 

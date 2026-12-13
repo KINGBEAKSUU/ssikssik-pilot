@@ -14,7 +14,7 @@ sys.argv = [str(ROOT / "tools/monitoring_validation/run.py"), "-c", "/dev/null",
   "openpilot/selfdrive/controls/tests/test_lane_clamp.py",
   "openpilot/selfdrive/controls/tests/test_lateral_startup_control.py",
   "openpilot/selfdrive/controls/tests/test_long_mpc_a_change_cost.py",
-  "openpilot/selfdrive/ui/tests/test_carrot_param_cache.py",
+  "openpilot/selfdrive/ui/tests/test_ssikssik_param_cache.py",
   "openpilot/selfdrive/ui/tests/test_screen_wake_policy.py",
   "openpilot/selfdrive/monitoring", *sys.argv[1:]]
 runpy.run_path(sys.argv[0], run_name="__main__")

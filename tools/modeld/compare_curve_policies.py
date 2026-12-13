@@ -16,7 +16,7 @@ import numpy as np
 import zstandard
 
 from openpilot.cereal import log
-from openpilot.selfdrive.carrot.curve_speed import curve_speed, VisionCurveSpeed
+from openpilot.selfdrive.ssikssik.curve_speed import curve_speed, VisionCurveSpeed
 from tools.modeld.ssh_curve_speed_reference import CurveSpeed as ReferenceCurve  # noqa: TID251 - offline top-level tool
 
 SIGMAS = (0.0, 0.01, 0.03, 0.05)  # rad/s; hypothetical constants, not measured uncertainty

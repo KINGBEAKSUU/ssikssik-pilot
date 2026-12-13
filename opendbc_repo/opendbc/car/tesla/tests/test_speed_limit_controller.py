@@ -24,11 +24,11 @@ def fake_state(current_speed=20.0, target_speed=25.0, template_time=2_000_000_00
   )
 
 
-def fake_control(active_carrot=0):
+def fake_control(active_ssikssik=0):
   return SimpleNamespace(
     enabled=True,
     cruiseControl=SimpleNamespace(cancel=False),
-    hudControl=SimpleNamespace(activeCarrot=active_carrot),
+    hudControl=SimpleNamespace(activeCarrot=active_ssikssik),
   )
 
 
@@ -55,29 +55,29 @@ def test_controller_waits_for_stable_target_and_feedback():
   assert len(controller.update(fake_control(), state, 3_100_000_000)) == 1
 
 
-@pytest.mark.parametrize("active_carrot", [0, 1])
-def test_controller_runs_when_carrot_speed_control_is_inactive(active_carrot):
+@pytest.mark.parametrize("active_ssikssik", [0, 1])
+def test_controller_runs_when_ssikssik_speed_control_is_inactive(active_ssikssik):
   controller = TeslaSpeedLimitController(SimpleNamespace(flags=TeslaFlags.AUTO_SPEED_LIMIT))
   state = fake_state()
 
-  assert controller.update(fake_control(active_carrot), state, 2_000_000_000) == []
-  assert len(controller.update(fake_control(active_carrot), state, 2_500_000_000)) == 1
+  assert controller.update(fake_control(active_ssikssik), state, 2_000_000_000) == []
+  assert len(controller.update(fake_control(active_ssikssik), state, 2_500_000_000)) == 1
 
 
-@pytest.mark.parametrize("active_carrot", [0, 1, 2, 3, 4, 5, 6])
-def test_controller_runs_regardless_of_carrot_navigation_state(active_carrot):
+@pytest.mark.parametrize("active_ssikssik", [0, 1, 2, 3, 4, 5, 6])
+def test_controller_runs_regardless_of_ssikssik_navigation_state(active_ssikssik):
   controller = TeslaSpeedLimitController(SimpleNamespace(flags=TeslaFlags.AUTO_SPEED_LIMIT))
   state = fake_state()
 
-  assert controller.update(fake_control(active_carrot), state, 2_000_000_000) == []
+  assert controller.update(fake_control(active_ssikssik), state, 2_000_000_000) == []
   state.tesla_speed_limit_target_nanos = 2_500_000_000
   state.tesla_speed_button_template_nanos = 2_500_000_000
-  assert len(controller.update(fake_control(active_carrot), state, 2_500_000_000)) == 1
+  assert len(controller.update(fake_control(active_ssikssik), state, 2_500_000_000)) == 1
 
 
 @pytest.mark.parametrize("gate", ["sensors", "can", "future_target", "zero_target", "future_template", "zero_template"])
-@pytest.mark.parametrize("active_carrot", [0, 3])
-def test_invalid_measurements_and_untrusted_timestamps_never_produce_speed_ticks(gate, active_carrot):
+@pytest.mark.parametrize("active_ssikssik", [0, 3])
+def test_invalid_measurements_and_untrusted_timestamps_never_produce_speed_ticks(gate, active_ssikssik):
   controller = TeslaSpeedLimitController(SimpleNamespace(flags=TeslaFlags.AUTO_SPEED_LIMIT))
   state = fake_state()
   assert controller.update(fake_control(), state, 2_000_000_000) == []
@@ -92,7 +92,7 @@ def test_invalid_measurements_and_untrusted_timestamps_never_produce_speed_ticks
     state.tesla_speed_button_template_nanos = 2_500_000_001
   elif gate == "zero_template":
     state.tesla_speed_button_template_nanos = 0
-  assert controller.update(fake_control(active_carrot), state, 2_500_000_000) == []
+  assert controller.update(fake_control(active_ssikssik), state, 2_500_000_000) == []
   assert controller.pending_direction == 0
 
 
@@ -103,18 +103,18 @@ def test_navigation_transitions_preserve_feedback_timeout_and_manual_pause():
   assert len(controller.update(fake_control(), state, 2_500_000_000)) == 1
 
   # Changing navigation state must not cause another tick without vehicle feedback.
-  for now, active_carrot in [(2_600_000_000, 3), (3_100_000_000, 0),
+  for now, active_ssikssik in [(2_600_000_000, 3), (3_100_000_000, 0),
                              (3_800_000_000, 3), (4_400_000_000, 0)]:
     state.tesla_speed_limit_target_nanos = now
     state.tesla_speed_button_template_nanos = now
-    assert controller.update(fake_control(active_carrot), state, now) == []
+    assert controller.update(fake_control(active_ssikssik), state, now) == []
 
   state.tesla_manual_speed_adjustment_counter += 1
   state.tesla_speed_limit_target = 27.0
-  for now, active_carrot in [(4_500_000_000, 3), (5_000_000_000, 0), (5_500_000_000, 3)]:
+  for now, active_ssikssik in [(4_500_000_000, 3), (5_000_000_000, 0), (5_500_000_000, 3)]:
     state.tesla_speed_limit_target_nanos = now
     state.tesla_speed_button_template_nanos = now
-    assert controller.update(fake_control(active_carrot), state, now) == []
+    assert controller.update(fake_control(active_ssikssik), state, now) == []
     assert controller.manual_override_active
 
 

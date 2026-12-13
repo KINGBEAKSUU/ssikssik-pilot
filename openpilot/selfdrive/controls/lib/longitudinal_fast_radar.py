@@ -11,11 +11,11 @@ from dataclasses import dataclass
 import math
 from typing import Any
 
-from openpilot.selfdrive.carrot.radar_motion import (
+from openpilot.selfdrive.ssikssik.radar_motion import (
   CORNER_RADAR_MEASUREMENT_DELAY_S,
   LEAD_ACCEL_TAU_S,
 )
-from openpilot.selfdrive.carrot.radar_motion.lead_dynamics import LeadAccelTau
+from openpilot.selfdrive.ssikssik.radar_motion.lead_dynamics import LeadAccelTau
 
 
 FAST_RADAR_MAX_SELECTION_AGE_S = 0.15

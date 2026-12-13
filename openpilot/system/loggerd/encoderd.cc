@@ -103,7 +103,7 @@ void encoder_thread(EncoderdState *s, const LogCameraInfo &cam_info, bool encode
       if (do_exit) break;
 
       // Prime VIDC with one frame so firmware loading, DMA mapping, and codec
-      // headers are complete before a user requests Carrot Vision.
+      // headers are complete before a user requests ssikssik Vision.
       const bool session_active = !encode_on_demand || params.getBool("CarrotVisionActive");
       const bool idle = !session_active && !prewarm_pending;
       for (auto &e : encoders) {
@@ -171,24 +171,24 @@ void encoderd_thread(const LogCameraInfo (&cameras)[N], bool encode_on_demand = 
 
 int main(int argc, char* argv[]) {
   const std::string mode = argc > 1 ? argv[1] : "";
-  const bool carrot_vision_mode = mode == "--carrot-vision-road";
+  const bool ssikssik_vision_mode = mode == "--carrot-vision-road";
   if (!Hardware::PC()) {
-    // Carrot Vision is optional and may drop frames. Keeping its V4L setup and
+    // ssikssik Vision is optional and may drop frames. Keeping its V4L setup and
     // worker threads out of SCHED_FIFO prevents on-demand video work from
     // delaying control and camera services.
-    if (!carrot_vision_mode) {
+    if (!ssikssik_vision_mode) {
       int ret = util::set_realtime_priority(52);
       assert(ret == 0);
     }
     // Place main/logging encoders on core 1 alongside the msm_vidc IRQ so core 3
-    // stays dedicated to pandad's CAN/SPI loop. Keep Carrot Vision on core 0.
-    int ret = util::set_core_affinity({carrot_vision_mode ? 0 : 1});
+    // stays dedicated to pandad's CAN/SPI loop. Keep ssikssik Vision on core 0.
+    int ret = util::set_core_affinity({ssikssik_vision_mode ? 0 : 1});
     assert(ret == 0);
   }
   if (argc > 1) {
     if (mode == "--stream") {
       encoderd_thread(stream_cameras_logged);
-    } else if (carrot_vision_mode) {
+    } else if (ssikssik_vision_mode) {
       encoderd_thread(carrot_vision_cameras_logged, true);
     } else {
       LOGE("Argument '%s' is not supported", mode.c_str());

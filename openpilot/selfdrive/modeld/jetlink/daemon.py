@@ -36,7 +36,7 @@ TRANSPORT_MODE = 'usb'
 SESSION_MODE = 'usb'
 ACTIVE_UDC = None
 SESSION_DETACHED = False
-log = logging.getLogger('carrot.jetlink')
+log = logging.getLogger('ssikssik.jetlink')
 LAST_STATUS_EVENT = None
 sys.path.insert(0, str(VENDOR.parents[1] / 'tools/jetlink'))
 from hud_protocol import Publisher, HUD_MESSAGE
@@ -158,7 +158,7 @@ def publish(status, spec=None, **extra):
     LAST_STATUS_EVENT = event
 
 
-class CarrotTransport(FfsTransport):
+class SsikssikTransport(FfsTransport):
   def enable_read_pipeline(self):
     from openpilot.cereal import messaging
     sm = messaging.SubMaster(['carState', 'carControl', 'selfdriveState'])
@@ -577,7 +577,7 @@ def main():
           publish('connecting', peer=peer, preparation={'stage': 'usb-setup'})
           setup_gadget('usb' if mobile_unavailable else TRANSPORT_MODE)
           udc = next(Path('/sys/class/udc').iterdir()).name
-          owner = CarrotTransport('/dev/ffs-jetlink', gadget=GADGET, udc=udc)
+          owner = SsikssikTransport('/dev/ffs-jetlink', gadget=GADGET, udc=udc)
           if TRANSPORT_MODE in ('auto', 'ios') and not mobile_unavailable:
             cable = MobileCable(owner)
             publish('connecting', peer=peer, preparation={'stage': 'network-setup'})

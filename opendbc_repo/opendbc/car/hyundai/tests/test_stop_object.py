@@ -23,7 +23,7 @@ def send(cs, controller, *, requested=True, stopping=True, enabled=True, overrid
     override,
     30.0,
     hud,
-    NS(carrot_cruise=0, jerk_u=2.0, jerk_l=1.0),
+    NS(ssikssik_cruise=0, jerk_u=2.0, jerk_l=1.0),
     cs,
     controller,
   )

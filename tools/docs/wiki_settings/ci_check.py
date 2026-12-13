@@ -49,7 +49,7 @@ def build_summary(report: dict[str, Any]) -> str:
   warnings = result["warnings"]
   status = "PASS" if report["ok"] else "FAIL"
   lines = [
-    "# Carrot Wiki 설정 검사",
+    "# ssikssik Wiki 설정 검사",
     "",
     f"**{status}** · 설정 {result['settings']}개 · 생성 파일 {result['pages']}개",
     "",
@@ -153,7 +153,7 @@ def run_check(
 
 
 def build_parser() -> argparse.ArgumentParser:
-  parser = argparse.ArgumentParser(description="Run the read-only Carrot Wiki settings PR check.")
+  parser = argparse.ArgumentParser(description="Run the read-only ssikssik Wiki settings PR check.")
   parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG)
   parser.add_argument("--wiki-dir", type=Path, help="read-only Wiki checkout used as the comparison source")
   parser.add_argument("--output-dir", type=Path, required=True, help="local report Artifact directory")
@@ -186,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
       )
       _write_text(
         args.output_dir.resolve() / "summary.md",
-        f"# Carrot Wiki 설정 검사\n\n**FAIL** · {error}\n\n이 검사는 Wiki와 저장소에 쓰지 않습니다.\n",
+        f"# ssikssik Wiki 설정 검사\n\n**FAIL** · {error}\n\n이 검사는 Wiki와 저장소에 쓰지 않습니다.\n",
       )
     except OSError:
       pass

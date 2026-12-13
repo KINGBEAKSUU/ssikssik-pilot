@@ -102,7 +102,7 @@ class TestHyundaiCanfdBase(HyundaiButtonBase, common.PandaCarSafetyTest, common.
     }
     return self.packer.make_can_msg_panda("CRUISE_BUTTONS", bus, values)
 
-  # CarrotPilot safety_hyundai_canfd.h intentionally does not reject steering TX on torque/rate/req violations
+  # ssikssik pilot safety_hyundai_canfd.h intentionally does not reject steering TX on torque/rate/req violations
   # (`//tx = false;` in hyundai_canfd_tx_hook) and omits the 0x1CF button content filter (`#if 0`).
   def test_steer_safety_check(self):
     for enabled in (0, 1):
@@ -146,14 +146,14 @@ class TestHyundaiCanfdBase(HyundaiButtonBase, common.PandaCarSafetyTest, common.
     self.assertTrue(self._tx(self._torque_cmd_msg(100, steer_req=0)))
 
   def test_button_sends(self):
-    # CarrotPilot safety_hyundai_canfd.h disables the 0x1CF button content filter (#if 0).
+    # ssikssik pilot safety_hyundai_canfd.h disables the 0x1CF button content filter (#if 0).
     for enabled in (0, 1):
       self.safety.set_controls_allowed(enabled)
       for btn in (Buttons.NONE, Buttons.RESUME, Buttons.SET, Buttons.CANCEL):
         self.assertTrue(self._tx(self._button_msg(btn, bus=self.BUTTONS_TX_BUS)))
 
   def test_enable_control_allowed_from_cruise(self):
-    # CarrotPilot safety_hyundai_common.h enables controls_allowed directly on cruise_engaged
+    # ssikssik pilot safety_hyundai_common.h enables controls_allowed directly on cruise_engaged
     # without requiring a recent button press.
     self._rx(self._pcm_status_msg(False))
     self.assertFalse(self.safety.get_controls_allowed())
@@ -163,7 +163,7 @@ class TestHyundaiCanfdBase(HyundaiButtonBase, common.PandaCarSafetyTest, common.
     self.assertFalse(self.safety.get_controls_allowed())
 
   def test_sampling_cruise_buttons(self):
-    # CarrotPilot resets hyundai_last_button_interaction = 0 on every non-longitudinal cruise check.
+    # ssikssik pilot resets hyundai_last_button_interaction = 0 on every non-longitudinal cruise check.
     self._rx(self._pcm_status_msg(False))
     self.assertFalse(self.safety.get_controls_allowed())
     self._rx(self._pcm_status_msg(True))
@@ -313,7 +313,7 @@ class TestHyundaiCanfdLKASteeringAltEV(TestHyundaiCanfdBase):
 
 
 class HyundaiCanfdLongitudinalMixin:
-  # CarrotPilot HYUNDAI_LONG_LIMITS: [-4.0, 2.5] m/s^2, and longitudinal_accel_checks auto-enables
+  # ssikssik pilot HYUNDAI_LONG_LIMITS: [-4.0, 2.5] m/s^2, and longitudinal_accel_checks auto-enables
   # controls_allowed on nonzero desired_accel while enforcing [MIN_ACCEL, MAX_ACCEL].
   MIN_ACCEL = -4.0
   MAX_ACCEL = 2.5

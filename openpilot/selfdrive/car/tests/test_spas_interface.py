@@ -93,7 +93,7 @@ def test_hold_capability_follows_camera_message(camera, length):
 
 def test_retired_settings_cannot_be_selected_and_send_mode_is_an_explicit_choice():
   import json
-  catalog = json.loads(Path('openpilot/selfdrive/carrot_settings.json').read_text(encoding='utf8'))
+  catalog = json.loads(Path('openpilot/selfdrive/ssikssik_settings.json').read_text(encoding='utf8'))
   params = {item['name']: item for item in catalog['params']}
   for name in ('CanfdBlinkerControl', 'CanfdBlinkerTest'):
     assert name not in params

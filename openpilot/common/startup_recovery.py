@@ -10,7 +10,7 @@ import time
 from openpilot.common.repo_update import child_lock_kwargs, recover_stale_index_lock, repo_lock
 from openpilot.common.reboot import reboot_device
 from openpilot.common.rebuild_request import request_full_rebuild
-from openpilot.selfdrive.carrot.server.services.git_config import prepare_git_pull
+from openpilot.selfdrive.ssikssik.server.services.git_config import prepare_git_pull
 
 
 BUSY_STATES = ('updating', 'cleaning', 'rebooting', 'rebuild_rebooting')

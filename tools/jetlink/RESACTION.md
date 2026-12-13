@@ -54,7 +54,7 @@ Do not substitute a later PR revision or a model sharing the same display name.
 | Comma selection | Jetson at its next boot |
 | --- | --- |
 | `codex/jetson-resaction` | Verify and activate the root-registered local ResAction bundle/model; no model download server needed |
-| Official Carrot branch | Verify its signed manifest, download the official bundle/model if needed, probe and activate them using the existing Internet path |
+| Official ssikssik branch | Verify its signed manifest, download the official bundle/model if needed, probe and activate them using the existing Internet path |
 
 Switch the comma branch first, then restart Jetson with the USB connection
 attached. Switching the comma alone while Jetson stays powered does not rerun

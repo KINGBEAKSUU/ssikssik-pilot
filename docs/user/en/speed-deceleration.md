@@ -7,7 +7,7 @@
 
 This page explains all **speed and deceleration settings** in the current code: event targets, deceleration distance, stock-navigation CAN, road-limit adjustment, speed bumps, curve/route/model speed, and traffic-light stop adjustment.
 
-Shared camera and speed bump settings are under **Settings → Driving → Speed & Decel**. Carrot navigation ATC settings are under **Settings → Driving → Steering**. The first switch in the **Stock Navi (vNAVI)** card selects dedicated vNAVI ATC values when on and Carrot navigation ATC values when off.
+Shared camera and speed bump settings are under **Settings → Driving → Speed & Decel**. ssikssik navigation ATC settings are under **Settings → Driving → Steering**. The first switch in the **Stock Navi (vNAVI)** card selects dedicated vNAVI ATC values when on and ssikssik navigation ATC values when off.
 
 ### Speed and distance units
 
@@ -43,7 +43,7 @@ The code collects several candidates and selects their minimum as `desired_speed
 If raising one value produces no change, another source may already be lower. Check the displayed source, event type, target limit, and remaining distance together.
 
 > [!NOTE]
-> CarrotMan and CarrotLink are not currently supported. Features requiring external route, turn-by-turn, or road input may be unavailable in a given setup; describing their internal calculations does not imply support for those former connection methods.
+> SsikssikMan and CarrotLink are not currently supported. Features requiring external route, turn-by-turn, or road input may be unavailable in a given setup; describing their internal calculations does not imply support for those former connection methods.
 
 ### Catalog defaults and initial Params can differ
 
@@ -135,7 +135,7 @@ Once unlocked, no virtual camera distance is used inside the section, and the en
 
 ### `VehicleSpeedCameraControlMode`
 
-This setting applies only to camera, average-speed-zone, and 30 km/h zone deceleration received over vehicle CAN. It does not affect camera information from Carrot Navi.
+This setting applies only to camera, average-speed-zone, and 30 km/h zone deceleration received over vehicle CAN. It does not affect camera information from ssikssik Navi.
 
 | Value | Accelerator behavior |
 |---:|---|
@@ -421,17 +421,17 @@ Adjust by 100 (1 m) at a time under comparable no-lead signal stops, because the
 | Slowing with turn mode 0 | Future-model speed, applied-model speed, separate ATC |
 | Unwanted traffic-light stop/go | Detection mode, driving mode, model decision |
 
-Automatic CAN diagnostic logs are generated only when currently received vehicle or radar state from the present onroad session reports an actual error. CAN timeouts from the previous drive's shutdown are not used, and capture occurs five seconds after detection to include the immediate aftermath. When investigating a speed or deceleration issue, upload the affected drive from Carrot Web even if no automatic diagnostic log was generated.
+Automatic CAN diagnostic logs are generated only when currently received vehicle or radar state from the present onroad session reports an actual error. CAN timeouts from the previous drive's shutdown are not used, and capture occurs five seconds after detection to include the immediate aftermath. When investigating a speed or deceleration issue, upload the affected drive from ssikssik Web even if no automatic diagnostic log was generated.
 
 ## Code references
 
-- Event/limit/bump/turn candidate selection: `openpilot/selfdrive/carrot/carrot_serv.py`
-- Vision-curve speed: `openpilot/selfdrive/carrot/carrot_man.py`
+- Event/limit/bump/turn candidate selection: `openpilot/selfdrive/ssikssik/ssikssik_serv.py`
+- Vision-curve speed: `openpilot/selfdrive/ssikssik/ssikssik_man.py`
 - Future-model speed: `openpilot/selfdrive/controls/lib/desire_helper.py`
 - Automatic road/model set speed: `openpilot/selfdrive/car/cruise.py`
-- Traffic-stop state and adjustment: `openpilot/selfdrive/carrot/carrot_functions.py`
+- Traffic-stop state and adjustment: `openpilot/selfdrive/ssikssik/ssikssik_functions.py`
 - Traffic-stop MPC: `openpilot/selfdrive/controls/lib/longitudinal_mpc_lib/long_mpc.py`
-- Setting ranges/defaults: `openpilot/selfdrive/carrot_settings.json`, `openpilot/common/params_keys.h`
+- Setting ranges/defaults: `openpilot/selfdrive/ssikssik_settings.json`, `openpilot/common/params_keys.h`
 
 [Back to Understanding Settings](settings.md)
 

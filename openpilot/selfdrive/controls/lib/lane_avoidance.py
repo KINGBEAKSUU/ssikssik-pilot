@@ -140,16 +140,16 @@ class LaneAvoidanceGuard:
     self.result = LaneAvoidance(status)
     return self.result
 
-  def update_live(self, sm, carrot, now, front_delay):
-    from openpilot.selfdrive.carrot.radar_motion import CORNER_RADAR_MEASUREMENT_DELAY_S
-    from openpilot.selfdrive.carrot.radar_motion.primary import snapshot_live_radar_points
+  def update_live(self, sm, ssikssik, now, front_delay):
+    from openpilot.selfdrive.ssikssik.radar_motion import CORNER_RADAR_MEASUREMENT_DELAY_S
+    from openpilot.selfdrive.ssikssik.radar_motion.primary import snapshot_live_radar_points
 
     services = ("modelV2", "liveTracks", "carState", "carControl", "controlsState")
     if not all(sm.valid[s] and 0.0 <= now - sm.logMonoTime[s] * 1e-9 <= MAX_SENSOR_AGE for s in services):
       return self.reset("stale")
     md, state, tracks = sm["modelV2"], sm["carState"], sm["liveTracks"]
     if (not sm["carControl"].latActive or state.steeringPressed or state.brakePressed or state.gasPressed
-        or state.leftBlinker or state.rightBlinker or not state.canValid or carrot.atc_active
+        or state.leftBlinker or state.rightBlinker or not state.canValid or ssikssik.atc_active
         or md.meta.hardBrakePredicted or str(md.meta.desire) != "none" or str(md.meta.laneChangeState) != "off"
         or tracks.errors.canError or tracks.errors.radarFault or tracks.errors.wrongConfig
         or tracks.errors.radarUnavailableTemporary):

@@ -225,7 +225,7 @@ def test_speed_popup_duration_does_not_depend_on_paint_cadence(layer_env, family
   constants = [n for n in tree.body if isinstance(n, ast.Assign) and
                any(isinstance(t, ast.Name) and t.id.startswith('CRUISE_SPEED_ANIMATION_') for t in n.targets)]
   draws = []
-  namespace = {'rl': rl, 'COLORS': SimpleNamespace(CARROT_GREEN=rl.GREEN), 'time': SimpleNamespace(monotonic=lambda: clock.now),
+  namespace = {'rl': rl, 'COLORS': SimpleNamespace(SSIKSSIK_GREEN=rl.GREEN), 'time': SimpleNamespace(monotonic=lambda: clock.now),
                'draw_text_ui_style': lambda *a, **kw: draws.append((a[1], a[2], a[3]))}
   exec(compile(ast.Module(body=constants+methods, type_ignores=[]), str(source), 'exec'), namespace)
   midpoints = []

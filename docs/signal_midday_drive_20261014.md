@@ -15,7 +15,7 @@ includes the outbound drive around 12:07--12:13 KST, the latest return around
 observer outputs; this includes parked time and is not a detection accuracy count.
 
 Vehicle checkout was carrot-nav 1b42724c42, SignalAssistMode=2. Route initData says
-dabe4f1d67. The relevant signal tracker and carrot_functions.py have no difference
+dabe4f1d67. The relevant signal tracker and ssikssik_functions.py have no difference
 between those commits; the logged tracker source SHA256
 918654b8c3d2bf60640419f5433e87c414a77efa4a875ae744f5ef7944c9d46d matches both and the
 analysis checkout. The prior release-timer fix is included in this code lineage.

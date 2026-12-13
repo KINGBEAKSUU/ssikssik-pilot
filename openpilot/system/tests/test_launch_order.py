@@ -92,7 +92,7 @@ printf 'exit 0\n' > scripts/ensure_params_build.sh
 exec 9>boot.lock
 export CARROT_BOOT_LOCK_FD=9
 run_startup_command() { "$@"; }
-start_carrot_web() {
+start_ssikssik_web() {
   command bash -c 'printf "web=%s\n" "${CARROT_WEB_EXTERNAL-unset}"'
   if { true >&9; } 2>/dev/null; then
     echo 'web inherited boot lock' >&2
@@ -117,13 +117,13 @@ def test_recovery_and_agnos_precede_params_build() -> None:
 
   pythonpath = launch.index('export PYTHONPATH=')
   ssh_access = launch.index("/data/params/d/SshEnabled")
-  recovery = launch.index("  start_carrot_recovery", ssh_access)
+  recovery = launch.index("  start_ssikssik_recovery", ssh_access)
   updater_dependency = launch.index("run_startup_command ensure_python_package serial pyserial 1")
   agnos_update = launch.index("    if ! agnos_init; then")
   clock_floor = launch.index('python3 "$DIR/openpilot/common/build_time.py"')
   dependencies = launch.index("  if ! run_startup_command bootstrap_runtime_dependencies; then")
   params_build = launch.index('bash "$DIR/scripts/ensure_params_build.sh"')
-  web = launch.index("  start_carrot_web")
+  web = launch.index("  start_ssikssik_web")
   build = launch.index("    if ! run_startup_command ./build.py; then")
   manager = launch.index("  if ! run_startup_command start_manager; then")
 
@@ -159,7 +159,7 @@ def test_restart_defers_params_build_to_dependency_aware_launcher() -> None:
 def test_agnos_ui_failure_never_auto_installs_and_shows_recovery_status() -> None:
   launcher = Path(BASEDIR) / "launch_chffrplus.sh"
   source = launcher.read_text(encoding="utf-8")
-  agnos_init = source[source.index("function agnos_init {"):source.index("function start_carrot_recovery {")]
+  agnos_init = source[source.index("function agnos_init {"):source.index("function start_ssikssik_recovery {")]
 
   assert 'python3 "$AGNOS_PY" --swap "$MANIFEST"' not in agnos_init
   assert "$DIR/openpilot/system/hardware/tici/updater" not in source

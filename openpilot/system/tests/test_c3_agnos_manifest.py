@@ -15,7 +15,7 @@ def _load_manifest(name: str) -> list[dict]:
   return json.loads((TICI_DIR / name).read_text(encoding="utf-8"))
 
 
-def test_legacy_boards_keep_carrot_agnos_19_8_bluetooth_images() -> None:
+def test_legacy_boards_keep_ssikssik_agnos_19_8_bluetooth_images() -> None:
   c3 = {partition["name"]: partition for partition in _load_manifest("agnos-tici.json")}
   legacy = {partition["name"]: partition for partition in _load_manifest("agnos-carrot.json")}
 

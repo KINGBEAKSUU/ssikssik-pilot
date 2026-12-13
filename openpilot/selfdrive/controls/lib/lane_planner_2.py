@@ -155,7 +155,7 @@ class LanePlanner:
 
     self.lane_width =  self.lane_width_estimate.x
   def _read_clamp_settings(self):
-    """클램프 설정을 Params에서 읽는다. (당근 웹 ej 탭에서 실시간 변경 가능)
+    """클램프 설정을 Params에서 읽는다. (씩씩 웹 ej 탭에서 실시간 변경 가능)
 
     반환: (enabled, min_dist_lane_m, min_dist_edge_m)
 
@@ -198,7 +198,7 @@ class LanePlanner:
 
     - 좌/우 각각: 차선이 보이면 차선 기준, 차선이 안 보이면 도로경계 기준
       (경계 std가 작을 때만)으로 최소 거리를 유지한다. 거리 기본값은 차선
-      1.35m·도로경계 1.15m이며 당근 웹 ej 탭에서 실시간으로 바꿀 수 있다.
+      1.35m·도로경계 1.15m이며 씩씩 웹 ej 탭에서 실시간으로 바꿀 수 있다.
     - 차선변경 중에는 차선을 넘는 것이 의도된 동작이므로 동작하지 않는다.
     - 저속에서는 횡단보도·주차선 등에 반응하지 않도록 서서히 활성화한다.
     - 차로가 너무 좁아 양쪽 하한이 충돌하면 차선 중앙으로 폴백한다.

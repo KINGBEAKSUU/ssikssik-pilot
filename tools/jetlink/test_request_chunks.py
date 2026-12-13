@@ -113,7 +113,7 @@ def test_actual_ffs_sender_reproduces_old_allocation_failure_and_survives_replay
 
 def test_actual_session_executes_once_after_complete_request():
   import server
-  session = object.__new__(server.CarrotSession)
+  session = object.__new__(server.SsikssikSession)
   session.request_chunks = C.Receiver(); session.last_seq = 0
   session.t = NS(protocol_version=2); session.client = 'test'
   executions = []; session.on_infer = lambda msg: executions.append(bytes(msg.payload))
@@ -128,7 +128,7 @@ def test_actual_session_executes_once_after_complete_request():
 
 def test_new_session_rejects_partial_and_interleaved_requests():
   import server
-  session = object.__new__(server.CarrotSession)
+  session = object.__new__(server.SsikssikSession)
   session.request_chunks = C.Receiver(); session.last_seq = 0
   session.t = NS(protocol_version=2); session.client = 'test'
   session.on_infer = lambda msg: pytest.fail('incomplete input executed')

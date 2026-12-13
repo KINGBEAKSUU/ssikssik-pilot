@@ -73,7 +73,7 @@ def catalog(params, leaves):
 
 
 def write_catalog(root, payload):
-  path = root / "carrot_settings.json"
+  path = root / "ssikssik_settings.json"
   path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
   return path
 
@@ -112,7 +112,7 @@ class WikiSettingsGeneratorTest(unittest.TestCase):
                   "VehicleNaviCurveSpeedFactor", "VehicleNaviCurveCtrlEnd", "VehicleNaviJunctionAssist"):
       self.assertIn(added, result.index["settings"])
     for retired in ("ClusterHudPriority", "ClusterHudCoreMode", "ClusterHudLiveFps", "CanfdStopRetry", "DisableDM",
-                    "CarrotYouTubeLive", "CarrotYouTubeQuality", "CarrotYouTubeTimestamp"):
+                    "SsikssikYouTubeLive", "SsikssikYouTubeQuality", "SsikssikYouTubeTimestamp"):
       self.assertNotIn(retired, result.index["settings"])
     self.assertEqual(result.index["review"], {"current": 0, "needs_review": 287})
     self.assertEqual(result.index["locales"], ["ko", "en", "zh"])
@@ -484,12 +484,12 @@ class WikiSettingsGeneratorTest(unittest.TestCase):
       wiki = root / "wiki"
       wiki.mkdir()
       original_sidebar = (
-        "## carrotpilot Wiki\n\n"
+        "## ssikssik pilot Wiki\n\n"
         "- [[소개|Home]]\n"
         "- 사용 설명서\n"
         "  - [설정 이해하기](https://example.com/settings.md)\n"
         "    - [버튼·프리셋 상세](https://example.com/buttons.md)\n"
-        "  - [[Carrot Web|Guide-Carrot-Web]]\n"
+        "  - [[ssikssik Web|Guide-Carrot-Web]]\n"
       )
       (wiki / GENERATOR.SIDEBAR_NAME).write_text(
         original_sidebar,
@@ -543,7 +543,7 @@ class WikiSettingsGeneratorTest(unittest.TestCase):
       wiki = root / "wiki"
       wiki.mkdir()
       (wiki / GENERATOR.SIDEBAR_NAME).write_text(
-        "## carrotpilot Wiki\n\n"
+        "## ssikssik pilot Wiki\n\n"
         "- 사용 설명서\n"
         "  - [설정 이해하기](https://example.com/settings.md)\n"
         "    - [[전체 설정|Settings-Catalog]] <!-- CARROT:SETTINGS-CATALOG -->\n"

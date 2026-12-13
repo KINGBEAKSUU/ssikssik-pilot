@@ -65,7 +65,7 @@ def test_interrupted_migration_retries_without_losing_addon():
 
 def test_catalog_exposes_additional_distance_slider():
   root = Path(__file__).resolve().parents[2]
-  catalog = json.loads((root / 'openpilot/selfdrive/carrot_settings.json').read_text(encoding='utf8'))
+  catalog = json.loads((root / 'openpilot/selfdrive/ssikssik_settings.json').read_text(encoding='utf8'))
   params = {item['name']: item for item in catalog['params']}
   assert params['AutoTurnControl']['max'] == 3
   assert params[KEY]['detail_parent'] == 'AutoTurnControl'

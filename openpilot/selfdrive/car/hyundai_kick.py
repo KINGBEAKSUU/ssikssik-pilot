@@ -8,7 +8,7 @@ from opendbc.car.hyundai.values import HyundaiSafetyFlags, HyundaiExtFlags
 from opendbc.car.hyundai.hyundaicanfd import CanBus
 from opendbc.car.hyundai.stalks import CLASSIC_STALK, ALT_STALK, decode_stalk
 from opendbc.car.hyundai.spas import StockMonitor, SPAS
-from openpilot.selfdrive.carrot.bluetooth.model import atomic_json, read_json, RUNTIME
+from openpilot.selfdrive.ssikssik.bluetooth.model import atomic_json, read_json, RUNTIME
 from tools.jetlink.blink_owner import Owner  # noqa: TID251 -- shared physical output lease
 from tools.jetlink.blink_protocol import Process, fresh  # noqa: TID251 -- common indicator policy worker
 

@@ -6,7 +6,7 @@ import pytest
 from openpilot.cereal import car, log
 from openpilot.selfdrive.controls.tests.test_desire_helper_stalk import TestDesireHelperStalkRequest as StalkFixture
 from openpilot.selfdrive.controls.lib.desire_lib.assistant_lane import AssistantLane
-from openpilot.selfdrive.carrot.bluetooth.model import atomic_json, read_json
+from openpilot.selfdrive.ssikssik.bluetooth.model import atomic_json, read_json
 
 
 @pytest.fixture
@@ -19,7 +19,7 @@ def voice(tmp_path):
   cs = car.CarState(canValid=True, gearShifter='drive', vEgo=25, vehicleSensorsInvalid=False)
   def tick(**kwargs):
     now[0] += .05
-    helper.update(cs, SimpleNamespace(), True, kwargs.get('prob', .5), base.carrot_man, SimpleNamespace(), assistant_valid=kwargs.get('valid', True))
+    helper.update(cs, SimpleNamespace(), True, kwargs.get('prob', .5), base.ssikssik_man, SimpleNamespace(), assistant_valid=kwargs.get('valid', True))
     return helper.lane_change_state
   def request(direction='left'):
     atomic_json(tmp_path / 'request.json', {'id': 'a' * 43, 'time': now[0], 'direction': direction})

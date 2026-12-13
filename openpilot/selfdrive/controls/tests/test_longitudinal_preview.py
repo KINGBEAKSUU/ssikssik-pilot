@@ -64,7 +64,7 @@ def planner_response_gate():
       "sm": {"selfdriveState": SimpleNamespace(personality=personality),
              "carState": SimpleNamespace(gasPressed=gas_pressed)},
       "log": SimpleNamespace(LongitudinalPersonality=SimpleNamespace(aggressive="aggressive")),
-      "carrot": SimpleNamespace(leadAccelResponse=level, lane_change_active=False),
+      "ssikssik": SimpleNamespace(leadAccelResponse=level, lane_change_active=False),
       "reset_state": reset_state,
       "force_slow_decel": force_slow_decel,
       "accel_limits_turns": [-2.0, accel_max],

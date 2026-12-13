@@ -4,7 +4,7 @@ The Santa Fe image replay still fails departure with this rule: colour/identity
 qualification fails upstream. Keep this candidate out of live control. This
 geometry separates image rows; it does not classify a rear lamp or assign lanes.
 """
-from openpilot.selfdrive.carrot.signal_start_guard import SignalStartGuard
+from openpilot.selfdrive.ssikssik.signal_start_guard import SignalStartGuard
 
 
 class UpperSignalGroupTrial(SignalStartGuard):

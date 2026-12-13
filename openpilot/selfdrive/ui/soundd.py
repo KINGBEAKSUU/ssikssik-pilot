@@ -176,7 +176,7 @@ class Soundd:
   def __init__(self):
     self.params = Params()
     self.soundVolumeAdjust = 1.0
-    self.carrot_count_down = 0
+    self.ssikssik_count_down = 0
 
     self.lang = read_sound_language_setting(self.params)
     self.next_language_check_time = 0.0
@@ -284,7 +284,7 @@ class Soundd:
       # The same WAV may now belong to a different event; do not retain DM gain.
       self.current_alert_type = alert_type
 
-  def update_carrot_alert(self, sm, new_alert):
+  def update_ssikssik_alert(self, sm, new_alert):
     if new_alert == AudibleAlert.none:
       # The event lasts 0.2s, but the spoken lane announcement is longer.
       # Let it finish once before navigation countdown replaces it. Real
@@ -293,8 +293,8 @@ class Soundd:
           self.current_sound_frame < len(self.loaded_sounds[self.current_alert])):
         return new_alert
       count_down = sm['carrotMan'].leftSec
-      if self.carrot_count_down != count_down:
-        self.carrot_count_down = count_down
+      if self.ssikssik_count_down != count_down:
+        self.ssikssik_count_down = count_down
         if count_down == 0:
           new_alert = AudibleAlert.longDisengaged
         elif 0 < count_down <= 10:
@@ -308,7 +308,7 @@ class Soundd:
     if sm.updated['selfdriveState'] or sm.updated['carrotMan']:
       new_alert = sm['selfdriveState'].alertSound.raw
       alert_type = sm['selfdriveState'].alertType if new_alert != AudibleAlert.none else ""
-      new_alert = self.update_carrot_alert(sm, new_alert)
+      new_alert = self.update_ssikssik_alert(sm, new_alert)
       self.update_alert(new_alert, alert_type)
     elif check_selfdrive_timeout_alert(sm):
       self.update_alert(AudibleAlert.warningImmediate)

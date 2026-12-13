@@ -31,7 +31,7 @@ def _locked_wheel_hashes() -> dict[str, str]:
   }
 
 
-def test_carrot_vision_runtime_is_available_offline() -> None:
+def test_ssikssik_vision_runtime_is_available_offline() -> None:
   wheel_dir = Path(BASEDIR) / "third_party/wheels"
   locked_wheels = _locked_wheel_hashes()
 
@@ -51,4 +51,4 @@ def test_launcher_repairs_missing_aiortc_from_local_wheels() -> None:
   assert "--no-index" in launcher
   launch = launcher[launcher.index("function launch {"):]
   bootstrap = "ensure_webrtc_runtime" if "ensure_webrtc_runtime" in launch else "bootstrap_runtime_dependencies"
-  assert launch.index(bootstrap) < launch.index("start_carrot_web")
+  assert launch.index(bootstrap) < launch.index("start_ssikssik_web")

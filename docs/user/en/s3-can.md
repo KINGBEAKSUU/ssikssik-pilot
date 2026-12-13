@@ -4,9 +4,9 @@
 
 Use an ESP32-S3 DevKitC-1 N16R8 and SN65HVD230 3.3 V module. This adapter connects to comma BLE and does not require a Jetson USB CAN adapter for its transport.
 
-**[Photographed build instructions (Korean)](../../../tools/carrot_b1/START.ko.md)** · **[First-install PC ZIP](https://github.com/ajouatom/openpilot/releases/download/carrot-b1-usb-v4/CarrotB1-Starter-v4.zip)**
+**[Photographed build instructions (Korean)](../../../tools/ssikssik_b1/START.ko.md)** · **[First-install PC ZIP](https://github.com/ajouatom/openpilot/releases/download/carrot-b1-usb-v4/CarrotB1-Starter-v4.zip)**
 
-![Four S3-to-transceiver solder connections](../../../tools/carrot_b1/starter-photo.png)
+![Four S3-to-transceiver solder connections](../../../tools/ssikssik_b1/starter-photo.png)
 
 | S3 | SN65HVD230 | Function |
 |---|---|---|

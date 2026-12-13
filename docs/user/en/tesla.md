@@ -1,10 +1,10 @@
 # Tesla Vehicle Integration
 
-On supported Tesla Model 3 and Model Y vehicles, carrotpilot reads vehicle speed, steering state, accelerator input, and brake input from CAN. The harness must match the model year and vehicle hardware. Control is not allowed when a required CAN message is invalid.
+On supported Tesla Model 3 and Model Y vehicles, ssikssik pilot reads vehicle speed, steering state, accelerator input, and brake input from CAN. The harness must match the model year and vehicle hardware. Control is not allowed when a required CAN message is invalid.
 
 ## Brake-input compatibility
 
-Some older vehicles transmit the `0x39D` iBooster status message, but this message is absent on some vehicles, including the refreshed Model Y. carrotpilot uses the driver-brake state in `0x145 ESP_status`, which is common across the supported vehicles.
+Some older vehicles transmit the `0x39D` iBooster status message, but this message is absent on some vehicles, including the refreshed Model Y. ssikssik pilot uses the driver-brake state in `0x145 ESP_status`, which is common across the supported vehicles.
 
 The same signal is used by both layers:
 
@@ -18,11 +18,11 @@ The former behavior could repeatedly report `0x39D IBST_status not valid` and ma
 <a id="automatic-cruise-speed"></a>
 ## Automatic cruise set speed
 
-Carrot Web lists all six Tesla switches under **Driving > Tesla > Tesla Features**. `TeslaAutoSpeedLimit` (Tesla Automatic Speed Wheel) defaults to OFF and requires a full device restart after changing it. Supported Tesla vehicles also need the additional vehicle CAN bus connected and detected and **alpha longitudinal** (`AlphaLongitudinalEnabled`). While cruise and carrotpilot are engaged, ON adjusts the cruise set speed toward the limit reported by the vehicle's DAS; OFF disables automatic wheel messages and their Panda permission without disabling the driver's wheel, ordinary longitudinal control or other speed-control features. Vehicles using stock longitudinal control do not use it.
+ssikssik Web lists all six Tesla switches under **Driving > Tesla > Tesla Features**. `TeslaAutoSpeedLimit` (Tesla Automatic Speed Wheel) defaults to OFF and requires a full device restart after changing it. Supported Tesla vehicles also need the additional vehicle CAN bus connected and detected and **alpha longitudinal** (`AlphaLongitudinalEnabled`). While cruise and ssikssik pilot are engaged, ON adjusts the cruise set speed toward the limit reported by the vehicle's DAS; OFF disables automatic wheel messages and their Panda permission without disabling the driver's wheel, ordinary longitudinal control or other speed-control features. Vehicles using stock longitudinal control do not use it.
 
-Previously eligible vehicles enabled this automatically; after this update they must explicitly turn this switch ON and restart to retain that behavior. It follows the original vehicle limit, not a new Carrot target-speed source, and does not engage cruise by itself. Software checks do not establish physical speed response or road acceptance.
+Previously eligible vehicles enabled this automatically; after this update they must explicitly turn this switch ON and restart to retain that behavior. It follows the original vehicle limit, not a new ssikssik target-speed source, and does not engage cruise by itself. Software checks do not establish physical speed response or road acceptance.
 
-DAS-based cruise set-speed adjustment continues during navigation/Carrot speed control. The displayed cruise set speed may therefore be higher than the navigation slowdown target. Existing navigation limits still constrain the actual driving target; changing navigation state neither clears a manual wheel pause nor resets the wait for vehicle feedback.
+DAS-based cruise set-speed adjustment continues during navigation/ssikssik speed control. The displayed cruise set speed may therefore be higher than the navigation slowdown target. Existing navigation limits still constrain the actual driving target; changing navigation state neither clears a manual wheel pause nor resets the wait for vehicle feedback.
 
 The controller waits for a stable limit, then adjusts the set speed one displayed unit at a time: 1 km/h or 1 mph. It waits at least 0.5 seconds between adjustments and checks that the vehicle has responded before sending another one. Missing or stale limit data, braking, cancellation, or disengagement stops automatic output.
 

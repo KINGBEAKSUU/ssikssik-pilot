@@ -613,7 +613,7 @@ def iter_input_files(paths: Iterable[Path]) -> Iterable[Path]:
 
 
 def build_parser() -> argparse.ArgumentParser:
-  parser = argparse.ArgumentParser(description="Validate Carrot Wiki setting content.")
+  parser = argparse.ArgumentParser(description="Validate ssikssik Wiki setting content.")
   parser.add_argument("paths", nargs="*", type=Path, default=[DEFAULT_INPUT], help="files or directories to validate")
   parser.add_argument("--schema", type=Path, default=DEFAULT_SCHEMA, help="content schema path")
   return parser

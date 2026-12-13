@@ -1,6 +1,6 @@
 """One shared, cheap invalidation snapshot for both onroad display layers."""
 from openpilot.system.ui.lib.application import gui_app
-from openpilot.selfdrive.carrot.signal_display import signal_display_status
+from openpilot.selfdrive.ssikssik.signal_display import signal_display_status
 
 
 class OverlayState:

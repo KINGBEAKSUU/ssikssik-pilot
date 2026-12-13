@@ -47,7 +47,7 @@ class WayonHud:
     self._blind_spots.update()
     bsm_visible = self._blind_spots.detected
 
-    # Carrot can steer with ACC disabled; preserve its active-steering indication.
+    # ssikssik can steer with ACC disabled; preserve its active-steering indication.
     lateral_active = fresh and sm.valid['carControl'] and sm.alive['carControl'] and \
       sm.recv_frame['carControl'] >= ui_state.started_frame and sm['carControl'].latActive
     self._torque_bar.lateral_active = lateral_active

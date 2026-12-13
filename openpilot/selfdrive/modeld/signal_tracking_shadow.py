@@ -13,7 +13,7 @@ MAX_RESULT_AGE_MS = 200
 
 
 def tracking_requested(directory=DIRECTORY):
-  from openpilot.selfdrive.carrot.signal_mode import flag_override
+  from openpilot.selfdrive.ssikssik.signal_mode import flag_override
   override = flag_override(Path(directory) / 'tracking_enabled')
   if override is not None:
     return override
@@ -105,11 +105,11 @@ def run(directory=DIRECTORY, duration=None, comparison_override=None):
     cv2.ocl.setUseOpenCL(False)
     configure_worker_scheduling()
     source_sha = hashlib.sha256(Path(signal_tracker.__file__).read_bytes()).hexdigest()
-    from openpilot.selfdrive.carrot.signal_assist_runtime import publish_observation, requested as flag_requested
-    from openpilot.selfdrive.carrot.signal_display import display_requested, publish_display
-    from openpilot.selfdrive.carrot.signal_start_guard import publish_start_observation
-    from openpilot.selfdrive.carrot.signal_stop_prepare_runtime import publish_prepare_observation
-    from openpilot.selfdrive.carrot.lead_brake_lights import BrakeRuntime
+    from openpilot.selfdrive.ssikssik.signal_assist_runtime import publish_observation, requested as flag_requested
+    from openpilot.selfdrive.ssikssik.signal_display import display_requested, publish_display
+    from openpilot.selfdrive.ssikssik.signal_start_guard import publish_start_observation
+    from openpilot.selfdrive.ssikssik.signal_stop_prepare_runtime import publish_prepare_observation
+    from openpilot.selfdrive.ssikssik.lead_brake_lights import BrakeRuntime
     brake_observer = BrakeRuntime()
     comparison_selection = comparison_requested(directory)
     comparison = comparison_selection if comparison_override is None else comparison_override

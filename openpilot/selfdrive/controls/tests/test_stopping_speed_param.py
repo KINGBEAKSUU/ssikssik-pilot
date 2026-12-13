@@ -68,7 +68,7 @@ def test_invalid_value_restores_default(value):
 
 
 def test_catalog_minimum_matches_control_and_keeps_default():
-  path = Path(__file__).resolve().parents[2] / 'carrot_settings.json'
+  path = Path(__file__).resolve().parents[2] / 'ssikssik_settings.json'
   data = json.loads(path.read_text(encoding='utf-8'))
   def settings(value):
     if isinstance(value, dict):

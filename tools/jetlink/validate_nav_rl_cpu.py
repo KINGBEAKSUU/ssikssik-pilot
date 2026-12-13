@@ -1,6 +1,6 @@
 """Compare the pinned original RL nav ONNX with the Orin adaptation on PC CPU.
 
-Runs real Jetlink client/session/queues/Carrot parser over a loopback socket.
+Runs real Jetlink client/session/queues/ssikssik parser over a loopback socket.
 Replaces only the physical USB transport and TensorRT backend. This cannot
 validate Orin timing, TensorRT numerics, native camera warp or road behavior.
 Requires numpy, onnx and onnxruntime. Large graphs/reports stay outside Git.

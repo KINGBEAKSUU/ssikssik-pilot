@@ -23,7 +23,7 @@ from opendbc.car.interfaces import CarInterfaceBase
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
 from openpilot.selfdrive.car.alternative_experience import get_alternative_experience
 from openpilot.selfdrive.car.card_diagnostics import invalid_can_messages, should_log_card_diagnostics
-from openpilot.selfdrive.car.cruise import VCruiseCarrot
+from openpilot.selfdrive.car.cruise import VCruiseSsikssik
 from openpilot.selfdrive.car.car_specific import MockCarState
 from openpilot.selfdrive.car.openpilot_toggle import CruiseMainOpenpilotToggle
 from openpilot.selfdrive.car.tesla_turn_signals import TeslaTurnSignals
@@ -32,11 +32,11 @@ from openpilot.selfdrive.car.tesla_lane_signals import TeslaLaneSignals
 from openpilot.selfdrive.car.aprk_diag import AprkDiag, RESERVED as APRK_DIAG_RESERVED
 from openpilot.system.hardware import HARDWARE
 from openpilot.selfdrive.car.hyundai_kick import KickOutput
-from openpilot.selfdrive.carrot.bluetooth.model import CommandReader
+from openpilot.selfdrive.ssikssik.bluetooth.model import CommandReader
 from openpilot.selfdrive.controls.lib.lateral_readiness import LateralStartupGate
 from openpilot.selfdrive.controls.lib.desire_lib.tesla_turn import turn_signal_context
-from openpilot.selfdrive.carrot.lane_type import marking as lane_marking
-from openpilot.selfdrive.carrot.xiaoge.xiaoge_vision import (
+from openpilot.selfdrive.ssikssik.lane_type import marking as lane_marking
+from openpilot.selfdrive.ssikssik.xiaoge.xiaoge_vision import (
   XiaogeVisionResult,
   apply_xiaoge_vision_result,
   parse_xiaoge_vision_payload,
@@ -191,7 +191,7 @@ class Car:
     self.params.put_nonblocking("CarParamsPersistent", cp_bytes)
 
     self.mock_carstate = MockCarState()
-    self.v_cruise_helper = VCruiseCarrot(self.CP) #VCruiseHelper(self.CP)
+    self.v_cruise_helper = VCruiseSsikssik(self.CP) #VCruiseHelper(self.CP)
 
     self.is_metric = self.params.get_bool("IsMetric")
     self.experimental_mode = self.params.get_bool("ExperimentalMode")
@@ -333,7 +333,7 @@ class Car:
       self.can_log_mono_time = messaging.log_from_bytes(can_strs[0]).logMonoTime
 
     # radarcan consumes the CAN stream independently. These bounds preserve the
-    # old update_carrot(CS.vEgo, CS.aEgo, ..., can_list) association exactly.
+    # old update_ssikssik(CS.vEgo, CS.aEgo, ..., can_list) association exactly.
     CS.radarInput.firstCanMonoTime = can_list[0][0] if can_list else 0
     CS.radarInput.lastCanMonoTime = can_list[-1][0] if can_list else 0
     CS.radarInput.canPacketCount = len(can_list)
@@ -365,7 +365,7 @@ class Car:
     CS.cruiseCancelState = self.v_cruise_helper._cruise_cancel_state
     CS.activateCruise = self.v_cruise_helper._activate_cruise
     CS.latEnabled = self.v_cruise_helper._lat_enabled
-    CS.carrotCruise = 1 if self.v_cruise_helper.carrot_cruise_active else 0
+    CS.carrotCruise = 1 if self.v_cruise_helper.ssikssik_cruise_active else 0
     CS.paddleStopActive = bool(self.v_cruise_helper._paddle_decel_active or self.v_cruise_helper._paddle_resume_kph > 0)
 
     self.CI.CS.softHoldActive = CS.softHoldActive

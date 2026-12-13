@@ -1,6 +1,6 @@
 """Display the planner's actual signal suspension, not a separate UI road guess."""
 import pyray as rl
-from openpilot.selfdrive.carrot.signal_display import signal_display_status, display_requested
+from openpilot.selfdrive.ssikssik.signal_display import signal_display_status, display_requested
 
 
 def signal_display_visible(sm):

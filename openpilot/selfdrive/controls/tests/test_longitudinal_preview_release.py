@@ -39,7 +39,7 @@ def planner_preview():
     rs = SimpleNamespace(leadOne=lead if source != 'lead1' else absent, leadTwo=lead if source == 'lead1' else absent)
     base = ns['get_accel_from_plan'](state.v_desired_trajectory, state.a_desired_trajectory, times, action_t=.35)[0]
     ns.update(self=state, sm={'radarState': rs, 'carState': SimpleNamespace(aEgo=a_ego, gasPressed=gas, brakePressed=brake)},
-              carrot=SimpleNamespace(myDrivingMode=mode), reset_state=reset, action_t=.35,
+              ssikssik=SimpleNamespace(myDrivingMode=mode), reset_state=reset, action_t=.35,
               vEgoStopping=.05, CONTROL_N_T_IDX=times, output_a_target_base=base)
     exec(code, ns)
     return ns['output_a_target_mpc'], base, state.lead_preview

@@ -7,10 +7,10 @@ from openpilot.selfdrive.ui.layouts.home import HomeLayout
 from openpilot.selfdrive.ui.layouts.settings.settings import SettingsLayout, PanelType
 from openpilot.selfdrive.ui.onroad.augmented_road_view import AugmentedRoadView
 from openpilot.selfdrive.ui.onroad.robot_face import RobotFaceView
-from openpilot.selfdrive.ui.carrot_param_cache import TimedSnapshotCache, read_screen_record
+from openpilot.selfdrive.ui.ssikssik_param_cache import TimedSnapshotCache, read_screen_record
 from openpilot.selfdrive.ui.ui_state import device, ui_state
 from openpilot.selfdrive.ui.b1_badge import draw as draw_b1_badge
-from openpilot.selfdrive.ui.widgets.carrot_web_dialog import CarrotWebDialog
+from openpilot.selfdrive.ui.widgets.ssikssik_web_dialog import SsikssikWebDialog
 from openpilot.system.ui.widgets import Widget
 from openpilot.selfdrive.ui.layouts.onboarding import OnboardingWindow
 
@@ -46,8 +46,8 @@ class MainLayout(Widget):
     self._onboarding_window = OnboardingWindow()
     if not self._onboarding_window.completed:
       gui_app.push_widget(self._onboarding_window)
-    # carrot_man
-    self._last_carrot_cmd_idx = -1
+    # ssikssik_man
+    self._last_ssikssik_cmd_idx = -1
     self._screen_record_param = TimedSnapshotCache(
       gui_app.is_recording(),
       lambda: read_screen_record(ui_state.params),
@@ -60,7 +60,7 @@ class MainLayout(Widget):
       self._screen_record_param.store_pending(recording, time.monotonic())
     return recording
 
-  def _handle_carrot_record_cmd(self, sm) -> bool:
+  def _handle_ssikssik_record_cmd(self, sm) -> bool:
     screen_record = self._screen_record_param.refresh(time.monotonic())
     if screen_record and ui_state.started:
       gui_app.start_recording()
@@ -77,11 +77,11 @@ class MainLayout(Widget):
       print(f"Error reading carrotMan message: {e}")
       return recording
 
-    if cmd_idx == self._last_carrot_cmd_idx or self._last_carrot_cmd_idx == -1:
-      self._last_carrot_cmd_idx = cmd_idx
+    if cmd_idx == self._last_ssikssik_cmd_idx or self._last_ssikssik_cmd_idx == -1:
+      self._last_ssikssik_cmd_idx = cmd_idx
       return recording
-    print(f"CarrotMan command received: {cmd} {arg} (index {cmd_idx})")
-    self._last_carrot_cmd_idx = cmd_idx
+    print(f"SsikssikMan command received: {cmd} {arg} (index {cmd_idx})")
+    self._last_ssikssik_cmd_idx = cmd_idx
 
     if not ui_state.started:
       return recording
@@ -111,11 +111,11 @@ class MainLayout(Widget):
     self._render_main_content()
     if self._current_mode in (MainState.HOME, MainState.ONROAD):
       draw_b1_badge(self._content_rect if self._sidebar.is_visible else self._rect)
-    self._handle_carrot_record_cmd(ui_state.sm)
+    self._handle_ssikssik_record_cmd(ui_state.sm)
 
   def _setup_callbacks(self):
     self._sidebar.set_callbacks(on_settings=self._on_settings_clicked,
-                                on_carrot_web=lambda: gui_app.push_widget(CarrotWebDialog()),
+                                on_ssikssik_web=lambda: gui_app.push_widget(SsikssikWebDialog()),
                                 open_settings=lambda: self.open_settings(PanelType.TOGGLES))
     self._layouts[MainState.HOME]._setup_widget.set_open_settings_callback(lambda: self.open_settings(PanelType.FIREHOSE))
     self._layouts[MainState.HOME].set_settings_callback(lambda: self.open_settings(PanelType.TOGGLES))

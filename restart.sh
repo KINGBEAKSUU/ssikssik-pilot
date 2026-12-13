@@ -6,7 +6,7 @@ cd "$DIR"
 
 git pull
 
-wait_for_carrot_web_process_exit() {
+wait_for_ssikssik_web_process_exit() {
   local pattern="$1"
   local label="$2"
   local attempt
@@ -27,18 +27,18 @@ wait_for_carrot_web_process_exit() {
     sleep 0.1
   done
 
-  echo "Failed to stop ${label}; refusing to start a competing Carrot Web watchdog."
+  echo "Failed to stop ${label}; refusing to start a competing ssikssik Web watchdog."
   return 1
 }
 
-# carrot_server runs outside the comma tmux session under a watchdog. Stop the
+# ssikssik_server runs outside the comma tmux session under a watchdog. Stop the
 # watchdog too, and wait for both processes to disappear before relaunching.
 # Otherwise launch_chffrplus can observe the terminating watchdog, skip startup,
-# and leave Carrot Web permanently down after that old watchdog finally exits.
-pkill -f "[c]arrot_web_watchdog[.]sh" 2>/dev/null || true
-pkill -f "[o]penpilot.selfdrive.carrot.carrot_server" 2>/dev/null || true
-wait_for_carrot_web_process_exit "[c]arrot_web_watchdog[.]sh" "Carrot Web watchdog"
-wait_for_carrot_web_process_exit "[o]penpilot.selfdrive.carrot.carrot_server" "Carrot Web server"
+# and leave ssikssik Web permanently down after that old watchdog finally exits.
+pkill -f "([s]sikssik|[c]arrot)_web_watchdog[.]sh" 2>/dev/null || true
+pkill -f "[o]penpilot[.]selfdrive[.](ssikssik[.]ssikssik|carrot[.]carrot)_server" 2>/dev/null || true
+wait_for_ssikssik_web_process_exit "([s]sikssik|[c]arrot)_web_watchdog[.]sh" "ssikssik Web watchdog"
+wait_for_ssikssik_web_process_exit "[o]penpilot[.]selfdrive[.](ssikssik[.]ssikssik|carrot[.]carrot)_server" "ssikssik Web server"
 rm -f /tmp/carrot_web_watchdog.pid
 
 # restart.sh is normally launched from the running comma tmux session, which

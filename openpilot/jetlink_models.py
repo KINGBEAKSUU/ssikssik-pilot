@@ -13,7 +13,7 @@ BEHAVIOR = "8850f52401a6a70d0e4666dc0f2040d25fb1c331c87971bd7d659569406b9061"
 
 
 def _kr_export(share: str) -> str:
-  # Model links published in Jetlink Carrot .71. The cache verifies the full SHA-256.
+  # Model links published in Jetlink ssikssik .71. The cache verifies the full SHA-256.
   return f"https://lunabox.myqnapcloud.com/share.cgi?ssid={share}&fid={share}&open=normal&ep="
 
 

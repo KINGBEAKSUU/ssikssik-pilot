@@ -228,7 +228,7 @@ def test_actual_source_loop_only_emits_physical_indicator(monkeypatch, atc, addo
   from contextlib import nullcontext
   import blink_source as source
   from test_blinker import Vehicle
-  from openpilot.selfdrive.carrot.bluetooth import model as bluetooth
+  from openpilot.selfdrive.ssikssik.bluetooth import model as bluetooth
   s, sm, sent, clock = scene(), Vehicle(), [], [10.]
   sm['carState'] = s['cs']
   sm['carState'].vEgo = speed

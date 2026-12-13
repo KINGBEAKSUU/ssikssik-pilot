@@ -57,7 +57,7 @@ After verification, disconnect both USB and CAN, remove BOOT, and reconnect USB 
 sudo python3 /tmp/Carrot-CANable-v2/install_canable.py --verify-runtime
 ```
 
-If the controller already owns the port, the tool skips interfering with it. On the Carrot Jetson image, backups remain in `/opt/carrot-jetlink/canable-DATE-…/original.bin`.
+If the controller already owns the port, the tool skips interfering with it. On the ssikssik Jetson image, backups remain in `/opt/carrot-jetlink/canable-DATE-…/original.bin`.
 
 ## 4. Wire the vehicle connection
 
@@ -76,7 +76,7 @@ Keep H/L as a short twisted pair and tighten the terminals. GND is the CAN refer
 
 Keep CANable's 120-ohm termination OFF on an already terminated vehicle bus. A separate bench CAN network needs its own correctly terminated endpoints.
 
-## 5. Use it in Carrot
+## 5. Use it in ssikssik
 
 1. Git Pull the CANable-enabled carrot-wip release and restart comma and Jetson. The normal Jetson update installs the controller and USB access rule.
 2. Attach the normal-mode board, with BOOT removed, to Jetson USB. No COM number or MAC address registration is required.
@@ -92,7 +92,7 @@ The current USB control profile is classic CAN at 500 kbit/s, validated on Ioniq
 | Still in DFU after removing BOOT | Disconnect USB and CAN for a full power cycle; reconnect USB first. |
 | USB works but lamps do not | Vehicle/profile compatibility, correct bus H/L, bitrate, target messages and selected output owner. |
 | S3 and USB both connected | The first ready device owns output; failover includes a short delay. |
-| Carrot still requests custom firmware | Git Pull cannot move BOOT; install the CANable image using this tool. |
+| ssikssik still requests custom firmware | Git Pull cannot move BOOT; install the CANable image using this tool. |
 | Programming/readback failure | Keep BOOT selected, check USB and reinstall; retain the backup and logs. |
 
 [Manufacturer](https://github.com/makerbase-mks/CANable-MKS) · [Firmware/build sources](../../../tools/jetlink/canable/README.md) · [한국어](../ko/canable.md)

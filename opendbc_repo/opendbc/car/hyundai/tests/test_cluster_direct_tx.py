@@ -69,7 +69,7 @@ def test_direct_tx_setting_defaults_and_safety_bit():
   # No platform, including entries without complete torque configuration, opts in.
   assert all(not c.config.flags & HyundaiFlags.CANFD_CLUSTER_DIRECT_TX for c in CAR)
   root = next(p for p in Path(__file__).resolve().parents if (p / "panda/board").is_dir())
-  catalog = json.loads((root / "openpilot/selfdrive/carrot_settings.json").read_text(encoding="utf-8"))
+  catalog = json.loads((root / "openpilot/selfdrive/ssikssik_settings.json").read_text(encoding="utf-8"))
   setting = next(p for p in catalog["params"] if p["name"] == "HyundaiCanfdClusterDirectTx")
   assert setting["default"] == 0 and setting["control"] == "toggle"
   keys = (root / "openpilot/common/params_keys.h").read_text(encoding="utf-8")

@@ -68,7 +68,7 @@ class LateralPlanner:
     self.x0 = x0
     self.lat_mpc.reset(x0=self.x0)
 
-  def update(self, sm, carrot):
+  def update(self, sm, ssikssik):
     if self.geometry.update(getattr(sm['liveParameters'], 'centerToFrontRatio', 0.0)):
       self.factor1 = self.geometry.wheelbase - self.geometry.center_to_front
       self.factor2 = self.geometry.center_to_front * self.mass / (self.geometry.wheelbase * self.geometry.stiffness_rear)
@@ -96,7 +96,7 @@ class LateralPlanner:
       self.v_ego = self.v_plan[0]
     self.LP.parse_model(md)
 
-    if md.meta.desire != log.Desire.none or carrot.atc_active:
+    if md.meta.desire != log.Desire.none or ssikssik.atc_active:
       self.LP.lane_change_multiplier = 0.0 #md.meta.laneChangeProb
     else:
       self.LP.lane_change_multiplier = 1.0
@@ -149,7 +149,7 @@ class LateralPlanner:
   
     self.x_sol = self.lat_mpc.x_sol
 
-  def publish(self, sm, pm, carrot, avoidance=None, *, apply_avoidance=False):
+  def publish(self, sm, pm, ssikssik, avoidance=None, *, apply_avoidance=False):
     plan_solution_valid = self.solution_invalid_cnt < 2
     plan_send = messaging.new_message('lateralPlan')
     plan_send.valid = sm.all_checks(service_list=['carState', 'controlsState', 'modelV2'])

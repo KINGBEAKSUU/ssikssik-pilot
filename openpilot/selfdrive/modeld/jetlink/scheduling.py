@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-log = logging.getLogger('carrot.jetlink')
+log = logging.getLogger('ssikssik.jetlink')
 HELPER = Path(__file__).resolve().parents[4] / 'tools/jetlink/usb_priority.py'
 
 

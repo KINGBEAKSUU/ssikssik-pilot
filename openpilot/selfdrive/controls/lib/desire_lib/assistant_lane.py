@@ -9,7 +9,7 @@ import math
 import re
 import time
 
-from openpilot.selfdrive.carrot.bluetooth.model import atomic_json, read_json
+from openpilot.selfdrive.ssikssik.bluetooth.model import atomic_json, read_json
 from openpilot.selfdrive.controls.lib.desire_lib.indicator_feedback import TapEcho
 
 ROOT = Path('/dev/shm/carrot-assistant-lane')

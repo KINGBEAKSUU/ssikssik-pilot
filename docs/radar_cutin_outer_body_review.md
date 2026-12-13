@@ -45,7 +45,7 @@ review camera stream reported as 120 FPS despite having 1200 actual frames at
 Run the exporter with a JSON array of `qRoadEncodeIdx` messages:
 
 ```text
-python -m openpilot.selfdrive.carrot.radar.tools.radar_review_media --camera qcamera.ts --index camera-index.json --start 12.75 --end 21.90 --output review.mp4
+python -m openpilot.selfdrive.ssikssik.radar.tools.radar_review_media --camera qcamera.ts --index camera-index.json --start 12.75 --end 21.90 --output review.mp4
 ```
 
 Start/end are camera-relative exposure seconds, not arbitrary log-service

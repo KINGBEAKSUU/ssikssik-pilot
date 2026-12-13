@@ -50,7 +50,7 @@ object upstream of the camera-side CAN interface.
 
 Relevant source locations: `opendbc_repo/opendbc/car/hyundai/radar_interface.py`
 (`get_radar_can_parser_scc`, `_update_scc`),
-`openpilot/selfdrive/carrot/radar_motion/controller.py` (mode 0 admission), and
+`openpilot/selfdrive/ssikssik/radar_motion/controller.py` (mode 0 admission), and
 `opendbc_repo/opendbc/dbc/hyundai_kia_generic.dbc` (SCC11).
 Those relevant files and the parser/DBC implementation were unchanged between
 the recorded commit and the inspected checkout.

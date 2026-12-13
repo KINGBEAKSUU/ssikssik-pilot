@@ -36,7 +36,7 @@ def build(patch, python_zip, output):
              'pause >nul\r\nexit /b %RESULT%\r\n')
   output.parent.mkdir(parents=True, exist_ok=True)
   temporary = output.with_suffix('.zip.partial')
-  prefix = 'CarrotJetsonPatch/'
+  prefix = 'SsikssikJetsonPatch/'
   with zipfile.ZipFile(temporary, 'w', compression=zipfile.ZIP_DEFLATED) as package:
     for name in ('boot-patch.json', 'carrot-boot-update.zip'):
       package.write(patch / name, prefix + 'support/' + name)

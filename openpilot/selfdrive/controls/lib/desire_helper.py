@@ -8,10 +8,10 @@ from openpilot.common.constants import CV
 from openpilot.common.realtime import DT_MDL
 from openpilot.common.params import Params
 from openpilot.common.tbt_signal import lane_request, bluetooth_lane_direction
-from openpilot.selfdrive.carrot.carrot_man_input import curve_speed_kph
-from openpilot.selfdrive.carrot.bluetooth.model import CommandReader, RUNTIME, read_json
-from openpilot.selfdrive.carrot.bluetooth.physical import HOLD_PATH
-from openpilot.selfdrive.carrot.lane_type import marking as lane_marking
+from openpilot.selfdrive.ssikssik.ssikssik_man_input import curve_speed_kph
+from openpilot.selfdrive.ssikssik.bluetooth.model import CommandReader, RUNTIME, read_json
+from openpilot.selfdrive.ssikssik.bluetooth.physical import HOLD_PATH
+from openpilot.selfdrive.ssikssik.lane_type import marking as lane_marking
 from openpilot.selfdrive.controls.lib.desire_lib.boundary_indicator import BoundaryIndicator
 from openpilot.selfdrive.controls.lib.desire_lib.boundary_lane import MANUAL_INDICATOR_MIN_SPEED
 from openpilot.selfdrive.controls.lib.desire_lib.indicator_observer import ModelIndicator
@@ -182,9 +182,9 @@ class DesireHelper:
     # blinker/ATC state (원본 변수들 유지)
     self.blinker_ignore = False
     self.driver_blinker_state = BLINKER_NONE
-    self.carrot_blinker_state = BLINKER_NONE
-    self.carrot_lane_change_count = 0
-    self.carrot_cmd_index_last = 0
+    self.ssikssik_blinker_state = BLINKER_NONE
+    self.ssikssik_lane_change_count = 0
+    self.ssikssik_cmd_index_last = 0
     self.atc_type = ""
     self.atc_active = 0  # 0: 없음, 1: ATC 동작, 2: 충돌
     self.atc_lane_change = False
@@ -1039,7 +1039,7 @@ class DesireHelper:
       self.auto_overtake_return_clear_timer = 0.0
       return
 
-    if self.lane_change_state != LaneChangeState.off or self.carrot_lane_change_count > 0:
+    if self.lane_change_state != LaneChangeState.off or self.ssikssik_lane_change_count > 0:
       return
 
     pulse_frames = max(int(0.5 / DT_MDL), int((self.laneChangeDelay + 0.5) / DT_MDL))
@@ -1058,8 +1058,8 @@ class DesireHelper:
 
       if self.auto_overtake_return_wait_timer >= AUTO_OVERTAKE_RETURN_MIN_WAIT_S and \
          self.auto_overtake_return_clear_timer >= AUTO_OVERTAKE_RETURN_CLEAR_S:
-        self.carrot_lane_change_count = pulse_frames
-        self.carrot_blinker_state = BLINKER_RIGHT
+        self.ssikssik_lane_change_count = pulse_frames
+        self.ssikssik_blinker_state = BLINKER_RIGHT
         self.auto_overtake_return_pending = False
         self.auto_overtake_return_in_progress = True
         self.auto_overtake_return_wait_timer = 0.0
@@ -1140,8 +1140,8 @@ class DesireHelper:
     fast_ready = left_clear and self.auto_overtake_fast_timer + 1e-6 >= AUTO_OVERTAKE_FAST_CONFIRM_S
     slow_ready = left_clear and self.auto_overtake_slow_timer + 1e-6 >= slow_time_s
     if fast_ready or slow_ready:
-      self.carrot_lane_change_count = pulse_frames
-      self.carrot_blinker_state = BLINKER_LEFT
+      self.ssikssik_lane_change_count = pulse_frames
+      self.ssikssik_blinker_state = BLINKER_LEFT
       self.auto_overtake_slow_timer = 0.0
       self.auto_overtake_fast_timer = 0.0
       self.auto_overtake_left_clear_timer = 0.0
@@ -1182,9 +1182,9 @@ class DesireHelper:
     right_clear = (not self.right.side_object_detected) and (self.right.bsd_hold_counter == 0) and \
                   (not carstate.rightBlindspot) and (getattr(self.right, "lane_width", 0.0) >= 2.2)
     if self.centerline_wrong_way_timer >= 1.5 and self.centerline_guard_cooldown <= 0.0 and \
-       self.carrot_lane_change_count == 0 and right_clear:
-      self.carrot_lane_change_count = int(0.2 / DT_MDL)
-      self.carrot_blinker_state = BLINKER_RIGHT
+       self.ssikssik_lane_change_count == 0 and right_clear:
+      self.ssikssik_lane_change_count = int(0.2 / DT_MDL)
+      self.ssikssik_blinker_state = BLINKER_RIGHT
       self.centerline_wrong_way_timer = 0.0
       self.centerline_return_active = True
       self.centerline_guard_cooldown = 10.0
@@ -1315,7 +1315,7 @@ class DesireHelper:
     )
     if below_lane_change_speed or remote or self.turn_desire_state or in_tunnel or \
        (self.lane_change_state != LaneChangeState.off and not waiting_atc_left_pre) or \
-       self.carrot_lane_change_count > 0 or getattr(carstate, "steeringPressed", False):
+       self.ssikssik_lane_change_count > 0 or getattr(carstate, "steeringPressed", False):
       self.merge_left_clear_timer = 0.0
       self.merge_left_early_timer = 0.0
       return
@@ -1343,8 +1343,8 @@ class DesireHelper:
       self.merge_left_approach_seen = False
       self.merge_left_last_dist = 9999.0
       pulse_frames = max(int(0.5 / DT_MDL), int((self.laneChangeDelay + 0.5) / DT_MDL))
-      self.carrot_lane_change_count = pulse_frames
-      self.carrot_blinker_state = BLINKER_LEFT
+      self.ssikssik_lane_change_count = pulse_frames
+      self.ssikssik_blinker_state = BLINKER_LEFT
       self.merge_left_pending = False
       self.merge_lane_change_in_progress = True
       self.merge_left_clear_timer = 0.0
@@ -1416,7 +1416,7 @@ class DesireHelper:
       self.keep_right_clear_timer = 0.0
       return
 
-    if self.lane_change_state != LaneChangeState.off or self.carrot_lane_change_count > 0 or \
+    if self.lane_change_state != LaneChangeState.off or self.ssikssik_lane_change_count > 0 or \
        self.keep_right_in_progress or self.auto_overtake_in_progress or \
        self.auto_overtake_return_pending or self.auto_overtake_return_in_progress or \
        self.merge_lane_change_in_progress:
@@ -1452,8 +1452,8 @@ class DesireHelper:
 
     if self.keep_right_clear_timer >= KEEP_RIGHT_CLEAR_S:
       pulse_frames = max(int(0.5 / DT_MDL), int((self.laneChangeDelay + 0.5) / DT_MDL))
-      self.carrot_lane_change_count = pulse_frames
-      self.carrot_blinker_state = BLINKER_RIGHT
+      self.ssikssik_lane_change_count = pulse_frames
+      self.ssikssik_blinker_state = BLINKER_RIGHT
       self.keep_right_in_progress = True
       self.keep_right_clear_timer = 0.0
 
@@ -1605,17 +1605,17 @@ class DesireHelper:
     # 유지 카운트는 DesireHelper에서 관리
     if self.tesla_auto_signals and self._auto_app_direction:
       atc_blinker_state = self._auto_app_direction
-    elif self.carrot_lane_change_count > 0:
-      atc_blinker_state = self.carrot_blinker_state
+    elif self.ssikssik_lane_change_count > 0:
+      atc_blinker_state = self.ssikssik_blinker_state
     elif not self.tesla_auto_signals and remote in ('laneLeft', 'laneRight'):
-      self.carrot_lane_change_count = int(0.2 / DT_MDL)
-      self.carrot_blinker_state = BLINKER_LEFT if remote == 'laneLeft' else BLINKER_RIGHT
-      atc_blinker_state = self.carrot_blinker_state
-    elif not self.tesla_auto_signals and carrotMan.carrotCmdIndex != self.carrot_cmd_index_last and carrotMan.carrotCmd == "LANECHANGE":
-      self.carrot_cmd_index_last = carrotMan.carrotCmdIndex
-      self.carrot_lane_change_count = int(0.2 / DT_MDL)
-      self.carrot_blinker_state = BLINKER_LEFT if carrotMan.carrotArg == "LEFT" else BLINKER_RIGHT
-      atc_blinker_state = self.carrot_blinker_state
+      self.ssikssik_lane_change_count = int(0.2 / DT_MDL)
+      self.ssikssik_blinker_state = BLINKER_LEFT if remote == 'laneLeft' else BLINKER_RIGHT
+      atc_blinker_state = self.ssikssik_blinker_state
+    elif not self.tesla_auto_signals and carrotMan.carrotCmdIndex != self.ssikssik_cmd_index_last and carrotMan.carrotCmd == "LANECHANGE":
+      self.ssikssik_cmd_index_last = carrotMan.carrotCmdIndex
+      self.ssikssik_lane_change_count = int(0.2 / DT_MDL)
+      self.ssikssik_blinker_state = BLINKER_LEFT if carrotMan.carrotArg == "LEFT" else BLINKER_RIGHT
+      atc_blinker_state = self.ssikssik_blinker_state
     elif atc_type in ("turn left", "turn right"):
       if self.atc_active != 2:
         atc_blinker_state = BLINKER_LEFT if atc_type == "turn left" else BLINKER_RIGHT
@@ -1660,14 +1660,14 @@ class DesireHelper:
 
     return atc_blinker_state, atc_desire_enabled
 
-  def _update_auto_app_request(self, carstate, lateral_active, carrot_man, remote, driver_st, stalk_press):
-    new_command = carrot_man.carrotCmdIndex != self.carrot_cmd_index_last and carrot_man.carrotCmd == "LANECHANGE"
+  def _update_auto_app_request(self, carstate, lateral_active, ssikssik_man, remote, driver_st, stalk_press):
+    new_command = ssikssik_man.carrotCmdIndex != self.ssikssik_cmd_index_last and ssikssik_man.carrotCmd == "LANECHANGE"
     if new_command:
       # Consume even rejected commands: recovery must never execute an old App action.
-      self.carrot_cmd_index_last = carrot_man.carrotCmdIndex
+      self.ssikssik_cmd_index_last = ssikssik_man.carrotCmdIndex
     requested = (BLINKER_LEFT if remote == "laneLeft" else BLINKER_RIGHT if remote == "laneRight" else
-                 BLINKER_LEFT if new_command and carrot_man.carrotArg == "LEFT" else
-                 BLINKER_RIGHT if new_command and carrot_man.carrotArg == "RIGHT" else BLINKER_NONE)
+                 BLINKER_LEFT if new_command and ssikssik_man.carrotArg == "LEFT" else
+                 BLINKER_RIGHT if new_command and ssikssik_man.carrotArg == "RIGHT" else BLINKER_NONE)
     waiting = self.lane_change_state in (LaneChangeState.off, LaneChangeState.preLaneChange)
     now = time.clock_gettime(getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC))
     permitted = (lateral_active and carstate.canValid and not carstate.trailerConnected and
@@ -1868,7 +1868,7 @@ class DesireHelper:
       self.boundary_indicator.update(time.monotonic(), carstate, modeldata, enabled=False, valid=assistant_valid, busy=False)
 
     # counts
-    self.carrot_lane_change_count = max(0, self.carrot_lane_change_count - 1)
+    self.ssikssik_lane_change_count = max(0, self.ssikssik_lane_change_count - 1)
     self.lane_change_delay = max(0.0, self.lane_change_delay - DT_MDL)
 
     v_ego = carstate.vEgo
@@ -1971,7 +1971,7 @@ class DesireHelper:
         'driver_override': bool(stalk_press or opposite_torque or (owned_signal and signal_driver_busy)),
         'other_request': bool(remote or self.desire_disable_count or self.turn_desire_state or self.turn_direction != TurnDirection.none or
                               carrotMan.atcType not in ('', 'none', 'none prepare', 'straight', 'straight prepare') or
-                              (carrotMan.carrotCmd == 'LANECHANGE' and carrotMan.carrotCmdIndex != self.carrot_cmd_index_last)),
+                              (carrotMan.carrotCmd == 'LANECHANGE' and carrotMan.carrotCmdIndex != self.ssikssik_cmd_index_last)),
       }
       for side_name, side_value in (('left', self.left), ('right', self.right)):
         assistant_state[side_name] = {'available': side_value.lane_change_available and side_value.lane_change_available_geom,
@@ -1980,7 +1980,7 @@ class DesireHelper:
                                                       side_value.side_object_detected)}
       assistant_direction, cancel_voice = self.assistant_lane.before(assistant_state)
       if cancel_voice:
-        self.carrot_lane_change_count = 0
+        self.ssikssik_lane_change_count = 0
         self._auto_app_direction = BLINKER_NONE
         if self.lane_change_state == LaneChangeState.preLaneChange:
           self.lane_change_state = LaneChangeState.off
@@ -2028,7 +2028,7 @@ class DesireHelper:
       self.atc_unverified_lamp = self.atc_lamp_conflict
 
     self.atc_pre_lane_move = bool(atc_enabled and not driver_enabled and not self._auto_app_direction and
-                                  self.carrot_lane_change_count == 0 and pre_lane_direction != BLINKER_NONE and
+                                  self.ssikssik_lane_change_count == 0 and pre_lane_direction != BLINKER_NONE and
                                   atc_st == pre_lane_direction)
     desire_enabled = driver_enabled or atc_enabled
     blinker_state = driver_st if driver_enabled else atc_st
@@ -2068,7 +2068,7 @@ class DesireHelper:
     atc_now = time.monotonic()
     atc_bsd_blocked = False
     if self.ev4_lane_checks:
-      nav_lane_request = (atc_st != BLINKER_NONE and self.carrot_lane_change_count == 0 and
+      nav_lane_request = (atc_st != BLINKER_NONE and self.ssikssik_lane_change_count == 0 and
                           (atc_st == pre_lane_direction or self.atc_type in ATC_LANE_CHANGE_TYPES))
       self._update_atc_bsd_block(carstate, atc_st if nav_lane_request else BLINKER_NONE, atc_now)
       atc_bsd_blocked = side is not None and atc_now < self.atc_bsd_block_until[blinker_state] and not ev4_driver_stalk
@@ -2160,8 +2160,8 @@ class DesireHelper:
     # auto lane change trigger (기존 로직 유지하되 side 기반)
     auto_lane_change_trigger = False
     if desire_enabled and side is not None and not trailer_maneuver_blocked:
-      # carrot_lane_change_count>0이면 강제 허용
-      if self.carrot_lane_change_count > 0 or (self.tesla_auto_signals and self._auto_app_direction):
+      # ssikssik_lane_change_count>0이면 강제 허용
+      if self.ssikssik_lane_change_count > 0 or (self.tesla_auto_signals and self._auto_app_direction):
         auto_lane_change_trigger = side.lane_change_available
       elif self.atc_pre_lane_move:
         auto_lane_change_trigger = side.lane_change_available
@@ -2239,7 +2239,7 @@ class DesireHelper:
           self.assistant_lane.publish('rejected', 'not_a_lane_change')
         except OSError:
           pass
-        self.carrot_lane_change_count = 0
+        self.ssikssik_lane_change_count = 0
         self._auto_app_direction = BLINKER_NONE
         desire_enabled = False
         new_type = 'none'
@@ -2299,7 +2299,7 @@ class DesireHelper:
             atc_now - self.atc_pre_lane_cancel_time >= ATC_PRE_LANE_CANCEL_RETRY_S and
             line_fresh and side.lane_line_info_raw in atc_allowed_dashed and side.lane_change_available
           )
-          merge_started = self.merge_lane_change_in_progress and self.carrot_lane_change_count > 0 and not driver_enabled
+          merge_started = self.merge_lane_change_in_progress and self.ssikssik_lane_change_count > 0 and not driver_enabled
           start_requested = not self.prev_desire_enabled or driver_desire_started or pre_lane_retry or merge_started
           if freeway_pre_move and same_pre_lane:
             # A flickering lane number or ATC request is not a fresh first attempt.
@@ -2432,14 +2432,14 @@ class DesireHelper:
                 # Once armed, losing admission cancels the attempt rather than rearming a delayed maneuver.
                 can_start = False
                 self.assistant_lane.publish('rejected', 'lane_conditions_changed')
-                self.carrot_lane_change_count = 0
+                self.ssikssik_lane_change_count = 0
                 self.lane_change_state = LaneChangeState.off
                 self.lane_change_direction = LaneChangeDirection.none
               auto_return = self.auto_overtake_return_in_progress
               if (not driver_enabled and (auto_return or (can_start and self.keep_right_in_progress)) and
                   not self._auto_overtake_return_right_safe(carstate, modeldata, radarState, check_rear_approach=auto_return)):
                 can_start = False
-                self.carrot_lane_change_count = 0
+                self.ssikssik_lane_change_count = 0
                 self.lane_change_state = LaneChangeState.off
                 self.lane_change_direction = LaneChangeDirection.none
               # Cancel a queued overtake as soon as clearance is lost, even while still waiting for the start gate.
@@ -2452,7 +2452,7 @@ class DesireHelper:
                   not self._auto_overtake_left_safe(carstate, modeldata, radarState)
                 ):
                   can_start = False
-                  self.carrot_lane_change_count = 0
+                  self.ssikssik_lane_change_count = 0
                   self.lane_change_state = LaneChangeState.off
                   self.lane_change_direction = LaneChangeDirection.none
                   self.auto_overtake_in_progress = False
@@ -2462,7 +2462,7 @@ class DesireHelper:
               if (not physical_driver and not explicit_remote and not (torque_applied and not pending_city_signal) and
                   (pending_city_signal or (guidance_side and guidance_side == signal.blocked_direction) or
                    (stock_city_side and not assistant_direction and
-                    self.carrot_lane_change_count == 0))):
+                    self.ssikssik_lane_change_count == 0))):
                 # A native signal is display-only. Navigation can announce a near city move while waiting for
                 # the side gap/delay, but the full can_start result above still decides whether steering may start.
                 # Far preparation first needs affirmative admission, including the verified ego lane.
@@ -2472,7 +2472,7 @@ class DesireHelper:
                 city_signal_checked = bool(
                   stock_city_side == blinker_state and city_automatic and
                   atc_valid and indicator_valid and not below_lane_change_speed and self.laneChangeNeedTorque == 0 and
-                  not driver_enabled and not physical_stalk_press and not assistant_direction and not self.carrot_lane_change_count and
+                  not driver_enabled and not physical_stalk_press and not assistant_direction and not self.ssikssik_lane_change_count and
                   (not self.next_lane_change or self.atc_repeat_crossed) and
                   front_clear is not None and signal.candidate(
                     carstate, side, blinker_state, now, getattr(carrotMan, 'xDistToTurn', 0.), front_clear, atc_lane_change_only, native_ev4=self.ev4_lane_checks and not self.kick_supported))
@@ -2496,7 +2496,7 @@ class DesireHelper:
                   self.city_pre_lane_start = -atc_nav_lane if city_direction == BLINKER_LEFT else atc_nav_lane
                 if (self.auto_overtake_in_progress or self.auto_overtake_return_in_progress or
                     self.merge_lane_change_in_progress or self.keep_right_in_progress):
-                  self.carrot_lane_change_count = 0
+                  self.ssikssik_lane_change_count = 0
                 if self.auto_overtake_in_progress:
                   self.overtake_start_lane = self._navi_lane_position(carstate)
                 # Publish ownership on the same model frame as the start so a lamp echo cannot request another change.
@@ -2589,13 +2589,13 @@ class DesireHelper:
         self.merge_left_driver_handled = True
         self.merge_left_wait_timer = 0.0
         self.merge_left_clear_timer = 0.0
-        self.carrot_lane_change_count = 0
+        self.ssikssik_lane_change_count = 0
       if self.keep_right_in_progress:
         self.keep_right_in_progress = False
         self.keep_right_lane1_timer = 0.0
         self.keep_right_clear_timer = 0.0
         self.keep_right_cooldown = max(self.keep_right_cooldown, float(self.keepRightLaneTime), KEEP_RIGHT_CANCEL_COOLDOWN_S)
-        self.carrot_lane_change_count = 0
+        self.ssikssik_lane_change_count = 0
 
     if self.lane_change_state in (LaneChangeState.off, LaneChangeState.preLaneChange):
       self.crossing = LaneCrossing()
@@ -2672,7 +2672,7 @@ class DesireHelper:
       self.atc_lane_change = False
     elif prev_lane_change_state not in (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeFinishing):
       self.atc_lane_change = bool(
-        not assistant_direction and not self._auto_app_direction and self.carrot_lane_change_count == 0 and
+        not assistant_direction and not self._auto_app_direction and self.ssikssik_lane_change_count == 0 and
         ((atc_enabled and not driver_enabled and (atc_lane_change_only or self.atc_pre_lane_move)) or
          (self.tbt_lane_input and driver_enabled and not physical_stalk_press))
       )
@@ -2704,7 +2704,7 @@ class DesireHelper:
         self.auto_overtake_return_clear_timer = 0.0
         self.auto_overtake_cooldown = float(self.autoOvertakeCooldown)
       elif self.lane_change_state == LaneChangeState.off and (
-        prev_lane_change_state == LaneChangeState.preLaneChange or self.carrot_lane_change_count <= 0
+        prev_lane_change_state == LaneChangeState.preLaneChange or self.ssikssik_lane_change_count <= 0
       ):
         self.auto_overtake_in_progress = False
         self.auto_overtake_fast_triggered = False
@@ -2714,7 +2714,7 @@ class DesireHelper:
         self.auto_overtake_return_in_progress = False
         self.auto_overtake_cooldown = float(self.autoOvertakeCooldown)
       elif self.lane_change_state == LaneChangeState.off and (
-        prev_lane_change_state == LaneChangeState.preLaneChange or self.carrot_lane_change_count <= 0
+        prev_lane_change_state == LaneChangeState.preLaneChange or self.ssikssik_lane_change_count <= 0
       ):
         # Return attempt aborted before starting (e.g. transient BSD/line flicker or disable window): retry.
         self.auto_overtake_return_in_progress = False
@@ -2729,7 +2729,7 @@ class DesireHelper:
         self.merge_left_clear_timer = 0.0
         self.merge_left_cooldown = MERGE_LEFT_COOLDOWN_S
       elif self.lane_change_state == LaneChangeState.off and (
-        prev_lane_change_state == LaneChangeState.preLaneChange or self.carrot_lane_change_count <= 0
+        prev_lane_change_state == LaneChangeState.preLaneChange or self.ssikssik_lane_change_count <= 0
       ):
         self.merge_lane_change_in_progress = False
         if self.merge_left_wait_timer < MERGE_LEFT_WAIT_MAX_S:
@@ -2744,7 +2744,7 @@ class DesireHelper:
         self.keep_right_clear_timer = 0.0
         self.keep_right_cooldown = max(float(self.keepRightLaneTime), KEEP_RIGHT_COOLDOWN_S)
       elif self.lane_change_state == LaneChangeState.off and (
-        prev_lane_change_state == LaneChangeState.preLaneChange or self.carrot_lane_change_count <= 0
+        prev_lane_change_state == LaneChangeState.preLaneChange or self.ssikssik_lane_change_count <= 0
       ):
         # Aborted in preLaneChange before starting (e.g. car appeared in lane 2): keep lane1_timer, re-confirm clear.
         self.keep_right_in_progress = False
@@ -2898,7 +2898,7 @@ class DesireHelper:
 
     suppress_done_signal()
 
-  def _update_auto_signal(self, carstate, carrot_man, lateral_active, atc_enabled, atc_st, driver_st, previous,
+  def _update_auto_signal(self, carstate, ssikssik_man, lateral_active, atc_enabled, atc_st, driver_st, previous,
                           turn_hold_allowed, turn_pose):
     direction = LaneChangeDirection.none
     if self.atc_type != self._auto_atc_type:
@@ -2908,7 +2908,7 @@ class DesireHelper:
       self._auto_lane_completed = True
     if self.lane_change_state == LaneChangeState.laneChangeStarting and previous != self.lane_change_state:
       self._auto_lane_completed = False
-    if ((self.carrot_lane_change_count > 0 or self._auto_app_direction) and previous == LaneChangeState.off and
+    if ((self.ssikssik_lane_change_count > 0 or self._auto_app_direction) and previous == LaneChangeState.off and
         self.lane_change_state == LaneChangeState.preLaneChange):
       self._auto_lane_completed = False
     common = (self.tesla_auto_signals and not getattr(carstate, "cruiseCancelState", False) and carstate.canValid and not carstate.trailerConnected and
@@ -2921,7 +2921,7 @@ class DesireHelper:
                     getattr(carstate, "autoTurnSignalReadyRequestId", 0) == self.auto_signal_request_id)
     turn_desire = (1 if self.desire == log.Desire.turnLeft else 2 if self.desire == log.Desire.turnRight else 0) if atc_enabled else 0
     direction = self.auto_turn_journey.update(time.monotonic(), carstate, turn_pose, self.atc_type,
-      getattr(carrot_man, "xDistToTurn", None), turn_desire, common and (lateral_active or stopped_hold), lateral_active)
+      getattr(ssikssik_man, "xDistToTurn", None), turn_desire, common and (lateral_active or stopped_hold), lateral_active)
     permitted = common and lateral_active
     if not permitted or self.lane_change_state == LaneChangeState.off or self._auto_lane_completed:
       if not permitted and self._auto_lane_direction != LaneChangeDirection.none:
@@ -2935,9 +2935,9 @@ class DesireHelper:
       if self._auto_lane_direction != LaneChangeDirection.none:
         direction = self._auto_lane_direction
       elif (not self._auto_lane_completed and self.atc_active != 2 and not self.blinker_ignore and
-            self.atc_type in ("atc left", "atc right") and getattr(carrot_man, "xTurnInfo", 0) in (1, 2) and
-            0 < getattr(carrot_man, "xDistToTurn", 0) <= min(250, max(40, carstate.vEgo * 8 + 20))):
-        direction = LaneChangeDirection.left if carrot_man.xTurnInfo == 1 else LaneChangeDirection.right
+            self.atc_type in ("atc left", "atc right") and getattr(ssikssik_man, "xTurnInfo", 0) in (1, 2) and
+            0 < getattr(ssikssik_man, "xDistToTurn", 0) <= min(250, max(40, carstate.vEgo * 8 + 20))):
+        direction = LaneChangeDirection.left if ssikssik_man.xTurnInfo == 1 else LaneChangeDirection.right
     if direction != LaneChangeDirection.none and direction != self.auto_signal_direction:
       self._auto_signal_counter += 1
     self.auto_signal_direction = direction

@@ -5,8 +5,8 @@ import shutil
 
 path = Path('/etc/X11/xorg.conf')
 text = path.read_text()
-marker = '    # Carrot Jetlink USB display (no physical DisplayPort monitor)\n'
-if marker not in text:
+marker = '    # ssikssik Jetlink USB display (no physical DisplayPort monitor)\n'
+if marker not in text and marker.replace('ssikssik', 'Carrot') not in text:
   anchor = '    Option      "AllowEmptyInitialConfiguration" "true"'
   if 'Identifier  "Tegra0"' not in text or anchor not in text:
     raise SystemExit('Unrecognized Xorg configuration; automatic editing refused')

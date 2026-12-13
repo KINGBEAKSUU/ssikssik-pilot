@@ -17,8 +17,8 @@ from openpilot.selfdrive.controls.lib.longitudinal_braking_gap import LeadComfor
 def load_mpc_update(path):
   """Run production wiring with a recording solver; this is not a solver test."""
   from openpilot.selfdrive.controls.lib import longitudinal_preview as preview
-  from openpilot.selfdrive.carrot.traffic_stop import get_traffic_stop_distance_adjust, get_traffic_stop_obstacle_distance
-  from openpilot.selfdrive.carrot.radar_motion.lane_change_gap import LaneChangeGapPlan
+  from openpilot.selfdrive.ssikssik.traffic_stop import get_traffic_stop_distance_adjust, get_traffic_stop_obstacle_distance
+  from openpilot.selfdrive.ssikssik.radar_motion.lane_change_gap import LaneChangeGapPlan
   from openpilot.selfdrive.controls.lib.longitudinal_cutout import cutout_obstacle_relief
 
   class RecordingSolver:
@@ -67,14 +67,14 @@ def run_update(cls, level=1, *, distance=45.15, speed=79.04/3.6, lead_speed=None
                          aLeadK=lead_accel, aLeadTau=1.5, modelProb=1.)
   absent = SimpleNamespace(status=False, radar=False, radarTrackId=-1, vRel=0., aLeadK=0., modelProb=0.)
   rs = SimpleNamespace(leadOne=lead if lead_index == 0 else absent, leadTwo=lead if lead_index == 1 else absent)
-  carrot = SimpleNamespace(leadAccelResponse=level, myDrivingMode=driving_mode, jerk_factor=1., comfort_brake=2.4, stop_distance=stop_distance,
+  ssikssik = SimpleNamespace(leadAccelResponse=level, myDrivingMode=driving_mode, jerk_factor=1., comfort_brake=2.4, stop_distance=stop_distance,
                            mode=mode, v_cruise=30., stop_dist=1000., trafficStopDistanceAdjust=0., lane_change_active=lane_change,
                            get_T_FOLLOW=lambda *args, **kwargs: .65)
   mpc = cls(mode=mode)
   mpc.set_cur_state(speed, ego_accel)
   mpc.set_accel_limits(-1.2, 2.)
   for _ in range(20):
-    mpc.update(carrot, reset, rs, 30., *(np.zeros(13) for _ in range(4)), lead_accel_response_enabled=enabled, lead_gap_enabled=gap_enabled and enabled,
+    mpc.update(ssikssik, reset, rs, 30., *(np.zeros(13) for _ in range(4)), lead_accel_response_enabled=enabled, lead_gap_enabled=gap_enabled and enabled,
                lead_track_frames=(frames, frames))
   return mpc
 
@@ -98,7 +98,7 @@ def test_shared_braking_to_standstill_never_retains_onset_distance(mpc_class, le
   absent = SimpleNamespace(status=False, radar=False, radarTrackId=-1, vRel=0., aLeadK=0., modelProb=0.)
   radar = SimpleNamespace(leadOne=lead if lead_index == 0 else absent,
                           leadTwo=lead if lead_index == 1 else absent)
-  carrot = SimpleNamespace(leadAccelResponse=level, myDrivingMode=3, jerk_factor=.5,
+  ssikssik = SimpleNamespace(leadAccelResponse=level, myDrivingMode=3, jerk_factor=.5,
                            comfort_brake=2.4, stop_distance=6., mode='acc', v_cruise=30.,
                            stop_dist=1000., trafficStopDistanceAdjust=0., lane_change_active=False,
                            get_T_FOLLOW=lambda *args: .6)
@@ -118,7 +118,7 @@ def test_shared_braking_to_standstill_never_retains_onset_distance(mpc_class, le
     mpc.set_cur_state(speed, ego_accel)
     mpc.x_sol[:, 1] = speed
     mpc.x_sol[:, 2] = ego_accel
-    mpc.update(carrot, False, radar, 30., *(np.zeros(13) for _ in range(4)),
+    mpc.update(ssikssik, False, radar, 30., *(np.zeros(13) for _ in range(4)),
                personality=0, lead_accel_response_enabled=True, lead_gap_enabled=True,
                lead_track_frames=(20, 20), measured_a_ego=ego_accel)
     np.testing.assert_allclose(mpc.lead_gap_margins, 0., atol=1e-10)
@@ -629,7 +629,7 @@ def test_planner_gap_gate_allows_zero_level_and_stopping_but_not_override(gas, r
   expression = next(node.value for node in ast.walk(tree) if isinstance(node, ast.keyword) and node.arg == 'lead_gap_enabled')
   assert eval(compile(ast.Expression(expression), str(path), 'eval'), {
     'reset_state': reset, 'sm': {'carState': SimpleNamespace(gasPressed=gas)}, 'force_slow_decel': force,
-    'carrot': SimpleNamespace(leadAccelResponse=0, lane_change_active=lane),
+    'ssikssik': SimpleNamespace(leadAccelResponse=0, lane_change_active=lane),
     'self': SimpleNamespace(output_should_stop=True)}) == expected
 
 

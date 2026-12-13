@@ -40,9 +40,9 @@ from openpilot.selfdrive.controls.lib.narrow_curve import NarrowCurveEntry
 from openpilot.selfdrive.modeld.modeld import LAT_SMOOTH_SECONDS
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 
-from openpilot.selfdrive.carrot.carrot_controls import CarrotControls
-from openpilot.selfdrive.carrot.carrot_man_input import curve_speed_kph, get_carrot_man
-from openpilot.selfdrive.carrot.bluetooth.physical import HoldReader
+from openpilot.selfdrive.ssikssik.ssikssik_controls import SsikssikControls
+from openpilot.selfdrive.ssikssik.ssikssik_man_input import curve_speed_kph, get_ssikssik_man
+from openpilot.selfdrive.ssikssik.bluetooth.physical import HoldReader
 from openpilot.selfdrive.selfdrived.vehicle_faults import inhibit_faulted_controls
 
 State = log.SelfdriveState.OpenpilotState
@@ -111,7 +111,7 @@ class Controls:
       self.LaC = LatControlPID(self.CP, self.CI)
     elif self.CP.lateralTuning.which() == 'torque':
       self.LaC = LatControlTorque(self.CP, self.CI)
-    self.carrot_controls = CarrotControls(self.CP)
+    self.ssikssik_controls = SsikssikControls(self.CP)
     # 레인리스 조향용 최소거리 클램프 보정기. 레인리스에서는 lateral planner의
     # 경로 클램프가 조향에 닿지 않으므로, 여기서 모델 곡률에 직접 보정한다.
     self.clamp_steer_corrector = ClampSteerCorrector(self.params)
@@ -182,7 +182,7 @@ class Controls:
     CC.latActive = lateral_control_allowed(self.sm['selfdriveState'].active, lateral_enabled, CS.latEnabled,
                                            CS.steerFaultTemporary, CS.steerFaultPermanent, below_min_speed,
                                            CS.standstill, steer_at_standstill)
-    CC.latActive = self.carrot_controls.lat_suspend_control(CS, CC.latActive)
+    CC.latActive = self.ssikssik_controls.lat_suspend_control(CS, CC.latActive)
     # Wait only for the first readiness confirmation, including AlwaysLateral.
     CC.latActive = CC.latActive and lateral_ready
     CC.longActive = CC.enabled and not any(e.overrideLongitudinal for e in self.sm['onroadEvents']) and self.CP.openpilotLongitudinalControl
@@ -214,7 +214,7 @@ class Controls:
     accel, aTarget, jerk = self.LoC.update(
       long_active, CS, long_plan, pid_accel_limits, t_since_plan, self.sm['radarState'],
       lane_changing=model_v2.meta.laneChangeState != log.LaneChangeState.off,
-      curve_kph=curve_speed_kph(get_carrot_man(self.sm)),
+      curve_kph=curve_speed_kph(get_ssikssik_man(self.sm)),
       radar_valid=self.sm.all_checks(['radarState']),
       radar_age=(self.sm.frame - self.sm.recv_frame['radarState']) * DT_CTRL,
     )
@@ -386,8 +386,8 @@ class Controls:
     CC.cruiseControl.override = CC.enabled and not CC.longActive and self.CP.openpilotLongitudinalControl
     CC.cruiseControl.cancel = CS.cruiseState.enabled and (not CC.enabled or not self.CP.pcmCruise)
 
-    carrot_man = get_carrot_man(self.sm)
-    desired_kph = CS.vCruiseCluster if carrot_man is None else min(CS.vCruiseCluster, carrot_man.desiredSpeed)
+    ssikssik_man = get_ssikssik_man(self.sm)
+    desired_kph = CS.vCruiseCluster if ssikssik_man is None else min(CS.vCruiseCluster, ssikssik_man.desiredSpeed)
     setSpeed = float(desired_kph * CV.KPH_TO_MS)
     speeds = self.sm['longitudinalPlan'].speeds
     if len(speeds):
@@ -402,41 +402,41 @@ class Controls:
     hudControl.atcDistance = self.sm['carrotMan'].xDistToTurn
 
     # VW MEB(ID.4/ID.5) 계기판 내비 표시용 - ID.4 선택 시 자동 (토글 없음).
-    # carrot_serv의 SDI/ATC/커브 데이터를 hudControl로 전달하고, VW carcontroller가
+    # ssikssik_serv의 SDI/ATC/커브 데이터를 hudControl로 전달하고, VW carcontroller가
     # MEB_ACC_01(ACC_19)의 ACC_Tempolimit/ACC_Events/ACC_Event_Wunschgeschw로 변환한다.
     # (tjddyd0130/opendbc meb-cluster-tmap 검증 표시 체계: 카메라 > 커브 > 교차로)
     if self.is_vw_meb:
-      carrot_man = self.sm['carrotMan']
+      ssikssik_man = self.sm['carrotMan']
       # 단속카메라/구간단속 (방지턱 22는 계기판 미표시 - 제한속도 표지로 오인됨)
       navi_speed_limit = 0
-      if carrot_man.xSpdType >= 0 and carrot_man.xSpdType != 22 and carrot_man.xSpdLimit > 0:
-        navi_speed_limit = int(carrot_man.xSpdLimit)
+      if ssikssik_man.xSpdType >= 0 and ssikssik_man.xSpdType != 22 and ssikssik_man.xSpdLimit > 0:
+        navi_speed_limit = int(ssikssik_man.xSpdLimit)
       hudControl.naviSpeedLimit = navi_speed_limit
       # 커브 / 교차로 / 분기·출구 / 로터리 / 병목 / 정체 (실차 스캔으로 확정된 이벤트 지도 기반)
       navi_event_type = 0
       navi_event_speed = 0
       v_ego_kph = CS.vEgo * CV.MS_TO_KPH
-      vturn_kph = abs(carrot_man.vTurnSpeed)
-      atc_type = carrot_man.atcType
+      vturn_kph = abs(ssikssik_man.vTurnSpeed)
+      atc_type = ssikssik_man.atcType
       if self.sm.frame % 100 == 0:  # 1Hz로만 파라미터 IO (100Hz 루프 보호)
         self.atc_turn_speed = self.params.get_int("AutoTurnControlSpeedTurn")
       if 0 < vturn_kph < 120 and vturn_kph < v_ego_kph - 3:  # 커브 감속이 실제로 작동 중일 때만
         navi_event_type = 1
-        navi_event_speed = int(carrot_man.vTurnSpeed)  # 부호 유지 (양수=우커브, 음수=좌커브 - 실주행 검증)
+        navi_event_speed = int(ssikssik_man.vTurnSpeed)  # 부호 유지 (양수=우커브, 음수=좌커브 - 실주행 검증)
       elif atc_type in ("turn left", "turn right", "atc left", "atc right"):  # 교차로 좌/우회전 (prepare 제외)
         navi_event_type = 2
         navi_event_speed = int(self.atc_turn_speed)
-      elif atc_type in ("fork", "fork left", "fork right") and carrot_man.nRoadLimitSpeed > 0:  # 분기/고속도로 출구
+      elif atc_type in ("fork", "fork left", "fork right") and ssikssik_man.nRoadLimitSpeed > 0:  # 분기/고속도로 출구
         navi_event_type = 3
-        navi_event_speed = int(carrot_man.nRoadLimitSpeed)
-      elif carrot_man.xTurnInfo == 5 and 0 < carrot_man.xDistToTurn < 500:  # 로터리 (TBT 131~142, 500m 이내)
+        navi_event_speed = int(ssikssik_man.nRoadLimitSpeed)
+      elif ssikssik_man.xTurnInfo == 5 and 0 < ssikssik_man.xDistToTurn < 500:  # 로터리 (TBT 131~142, 500m 이내)
         navi_event_type = 4
         navi_event_speed = int(self.atc_turn_speed)
-      elif carrot_man.szSdiDescr in ("병목지점", "Bottleneck point", "瓶颈路段"):  # 티맵 SDI 50 (경보 범위 내 수신)
+      elif ssikssik_man.szSdiDescr in ("병목지점", "Bottleneck point", "瓶颈路段"):  # 티맵 SDI 50 (경보 범위 내 수신)
         navi_event_type = 5
-      elif carrot_man.desiredSource == "road" and 0 < carrot_man.desiredSpeed < 200:
+      elif ssikssik_man.desiredSource == "road" and 0 < ssikssik_man.desiredSpeed < 200:
         navi_event_type = 8  # 도로제한속도 자동속도 제어 중 (제한값 변경 시 "인식됨" 배너 -> km/h 아이콘)
-        navi_event_speed = int(carrot_man.nRoadLimitSpeed)
+        navi_event_speed = int(ssikssik_man.nRoadLimitSpeed)
       # 앞차가 실제로 속도를 제한 중(MPC lead 모드)이면 계기판 앞차 하이라이트 우선 (km/h 아이콘 양보)
       hudControl.leadLimiting = bool(hudControl.leadVisible and self.sm['longitudinalPlan'].xState == 0)  # XState.lead
       hudControl.naviEventType = navi_event_type

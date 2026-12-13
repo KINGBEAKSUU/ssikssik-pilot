@@ -117,7 +117,7 @@ class UnmappedTurn:
 
   def update(self, sm, now, route, map_ns, blank):
     # Validate both receipt and publisher time. In particular, don't reuse a
-    # held Carrot turn after the raw stock message advances to arrival.
+    # held ssikssik turn after the raw stock message advances to arrival.
     for name, age in (('navInstructionCarrot', .5), ('carState', .2), ('carrotMan', .5), ('navRoute', 3.)):
       if not (sm.valid[name] and 0 <= now - sm.logMonoTime[name] * 1e-9 < age and 0 <= now - sm.recv_time[name] < age):
         self.reset()

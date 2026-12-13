@@ -75,6 +75,6 @@ emits existing orientation-helper deprecation warnings.
 
 The bilingual settings summary and Dashcam guide explain persistent OFF and
 recording interruption. OpenpilotEnabledToggle is a native device setting,
-absent from carrot_settings.json, so there is no corresponding generated
+absent from ssikssik_settings.json, so there is no corresponding generated
 per-setting Wiki page to modify; the existing guide publication path carries
 the localized documentation.

@@ -93,7 +93,7 @@ def test_real_renderer_receives_remote_png_and_hides_lost_stream(tmp_path, monke
   receiver = n.RemoteNavPreview(lambda: (clock[0] - .1, value[0]) if value[0] else None, tmp_path / 'map.png')
   monkeypatch.setattr(preview, 'PREVIEW_PATH', receiver.path)
   monkeypatch.setattr(preview, 'preview_fresh', receiver.fresh)
-  tree = ast.parse((Path(__file__).parents[2] / 'openpilot/selfdrive/carrot/cluster/cluster_renderer.py').read_text(encoding='utf-8'))
+  tree = ast.parse((Path(__file__).parents[2] / 'openpilot/selfdrive/ssikssik/cluster/cluster_renderer.py').read_text(encoding='utf-8'))
   method = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == '_draw_nav_model_map')
   calls = []
   def load(path):

@@ -282,7 +282,7 @@ def test_source_loop_uses_independent_option_with_lateral_control_off(monkeypatc
   from contextlib import nullcontext
   import blink_source as source
   from test_blinker import Vehicle
-  from openpilot.selfdrive.carrot.bluetooth import model
+  from openpilot.selfdrive.ssikssik.bluetooth import model
 
   clock, sent, received = [10.], [], set()
   sm = Vehicle(speed=5., engaged=False)

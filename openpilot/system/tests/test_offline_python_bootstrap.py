@@ -134,7 +134,7 @@ def test_minimal_build_does_not_import_test_only_catch2() -> None:
       assert ("catch2" in scope["pkg_names"]) == extras
 
 
-def test_carrot_aiohttp_runtime_is_available_offline() -> None:
+def test_ssikssik_aiohttp_runtime_is_available_offline() -> None:
   wheel_dir = Path(BASEDIR) / "third_party/wheels"
   expected = {
     "aiohttp": "3.13.3",
@@ -190,11 +190,11 @@ def test_launcher_bootstraps_from_local_wheels_first() -> None:
   assert "--no-index --no-deps" in launcher
 
 
-def test_runtime_dependencies_precede_external_carrot_web() -> None:
+def test_runtime_dependencies_precede_external_ssikssik_web() -> None:
   launcher = (Path(BASEDIR) / "launch_chffrplus.sh").read_text(encoding="utf-8")
   launch = launcher[launcher.index("function launch {"):]
 
-  assert launch.index("bootstrap_runtime_dependencies") < launch.index("start_carrot_web")
+  assert launch.index("bootstrap_runtime_dependencies") < launch.index("start_ssikssik_web")
 
 
 def test_larch64_sconstruct_omits_dependencies_removed_from_agnos_19() -> None:

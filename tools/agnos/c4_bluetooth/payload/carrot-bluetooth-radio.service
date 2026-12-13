@@ -1,5 +1,5 @@
 [Unit]
-Description=Carrot Bluetooth remote radio on comma four
+Description=ssikssik Bluetooth remote radio on comma four
 After=boot.service dbus.service
 StartLimitIntervalSec=180
 StartLimitBurst=3

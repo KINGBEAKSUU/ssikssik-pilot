@@ -78,7 +78,7 @@ jobs:
           pip install pytest pytest-mock pytest-subtests numpy pycapnp cffi setproctitle requests pycryptodome zstandard pyserial parameterized jeepney pyzmq cryptography
           bash tools/agnos/c4_bluetooth/test-slots.sh
           python tools/signal_validation/run.py \
-            openpilot/selfdrive/carrot/tests/test_lane_change_fast_accel.py \
+            openpilot/selfdrive/ssikssik/tests/test_lane_change_fast_accel.py \
             openpilot/selfdrive/controls/tests/test_atc_dashed_lane.py \
             openpilot/selfdrive/controls/tests/test_desire_helper.py \
             opendbc_repo/opendbc/car/hyundai/tests/test_aprk_blinkers.py \

@@ -107,18 +107,18 @@ def test_experimental_diagnostic_preserves_published_model_path():
       return True
 
   planner = make_planner()
-  carrot = SimpleNamespace(atc_active=False)
+  ssikssik = SimpleNamespace(atc_active=False)
   sm = PlannerMessages(inputs())
   published = []
   pm = SimpleNamespace(send=lambda _, msg: published.append(msg.lateralPlan))
   sm['modelV2'].position.y[:] = -0.45
   for _ in range(21):
-    planner.update(sm, carrot)
+    planner.update(sm, ssikssik)
   candidate = LaneAvoidance("tracked", side=1, strength=1.0, start=5.0)
 
-  planner.publish(sm, pm, carrot)
-  planner.publish(sm, pm, carrot, candidate)
-  planner.publish(sm, pm, carrot, candidate, apply_avoidance=True)
+  planner.publish(sm, pm, ssikssik)
+  planner.publish(sm, pm, ssikssik, candidate)
+  planner.publish(sm, pm, ssikssik, candidate, apply_avoidance=True)
 
   baseline, shadow, experimental = published
   assert not any(msg.useLaneLines for msg in published)

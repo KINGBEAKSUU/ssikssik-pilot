@@ -117,7 +117,7 @@ class TestTeslaSafetyBase(common.PandaCarSafetyTest, common.AngleSteeringSafetyT
             self.assertFalse(self._tx(self._angle_cmd_msg(inactive + offset, False)))
 
   def test_angle_cmd_when_disabled(self):
-    # Carrot permits lateral control independently of stock cruise. NONE still must follow the measured angle.
+    # ssikssik permits lateral control independently of stock cruise. NONE still must follow the measured angle.
     for controls_allowed in (True, False):
       for steer_control_enabled in (True, False):
         for angle_meas in range(-90, 91, 10):

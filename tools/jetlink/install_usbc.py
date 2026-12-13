@@ -14,7 +14,7 @@ def configure(root, source=None):
   systemd.mkdir(parents=True, exist_ok=True)
   name = 'carrot-jetlink-usbc-host.service'
   (systemd/name).write_text('''[Unit]
-Description=Carrot Jetson USB-C host role policy
+Description=ssikssik Jetson USB-C host role policy
 After=systemd-udev-trigger.service
 Before=carrot-jetlink.service
 [Service]

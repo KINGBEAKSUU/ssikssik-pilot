@@ -3,7 +3,7 @@ import pytest
 
 from tools.signal_analysis.signal_upper_group_trial import UpperSignalGroupTrial as SignalStartGuard
 from tools.signal_analysis.signal_upper_group_trial import compare_recorded_inputs
-from openpilot.selfdrive.carrot.tests.test_signal_start_group import step
+from openpilot.selfdrive.ssikssik.tests.test_signal_start_group import step
 
 
 UPPER_RED = ([613, 131, 653, 151], [763, 120, 807, 142])

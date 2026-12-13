@@ -23,10 +23,10 @@ from opendbc.can._can_native import raw_values, set_value as native_set_value
 from opendbc.can.dbc import DBC, Signal
 from opendbc.can.packer import CANPacker, set_value
 from opendbc.can.parser import MessageState, get_raw_value
-from openpilot.selfdrive.carrot.radar_motion import native as radar_backend
-from openpilot.selfdrive.carrot.radar_motion._motion_native import motion, nearest_segment
-from openpilot.selfdrive.carrot.radar_motion.predictor import _nearest_segment_python
-from openpilot.selfdrive.carrot.radar_motion.trajectory_cutin import _median_slope_python, _motion_metrics_python
+from openpilot.selfdrive.ssikssik.radar_motion import native as radar_backend
+from openpilot.selfdrive.ssikssik.radar_motion._motion_native import motion, nearest_segment
+from openpilot.selfdrive.ssikssik.radar_motion.predictor import _nearest_segment_python
+from openpilot.selfdrive.ssikssik.radar_motion.trajectory_cutin import _median_slope_python, _motion_metrics_python
 
 
 def exact(actual, expected):

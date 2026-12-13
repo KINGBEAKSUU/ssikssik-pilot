@@ -245,7 +245,7 @@ def paged(layout):
     offroad_syncs.append(smooth)
     obj._scroller.scroll_panel.set_offset(-536.0)  # the home page (no alerts)
   obj._sync_offroad_scroll = sync
-  obj._handle_carrot_record_cmd = lambda sm: None
+  obj._handle_ssikssik_record_cmd = lambda sm: None
   draws = []
   obj._draw_pages = lambda: draws.append(obj._scroller.page())
   obj._screen_alpha = 0.0

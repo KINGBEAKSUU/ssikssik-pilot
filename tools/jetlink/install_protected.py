@@ -13,7 +13,7 @@ from finalize_sd_image import write
 def configure(root, source):
   root, source = Path(root).resolve(), Path(source).resolve()
   if root == Path('/') or not (root / 'etc/carrot-jetlink-image.json').is_file():
-    raise ValueError('Only an offline Carrot image is supported')
+    raise ValueError('Only an offline ssikssik image is supported')
   from initrd_readonly import configure as configure_initrd
   configure_initrd(root)
   from readonly_boot import patch_nv_script

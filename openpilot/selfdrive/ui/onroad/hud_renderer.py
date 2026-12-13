@@ -3,7 +3,7 @@ import time
 import pyray as rl
 from dataclasses import dataclass
 from openpilot.common.constants import CV
-from openpilot.selfdrive.carrot.deceleration_source import (
+from openpilot.selfdrive.ssikssik.deceleration_source import (
   deceleration_source_presentation,
   external_navigation_connected,
   format_vehicle_navi_junction,
@@ -67,7 +67,7 @@ class Colors:
   BORDER_TRANSLUCENT = rl.Color(255, 255, 255, 75)
   HEADER_GRADIENT_START = rl.Color(0, 0, 0, 114)
   HEADER_GRADIENT_END = rl.BLANK
-  CARROT_GREEN = rl.Color(0, 203, 0, 255)
+  SSIKSSIK_GREEN = rl.Color(0, 203, 0, 255)
   BLACK_90 = rl.Color(0, 0, 0, 90)
   RED_180 = rl.Color(255, 0, 0, 180)
   GREEN_190 = rl.Color(0, 255, 0, 190)
@@ -127,14 +127,14 @@ class SetSpeedOverride:
       cm = sm['carrotMan']
       desired_speed = float(cm.desiredSpeed)
       desired_source = str(cm.desiredSource or "")
-      carrot_navi_connected = False
+      ssikssik_navi_connected = False
       try:
-        carrot_navi_connected = bool(
+        ssikssik_navi_connected = bool(
           sm.alive['carrotNavi'] and sm.valid['carrotNavi'] and getattr(sm['carrotNavi'], 'connected', False)
         )
       except Exception:
-        carrot_navi_connected = False
-      external_nav_active = external_navigation_connected(getattr(cm, 'remote', ''), carrot_navi_connected)
+        ssikssik_navi_connected = False
+      external_nav_active = external_navigation_connected(getattr(cm, 'remote', ''), ssikssik_navi_connected)
       vehicle_navi_using = bool(getattr(cm, 'vehicleNaviAvailable', False)) and not external_nav_active
     except Exception:
       desired_speed = None
@@ -204,7 +204,7 @@ class HudRenderer(Widget):
     self._debug_speed_panel = False
     self._engaged = False
 
-    # c3-wip cruise-speed animation: center popup -> left Carrot HUD target.
+    # c3-wip cruise-speed animation: center popup -> left ssikssik HUD target.
     self._cruise_speed_text_last = ""
     self._cruise_speed_animation_text = ""
     self._cruise_speed_animation_time = -1
@@ -339,7 +339,7 @@ class HudRenderer(Widget):
     )
 
     if self.is_cruise_available:
-      self._draw_set_speed_carrot(rect)
+      self._draw_set_speed_ssikssik(rect)
 
     #self._draw_current_speed(rect)
 
@@ -605,7 +605,7 @@ class HudRenderer(Widget):
     self._voltage_text = f"{self._voltage:.1f}V"
     self._device_info_loaded = loaded
 
-  def _get_active_carrot(self) -> int:
+  def _get_active_ssikssik(self) -> int:
     try:
       return int(ui_state.sm["carrotMan"].activeCarrot)
     except Exception:
@@ -626,7 +626,7 @@ class HudRenderer(Widget):
       return 0
 
 
-  def _get_traffic_state_carrot(self) -> int:
+  def _get_traffic_state_ssikssik(self) -> int:
     try:
       return int(ui_state.sm["carrotMan"].trafficStateCarrot)
     except Exception:
@@ -676,13 +676,13 @@ class HudRenderer(Widget):
 
     return False
 
-  def _draw_carrot_traffic_light(self, bx: int, by: int):
+  def _draw_ssikssik_traffic_light(self, bx: int, by: int):
     from openpilot.selfdrive.ui.signal_status import signal_detection_paused, draw_signal_pause, draw_signal_assist
     if signal_detection_paused(ui_state.sm):
       draw_signal_pause(bx, by + 270, 32)
       return
     traffic_state = self._get_traffic_state()
-    traffic_state_carrot = self._get_traffic_state_carrot()
+    traffic_state_ssikssik = self._get_traffic_state_ssikssik()
 
     icon_size = 64
     red_light = traffic_state == 1
@@ -691,10 +691,10 @@ class HudRenderer(Widget):
     icon_red = icon_size
     icon_green = icon_size
 
-    if traffic_state_carrot == 1:
+    if traffic_state_ssikssik == 1:
       red_light = True
       icon_red = int(icon_red * 1.5)
-    elif traffic_state_carrot == 2:
+    elif traffic_state_ssikssik == 2:
       green_light = True
       icon_green = int(icon_green * 1.5)
 
@@ -707,7 +707,7 @@ class HudRenderer(Widget):
       self._draw_texture_rect(self._traffic_green_icon, x - icon_green / 2, y - icon_green / 2, icon_green, icon_green)
     draw_signal_assist(ui_state.sm, x, y, max(icon_red, icon_green) / 2)
 
-  def _draw_carrot_speed_panel(self, bx: int, by: int):
+  def _draw_ssikssik_speed_panel(self, bx: int, by: int):
     sm = ui_state.sm
     ov = self._set_speed_override.compute(sm, float(self.set_speed))
 
@@ -733,7 +733,7 @@ class HudRenderer(Widget):
       cruise_text = "--"
 
     draw_text_ui_style(
-      cruise_text, bx + 170, by + 15, 60, COLORS.CARROT_GREEN,
+      cruise_text, bx + 170, by + 15, 60, COLORS.SSIKSSIK_GREEN,
       font=self._font_display,
       border_width=1.0,
       shadow_offset=5.0,
@@ -879,14 +879,14 @@ class HudRenderer(Widget):
       x,
       y,
       font_size,
-      COLORS.CARROT_GREEN,
+      COLORS.SSIKSSIK_GREEN,
       font=self._font_display,
       border_width=border_width,
       shadow_offset=shadow_offset,
       align="center_bottom",
     )
 
-  def _draw_carrot_lower_status(self, bx: int, by: int):
+  def _draw_ssikssik_lower_status(self, bx: int, by: int):
     mode_text, mode_color = self._get_driving_mode_text_and_color()
     if self._debug_speed_panel:
       mode_text = "safe"
@@ -973,11 +973,11 @@ class HudRenderer(Widget):
     )
 
     # active carrot
-    active_carrot = self._get_active_carrot()
+    active_ssikssik = self._get_active_ssikssik()
     dx = bx + 200
     dy = by + 175
 
-    if active_carrot >= 2:
+    if active_ssikssik >= 2:
       self._draw_round_box(
         dx - 55, dy - 38, 110, 48,
         rl.GREEN,
@@ -993,7 +993,7 @@ class HudRenderer(Widget):
         shadow_offset=4.0,
         align="center_bottom",
       )
-    elif active_carrot >= 1:
+    elif active_ssikssik >= 1:
       self._draw_round_box(
         dx - 55, dy - 38, 110, 48,
         COLORS.BLUE_210,
@@ -1019,7 +1019,7 @@ class HudRenderer(Widget):
         align="center_bottom",
       )
 
-  def _draw_carrot_speed_limit_box(self, bx: int, by: int, speed_limit_info: tuple[int, int, int]):
+  def _draw_ssikssik_speed_limit_box(self, bx: int, by: int, speed_limit_info: tuple[int, int, int]):
     x_spd_limit, x_sign_type, road_limit_speed = speed_limit_info
 
     dx = bx + 75
@@ -1068,7 +1068,7 @@ class HudRenderer(Widget):
       align="center_bottom",
     )
 
-  def _draw_carrot_main_background(self, bx: int, by: int, speed_limit_info: tuple[int, int, int]):
+  def _draw_ssikssik_main_background(self, bx: int, by: int, speed_limit_info: tuple[int, int, int]):
     x_spd_limit, x_sign_type, _ = speed_limit_info
     cam_detected = x_spd_limit > 0 and x_sign_type not in (22, 4)
 
@@ -1097,7 +1097,7 @@ class HudRenderer(Widget):
         line_thickness=2,
       )
 
-  def _draw_carrot_device_state(self, bx: int, by: int):
+  def _draw_ssikssik_device_state(self, bx: int, by: int):
     if self._show_device_state <= 0:
       return
 
@@ -1238,9 +1238,9 @@ class HudRenderer(Widget):
       }
 
     try:
-      active_carrot = int(cm.activeCarrot)
+      active_ssikssik = int(cm.activeCarrot)
     except Exception:
-      active_carrot = 0
+      active_ssikssik = 0
 
     try:
       x_turn_info = int(cm.xTurnInfo)
@@ -1283,7 +1283,7 @@ class HudRenderer(Widget):
       tbt_main_text = ""
 
     return {
-      "active_carrot": active_carrot,
+      "active_carrot": active_ssikssik,
       "x_turn_info": x_turn_info,
       "x_dist_to_turn": x_dist_to_turn,
       "n_go_pos_dist": n_go_pos_dist,
@@ -1664,20 +1664,20 @@ class HudRenderer(Widget):
         font=self._font_bold, border_width=2.0, shadow_offset=4.0,
       )
 
-  def _draw_set_speed_carrot(self, rect: rl.Rectangle) -> None:
+  def _draw_set_speed_ssikssik(self, rect: rl.Rectangle) -> None:
 
     # C drawHud anchor
     bx = int(rect.x + 140)
     by = int(rect.y + rect.height - 230)
 
     speed_limit_info = self._get_speed_limit_info()
-    self._draw_carrot_main_background(bx, by, speed_limit_info)
-    self._draw_carrot_traffic_light(bx, by)
-    self._draw_carrot_speed_panel(bx, by)
+    self._draw_ssikssik_main_background(bx, by, speed_limit_info)
+    self._draw_ssikssik_traffic_light(bx, by)
+    self._draw_ssikssik_speed_panel(bx, by)
 
-    self._draw_carrot_lower_status(bx, by)
-    self._draw_carrot_speed_limit_box(bx, by, speed_limit_info)
-    self._draw_carrot_device_state(bx, by)
+    self._draw_ssikssik_lower_status(bx, by)
+    self._draw_ssikssik_speed_limit_box(bx, by, speed_limit_info)
+    self._draw_ssikssik_device_state(bx, by)
 
     self._draw_turn_info_hud(rect)
     self._draw_lane_info_hud(rect)

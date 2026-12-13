@@ -36,8 +36,8 @@ def test_current_color_is_display_only(label, score, expected):
 def test_live_camera_worker_separates_start_guard_from_old_assist(monkeypatch, tmp_path, reused, start_enabled):
   from tools.signal_analysis import neural_signal
   from openpilot.selfdrive.modeld import signal_tracking_shadow
-  from openpilot.selfdrive.carrot import signal_display, signal_assist_runtime
-  from openpilot.selfdrive.carrot import signal_start_guard
+  from openpilot.selfdrive.ssikssik import signal_display, signal_assist_runtime
+  from openpilot.selfdrive.ssikssik import signal_start_guard
   for flag in ['enabled', 'neural_enabled', 'display_enabled', 'assist_enabled']:
     (tmp_path / flag).write_text('1')
   events, displays = [], []

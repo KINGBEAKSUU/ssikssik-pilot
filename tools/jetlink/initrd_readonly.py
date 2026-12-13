@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 
 INIT_SHA256 = '29a31aa301a9befc107c561bf0f348037ce84d0a2dfc7905609348fc77b1b677'
-MARKER = '# Carrot protected SD: first root mount is ro,noload'
+MARKER = '# ssikssik protected SD: first root mount is ro,noload'
 
 
 def patch_init(body):
@@ -74,7 +74,7 @@ def encode(members):
 def configure(root):
   root = Path(root)
   if root.resolve() == Path('/') or not (root / 'etc/carrot-jetlink-image.json').is_file():
-    raise ValueError('Offline Carrot image required')
+    raise ValueError('Offline ssikssik image required')
   path = root / 'boot/initrd'
   members = list(entries(path.read_bytes()))
   if sum(name == 'init' for name, _, _ in members) != 1:

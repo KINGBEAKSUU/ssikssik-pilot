@@ -105,7 +105,7 @@ class SnapshotBuilder:
     self.camera = None
     from hud_nav_map import NavPreviewPublisher
     self.nav_map = NavPreviewPublisher() if nav_map else None
-    from openpilot.selfdrive.carrot.cluster.cluster_system_monitor import NetworkAddressProvider
+    from openpilot.selfdrive.ssikssik.cluster.cluster_system_monitor import NetworkAddressProvider
     self.network = NetworkAddressProvider()
 
   def close(self):

@@ -24,8 +24,8 @@ AudibleAlert = car.CarControl.HUDControl.AudibleAlert
 
 
 class _SoundSubMaster:
-  def __init__(self, countdown, *, selfdrive_updated=False, carrot_updated=True):
-    self.updated = {"selfdriveState": selfdrive_updated, "carrotMan": carrot_updated}
+  def __init__(self, countdown, *, selfdrive_updated=False, ssikssik_updated=True):
+    self.updated = {"selfdriveState": selfdrive_updated, "carrotMan": ssikssik_updated}
     self.services = {
       "selfdriveState": SimpleNamespace(alertSound=SimpleNamespace(raw=AudibleAlert.none), alertType=""),
       "carrotMan": SimpleNamespace(leftSec=countdown),
@@ -73,7 +73,7 @@ class TestSoundd:
     soundd.current_sound_frame = 0
     soundd.loaded_sounds = {AudibleAlert.promptDistracted: np.ones(4, dtype=np.float32)}
     soundd.current_volume = 0.1
-    soundd.carrot_count_down = 100
+    soundd.ssikssik_count_down = 100
     soundd.update_alert(AudibleAlert.promptDistracted, 'driverDistracted2/permanent')
     soundd.update_alert(AudibleAlert.none)
     # Still finish the existing sound using its original DM floor.
@@ -84,31 +84,31 @@ class TestSoundd:
     assert soundd.current_alert_type == ''
     np.testing.assert_allclose(soundd.get_sound_data(4), .1)
 
-  def test_countdown_reacts_to_carrot_man_update_without_selfdrive_update(self):
+  def test_countdown_reacts_to_ssikssik_man_update_without_selfdrive_update(self):
     soundd = Soundd.__new__(Soundd)
-    soundd.carrot_count_down = 100
+    soundd.ssikssik_count_down = 100
     soundd.current_alert = AudibleAlert.none
     soundd.current_sound_frame = 0
     soundd.loaded_sounds = {AudibleAlert.audio10: [0] * 10}
 
     soundd.get_audible_alert(_SoundSubMaster(10))
 
-    assert soundd.carrot_count_down == 10
+    assert soundd.ssikssik_count_down == 10
     assert soundd.current_alert == AudibleAlert.audio10
 
   def test_countdown_reset_allows_same_number_for_next_camera(self):
     soundd = Soundd.__new__(Soundd)
-    soundd.carrot_count_down = 5
+    soundd.ssikssik_count_down = 5
     soundd.current_alert = AudibleAlert.audio5
     soundd.current_sound_frame = 10
     soundd.loaded_sounds = {AudibleAlert.audio5: [0] * 10}
 
     soundd.get_audible_alert(_SoundSubMaster(100))
-    assert soundd.carrot_count_down == 100
+    assert soundd.ssikssik_count_down == 100
     assert soundd.current_alert == AudibleAlert.none
 
     soundd.get_audible_alert(_SoundSubMaster(5))
-    assert soundd.carrot_count_down == 5
+    assert soundd.ssikssik_count_down == 5
     assert soundd.current_alert == AudibleAlert.audio5
 
   def test_missing_sound_asset_falls_back_to_english_prompt(self, tmp_path):
@@ -173,7 +173,7 @@ class TestSoundd:
     soundd.current_alert_type = 'audioLaneChange/warning'
     soundd.current_sound_frame = 0
     soundd.current_volume = 1.
-    soundd.carrot_count_down = 100
+    soundd.ssikssik_count_down = 100
     samples = np.ones(100, dtype=np.float32)
     soundd.loaded_sounds = {AudibleAlert.laneChange: samples, AudibleAlert.audio5: samples}
     soundd.get_sound_data(20)  # The short selfdrive event has already ended.
@@ -183,14 +183,14 @@ class TestSoundd:
     soundd.get_sound_data(80)
     soundd.get_audible_alert(_SoundSubMaster(5))
     assert soundd.current_alert == AudibleAlert.audio5
-    assert soundd.carrot_count_down == 5
+    assert soundd.ssikssik_count_down == 5
 
   def test_urgent_alert_still_interrupts_lane_sentence(self):
     soundd = Soundd.__new__(Soundd)
     soundd.current_alert = AudibleAlert.laneChange
     soundd.current_alert_type = 'audioLaneChange/warning'
     soundd.current_sound_frame = 20
-    soundd.carrot_count_down = 100
+    soundd.ssikssik_count_down = 100
     soundd.loaded_sounds = {AudibleAlert.laneChange: [0] * 100, AudibleAlert.warningImmediate: [0] * 100}
     sm = _SoundSubMaster(7)
     sm['selfdriveState'].alertSound = SimpleNamespace(raw=AudibleAlert.warningImmediate)

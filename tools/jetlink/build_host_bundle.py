@@ -10,10 +10,10 @@ import tarfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PATHS = ['LICENSE', 'opendbc_repo/LICENSE', 'openpilot/__init__.py', 'openpilot/common', 'openpilot/cereal',
-         'openpilot/selfdrive/carrot/cluster', 'openpilot/selfdrive/carrot/carrot_navi.py',
-         'openpilot/selfdrive/carrot/carrot_navi_cereal.py', 'openpilot/selfdrive/carrot/deceleration_source.py',
-         'openpilot/selfdrive/carrot/signal_display.py', 'openpilot/selfdrive/carrot/signal_mode.py',
-         'openpilot/selfdrive/carrot/lead_brake_lights.py',
+         'openpilot/selfdrive/ssikssik/cluster', 'openpilot/selfdrive/ssikssik/ssikssik_navi.py',
+         'openpilot/selfdrive/ssikssik/ssikssik_navi_cereal.py', 'openpilot/selfdrive/ssikssik/deceleration_source.py',
+         'openpilot/selfdrive/ssikssik/signal_display.py', 'openpilot/selfdrive/ssikssik/signal_mode.py',
+         'openpilot/selfdrive/ssikssik/lead_brake_lights.py',
          'openpilot/selfdrive/navigation/preview.py',
          'openpilot/selfdrive/controls/lib', 'openpilot/selfdrive/modeld/constants.py',
          'openpilot/selfdrive/modeld/model_catalog', 'openpilot/selfdrive/modeld/jetlink/cinque_v2.json',

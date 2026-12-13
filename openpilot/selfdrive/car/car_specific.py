@@ -8,7 +8,7 @@ from opendbc.car.hyundai.interface import ENABLE_BUTTONS as HYUNDAI_ENABLE_BUTTO
 from opendbc.car.hyundai.carstate import PREV_BUTTON_SAMPLES as HYUNDAI_PREV_BUTTON_SAMPLES
 
 from openpilot.selfdrive.selfdrived.events import Events, ET
-from openpilot.selfdrive.carrot.bluetooth.model import BLUETOOTH_CANCEL
+from openpilot.selfdrive.ssikssik.bluetooth.model import BLUETOOTH_CANCEL
 
 from openpilot.common.params import Params
 
@@ -52,7 +52,7 @@ class CarSpecificEvents:
     self.mute_door = False
     self.mute_seatbelt = False
     self.vCruise_prev = 250
-    self.carrotCruise_prev = False
+    self.ssikssikCruise_prev = False
     self.tesla_lkas_button_prev = False
     self.tesla_standstill_steer_fault_frames = 0
 
@@ -189,10 +189,10 @@ class CarSpecificEvents:
       if self.vCruise_prev == 0 and CS.vCruise > 0:
         events.add(EventName.audioPrompt)
 
-    if self.carrotCruise_prev != CS.carrotCruise:
+    if self.ssikssikCruise_prev != CS.carrotCruise:
       events.add(EventName.audioPrompt)
 
-    self.carrotCruise_prev = CS.carrotCruise
+    self.ssikssikCruise_prev = CS.carrotCruise
     self.vCruise_prev = CS.vCruise
 
     return events

@@ -1,4 +1,4 @@
-# CANable 2.0 Carrot SLCAN firmware
+# CANable 2.0 ssikssik SLCAN firmware
 
 This transport requires the pinned `carrot-b1-slcan-2` image; an unmodified
 CANable is detected but is not opened for B1 control. It shares the existing

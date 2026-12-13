@@ -16,9 +16,9 @@ from openpilot.selfdrive.controls.lib.longitudinal_stopping_lead import Stopping
 from openpilot.selfdrive.controls.lib.lateral_planner import LateralPlanner
 from openpilot.selfdrive.controls.lib.lane_avoidance import LaneAvoidanceGuard
 import openpilot.cereal.messaging as messaging
-from openpilot.selfdrive.carrot.carrot_functions import CarrotPlanner
-from openpilot.selfdrive.carrot.radar import effective_radar_track_mode
-from openpilot.selfdrive.carrot.radar_motion.timing import front_radar_distance_delay_s
+from openpilot.selfdrive.ssikssik.ssikssik_functions import SsikssikPlanner
+from openpilot.selfdrive.ssikssik.radar import effective_radar_track_mode
+from openpilot.selfdrive.ssikssik.radar_motion.timing import front_radar_distance_delay_s
 
 
 LIVE_TRACKS_FALLBACK_TIMEOUT_S = 0.10
@@ -63,7 +63,7 @@ def main():
     poll=(['modelV2', 'liveTracks'] if live_tracks_longitudinal else 'modelV2'),
     ignore_avg_freq=['radarState'],
   )
-  carrot = CarrotPlanner()
+  ssikssik = SsikssikPlanner()
   model_frame = 0
   last_longitudinal_trigger_mono_ns = 0
   diagnostics = RuntimeDiagnostics('plannerd', cloudlog.event)
@@ -82,7 +82,7 @@ def main():
       )
 
     # For a stably selected physical lead in normal radar ACC, liveTracks is
-    # the longitudinal clock. Vision-only, experimental, Carrot blended, and
+    # the longitudinal clock. Vision-only, experimental, ssikssik blended, and
     # radarless/SCC-only operation retain the newest modelV2 clock.
     live_tracks_recent = (
       sm.seen['liveTracks']
@@ -91,7 +91,7 @@ def main():
     use_live_tracks_trigger = (
       live_tracks_longitudinal
       and not sm['selfdriveState'].experimentalMode
-      and getattr(carrot, 'mode', 'acc') == 'acc'
+      and getattr(ssikssik, 'mode', 'acc') == 'acc'
       and live_tracks_recent
       and sm.valid['radarState']
       and sm.alive['radarState']
@@ -137,7 +137,7 @@ def main():
           CP.openpilotLongitudinalControl
           and sm['controlsState'].longControlState == car.CarControl.Actuators.LongControlState.stopping
           and not sm['selfdriveState'].experimentalMode
-          and getattr(carrot, 'mode', 'acc') == 'acc'
+          and getattr(ssikssik, 'mode', 'acc') == 'acc'
           and not sm['carState'].gasPressed
         ),
         v_ego=sm['carState'].vEgo,
@@ -150,12 +150,12 @@ def main():
       )
       planner_sm = RadarStateOverride(planner_sm, stopping_radar_state)
 
-      longitudinal_planner.update(planner_sm, carrot)
+      longitudinal_planner.update(planner_sm, ssikssik)
       planner_execution_time = time.monotonic() - planner_start
       longitudinal_planner.publish(
         planner_sm,
         pm,
-        carrot,
+        ssikssik,
         planner_execution_time=planner_execution_time,
         live_tracks_mono_time=(sm.logMonoTime['liveTracks'] if sm.seen['liveTracks'] else 0),
         fast_lead_mask=(fast_result.lead_mask if fast_result is not None else 0),
@@ -174,12 +174,12 @@ def main():
       avoidance = None
       if lane_avoidance is not None:
         if avoidance_mode in (1, 2):
-          avoidance = lane_avoidance.update_live(sm, carrot, time.monotonic(), front_radar_delay)
+          avoidance = lane_avoidance.update_live(sm, ssikssik, time.monotonic(), front_radar_delay)
         else:
           lane_avoidance.reset()
       apply_avoidance = avoidance_mode == 2 and bool(params.get("ClampEnable", return_default=True))
-      lateral_planner.update(sm, carrot)
-      lateral_planner.publish(sm, pm, carrot, avoidance, apply_avoidance=apply_avoidance)
+      lateral_planner.update(sm, ssikssik)
+      lateral_planner.publish(sm, pm, ssikssik, avoidance, apply_avoidance=apply_avoidance)
 
       ldw.update(model_frame, sm['modelV2'], sm['carState'], sm['carControl'])
       msg = messaging.new_message('driverAssistance')

@@ -15,10 +15,10 @@ on:
       - 'openpilot/system/ui/lib/egl.py'
       - 'openpilot/system/ui/lib/application.py'
       - 'openpilot/selfdrive/ui/tests/test_egl_shutdown.py'
-      - 'openpilot/selfdrive/carrot/carrot_navi.py'
-      - 'openpilot/selfdrive/carrot/cluster/cluster_h264_pipeline.py'
-      - 'openpilot/selfdrive/carrot/cluster/main.py'
-      - 'openpilot/selfdrive/carrot/tests/test_cluster_ffmpeg_threads.py'
+      - 'openpilot/selfdrive/ssikssik/ssikssik_navi.py'
+      - 'openpilot/selfdrive/ssikssik/cluster/cluster_h264_pipeline.py'
+      - 'openpilot/selfdrive/ssikssik/cluster/main.py'
+      - 'openpilot/selfdrive/ssikssik/tests/test_cluster_ffmpeg_threads.py'
       - '.github/workflows/jetlink-checks.yaml'
   push:
     branches: [carrot-wip]
@@ -35,10 +35,10 @@ on:
       - 'openpilot/system/ui/lib/egl.py'
       - 'openpilot/system/ui/lib/application.py'
       - 'openpilot/selfdrive/ui/tests/test_egl_shutdown.py'
-      - 'openpilot/selfdrive/carrot/carrot_navi.py'
-      - 'openpilot/selfdrive/carrot/cluster/cluster_h264_pipeline.py'
-      - 'openpilot/selfdrive/carrot/cluster/main.py'
-      - 'openpilot/selfdrive/carrot/tests/test_cluster_ffmpeg_threads.py'
+      - 'openpilot/selfdrive/ssikssik/ssikssik_navi.py'
+      - 'openpilot/selfdrive/ssikssik/cluster/cluster_h264_pipeline.py'
+      - 'openpilot/selfdrive/ssikssik/cluster/main.py'
+      - 'openpilot/selfdrive/ssikssik/tests/test_cluster_ffmpeg_threads.py'
       - '.github/workflows/jetlink-checks.yaml'
   workflow_dispatch:
 permissions:
@@ -78,11 +78,11 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y ffmpeg
           fi
-          python -m pytest -c /dev/null --rootdir=. --confcutdir=openpilot/selfdrive/carrot/tests -q \
-            openpilot/selfdrive/carrot/tests/test_cluster_ffmpeg_threads.py \
-            openpilot/selfdrive/carrot/tests/test_cluster_h264_complexity.py \
-            openpilot/selfdrive/carrot/tests/test_cluster_performance_safeguards.py \
-            openpilot/selfdrive/carrot/tests/test_cluster_usb_rate.py
+          python -m pytest -c /dev/null --rootdir=. --confcutdir=openpilot/selfdrive/ssikssik/tests -q \
+            openpilot/selfdrive/ssikssik/tests/test_cluster_ffmpeg_threads.py \
+            openpilot/selfdrive/ssikssik/tests/test_cluster_h264_complexity.py \
+            openpilot/selfdrive/ssikssik/tests/test_cluster_performance_safeguards.py \
+            openpilot/selfdrive/ssikssik/tests/test_cluster_usb_rate.py
       - name: USB receiver ownership, interrupted transfer and rollback checks
         run: |
           sudo env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:tools/jetlink:third_party/jetlink "$(which python)" -m pytest \
@@ -103,9 +103,9 @@ jobs:
             openpilot/selfdrive/modeld/tests/test_camera_gap.py \
             openpilot/selfdrive/modeld/tests/test_jetlink_phase.py \
             openpilot/selfdrive/modeld/tests/test_jetlink_mac.py
-          python -m pytest -c /dev/null --rootdir=. --confcutdir=openpilot/selfdrive/carrot/tests -q \
-            openpilot/selfdrive/carrot/tests/test_carrot_navi.py \
-            openpilot/selfdrive/carrot/tests/test_cluster_scene.py
+          python -m pytest -c /dev/null --rootdir=. --confcutdir=openpilot/selfdrive/ssikssik/tests -q \
+            openpilot/selfdrive/ssikssik/tests/test_ssikssik_navi.py \
+            openpilot/selfdrive/ssikssik/tests/test_cluster_scene.py
       - name: Protected storage with real loop filesystem and isolated mounts
         run: |
           sudo --preserve-env=PATH unshare --mount --propagation private env CARROT_STORAGE_MOUNTS=1 \

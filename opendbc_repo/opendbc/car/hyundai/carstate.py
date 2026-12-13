@@ -159,7 +159,7 @@ VEHICLE_NAVI_CURVE_DISTANCE_FACTOR = 2.0
 VEHICLE_NAVI_CURVE_SHORT_SPOT_MAX_DISTANCE = 10.0
 VEHICLE_NAVI_CURVE_SHORT_SPOT_MAX_SPEED = 60.0
 VEHICLE_NAVI_CURVE_TARGET_LAT_ACCEL = 1.9
-# Matches external-navi carrot_man.py V_CURVE_LOOKUP_BP / V_CRUVE_LOOKUP_VALS
+# Matches external-navi ssikssik_man.py V_CURVE_LOOKUP_BP / V_CRUVE_LOOKUP_VALS
 VEHICLE_NAVI_CURVE_LOOKUP_BP = (
   0.0, 1.0 / 800.0, 1.0 / 670.0, 1.0 / 560.0, 1.0 / 440.0, 1.0 / 360.0,
   1.0 / 265.0, 1.0 / 190.0, 1.0 / 135.0, 1.0 / 85.0, 1.0 / 55.0, 1.0 / 30.0, 1.0 / 25.0,
@@ -668,7 +668,7 @@ class CarState(CarStateBase):
     resumes, when:
       - off_requested: the driver's CANCEL / pause or any MAIN button activity on the car's buttons, or a cancel / off
         request inside openpilot (cancel latch or activateCruise < 0 from the previous frame: Bluetooth remote cancel,
-        Carrot CRUISE OFF). The driver wants cruise off, so openpilot must not take it over, and our ACCMode 0 also
+        ssikssik CRUISE OFF). The driver wants cruise off, so openpilot must not take it over, and our ACCMode 0 also
         stops the stock cruise for the requests the camera never receives (remote, Carrot, NORMAL_CRUISE_MAIN_BTN,
         which create_ccnc_messages does not forward).
       - stock not cruising (MAIN off, or ACCMode not 1 enabled / 2 gas override) when the camera frame is first seen:
@@ -1176,14 +1176,14 @@ class CarState(CarStateBase):
     self.speedcamCancelBump = cancel and self.op_params.get_bool("VehicleNaviDecelCancelBump")
     self.speedcamSkipUnknown = cancel and self.op_params.get_bool("VehicleNaviDecelCancelUnknown")
     self.speedcam_policy.early_lead = cancel and self.op_params.get_bool("VehicleNaviDecelCancelEarlyWarning")
-    # carrot_serv's stock-navigation bump source, mirrored to tell when a bump is actually decelerating.
+    # ssikssik_serv's stock-navigation bump source, mirrored to tell when a bump is actually decelerating.
     self.speedcamBumpDecel = self.op_params.get_int("AutoNaviSpeedCtrlMode") >= 2
     self.speedcamBumpSpeed = float(self.op_params.get_int("AutoNaviSpeedBumpSpeed"))
     self.speedcamBumpTime = float(self.op_params.get_int("AutoNaviSpeedBumpTime"))
     self.speedcamBumpEndDistance = min(5000, max(0, self.op_params.get_int("AutoNaviSpeedBumpEndDistance"))) * 0.01
     self.speedcamDecelRate = self.op_params.get_int("AutoNaviSpeedDecelRate") * 0.01
     self.speedcamSectionAvgControl = self.op_params.get_bool("VehicleNaviSectionAvgControl")
-    # The existing section cap is limit x AutoNaviSpeedSafetyFactor (carrot_serv); unlock only above it.
+    # The existing section cap is limit x AutoNaviSpeedSafetyFactor (ssikssik_serv); unlock only above it.
     self.speedcamSafetyFactor = self.op_params.get_int("AutoNaviSpeedSafetyFactor") * 0.01
     self.speedcamLongPressFrames = self.op_params.get_int("CruiseButtonLongDelay")  # cruise.py long press
 
@@ -1250,7 +1250,7 @@ class CarState(CarStateBase):
       return
     distance = ret.speedBumpDistance
     if distance <= self.speedcamBumpEndDistance or self._speedcam_bump_target_kph(distance, ret.vEgo) >= self.speedcam_v_cruise:
-      return  # carrot_serv is not slowing for this bump: + and the gas tap keep their roles
+      return  # ssikssik_serv is not slowing for this bump: + and the gas tap keep their roles
     live[0]["cancelled"] = True
     ret.speedBumpDistance = live[1]["target"] - self.totalDistance if len(live) > 1 else 0.0
     self._consume_speedcam_input(accel_rising, gas_tok)
@@ -2061,7 +2061,7 @@ class CarState(CarStateBase):
 
   @staticmethod
   def _decode_vehicle_navi_tbt(values, link_class=0):
-    """Decode Hyundai/Kia CAN-FD 0x2A3 (HU_CLU_PE_02) TBT into Carrot xTurnInfo (1..8) and meters."""
+    """Decode Hyundai/Kia CAN-FD 0x2A3 (HU_CLU_PE_02) TBT into ssikssik xTurnInfo (1..8) and meters."""
     display_type = int(values.get("TBT_DISPLAY_TYPE", 0))
     side_street = int(values.get("TBT_SIDE_STREET", 0))
     is_carplay_tbt = side_street == 0xFFFF
@@ -2097,7 +2097,7 @@ class CarState(CarStateBase):
     else:
       next_dist_m = float(next_raw)
 
-    # Verified EV4/ccNC 0x2A3 TBT_DISPLAY_TYPE -> Carrot xTurnInfo mapping (fail-closed on unknown codes).
+    # Verified EV4/ccNC 0x2A3 TBT_DISPLAY_TYPE -> ssikssik xTurnInfo mapping (fail-closed on unknown codes).
     # Verified straight/underpass/overpass/waypoint/highway-continuation codes emit turn_info=9
     # (straight NOO guidance only; ATC steering/decel stays completely off, no false TG/turn icons).
     # In CarPlay TMap projection (TBT_SIDE_STREET == 0xFFFF), 0x41 means straight continuation (NOT left fork),
@@ -2139,12 +2139,12 @@ class CarState(CarStateBase):
         turn_info = 9
     elif display_type in (0xB2, 0x30):  # tollgate (TG)
       turn_info = 6
-    elif display_type == 0x48:  # U-turn (Carrot xTurnInfo=7: straight + stop-speed, no left-turn steering)
+    elif display_type == 0x48:  # U-turn (ssikssik xTurnInfo=7: straight + stop-speed, no left-turn steering)
       # On a freeway/IC/JC link a 0x48 is a ~180 deg loop connector, never a stop-and-turn U-turn: 0000039c (11/30
       # 21:55) braked to a 1 km/h target and 7 km/h actual on an IC ramp. Keep NOO guidance and let curve control
       # (vNAVI 0x094/0x098, vision) set the loop speed.
       turn_info = 9 if link_class in VEHICLE_NAVI_CONTROLLED_ACCESS_LINK_CLASSES else 7
-    elif display_type in (0x70, 0x72):  # destination approach (Carrot xTurnInfo=8: arrive)
+    elif display_type in (0x70, 0x72):  # destination approach (ssikssik xTurnInfo=8: arrive)
       turn_info = 8
     elif display_type in (0x2C, 0x2E, 0x4C, 0x54, 0x58, 0x5B, 0x73, 0x77, 0xB7):
       # Stock-navi straight / underpass / overpass / tunnel / waypoint / highway continuation:
@@ -2236,7 +2236,7 @@ class CarState(CarStateBase):
       decoded = None
     if pending or decoded is None:
       self.vehicleNaviTbtAnchorKey = None
-      # Keep the raw icon available to CarrotServ's existing hold for a prior city turn.
+      # Keep the raw icon available to SsikssikServ's existing hold for a prior city turn.
       ret.vehicleNaviTurnDisplayType = int(navi_tbt.get("TBT_DISPLAY_TYPE", 0))
       if pending and self.vehicleNaviCarPlayForkDistancePending and decoded is not None:
         # The fork icon itself is valid. Announce it without a side or distance.

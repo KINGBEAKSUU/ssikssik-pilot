@@ -10,7 +10,7 @@ if [[ ! -f "$ROOT/default-target-before-jetlink" ]]; then
 fi
 cat > /etc/systemd/system/carrot-jetlink-xorg.service <<EOF
 [Unit]
-Description=Headless NVIDIA graphics for Carrot USB display
+Description=Headless NVIDIA graphics for ssikssik USB display
 After=local-fs.target nvpmodel.service carrot-jetlink-performance.service
 Requires=carrot-jetlink-performance.service
 Before=carrot-jetlink-hud.service

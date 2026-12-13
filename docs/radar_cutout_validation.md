@@ -81,4 +81,4 @@ Run the focused tests with pytest in the normal openpilot build environment.
 On Windows without `params_pyx`, use an empty pytest configuration and
 `--confcutdir=openpilot/selfdrive` for the pure-Python focused tests. The existing
 route validator is
-`openpilot/selfdrive/carrot/radar/tools/validate_radar_lead_model.py --shadow-only`.
+`openpilot/selfdrive/ssikssik/radar/tools/validate_radar_lead_model.py --shadow-only`.

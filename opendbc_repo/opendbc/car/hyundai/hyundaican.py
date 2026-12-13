@@ -185,11 +185,11 @@ def create_acc_commands_scc(packer, enabled, accel, jerk, idx, hud_control, set_
   objGap2 = 0 if objGap == 0 else 2 if hud_control.leadRelSpeed < -0.2 else 1
 
   if long_enabled:
-    if jerk.carrot_cruise == 1:
+    if jerk.ssikssik_cruise == 1:
       long_enabled = False
       accel = -0.5
-    elif jerk.carrot_cruise == 2:
-      accel = jerk.carrot_cruise_accel
+    elif jerk.ssikssik_cruise == 2:
+      accel = jerk.ssikssik_cruise_accel
 
   if long_enabled:
     scc12_acc_mode = 2 if long_override else 1

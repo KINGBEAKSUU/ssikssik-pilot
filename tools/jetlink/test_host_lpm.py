@@ -179,8 +179,8 @@ def test_real_owner_pipe_eof_restores_port(bus):
 
 
 def test_session_cleanup_failure_still_releases_power_owner():
-  from server import CarrotSession
-  session = object.__new__(CarrotSession)
+  from server import SsikssikSession
+  session = object.__new__(SsikssikSession)
   closed = []
   def fail(): raise RuntimeError('display close failed')
   session.hud_wifi = SimpleNamespace(close=fail)
@@ -190,10 +190,10 @@ def test_session_cleanup_failure_still_releases_power_owner():
 
 
 def test_session_message_path_touches_lease_without_changing_inference():
-  from server import CarrotSession
+  from server import SsikssikSession
   from jetlink import protocol as P, request_chunks as C
   from jetlink.transport.base import Message
-  session = object.__new__(CarrotSession)
+  session = object.__new__(SsikssikSession)
   calls = []
   session.power_lease = SimpleNamespace(touch=lambda:calls.append('touch'))
   session.request_chunks = C.Receiver(); session.last_seq = 0
@@ -217,7 +217,7 @@ def test_session_leases_claimed_transport_before_read_ahead_wrapper(monkeypatch)
   monkeypatch.setattr(server, 'ReadAheadTransport', Reader)
   monkeypatch.setattr(server.sys, 'platform', 'linux')
   monkeypatch.setattr(server, 'SessionLease', lambda transport:seen.append(transport))
-  session = server.CarrotSession(raw)
+  session = server.SsikssikSession(raw)
   assert seen == [raw] and session.t.transport is raw
 
 

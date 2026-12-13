@@ -106,9 +106,9 @@ def run_hook(mode, xstate='lead', traffic='off', should_stop=False, v=0.0, a=0.2
   cs = SimpleNamespace(standstill=standstill, gasPressed=False, brakePressed=False, vEgo=v)
   sm = {'carState': cs, 'radarState': SimpleNamespace(leadOne=lead_ or lead(3.9, vLead=0.5, aLeadK=0.6),
                                                    leadTwo=SimpleNamespace(status=second_lead))}
-  carrot = SimpleNamespace(stopGoAssist=mode, soft_hold_active=0, lane_change_active=False, stop_distance=STOP, v_cruise=10.0,
+  ssikssik = SimpleNamespace(stopGoAssist=mode, soft_hold_active=0, lane_change_active=False, stop_distance=STOP, v_cruise=10.0,
                            xState=SimpleNamespace(name=xstate), trafficState=SimpleNamespace(name=traffic))
-  planner_hook()(planner, sm, carrot, False, accel_max, (10, 0), v_cruise, force_slow)
+  planner_hook()(planner, sm, ssikssik, False, accel_max, (10, 0), v_cruise, force_slow)
   return planner
 
 

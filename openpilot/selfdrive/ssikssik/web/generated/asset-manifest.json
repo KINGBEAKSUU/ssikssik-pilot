@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "id": "app.asset-url",
+      "kind": "bundle",
+      "source": "src/entries/app.js",
+      "path": "js/generated/app.js",
+      "hash": "3d0f73dd7d2ec42cc22b9833a6099cd1121a56cad05bfc9d0322d5b86192e7b9"
+    },
+    {
+      "id": "drive.runtime",
+      "kind": "bundle",
+      "source": "src/entries/drive.js",
+      "path": "js/generated/drive.js",
+      "hash": "07066d3360e36b8786d742c77814131e0b143c5cbe185eb2fa0f5ed681a907ff"
+    },
+    {
+      "id": "replay.runtime",
+      "kind": "bundle",
+      "source": "src/entries/replay.js",
+      "path": "js/generated/replay.js",
+      "hash": "d4ff664e9bd6126d7aec7e9b643159c4b1e8a16d1bc790c7a6581a4b177e2e4b"
+    },
+    {
+      "id": "settings.store",
+      "kind": "bundle",
+      "source": "src/entries/settings.js",
+      "path": "js/generated/settings.js",
+      "hash": "3130fe7b8a2908e6246636047f0f0602fa20d74b517c8316e6dfed0e38713717"
+    },
+    {
+      "id": "tools.runtime",
+      "kind": "bundle",
+      "source": "src/entries/tools.js",
+      "path": "js/generated/tools.js",
+      "hash": "0fdbf48f86b95da06fe813e545f26b04fdb6aa34fc7828f02de35b2a1623641d"
+    },
+    {
+      "id": "logs.runtime",
+      "kind": "bundle",
+      "source": "src/entries/logs.js",
+      "path": "js/generated/logs.js",
+      "hash": "0a1ef04bc65399578c0f9cb9f13a45ff213febc9c0461e0d7045a01cce83709f"
+    },
+    {
+      "id": "terminal.runtime",
+      "kind": "bundle",
+      "source": "src/entries/terminal.js",
+      "path": "js/generated/terminal.js",
+      "hash": "bb9fa3b6277451c29232b223133ee6f3fb6d412fc67dfd036836e7d5e501fad5"
+    },
+    {
+      "id": "terminal.shared",
+      "kind": "bundle",
+      "source": "src/entries/terminal_shared.js",
+      "path": "js/generated/terminal-shared.js",
+      "hash": "3e860ec409281c06150a3bc9c0c3f27cf065ebb099496dc793add9d6dda15af8"
+    },
+    {
+      "id": "terminal.support",
+      "kind": "bundle",
+      "source": "src/entries/terminal_support.js",
+      "path": "js/generated/terminal-support.js",
+      "hash": "828d3f0a12d0ca8337d83a7b21b154e020f7d94d500d1d39a6c402148ecfb313"
+    },
+    {
+      "id": "terminal.guest",
+      "kind": "bundle",
+      "source": "src/entries/terminal_guest.js",
+      "path": "js/generated/terminal-guest.js",
+      "hash": "f1a460cf7d261888cfdec11aee77057d068dd06e8c72a66261a6ef6cd6cef8a4"
+    },
+    {
+      "id": "intro.runtime",
+      "kind": "bundle",
+      "source": "src/entries/intro.js",
+      "path": "js/generated/intro.js",
+      "hash": "8a9cdb6871ad2e5da01b8f01bf24729a67ef4beedcdf088ea50c10d2cee7681e"
+    },
+    {
+      "id": "design-tokens.styles",
+      "kind": "bundle",
+      "source": "src/entries/design_tokens.css",
+      "path": "css/generated/design-tokens.css",
+      "hash": "8bb3376fc8350e5997a065fca30473b1adb62c65d33501a73b3679d0a9de21c2"
+    },
+    {
+      "id": "design-system.styles",
+      "kind": "bundle",
+      "source": "src/entries/design_system.css",
+      "path": "css/generated/design-system.css",
+      "hash": "b4afa4a9ecbe18b4960f9736b47d2c55bce873d0c7fc2c19cdb032bfd6031eda"
+    },
+    {
+      "id": "drive.styles",
+      "kind": "bundle",
+      "source": "src/entries/drive.css",
+      "path": "css/generated/drive.css",
+      "hash": "299d01d2f942d28b7fdbc3a40044da70becfb61255c7dbcdf761484de7562660"
+    },
+    {
+      "id": "replay.styles",
+      "kind": "bundle",
+      "source": "src/entries/replay.css",
+      "path": "css/generated/replay.css",
+      "hash": "35b4d3eaa6da0a42d4fc676ba6d37e825237ba3af020b217bf9ebb20ffee45df"
+    },
+    {
+      "id": "settings.styles",
+      "kind": "bundle",
+      "source": "src/entries/settings.css",
+      "path": "css/generated/settings.css",
+      "hash": "6abfcc6af0071a9d2f3f89a5f8277122911a3ca66f87d3ce6e040408a61925d5"
+    },
+    {
+      "id": "tools.styles",
+      "kind": "bundle",
+      "source": "src/entries/tools.css",
+      "path": "css/generated/tools.css",
+      "hash": "9d9db850197bb722ba0e9f61a0626437c19a473221365592e2ff224fd29b679e"
+    },
+    {
+      "id": "logs.styles",
+      "kind": "bundle",
+      "source": "src/entries/logs.css",
+      "path": "css/generated/logs.css",
+      "hash": "9da4916b35865d946d93ea3e5c2840c6832cae84dddc024a995da04cbf7dad09"
+    },
+    {
+      "id": "terminal.styles",
+      "kind": "bundle",
+      "source": "src/entries/terminal.css",
+      "path": "css/generated/terminal.css",
+      "hash": "a9aecb2203d8fa58852a4a0a3dfb46f9cd95eca263ba428d105fe635caa9758f"
+    },
+    {
+      "id": "terminal.guest-styles",
+      "kind": "bundle",
+      "source": "src/entries/terminal_guest.css",
+      "path": "css/generated/terminal-guest.css",
+      "hash": "34712d13cfc153448800e53ced1f0150c3dd2240f08aa82cc601b8dd41685160"
+    },
+    {
+      "id": "intro.styles",
+      "kind": "bundle",
+      "source": "src/entries/intro.css",
+      "path": "css/generated/intro.css",
+      "hash": "2bab523e68f30faadee22c63ed8d6fad0703696194c4bcae8b4a66af6bf2104a"
+    },
+    {
+      "id": "vision.webgl2.worker",
+      "kind": "worker",
+      "path": "js/realtime/vision_webgl2_worker.js",
+      "hash": "b491f3f8a33b13e74c0d17371dcbe29ded4607b3edd3a1e9e37dae56cf585dfe"
+    },
+    {
+      "id": "navigation.media.worker",
+      "kind": "worker",
+      "path": "js/realtime/drive_contents/ssikssik_navi/worker.js",
+      "hash": "7ed0b97c67f6b5c261f6a832a880d84cb151519041145e8c4ab0158160780a98"
+    },
+    {
+      "id": "drive.vision.ar.worker",
+      "kind": "worker",
+      "path": "js/realtime/drive_contents/vision/ar/worker.js",
+      "hash": "c284665881d9f0e702e59dfec3238fabb9f35f4606cf4e8acab36176c4d2e918"
+    },
+    {
+      "id": "replay.sensor.worker",
+      "kind": "worker",
+      "path": "js/realtime/replay_sensor_worker.js",
+      "hash": "0b8b39575c5d125ebec661caf93a3645d456ed5d1c140e4d6556e427a3b30a08"
+    },
+    {
+      "id": "replay.advanced.worker",
+      "kind": "worker",
+      "path": "js/realtime/replay_advanced_worker.js",
+      "hash": "5230ec17dc2241ab4cb0034984ec414a51e9d1068134dded24fd4a80a3061b61"
+    },
+    {
+      "id": "replay.log.worker",
+      "kind": "worker",
+      "path": "js/realtime/replay_log_worker.js",
+      "hash": "1d8cf76bb6045274b390fd506e241575c1eb498142bae70d713a596da71b9c42"
+    },
+    {
+      "id": "logs.route-summary.worker",
+      "kind": "worker",
+      "path": "js/realtime/route_summary_worker.js",
+      "hash": "173faf484a1a4174116f69249eb5feb2f9c07ba102f9fd51b835e5a3711f7168"
+    },
+    {
+      "id": "replay.video.worker",
+      "kind": "worker",
+      "path": "js/realtime/replay_video_worker.js",
+      "hash": "44f7b14f7f9ec88b40924b668d05fe08bb96bb508276098d393aaff8b0e9d357"
+    }
+  ]
+}

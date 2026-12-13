@@ -1,8 +1,8 @@
 """Display speed-target progress, never physical braking or actual speed compliance."""
 import pyray as rl
 
-from openpilot.selfdrive.carrot.carrot_man_input import get_carrot_man
-from openpilot.selfdrive.carrot.deceleration_display import DecelerationState, deceleration_state
+from openpilot.selfdrive.ssikssik.ssikssik_man_input import get_ssikssik_man
+from openpilot.selfdrive.ssikssik.deceleration_display import DecelerationState, deceleration_state
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 
 
@@ -12,7 +12,7 @@ def selected_deceleration(sm, started_frame: int) -> DecelerationState | None:
 
   if not all(fresh(service) for service in ('carState', 'selfdriveState', 'carrotMan', 'carControl', 'longitudinalPlan')):
     return None
-  return deceleration_state(sm['carState'], sm['selfdriveState'], sm['carControl'], sm['longitudinalPlan'], get_carrot_man(sm))
+  return deceleration_state(sm['carState'], sm['selfdriveState'], sm['carControl'], sm['longitudinalPlan'], get_ssikssik_man(sm))
 
 
 class DecelerationBadge:

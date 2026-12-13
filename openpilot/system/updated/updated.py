@@ -220,7 +220,7 @@ def handle_agnos_update() -> None:
   set_offroad_alert("Offroad_NeosUpdate", True)
 
   manifest = run(["bash", "-c", 'unset AGNOS_MANIFEST && source launch_env.sh && printf "%s" "${AGNOS_MANIFEST:-}"'], OVERLAY_MERGED).strip()
-  if not manifest:  # Older Carrot checkouts selected the manifest in the launcher.
+  if not manifest:  # Older ssikssik checkouts selected the manifest in the launcher.
     manifest = "agnos-tici.json" if HARDWARE.get_device_type() in ("c3", "tici") else "agnos.json"
   if manifest not in ("agnos.json", "agnos-carrot.json", "agnos-tici.json"):
     raise ValueError(f"unknown AGNOS manifest: {manifest}")

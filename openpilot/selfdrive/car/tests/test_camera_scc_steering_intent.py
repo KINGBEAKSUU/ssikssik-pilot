@@ -36,7 +36,7 @@ def setup_driver(monkeypatch):
     state.main_enabled = auto_engage == 2
     state.manual_main_off_latched = False
     state.MainMode_ACC = False
-    helper = cruise.VCruiseCarrot(cp)
+    helper = cruise.VCruiseSsikssik(cp)
     cs = car.CarState(canValid=True, gearShifter="drive", vEgo=20., vEgoCluster=20.)
     sm = type("Messages", (dict,), {"alive": {"longitudinalPlan": False, "radarState": False,
                                              "drivingModelData": False}, "seen": {"carrotMan": False}})(

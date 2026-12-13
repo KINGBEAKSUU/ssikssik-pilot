@@ -42,8 +42,8 @@ def test_unplug_between_scan_and_open_retries_instead_of_window_mode():
 def test_remote_camera_supports_renderer_signal_interface_without_fabricated_evidence(tmp_path):
   from hud_camera import RemoteRoadCamera
   from cluster_renderer import ClusterUiRenderer
-  from openpilot.selfdrive.carrot.signal_display import SignalDisplayReader, valid_record
-  from openpilot.selfdrive.carrot.lead_brake_lights import BrakeDisplayReader
+  from openpilot.selfdrive.ssikssik.signal_display import SignalDisplayReader, valid_record
+  from openpilot.selfdrive.ssikssik.lead_brake_lights import BrakeDisplayReader
   camera = RemoteRoadCamera()
   camera.last_frame = ('road', 42)  # A JPEG preview is still not a full signal frame.
   assert camera.display_frame is None

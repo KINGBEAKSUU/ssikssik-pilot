@@ -236,7 +236,7 @@ def test_registered_key_and_lab_menu():
   keys = (root / 'common/params_keys.h').read_text(encoding='utf-8')
   assert '"CanfdAprkDiag", {CLEAR_ON_MANAGER_START, BOOL, "0"}' in keys
   assert '"CanfdAprkDiagResult", {PERSISTENT, STRING, "{}"}' in keys
-  catalog = json.loads((root / 'selfdrive/carrot_settings.json').read_text(encoding='utf-8'))
+  catalog = json.loads((root / 'selfdrive/ssikssik_settings.json').read_text(encoding='utf-8'))
   def objects(value):
     if isinstance(value, dict):
       yield value

@@ -178,7 +178,7 @@ def build(image, compressed, patch, python_zip, output, candidate_json=None, val
   release.update(python_url=PYTHON_URL, python_sha256=PYTHON_SHA)
   temporary = output.with_suffix('.zip.partial')
   output.parent.mkdir(parents=True, exist_ok=True)
-  prefix = 'CarrotJetson/'
+  prefix = 'SsikssikJetson/'
   with zipfile.ZipFile(temporary, 'w', compression=zipfile.ZIP_STORED, allowZip64=True) as package:
     def add(name, data):
       package.writestr(prefix + name, data)

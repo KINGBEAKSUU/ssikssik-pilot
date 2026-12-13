@@ -5,7 +5,7 @@
 > [!NOTE]
 > 이 문서는 `carrot-wip` 코드와 함께 관리하는 사용자 설명서 원본입니다. 사용자 동작이 바뀌면 관련 코드·테스트와 같은 변경에서 이 문서도 갱신합니다.
 
-레이더가 차량에 장착되어 있어도 carrotpilot이 필요한 CAN 메시지를 읽을 수 있다는 뜻은 아닙니다. 같은 차종도 연식, 옵션, 레이더 부품, 펌웨어, 메시지 그룹과 하네스 연결 위치에 따라 결과가 달라집니다.
+레이더가 차량에 장착되어 있어도 ssikssik pilot이 필요한 CAN 메시지를 읽을 수 있다는 뜻은 아닙니다. 같은 차종도 연식, 옵션, 레이더 부품, 펌웨어, 메시지 그룹과 하네스 연결 위치에 따라 결과가 달라집니다.
 
 ## RAV4 2022의 레이더 정보 3 표시
 
@@ -52,7 +52,7 @@ Bosch MRRevo14F 수신을 지원하는 버전에서는 비-CAN FD Bosch MRRevo14
 
 이 경로는 `EnableRadarTracksResult`를 갱신하지 않으므로 값이 없거나 이전 실행의 값이 남아 있어도 현재 Bosch 수신 성공·실패를 뜻하지 않습니다. 실제 `0x601~0x612` 메시지와 트랙 수신, CAN 유효성 및 레이더 오류를 확인하세요.
 
-여기서 passive는 레이더 입력의 수신 방식을 뜻하며, carrotpilot 전체가 대시캠 전용이 되거나 조향·가감속 제어가 꺼진다는 뜻은 아닙니다. Bosch가 감지되지 않거나 `EnableRadarTracks`가 양수가 아니면 이 예외는 적용되지 않습니다.
+여기서 passive는 레이더 입력의 수신 방식을 뜻하며, ssikssik pilot 전체가 대시캠 전용이 되거나 조향·가감속 제어가 꺼진다는 뜻은 아닙니다. Bosch가 감지되지 않거나 `EnableRadarTracks`가 양수가 아니면 이 예외는 적용되지 않습니다.
 
 레거시 Mando 전방 레이더는 `0x500~0x51F`의 기본 32개 슬롯을 주기·CAN 유효성 기준으로 사용하고, 차량이 전송하면 `0x520~0x53F`의 추가 32개 슬롯도 자동으로 읽습니다. 추가 슬롯은 선택 입력이므로 32슬롯 차량의 발행 주기나 CAN 유효성에는 영향을 주지 않으며, 수신이 끊긴 추가 슬롯은 다음 레이더 주기에 즉시 제거합니다.
 
@@ -84,9 +84,9 @@ SCC의 횡위치는 0으로 고정되거나 신뢰하기 어려울 수 있으므
 
 80ms가 지난 물체 정보는 폐기하며, 확인된 접근 경고는 마지막 확인부터 0.6초간 유지합니다. 기존 사각지대 경고와 차로변경 대기 시간은 별도로 적용됩니다. 추가 신호가 없는 상태는 옆 차로가 비었다는 뜻이 아닙니다. 합성 입력과 기존 로그 재생으로 확인했으며 실차 검증은 남아 있습니다.
 
-### 당근레이더모드
+### 씩씩레이더모드
 
-| `CarrotRadarMode` | 의미 |
+| `SsikssikRadarMode` | 의미 |
 |---:|---|
 | `0` | 기존 `radard` 선행차·끼어들기 처리 유지(기본값) |
 | `1` | 독립 dPath RadarD가 프런트 우선의 레이더·비전 leadOne을 먼저 계산하고, 물리 dPath CUT-IN만 leadTwo로 사용 |
@@ -99,16 +99,16 @@ SCC는 `EnableRadarTracks`가 허용하는 모드에서만 사용합니다. `-2`
 
 확인한 정지 프런트는 실측·물리적 연속성, `|dPath| <= 1.5m`, 비전 횡위치 차이 2m 이내를 유지하면 짧은 거리 추정 흔들림을 버틸 수 있습니다. 비전보다 먼 거리 차이의 상한은 `max(8m, min(25m, 비전 거리의 25%, 2 × xStd))`입니다. 8m 이내의 거리 일치 또는 반복된 위치 확인 이후 최대 0.50초만 유지하며, 관측 공백이 0.15초를 넘거나 위치·속도가 급변하면 유지 근거를 초기화합니다. 근거 없이 새로 나타난 물체나 오차가 작은 가까운 비전에는 이 허용치를 적용하지 않습니다. 유지 중에도 제어에 전달하는 거리·속도는 현재 레이더 실측값입니다. 이 규칙은 모든 도로에서 100m 검출이나 오감지 0건을 보장한다는 뜻은 아닙니다.
 
-| `CarrotRadarCutInSensitivity` | 의미 |
+| `SsikssikRadarCutInSensitivity` | 의미 |
 |---:|---|
-| `0` | 당근레이더의 새 CUT-IN leadTwo 승격 사용 안 함 |
+| `0` | 씩씩레이더의 새 CUT-IN leadTwo 승격 사용 안 함 |
 | `1` | 둔감 |
 | `2` | 약간 둔감 |
 | `3` | 보통, 현재 기준(기본값) |
 | `4` | 민감 |
 | `5` | 아주 민감 |
 
-이 민감도는 `CarrotRadarMode=1`에서만 CUT-IN 확률 문턱, 측정 방향 연속성 문턱과 실제 움직임 확정 대기 시간을 함께 조절합니다. 단계 `1`부터 `5`까지 확정 시간은 각각 `0.50`, `0.40`, `0.35`, `0.25`, `0.20초`입니다. 단계 `3`은 보통이며 코너/프런트 확률 문턱 `0.30/0.67`과 프런트 방향 연속성 문턱 `0.75`를 유지합니다. 단계가 높을수록 더 낮은 확률과 방향 연속성을 허용하고 더 짧게 확인하며, 단계가 낮을수록 반대로 동작합니다. 전방 레이더의 최근 0.8초 이력에서 0.50m 이상 강한 단방향 실측 진입이 확인되면 timestamp 양자화 때문에 확정 시간을 간발의 차로 놓치지 않도록 최대 20Hz 레이더 한 프레임만 반영합니다. 작은 인접 차로 흔들림에는 이 보정을 적용하지 않습니다. 미래 corridor 연속 침범, 거리 범위, leadOne보다 가까워야 하는 조건과 정지 노이즈 차단 같은 물리 안전 조건은 민감도와 관계없이 유지합니다. `0`에서도 leadOne 계산과 레이더 상태 발행은 계속하지만 새 물리 CUT-IN을 leadTwo로 선택하지 않습니다. 이 설정은 기존 `radard`와 `EnableCornerRadar` 동작을 바꾸지 않습니다.
+이 민감도는 `SsikssikRadarMode=1`에서만 CUT-IN 확률 문턱, 측정 방향 연속성 문턱과 실제 움직임 확정 대기 시간을 함께 조절합니다. 단계 `1`부터 `5`까지 확정 시간은 각각 `0.50`, `0.40`, `0.35`, `0.25`, `0.20초`입니다. 단계 `3`은 보통이며 코너/프런트 확률 문턱 `0.30/0.67`과 프런트 방향 연속성 문턱 `0.75`를 유지합니다. 단계가 높을수록 더 낮은 확률과 방향 연속성을 허용하고 더 짧게 확인하며, 단계가 낮을수록 반대로 동작합니다. 전방 레이더의 최근 0.8초 이력에서 0.50m 이상 강한 단방향 실측 진입이 확인되면 timestamp 양자화 때문에 확정 시간을 간발의 차로 놓치지 않도록 최대 20Hz 레이더 한 프레임만 반영합니다. 작은 인접 차로 흔들림에는 이 보정을 적용하지 않습니다. 미래 corridor 연속 침범, 거리 범위, leadOne보다 가까워야 하는 조건과 정지 노이즈 차단 같은 물리 안전 조건은 민감도와 관계없이 유지합니다. `0`에서도 leadOne 계산과 레이더 상태 발행은 계속하지만 새 물리 CUT-IN을 leadTwo로 선택하지 않습니다. 이 설정은 기존 `radard`와 `EnableCornerRadar` 동작을 바꾸지 않습니다.
 
 두 설정값은 오프로드에서 갱신하고 다음 OnRoad가 시작될 때 해당 주행 동안 고정합니다. 변경 후에는 현재 주행을 끝내고 차량을 재시동하거나 기기를 재부팅해야 적용됩니다. 실행 중 설정값만 바꿔 레이더 프로세스와 CUT-IN 정책을 즉시 교체하지 않습니다.
 
@@ -139,7 +139,7 @@ SCC는 `EnableRadarTracks`가 허용하는 모드에서만 사용합니다. `-2`
 
 ## 선행차 선택과 검증
 
-manager는 두 레이더 구현을 동시에 실행하지 않습니다. `CarrotRadarMode=0`에서는 기존 `openpilot.selfdrive.controls.radard`만 실행하고 기존 leadOne/leadTwo 선택을 그대로 유지합니다. `CarrotRadarMode=1`에서는 기존 프로세스를 중지하고 독립 `openpilot.selfdrive.carrot.radar.radard_dpath`만 실행합니다. 이 프로세스는 leadOne을 먼저 계산한 뒤 물리 predictor로 leadTwo를 계산해 `radarState`를 직접 발행합니다. 비전이 있으면 leadOne은 설정별 프런트/SCC 레이더를 우선 매칭하고 대응하는 raw 포인트를 회수하며, 정지 대상은 코너와 설정상 허용된 SCC를 fallback으로 사용합니다. 확실한 비전이 없어도 중앙 정지 코너/SCC 또는 프런트와 서로 확인된 코너를 확정할 수 있습니다. 허용 레이더가 비전과 대응하지 않으면 중앙 비전을 최종 안전 폴백으로 유지합니다. 다만 `-1`은 SCC를 처음부터 무조건 사용하고, `3`은 일반 매칭 실패 뒤 SCC를 무조건 사용하므로 이 두 모드에서는 SCC가 없을 때만 비전으로 전환합니다. 전방 레이더, SCC, 코너 레이더의 소스 구분을 유지하며 학습형 레이더 리드 모델은 사용하지 않습니다.
+manager는 두 레이더 구현을 동시에 실행하지 않습니다. `SsikssikRadarMode=0`에서는 기존 `openpilot.selfdrive.controls.radard`만 실행하고 기존 leadOne/leadTwo 선택을 그대로 유지합니다. `SsikssikRadarMode=1`에서는 기존 프로세스를 중지하고 독립 `openpilot.selfdrive.ssikssik.radar.radard_dpath`만 실행합니다. 이 프로세스는 leadOne을 먼저 계산한 뒤 물리 predictor로 leadTwo를 계산해 `radarState`를 직접 발행합니다. 비전이 있으면 leadOne은 설정별 프런트/SCC 레이더를 우선 매칭하고 대응하는 raw 포인트를 회수하며, 정지 대상은 코너와 설정상 허용된 SCC를 fallback으로 사용합니다. 확실한 비전이 없어도 중앙 정지 코너/SCC 또는 프런트와 서로 확인된 코너를 확정할 수 있습니다. 허용 레이더가 비전과 대응하지 않으면 중앙 비전을 최종 안전 폴백으로 유지합니다. 다만 `-1`은 SCC를 처음부터 무조건 사용하고, `3`은 일반 매칭 실패 뒤 SCC를 무조건 사용하므로 이 두 모드에서는 SCC가 없을 때만 비전으로 전환합니다. 전방 레이더, SCC, 코너 레이더의 소스 구분을 유지하며 학습형 레이더 리드 모델은 사용하지 않습니다.
 
 headless 검증기는 기존 radard와 실험 중인 단순 물리 predictor를 별도로 보고할 수 있습니다. 화면 리플레이는 새 독립 controller와 물리 predictor만 실행합니다. leadOne/leadTwo는 로그의 model·radar 입력으로 다시 계산하며 기록된 기존 radard의 lead 역할과 CUT-IN 마커를 가져오지 않습니다. 지도에는 이동 예측 대상이 아닌 정지 포인트를 포함해 현재 프레임의 모든 measured 코너 레이더를 보라색으로 표시하며, 프런트 raw 포인트 표시는 `F` 키로 전환합니다. 리플레이는 종방향 제어를 바꾸지 않습니다.
 
@@ -183,12 +183,12 @@ shadow predictor는 다음 원칙으로 동작합니다.
 
 물리 predictor가 새 CUT-IN 후보를 확정하면 화면에는 계속 표시하지만, 재생은 그 후보가 실제 `leadTwo`로 처음 승격되는 프레임에서만 멈춥니다. 이는 openpilot이 활성화된 차량에서 알림음이 발생하는 시점과 같습니다. `leadTwo`로 선택되지 않은 확정 후보는 주황 마커로만 남고 정지하지 않으며, 알림음 조건을 만족한 L2 승격은 연두 마커로 구분합니다. 같은 객체가 L2로 계속 선택되는 동안에는 한 번만 자동 정지하고, 선택이 끝난 뒤 나중에 새로 승격되면 다시 정지할 수 있습니다. 화면은 한글을 지원하는 읽기 쉬운 글꼴과 한글 작업 문구를 사용합니다. 거리 그래프는 -30~130m이고 자차는 흰 점, 레이더 기반 leadOne은 주황 네모, 비전-only leadOne은 파란 네모, leadTwo는 노랑 네모로 표시합니다. 우측 패널은 현재 L1/L2, 확정 후보 ID, 알림을 발생시키는 L2 승격 ID를 따로 표시하며 후보 행에도 상태에 따라 `후보 확정(L2 미선택)`, `L2 승격·알림음`, `L2 선택 유지`를 표시합니다. 각 후보에는 `침범=1.5s@+3.0s`처럼 연속 예측 침범시간과 시작 horizon, `방향=0.28m/0.85`처럼 최근 순진입량과 방향성도 표시합니다. 지도 아래 전체 로그 연속성 그래프에는 레이더 기반 leadOne 거리를 주황색, 비전-only leadOne을 파란색, leadTwo를 노란색으로 표시합니다. lead가 사라지거나 서로 무관한 track ID로 바뀌면 선을 끊지만, 정지 lead의 거리·횡위치·속도가 물리적으로 연속된 ID 인계는 같은 선으로 이어 표시합니다. 연속성 그래프는 창 전체 폭으로 확장되며 seek bar와 가로 시간축을 정확히 공유합니다. lead 그래프의 어느 지점을 클릭해도 두 커서가 같은 시각으로 이동합니다. 수동으로 seek bar나 lead 그래프를 탐색하면 그 시점 이후의 알림음 승격 이벤트를 재활성화하므로, Space로 다시 재생할 때 뒤의 실제 L2 승격에서 다시 자동 일시정지합니다. `F`는 계산 센서를 바꾸지 않고 measured front-radar 포인트만 표시하거나 숨깁니다. bird's-eye 지도에서 회색선은 model lane line, 흰 점선은 화면 비교용 차선 중심, 파란선은 predictor가 유일한 corridor 기준으로 사용하는 model path입니다. 계산 중 차선 중심으로 바꾸지 않습니다. 기본으로 모든 track에 그려지는 소스 색의 흐려지는 채운 점·실선은 predictor가 실제로 사용하는 경로좌표 `(S, dPath)` 과거 이력입니다. 회색 빈 원은 미선택 또는 제어 부적격 미래이며 5m 안의 새 전방 포인트도 여기에 포함됩니다. 녹색은 현재 경로에서 제어 후보가 될 수 있는 motion 또는 이미 선택되어 sticky 유지 중인 lead입니다. 주황색은 확정된 predictor CUT-IN의 전체 연속 corridor 침범 구간이며, 그 안에서 먼 horizon의 확률이 불확실도로 낮아져도 회색으로 되돌리지 않습니다. `H`로 이 계산 이력과 미래선을 표시하거나 숨깁니다. `A`를 누르면 ego 이동을 보정한 raw radar `(xRel, yRel)` 과거 관측을 회색으로 별도 겹쳐 볼 수 있습니다. 이 선택적 raw 관측선은 대상 차량의 ground truth도 아니고 predictor가 외삽하는 이력도 아닙니다. ego yaw는 이 선택적 raw 관측선을 한 좌표계에 정렬할 때만 쓰며 시점 동기화된 `dPath`에 다시 적용하지 않습니다. 가로 seek bar에는 예비감속을 하늘색, 확정 CUT-IN 후보를 주황색, 알림음이 발생하는 L2 승격을 연두색으로 표시하고 유지 중인 검증 구간은 bar 위쪽에 표시합니다. 기존 radard 마커는 없습니다. 레이더 지도는 qcamera 위에 투영한 원근 화면이 아니라 자차 좌표계의 bird's-eye 화면입니다. Space는 일시정지, 좌우 키는 키보드 이동, 위아래 키는 재생 속도 변경, `M`은 세 종류의 이벤트 마커 표시/숨김, `R`은 처음부터 다시 재생하면서 처리한 L2 승격 일시정지를 재활성화합니다. `I`, `C`, `S`는 CUT-IN, CLEAR, STATIONARY 라벨을 적용합니다. 유지 중인 검증 구간 안에서는 해당 사례를 갱신하고, 그 밖에서는 `radar_trajectory_labels.json`에 저장합니다.
 
-검증 화면의 조절바는 디바이스와 같은 6단계 `당근 레이더 CUT-IN 민감도`입니다. `0` 사용 안 함, `1` 둔감, `2` 약간 둔감, `3` 보통, `4` 민감, `5` 아주 민감으로 표시하며 production과 같은 센서별 확률 문턱·방향성 문턱·실측 움직임 확정 시간을 함께 적용합니다. 선택한 단계는 사용자 로컬 `carrotpilot/radar_validation.json`에 저장합니다. `T`로 처리 센서를 바꿔도 같은 민감도 단계를 유지하면서 해당 센서의 production 정책을 적용합니다. 미래 예측시간은 검증 화면과 디바이스 모두 5.0초로 고정하며 차체와 corridor가 최소 0.5초 연속으로 겹쳐야 합니다. 한 미래 시점만 스치는 것은 허용하지 않습니다. 조절바를 놓으면 해당 단계로 다시 계산해 캐시에 보관하고 CUT-IN 진입 횟수와 leadTwo 프레임 수를 알려줍니다. `--sensitivity 3`으로 실행 시 초기 단계를 지정할 수 있습니다. `--prob`는 고정 비교를 위한 고급 1회성 확률 문턱 옵션으로만 남으며, 화면에서 민감도를 바꾸면 다시 전체 production 정책을 적용합니다. 검증 화면은 기존 radard나 저장된 수동 라벨을 바꾸지 않습니다.
+검증 화면의 조절바는 디바이스와 같은 6단계 `씩씩 레이더 CUT-IN 민감도`입니다. `0` 사용 안 함, `1` 둔감, `2` 약간 둔감, `3` 보통, `4` 민감, `5` 아주 민감으로 표시하며 production과 같은 센서별 확률 문턱·방향성 문턱·실측 움직임 확정 시간을 함께 적용합니다. 선택한 단계는 사용자 로컬 `carrotpilot/radar_validation.json`에 저장합니다. `T`로 처리 센서를 바꿔도 같은 민감도 단계를 유지하면서 해당 센서의 production 정책을 적용합니다. 미래 예측시간은 검증 화면과 디바이스 모두 5.0초로 고정하며 차체와 corridor가 최소 0.5초 연속으로 겹쳐야 합니다. 한 미래 시점만 스치는 것은 허용하지 않습니다. 조절바를 놓으면 해당 단계로 다시 계산해 캐시에 보관하고 CUT-IN 진입 횟수와 leadTwo 프레임 수를 알려줍니다. `--sensitivity 3`으로 실행 시 초기 단계를 지정할 수 있습니다. `--prob`는 고정 비교를 위한 고급 1회성 확률 문턱 옵션으로만 남으며, 화면에서 민감도를 바꾸면 다시 전체 production 정책을 적용합니다. 검증 화면은 기존 radard나 저장된 수동 라벨을 바꾸지 않습니다.
 
 유지 목록에 없는 별도 로그도 모듈 실행으로 바로 열 수 있습니다. 같은 세그먼트 폴더의 `qcamera.ts`를 자동으로 사용합니다.
 
 ```powershell
-.venv\Scripts\python.exe -m openpilot.selfdrive.carrot.radar.tools.radar_lead_simulator `
+.venv\Scripts\python.exe -m openpilot.selfdrive.ssikssik.radar.tools.radar_lead_simulator `
   "W:\routes\차량폴더\세그먼트\rlog.zst" --start 30 --paused
 ```
 
@@ -222,17 +222,17 @@ ADAS 프리셋이 코너 레이더를 켠다는 것은 하네스에서 접근 �
 
 ## 코드 분석 기준
 
-- 설정 범위와 설명: `openpilot/selfdrive/carrot_settings.json`
+- 설정 범위와 설명: `openpilot/selfdrive/ssikssik_settings.json`
 - 기존 production 레이더 선행차 선택: `openpilot/selfdrive/controls/radard.py`
-- 독립 dPath RadarD: `openpilot/selfdrive/carrot/radar/radard_dpath.py`
-- front/SCC–vision leadOne 매칭: `openpilot/selfdrive/carrot/radar_motion/primary.py`
-- leadOne 우선·leadTwo 후처리 순서: `openpilot/selfdrive/carrot/radar_motion/controller.py`
-- 물리 shadow predictor: `openpilot/selfdrive/carrot/radar_motion/predictor.py`
-- dPath leadTwo 선택: `openpilot/selfdrive/carrot/radar_motion/lead_selection.py`
-- PC 리플레이: `openpilot/selfdrive/carrot/radar/tools/radar_validation_replay.py`
+- 독립 dPath RadarD: `openpilot/selfdrive/ssikssik/radar/radard_dpath.py`
+- front/SCC–vision leadOne 매칭: `openpilot/selfdrive/ssikssik/radar_motion/primary.py`
+- leadOne 우선·leadTwo 후처리 순서: `openpilot/selfdrive/ssikssik/radar_motion/controller.py`
+- 물리 shadow predictor: `openpilot/selfdrive/ssikssik/radar_motion/predictor.py`
+- dPath leadTwo 선택: `openpilot/selfdrive/ssikssik/radar_motion/lead_selection.py`
+- PC 리플레이: `openpilot/selfdrive/ssikssik/radar/tools/radar_validation_replay.py`
 - 현대·기아 레이더 메시지 파싱: `opendbc_repo/opendbc/car/hyundai/radar_interface.py`
 - 비-CAN FD 레이더 활성화: `opendbc_repo/opendbc/car/hyundai/interface.py`
-- 최초 설정 프리셋: `openpilot/selfdrive/carrot/server/features/intro/presets.py`
+- 최초 설정 프리셋: `openpilot/selfdrive/ssikssik/server/features/intro/presets.py`
 
 ## 선행차 CUT-OUT 예측 처리
 

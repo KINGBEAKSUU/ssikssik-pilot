@@ -7,7 +7,7 @@
 
 ## Enabling and disabling monitoring
 
-`DriverMonitoringEnabled` is on by default and appears only through Carrot Web setting search. Search for `DriverMonitoringEnabled` to find it. The OFF option is intended for an absent or failed DM camera; leaving the default ON unchanged is recommended. With monitoring on, an unavailable camera automatically uses interaction monitoring. Turning the setting off stops use of the driver-monitoring model and policy during normal driving, including interaction monitoring, driver-monitoring alerts, monitoring-triggered force deceleration, and lockout. Driver View may still run the model solely for face preview, while alert, deceleration, and lockout enforcement remains neutral. It does not change the selected `DriverMonitoringMode` or the independent `CarrotVisionEnabled` road-video setting.
+`DriverMonitoringEnabled` is on by default and appears only through ssikssik Web setting search. Search for `DriverMonitoringEnabled` to find it. The OFF option is intended for an absent or failed DM camera; leaving the default ON unchanged is recommended. With monitoring on, an unavailable camera automatically uses interaction monitoring. Turning the setting off stops use of the driver-monitoring model and policy during normal driving, including interaction monitoring, driver-monitoring alerts, monitoring-triggered force deceleration, and lockout. Driver View may still run the model solely for face preview, while alert, deceleration, and lockout enforcement remains neutral. It does not change the selected `DriverMonitoringMode` or the independent `CarrotVisionEnabled` road-video setting.
 
 File backups, QR backups, restores and setting profiles do not transfer `DriverMonitoringEnabled`. Restoring settings from another device therefore cannot turn monitoring off; a persistent OFF must be selected directly on the current device.
 
@@ -15,7 +15,7 @@ Regardless of gear or speed, including at standstill, three presses of the physi
 
 Echo filtering uses a short correlation window immediately after an automatic cancellation request and briefly suppresses its paired release. Hyundai/Kia/Genesis openpilot longitudinal control bypasses this filter because its internal cancellation level can stay high even though that path does not transmit a CANCEL button; the internal level therefore cannot hide the first physical press. On stock longitudinal control and other filtered paths, a physical CANCEL press interleaved with an actual echo may still be ignored, or the following press may need one extra release and press; this favors avoiding an unintended DM shutdown.
 
-The three-CANCEL gesture saves `DriverMonitoringEnabled=False`. Monitoring stays off across ignition cycles and manager/device restarts until you explicitly turn `DriverMonitoringEnabled` on again in Carrot Web settings. The gesture does not change `DriverMonitoringMode` or `CarrotVisionEnabled`.
+The three-CANCEL gesture saves `DriverMonitoringEnabled=False`. Monitoring stays off across ignition cycles and manager/device restarts until you explicitly turn `DriverMonitoringEnabled` on again in ssikssik Web settings. The gesture does not change `DriverMonitoringMode` or `CarrotVisionEnabled`.
 
 ## Four operating cases
 
@@ -85,13 +85,13 @@ While driver monitoring is on, ordinary input, forward attention, and context ch
 
 The vehicle must report zero raw speed, standstill and Park together; only a tiny settling residue in filtered speed is allowed. Zero speed in Drive, Neutral or Reverse, engagement OFF/ON alone, stale or invalid signals, and driver-camera preview cannot release the restriction. Vehicles that do not report Park cannot use this release condition.
 
-`CarrotVisionEnabled` independently controls web road video. Only the video function of old `DisableDM=2` is migrated once; monitoring starts in standard mode. Carrot Vision is unavailable while the USB cluster is enabled.
+`CarrotVisionEnabled` independently controls web road video. Only the video function of old `DisableDM=2` is migrated once; monitoring starts in standard mode. ssikssik Vision is unavailable while the USB cluster is enabled.
 
 ## Onroad DM display and warning sounds
 
 In the full-width Wayon view on C4, the driver-monitoring icon appears at the top left. A phone symbol replaces the person when a phone is detected. An alert, status timer or set-speed overlay temporarily hides the icon. Losing the face or a fresh monitoring signal clears the previous gaze direction.
 
-The classic Carrot view displays an 84×84 driver preview to the right of the D gear indicator. It appears while engaged or with Always On DM enabled and hides during alerts. An unavailable camera shows a steering-wheel symbol and stale data shows a check indicator. On C3/C3X the preview sits below the clock.
+The classic ssikssik view displays an 84×84 driver preview to the right of the D gear indicator. It appears while engaged or with Always On DM enabled and hides during alerts. An unavailable camera shows a steering-wheel symbol and stale data shows a check indicator. On C3/C3X the preview sits below the clock.
 
 Warnings progress from a silent visual notice to the first audible warning and then the final audible warning. **The first sound has a 70% minimum gain; the final sound always uses 100%.** General/engagement volume settings and ambient-noise attenuation cannot reduce these levels.
 

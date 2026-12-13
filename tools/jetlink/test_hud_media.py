@@ -2,7 +2,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).parent))
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'openpilot/selfdrive/carrot/cluster'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'openpilot/selfdrive/ssikssik/cluster'))
 from hud_navi import Assembler, fragments, CHUNK, HEADER, MAX_EVENT
 from hud_stats import VehicleSystemStats, VehicleCpuOverlay
 

@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from openpilot.selfdrive.ui.mici.tests.test_vision_renderer import mici_modules as mici_modules
-from openpilot.selfdrive.ui.tests.test_carrot_model_renderer_lane_visibility import model_renderer_module as model_renderer_module
+from openpilot.selfdrive.ui.tests.test_ssikssik_model_renderer_lane_visibility import model_renderer_module as model_renderer_module
 
 
 @pytest.fixture
@@ -254,7 +254,7 @@ def test_rectangle_remains_only_in_legacy_layout(lead_renderer, new_ui):
   renderer._display_clock = SimpleNamespace(tick=lambda: None, update_filter=lambda *_args: None)
   updates, draws = [], []
   renderer._update_model = lambda *_args: None
-  renderer._update_leads_carrot = lambda *_args: updates.append(True)
+  renderer._update_leads_ssikssik = lambda *_args: updates.append(True)
   renderer._draw_lead_indicator = lambda: draws.append(True)
   renderer._draw_blindspots = lambda *_args: None
   renderer._draw_lane_lines = lambda: None
@@ -283,7 +283,7 @@ def test_actual_projection_anchors_bar_to_original_rectangle_bottom(lead_rendere
   renderer._get_path_length_idx = module.ModelRenderer._get_path_length_idx
   renderer._rect = module.rl.Rectangle(0, 0, 536, 240)
   renderer._lead_pt_filt = [None, None]
-  renderer._update_leads_carrot(state.sm['radarState'], renderer._path.raw_points[:, 0])
+  renderer._update_leads_ssikssik(state.sm['radarState'], renderer._path.raw_points[:, 0])
   old_rect = renderer._lead_vehicles[0].rect
   renderer._draw_lead_bar(renderer._rect)
   target, _ = calls[-1]

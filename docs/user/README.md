@@ -1,4 +1,4 @@
-# carrotpilot 사용자 설명서 원본
+# ssikssik pilot 사용자 설명서 원본
 
 `docs/user/ko`와 `docs/user/en`은 `carrot-wip`의 공개 사용자 설명서 원본입니다. 사용자에게 보이는 동작을 바꾸는 코드 수정은 관련 테스트와 **한국어·영어 문서 쌍**을 같은 변경에서 갱신합니다. Wiki는 문서 안내와 커뮤니티 자료를 제공하고, 상세 기능 설명은 이 원본 문서로 연결합니다.
 
@@ -7,7 +7,7 @@
 | 주제 | 한국어 | English |
 |---|---|---|
 | 깜빡이 제어 장치 | [지원 목록·사진·설치](ko/indicator-adapters.md) | [Supported adapters and installation](en/indicator-adapters.md) |
-| Carrot Web | [Carrot Web 사용 설명서](ko/carrot-web.md) | [Carrot Web User Guide](en/carrot-web.md) |
+| ssikssik Web | [ssikssik Web 사용 설명서](ko/ssikssik-web.md) | [ssikssik Web User Guide](en/ssikssik-web.md) |
 | 분석 로그 전송 | [분석용 대시캠 로그 전송](ko/dashcam-log-sharing.md) | [Sending Dashcam Logs for Analysis](en/dashcam-log-sharing.md) |
 | 설정 | [설정 이해하기](ko/settings.md) | [Understanding Settings](en/settings.md) |
 | 차로 변경 | [차로 변경(차선변경) 이해하기](ko/lane-change.md) | [Understanding Lane Changes](en/lane-change.md) |

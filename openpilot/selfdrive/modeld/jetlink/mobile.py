@@ -42,7 +42,7 @@ NETWORK = ipaddress.IPv4Network('192.168.60.0/24')
 PORT = 5599
 TOOLS = Path(__file__).resolve().parents[4] / 'tools/jetlink'
 MODE_FILE = Path('/data/jetlink-transport')
-log = logging.getLogger('carrot.jetlink')
+log = logging.getLogger('ssikssik.jetlink')
 
 
 class MobileLinkError(RuntimeError):

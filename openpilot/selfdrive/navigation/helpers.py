@@ -189,15 +189,15 @@ class NavigationPosition:
 def navigation_position(sm) -> NavigationPosition | None:
   """Retain Carrot's phone/navigation fusion, bounded by ORIGINAL fix freshness."""
   now = time.monotonic()
-  carrot = sm['carrotMan']
+  ssikssik = sm['carrotMan']
   if (sm.valid['carrotMan'] and 0 <= now - sm.recv_time['carrotMan'] < .5
-      and (not getattr(carrot, 'positionSource', '') or carrot.positionHeadingValid)
-      and carrot.positionFixMonoTime > 0 and 0 <= now - carrot.positionFixMonoTime / 1e9 < 2
-      and 0 <= now - carrot.positionMonoTime / 1e9 < .5
-      and all(math.isfinite(v) for v in (carrot.xPosLat, carrot.xPosLon, carrot.xPosAngle, carrot.xPosSpeed))
-      and abs(carrot.xPosLat) <= 85.05112878 and abs(carrot.xPosLon) <= 180):
-    return NavigationPosition(carrot.xPosLat, carrot.xPosLon, carrot.xPosAngle, max(0., carrot.xPosSpeed / 3.6),
-                              carrot.positionMonoTime / 1e9, carrot.positionFixMonoTime / 1e9)
+      and (not getattr(ssikssik, 'positionSource', '') or ssikssik.positionHeadingValid)
+      and ssikssik.positionFixMonoTime > 0 and 0 <= now - ssikssik.positionFixMonoTime / 1e9 < 2
+      and 0 <= now - ssikssik.positionMonoTime / 1e9 < .5
+      and all(math.isfinite(v) for v in (ssikssik.xPosLat, ssikssik.xPosLon, ssikssik.xPosAngle, ssikssik.xPosSpeed))
+      and abs(ssikssik.xPosLat) <= 85.05112878 and abs(ssikssik.xPosLon) <= 180):
+    return NavigationPosition(ssikssik.xPosLat, ssikssik.xPosLon, ssikssik.xPosAngle, max(0., ssikssik.xPosSpeed / 3.6),
+                              ssikssik.positionMonoTime / 1e9, ssikssik.positionFixMonoTime / 1e9)
   source = latest_gps_source(sm)
   if source is None:
     return None

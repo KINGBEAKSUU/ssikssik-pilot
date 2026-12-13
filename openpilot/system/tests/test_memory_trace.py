@@ -47,7 +47,7 @@ def test_later_snapshots_preserve_the_highest_fault_gc(monkeypatch):
   faults = iter((100, 9850, 10000, 10001))
   monkeypatch.setattr(memory_trace, '_minor_faults', lambda: next(faults))
   monkeypatch.setattr(memory_trace.time, 'monotonic_ns', count(100).__next__)
-  trace = FullGCTrace('carrot_bluetooth')
+  trace = FullGCTrace('ssikssik_bluetooth')
   for _ in range(2):
     trace._observe('start', {'generation': 2})
     trace._observe('stop', {'generation': 2})

@@ -22,7 +22,7 @@ successfully and start fresh processes; copying a single file is insufficient.
 > [!NOTE]
 > This is the canonical English user guide maintained with the `carrot-wip` code. When user-visible behavior changes, update this document together with the related code and tests.
 
-A radar fitted to the vehicle does not guarantee that carrotpilot can read the required CAN messages. Results can differ by model year, trim, radar part, firmware, message group, and harness connection even for the same vehicle name.
+A radar fitted to the vehicle does not guarantee that ssikssik pilot can read the required CAN messages. Results can differ by model year, trim, radar part, firmware, message group, and harness connection even for the same vehicle name.
 
 > [!WARNING]
 > An unverified radar configuration can cause dashboard warnings, CAN faults, incorrect lead selection, or false cut-in detection. Record the original values and test one setting at a time only when the exact vehicle configuration has been validated.
@@ -52,7 +52,7 @@ With this Bosch path and `EnableRadarTracks=1`, `2`, or `3`, the provider passiv
 
 This path does not update `EnableRadarTracksResult`, so a missing value or a value retained from an earlier run does not indicate current Bosch reception success or failure. Check actual `0x601`–`0x612` messages, incoming tracks, CAN validity and radar errors.
 
-Here, passive describes how radar input is received; it does not put all of carrotpilot into dashcam-only operation or disable steering or longitudinal control. The exception does not apply when Bosch is not detected or `EnableRadarTracks` is not positive.
+Here, passive describes how radar input is received; it does not put all of ssikssik pilot into dashcam-only operation or disable steering or longitudinal control. The exception does not apply when Bosch is not detected or `EnableRadarTracks` is not positive.
 
 Legacy Mando front radars use the base 32 slots at `0x500–0x51F` for timing and CAN validity, and automatically consume the additional 32 slots at `0x520–0x53F` when the vehicle transmits them. The upper bank is optional, so it does not delay publication or invalidate CAN on a 32-slot vehicle; an upper-bank slot that stops arriving is removed on the next radar cycle.
 
@@ -84,9 +84,9 @@ A nearby vehicle alongside is reported immediately. A rapidly closing vehicle be
 
 Reports expire after 80 ms. A confirmed approach warning lasts 0.6 seconds from the last confirmation. Existing blind-spot warnings and lane-change delays apply separately. Missing reports cannot establish that the lane is clear. Testing covered synthetic inputs and recorded logs. In-vehicle validation is still pending.
 
-### Carrot Radar Mode
+### ssikssik Radar Mode
 
-| `CarrotRadarMode` | Meaning |
+| `SsikssikRadarMode` | Meaning |
 |---:|---|
 | `0` | Keep the existing `radard` lead and cut-in processing (default) |
 | `1` | Run the independent dPath RadarD, calculate front-first radar/vision leadOne first, then use only physical dPath CUT-INs as leadTwo |
@@ -99,16 +99,16 @@ A distant stopped vehicle on a gentle curve can qualify through repeated visual 
 
 A confirmed stopped front can bridge brief visual-range noise while it remains measured and physically continuous, within `|dPath| <= 1.5 m` and 2 m of visual lateral position. Its farther-than-vision allowance is `max(8 m, min(25 m, 25% of vision distance, 2 × xStd))`. The allowance lasts at most 0.50 seconds after range agreement within 8 m or repeated position confirmation. Observation gaps over 0.15 seconds and position/speed jumps reset that history. An unconfirmed new object or a precise nearer visual estimate receives no such allowance. The lead continues to publish current radar distance and speed. These rules do not guarantee 100 m acquisition or zero false detections on every road.
 
-| `CarrotRadarCutInSensitivity` | Meaning |
+| `SsikssikRadarCutInSensitivity` | Meaning |
 |---:|---|
-| `0` | Disable new Carrot Radar CUT-IN leadTwo promotion |
+| `0` | Disable new ssikssik Radar CUT-IN leadTwo promotion |
 | `1` | Insensitive |
 | `2` | Slightly insensitive |
 | `3` | Normal, current behavior (default) |
 | `4` | Sensitive |
 | `5` | Very sensitive |
 
-This setting applies only when `CarrotRadarMode=1`. It jointly adjusts the CUT-IN probability threshold, measured directional-consistency threshold, and measured-motion confirmation dwell. Levels `1` through `5` use confirmation dwells of `0.50`, `0.40`, `0.35`, `0.25`, and `0.20 s`; level `3` is Normal and keeps the corner/front probability thresholds at `0.30/0.67` and the front directional-consistency threshold at `0.75`. Higher levels accept lower probability and directional consistency with a shorter confirmation; lower levels do the reverse. A front-radar entry with at least 0.50 m of strongly one-way measured progress in the recent 0.8-second history may receive at most one 20 Hz radar-frame credit, preventing timestamp quantization alone from missing an otherwise completed dwell. Small adjacent drift receives no credit. Physical requirements such as sustained future corridor overlap, range limits, being closer than leadOne, and stationary-noise rejection remain active at every sensitivity. At `0`, leadOne and radar-state publication continue, but a new physical CUT-IN is not selected as leadTwo. This setting does not change conventional `radard` or `EnableCornerRadar`.
+This setting applies only when `SsikssikRadarMode=1`. It jointly adjusts the CUT-IN probability threshold, measured directional-consistency threshold, and measured-motion confirmation dwell. Levels `1` through `5` use confirmation dwells of `0.50`, `0.40`, `0.35`, `0.25`, and `0.20 s`; level `3` is Normal and keeps the corner/front probability thresholds at `0.30/0.67` and the front directional-consistency threshold at `0.75`. Higher levels accept lower probability and directional consistency with a shorter confirmation; lower levels do the reverse. A front-radar entry with at least 0.50 m of strongly one-way measured progress in the recent 0.8-second history may receive at most one 20 Hz radar-frame credit, preventing timestamp quantization alone from missing an otherwise completed dwell. Small adjacent drift receives no credit. Physical requirements such as sustained future corridor overlap, range limits, being closer than leadOne, and stationary-noise rejection remain active at every sensitivity. At `0`, leadOne and radar-state publication continue, but a new physical CUT-IN is not selected as leadTwo. This setting does not change conventional `radard` or `EnableCornerRadar`.
 
 Manager refreshes both settings while off-road and latches them for the whole drive when the next OnRoad session starts. After changing either setting, end the current drive and restart the vehicle or reboot the device. A live parameter write does not immediately replace the radar publisher or CUT-IN policy.
 
@@ -139,7 +139,7 @@ When a target center is within 2.7 m of the model path, its assumed 0.9 m half-w
 
 ## Lead selection and validation
 
-The manager never runs both radar implementations together. With `CarrotRadarMode=0`, only the conventional `openpilot.selfdrive.controls.radard` runs and its leadOne/leadTwo selection is unchanged. With `CarrotRadarMode=1`, that process is stopped and only the independent `openpilot.selfdrive.carrot.radar.radard_dpath` runs. It calculates leadOne first, then calculates leadTwo with the physical predictor and publishes `radarState` directly. With vision present, leadOne associates the front/SCC sources permitted by the selected track mode and can recover a corresponding raw point after a narrow probabilistic-match miss. If an allowed radar cannot correspond to central vision, vision remains the final safety fallback. The exceptions are mode `-1`, which uses SCC unconditionally from the start, and mode `3`, which uses SCC unconditionally after front-radar matching fails; these modes switch to vision only when SCC is absent. Front radar, SCC, and corner radar retain their source identity, and no learned radar-lead model is used.
+The manager never runs both radar implementations together. With `SsikssikRadarMode=0`, only the conventional `openpilot.selfdrive.controls.radard` runs and its leadOne/leadTwo selection is unchanged. With `SsikssikRadarMode=1`, that process is stopped and only the independent `openpilot.selfdrive.ssikssik.radar.radard_dpath` runs. It calculates leadOne first, then calculates leadTwo with the physical predictor and publishes `radarState` directly. With vision present, leadOne associates the front/SCC sources permitted by the selected track mode and can recover a corresponding raw point after a narrow probabilistic-match miss. If an allowed radar cannot correspond to central vision, vision remains the final safety fallback. The exceptions are mode `-1`, which uses SCC unconditionally from the start, and mode `3`, which uses SCC unconditionally after front-radar matching fails; these modes switch to vision only when SCC is absent. Front radar, SCC, and corner radar retain their source identity, and no learned radar-lead model is used.
 
 The headless validator can report existing radard and the experimental physical predictor separately. The visual replay runs only the new independent controller and physical predictor. Its leadOne/leadTwo are calculated again from the logged model and radar inputs; recorded conventional-radard lead roles and CUT-IN markers are never imported. The map always displays every measured corner-radar point in the current frame in purple, including stationary points that are not motion-prediction candidates; `F` toggles raw front-radar points. Replay does not change longitudinal control.
 
@@ -183,12 +183,12 @@ For older logs whose recorded corner tracks predate stable object IDs, replay re
 
 Playback keeps confirmed CUT-IN candidates visible but pauses only on the first frame where one is actually promoted to `leadTwo`, matching the point where an enabled vehicle would issue the sound. A confirmed candidate that is not selected as `leadTwo` remains an orange marker and does not pause; an audible L2 promotion is a green marker. A continuously selected object produces only one automatic pause, while a later new promotion can pause again after the selection has ended. The replay uses a readable Korean-capable font and Korean operator labels. Its distance plot covers -30 through 130 m, marks ego as a white point, encloses radar-backed leadOne in an orange square, vision-only leadOne in a blue square, and leadTwo in a yellow square. The right panel separately shows current L1/L2, confirmed candidate IDs, and the ID whose L2 promotion triggers the alert; a candidate row says `후보 확정(L2 미선택)`, `L2 승격·알림음`, or `L2 선택 유지` as applicable. Each candidate reports both its continuous predicted-overlap duration/start, such as `침범=1.5s@+3.0s`, and recent net inward progress/directionality, such as `방향=0.28m/0.85`. The full-log continuity graph below the map plots radar-backed leadOne in orange, vision-only leadOne in blue, and leadTwo in yellow. Missing leads and unrelated track-ID changes break the line; a near-stationary ID handoff remains connected only when its adjacent distance, lateral position, and speed are physically continuous. The continuity graph expands across the window and shares the seek bar's exact horizontal time axis: clicking anywhere in the lead graph seeks both cursors to that time. Manually seeking on the bar or graph re-arms all later sound-promotion events, so resuming with Space pauses again at the following audible L2 promotion. Press `F` to show or hide measured front-radar points without changing the processing sensor. In the bird's-eye map, gray lines are model lane lines, the white dashed line is their displayed center, and the blue line is the model path used as the predictor's only corridor. The lane center is never substituted into the calculation. By default, every track's source-colored filled fading trail is exactly the path-relative `(S, dPath)` history used by the predictor. Gray hollow rings mean an unselected or control-ineligible future, including a new front point inside 5 m; green means current-path motion eligible for control selection or a sticky selected lead. Orange covers the complete continuous corridor-overlap interval of a confirmed predictor CUT-IN; it does not turn gray at a farther horizon merely because uncertainty lowers that individual horizon's score. `H` shows or hides these predictor histories and futures. `A` separately overlays the ego-motion-stabilized raw radar `(xRel, yRel)` history in gray for diagnosis. That optional overlay is observation-derived, not ground-truth target motion, and is not the prediction history. Ego yaw is used only to align this optional raw overlay; it is not applied again to synchronized `dPath`. The horizontal seek bar marks pre-deceleration in cyan, confirmed CUT-IN candidates in orange, audible L2 promotions in green, and maintained validation windows above the bar; it has no existing-radard markers. The radar map is an ego-coordinate view, not a perspective overlay on qcamera. Use Space to pause, Left/Right to seek by key, Up/Down to change playback speed, `M` to show or hide all three event-marker types, and `R` to restart and re-arm handled L2-promotion pauses. `I`, `C`, and `S` apply CUT-IN, CLEAR, or STATIONARY labels. Inside a maintained validation window they update that case; outside those windows a label is stored in `radar_trajectory_labels.json`.
 
-The replay slider is now the same six-position `Carrot Radar CUT-IN sensitivity` control used on the device: `0` Off, `1` Insensitive, `2` Slightly insensitive, `3` Normal, `4` Sensitive, and `5` Very sensitive. It applies the production sensor-specific probability threshold, directionality threshold, and measured-motion dwell together, and saves the selected level in the user's local `carrotpilot/radar_validation.json`. `T` changes the radar input mode but keeps the same sensitivity level and applies that sensor's production policy. The physical future horizon is fixed at 5.0 seconds in both replay and production; the vehicle body must still overlap the corridor continuously for at least 0.5 seconds, and a single grazing sample is insufficient. Releasing the slider recalculates and caches the selected policy, then reports CUT-IN entries and leadTwo frames. `--sensitivity 3` supplies a one-run initial level. `--prob` remains only as an advanced one-run probability-threshold override for fixed comparisons; moving the UI sensitivity control returns to the complete production policy. The replay never changes conventional radard or stored manual labels.
+The replay slider is now the same six-position `ssikssik Radar CUT-IN sensitivity` control used on the device: `0` Off, `1` Insensitive, `2` Slightly insensitive, `3` Normal, `4` Sensitive, and `5` Very sensitive. It applies the production sensor-specific probability threshold, directionality threshold, and measured-motion dwell together, and saves the selected level in the user's local `carrotpilot/radar_validation.json`. `T` changes the radar input mode but keeps the same sensitivity level and applies that sensor's production policy. The physical future horizon is fixed at 5.0 seconds in both replay and production; the vehicle body must still overlap the corridor continuously for at least 0.5 seconds, and a single grazing sample is insufficient. Releasing the slider recalculates and caches the selected policy, then reports CUT-IN entries and leadTwo frames. `--sensitivity 3` supplies a one-run initial level. `--prob` remains only as an advanced one-run probability-threshold override for fixed comparisons; moving the UI sensitivity control returns to the complete production policy. The replay never changes conventional radard or stored manual labels.
 
 An arbitrary log outside the maintained list can be opened directly as a module. Replay automatically uses `qcamera.ts` from the same segment directory.
 
 ```powershell
-.venv\Scripts\python.exe -m openpilot.selfdrive.carrot.radar.tools.radar_lead_simulator `
+.venv\Scripts\python.exe -m openpilot.selfdrive.ssikssik.radar.tools.radar_lead_simulator `
   "W:\routes\vehicle\segment\rlog.zst" --start 30 --paused
 ```
 
@@ -222,17 +222,17 @@ The ADAS preset enabling corner radar means that its harness can access such a c
 
 ## Code references
 
-- Setting ranges and descriptions: `openpilot/selfdrive/carrot_settings.json`
+- Setting ranges and descriptions: `openpilot/selfdrive/ssikssik_settings.json`
 - Existing production radar lead selection: `openpilot/selfdrive/controls/radard.py`
-- Independent dPath RadarD: `openpilot/selfdrive/carrot/radar/radard_dpath.py`
-- Front/SCC-to-vision leadOne matching: `openpilot/selfdrive/carrot/radar_motion/primary.py`
-- LeadOne-first and leadTwo-second control order: `openpilot/selfdrive/carrot/radar_motion/controller.py`
-- Physical shadow predictor: `openpilot/selfdrive/carrot/radar_motion/predictor.py`
-- dPath leadTwo selection: `openpilot/selfdrive/carrot/radar_motion/lead_selection.py`
-- PC replay: `openpilot/selfdrive/carrot/radar/tools/radar_validation_replay.py`
+- Independent dPath RadarD: `openpilot/selfdrive/ssikssik/radar/radard_dpath.py`
+- Front/SCC-to-vision leadOne matching: `openpilot/selfdrive/ssikssik/radar_motion/primary.py`
+- LeadOne-first and leadTwo-second control order: `openpilot/selfdrive/ssikssik/radar_motion/controller.py`
+- Physical shadow predictor: `openpilot/selfdrive/ssikssik/radar_motion/predictor.py`
+- dPath leadTwo selection: `openpilot/selfdrive/ssikssik/radar_motion/lead_selection.py`
+- PC replay: `openpilot/selfdrive/ssikssik/radar/tools/radar_validation_replay.py`
 - Hyundai/Kia radar parsing: `opendbc_repo/opendbc/car/hyundai/radar_interface.py`
 - Non-CAN FD radar activation: `opendbc_repo/opendbc/car/hyundai/interface.py`
-- First-run presets: `openpilot/selfdrive/carrot/server/features/intro/presets.py`
+- First-run presets: `openpilot/selfdrive/ssikssik/server/features/intro/presets.py`
 
 ## Predicted CUT-OUT handling
 

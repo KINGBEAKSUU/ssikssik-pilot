@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import json
 import math
 
-from openpilot.selfdrive.carrot.xiaoge.xiaoge_vision import (
+from openpilot.selfdrive.ssikssik.xiaoge.xiaoge_vision import (
   XIAOGE_BLINDSPOT_TIMEOUT_NS, XIAOGE_LANE_TIMEOUT_NS, XiaogeVisionResult, parse_xiaoge_vision_payload,
 )
 

@@ -44,7 +44,7 @@ second stop was not recorded; do not present that timing as proven.
 Only the SHA256-verified comma binaries below are accepted. A changed or unknown
 binary fails before graphics initialization, rather than applying an ownership
 workaround to a potentially fixed library. Desktop/non-comma rendering is
-unchanged. Native builds include `libcarrot_gbm_cleanup.so` through SCons.
+unchanged. Native builds include `libssikssik_gbm_cleanup.so` through SCons.
 
 | Package | Native binary SHA256 |
 | --- | --- |

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/ajouatom/openpilot/blob/carrot-wip/tools/docs/wiki_settings/content.schema.json",
-  "title": "Carrot Wiki published setting content",
+  "title": "ssikssik Wiki published setting content",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -32,7 +32,7 @@ def main():
   with tarfile.open(archive) as source:
     source.extractall(args.work/'source', filter='data')
   tree, = (args.work/'source').iterdir()
-  patch = verified(ROOT/'carrot-b1.patch', '', manifest['files']['carrot-b1.patch'])
+  patch = verified(ROOT/'ssikssik-b1.patch', '', manifest['files']['ssikssik-b1.patch'])
   subprocess.run(['patch', '-p1', '--batch', '-i', str(patch)], cwd=tree, check=True)
   for name, digest in manifest['printf'].items():
     source = verified(args.work/name,

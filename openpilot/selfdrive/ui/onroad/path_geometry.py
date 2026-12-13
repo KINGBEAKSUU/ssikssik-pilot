@@ -1,4 +1,4 @@
-"""Batch the interpolation and projection of the Carrot path ribbon."""
+"""Batch the interpolation and projection of the ssikssik path ribbon."""
 import numpy as np
 
 from openpilot.system.ui.lib import native_draw, native_geometry

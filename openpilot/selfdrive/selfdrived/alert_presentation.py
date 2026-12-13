@@ -1,7 +1,7 @@
 """Mici wording and typography, independent of event selection and alert policy.
 
 Presentation data comes from Wayon b7660d1d403938c464d4f14f842449e3f0e64ebd.
-Only existing Carrot alerts are decorated; the data cannot create events.
+Only existing ssikssik alerts are decorated; the data cannot create events.
 """
 import json
 import math
@@ -18,7 +18,7 @@ EVENT_TYPE_JSON_NAME = {
   "softDisable": "SOFT_DISABLE", "immediateDisable": "IMMEDIATE_DISABLE", "permanent": "PERMANENT",
 }
 
-# The verified reference and current Carrot schema both use numbered DM events.
+# The verified reference and current ssikssik schema both use numbered DM events.
 # Accept legacy warning/preDriver*/promptDriver* editor keys as data, never as
 # enums or event types in EVENTS. Exact current-schema entries take precedence.
 LEGACY_DM_KEYS = {

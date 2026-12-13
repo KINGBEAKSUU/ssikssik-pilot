@@ -135,10 +135,10 @@ def test_existing_worker_dispatches_only_with_opt_in(monkeypatch, tmp_path):
 def test_worker_modes_select_engines_and_bound_transport(monkeypatch, tmp_path, comparison, revalidated, override, start_enabled, single):
   import sys
   from openpilot.selfdrive.modeld import signal_tracking_shadow as worker
-  from openpilot.selfdrive.carrot import signal_assist_runtime
-  from openpilot.selfdrive.carrot import signal_display
+  from openpilot.selfdrive.ssikssik import signal_assist_runtime
+  from openpilot.selfdrive.ssikssik import signal_display
   from tools.signal_analysis import signal_tracker
-  from openpilot.selfdrive.carrot import signal_mode
+  from openpilot.selfdrive.ssikssik import signal_mode
   if single:
     monkeypatch.setattr(worker, 'DIRECTORY', tmp_path)
     monkeypatch.setattr(signal_mode, 'signal_mode', lambda: 2)
@@ -149,7 +149,7 @@ def test_worker_modes_select_engines_and_bound_transport(monkeypatch, tmp_path, 
   (tmp_path / 'revalidated_enabled').write_text(str(int(revalidated)))
   (tmp_path / 'display_enabled').write_text('1')
   (tmp_path / 'start_guard_enabled').write_text(str(int(start_enabled)))
-  from openpilot.selfdrive.carrot import signal_start_guard
+  from openpilot.selfdrive.ssikssik import signal_start_guard
   monkeypatch.setattr(signal_start_guard, 'publish_start_observation', lambda *a: None)
   rgb = object()
   calls, events, published = [], [], []

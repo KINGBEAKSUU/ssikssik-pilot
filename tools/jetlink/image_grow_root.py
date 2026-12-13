@@ -1,4 +1,4 @@
-"""Expand only the marked Carrot image's last APP partition on its SD card."""
+"""Expand only the marked ssikssik image's last APP partition on its SD card."""
 import json
 import os
 from pathlib import Path
@@ -16,7 +16,7 @@ def validate_layout(layout, expected_start, disk_sectors):
   app = next(p for p in parts if p['node'] == '/dev/mmcblk0p1')
   setup = next(p for p in parts if p['node'] == '/dev/mmcblk0p16')
   if len(parts) != 16 or app['name'] != 'APP' or app['start'] != expected_start or setup['name'] != 'CARROT_SETUP':
-    raise ValueError('Not the expected Carrot SD layout')
+    raise ValueError('Not the expected ssikssik SD layout')
   if any(p['start'] + p['size'] > app['start'] for p in parts if p is not app):
     raise ValueError('APP must be the last physical partition')
   if app['start'] + app['size'] > disk_sectors - 33:

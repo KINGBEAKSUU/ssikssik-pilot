@@ -4,7 +4,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).resolve().parents[2] / 'openpilot/selfdrive/carrot/cluster')]
+sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).resolve().parents[2] / 'openpilot/selfdrive/ssikssik/cluster')]
 import hud_health as hud
 from host_health import thermal_health, storage_health
 

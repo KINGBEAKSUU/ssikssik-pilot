@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 
-log = logging.getLogger('carrot.jetlink.lpm')
+log = logging.getLogger('ssikssik.jetlink.lpm')
 PERMITS = {'0', 'u1', 'u2', 'u1_u2'}
 QUIET_SECONDS = 30.
 

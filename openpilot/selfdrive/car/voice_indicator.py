@@ -2,7 +2,7 @@
 from openpilot.cereal import log
 from opendbc.car.hyundai.values import HyundaiFlags, HyundaiSafetyFlags
 from opendbc.car.volkswagen.values import VolkswagenFlags
-from openpilot.selfdrive.carrot.bluetooth.model import atomic_json
+from openpilot.selfdrive.ssikssik.bluetooth.model import atomic_json
 from openpilot.selfdrive.controls.lib.desire_lib.assistant_lane import ROOT, IDENTITY
 
 

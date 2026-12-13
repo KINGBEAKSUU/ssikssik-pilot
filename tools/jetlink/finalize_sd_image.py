@@ -41,7 +41,7 @@ def write(root, name, content, mode=0o644):
 def clean_accounts(passwd_text, group_text):
   users = [line.split(':') for line in passwd_text.splitlines() if line]
   users = [entry for entry in users if int(entry[2]) < 1000 or entry[0] == 'nobody']
-  users.append(['jetlink', 'x', '1000', '1000', 'Carrot Jetlink', '/home/jetlink', '/bin/bash'])
+  users.append(['jetlink', 'x', '1000', '1000', 'ssikssik Jetlink', '/home/jetlink', '/bin/bash'])
   names = {entry[0] for entry in users}
   groups = [line.split(':') for line in group_text.splitlines() if line]
   groups = [entry for entry in groups if int(entry[2]) < 1000 or entry[0] == 'nogroup']
@@ -213,11 +213,11 @@ def provision(root, setup, bundle, stage):
   from install_usbc import configure as configure_usbc
   configure_usbc(root)
   enable(root, 'carrot-image-setup.service',
-         '[Unit]\nDescription=Carrot per-device SD provisioning\nAfter=local-fs.target\nBefore=ssh.service NetworkManager.service\n'
+         '[Unit]\nDescription=ssikssik per-device SD provisioning\nAfter=local-fs.target\nBefore=ssh.service NetworkManager.service\n'
          '[Service]\nType=oneshot\nExecStart=/usr/bin/python3 ' + script + 'image_first_boot.py\nRemainAfterExit=yes\n'
          '[Install]\nWantedBy=multi-user.target\n')
   enable(root, 'carrot-image-grow.service',
-         '[Unit]\nDescription=Expand Carrot SD root filesystem once\nAfter=local-fs.target\n'
+         '[Unit]\nDescription=Expand ssikssik SD root filesystem once\nAfter=local-fs.target\n'
          'ConditionPathExists=!/var/lib/carrot-jetlink/root-expanded.json\n'
          '[Service]\nType=oneshot\nExecStart=/usr/bin/python3 ' + script + 'image_grow_root.py\n'
          'Nice=19\nIOSchedulingClass=idle\nTimeoutStartSec=180\n[Install]\nWantedBy=multi-user.target\n')
@@ -228,7 +228,7 @@ def provision(root, setup, bundle, stage):
   (setup/'IMAGE.json').write_text(json.dumps(marker, indent=2) + '\n')
   (setup/'setup.example.json').write_text(json.dumps({'hostname': 'carrot-jetson', 'ssh_public_keys': ['REPLACE_WITH_YOUR_SSH_PUBLIC_KEY'],
        'wifi': {'ssid': 'YOUR_SSID', 'password': 'YOUR_WIFI_PASSWORD'}}, indent=2) + '\n')
-  (setup/'README.txt').write_text('Carrot Jetson candidate SD image.\nCopy setup.example.json to setup.json and configure your own SSH public key.\n'
+  (setup/'README.txt').write_text('ssikssik Jetson candidate SD image.\nCopy setup.example.json to setup.json and configure your own SSH public key.\n'
      'Remove the wifi object to use Ethernet DHCP. Login: jetlink; no default password.\n'
      'setup.json is consumed at first boot. Never redistribute a provisioned SD card.\n'
      'Requires matching Jetson Orin Nano Super QSPI firmware / L4T 36.4.7.\n'

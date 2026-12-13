@@ -18,7 +18,7 @@ def cut_input(role=POWER_ROLE, voter=VOTER):
   The caller debounces an empty port. Check again here, immediately before
   changing the charger, because sudo/process startup can overlap attachment.
   Even explicit iOS configuration is not proof of an independently powered
-  comma, so Carrot deliberately omits upstream's attached-iPhone exception.
+  comma, so ssikssik deliberately omits upstream's attached-iPhone exception.
   """
   if role.read_text().strip() != 'none':
     return 'deferred'

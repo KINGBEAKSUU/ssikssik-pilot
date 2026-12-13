@@ -140,7 +140,7 @@ def test_only_one_touch_can_is_sent_for_a_continuing_hold(tmp_path):
 def test_native_hold_reader_clears_stale_and_preserves_unrelated_vehicles(tmp_path):
   import json
   from types import SimpleNamespace
-  from openpilot.selfdrive.carrot.bluetooth.physical import HoldReader
+  from openpilot.selfdrive.ssikssik.bluetooth.physical import HoldReader
   path=tmp_path/'lease.json'
   params=SimpleNamespace(get_int=lambda _:1)
   cp=SimpleNamespace(carFingerprint='PROTOCOL_MATCHED_CAR',
@@ -158,7 +158,7 @@ def test_native_hold_reader_clears_stale_and_preserves_unrelated_vehicles(tmp_pa
 
 @pytest.mark.parametrize('value',[{}, {'stamp':float('nan')}, {'stamp':12}, {'stamp':10,'fingerprint':'other','mode':1,'direction':'left'}])
 def test_invalid_native_hold_lease_never_sets_hold(value):
-  from openpilot.selfdrive.carrot.bluetooth.physical import lease_value
+  from openpilot.selfdrive.ssikssik.bluetooth.physical import lease_value
   assert lease_value(value,10.1,'PROTOCOL_MATCHED_CAR')==0
 
 
@@ -294,7 +294,7 @@ def test_actual_source_loop_starts_from_audio_cue_before_model_turn(monkeypatch,
   from contextlib import nullcontext
   from types import SimpleNamespace as NS
   from test_blinker import Vehicle
-  from openpilot.selfdrive.carrot.bluetooth import model
+  from openpilot.selfdrive.ssikssik.bluetooth import model
   clock,sent=[10.],[]
   sm=Vehicle()
   sm['modelV2']=NS(meta=NS(desire='none',autoTurnSignal='none',autoTurnSignalLaneChange=False))
@@ -503,7 +503,7 @@ def test_tbt_source_preserves_confirmed_hold_through_receiver_override(monkeypat
   from contextlib import nullcontext
   from types import SimpleNamespace as NS
   from test_blinker import Vehicle
-  from openpilot.selfdrive.carrot.bluetooth import model
+  from openpilot.selfdrive.ssikssik.bluetooth import model
 
   clock, sent, leases = [10.], [], []
   received = set()
@@ -612,7 +612,7 @@ def test_b1_voice_uses_receiver_lamps_when_vehicle_port_has_none(direction, bit)
 @pytest.mark.parametrize('fault', ['passive', 'longitudinal', 'contract', 'protocol', None])
 def test_hold_capability_is_protocol_based(fault):
   from types import SimpleNamespace as NS
-  from openpilot.selfdrive.carrot.bluetooth.physical import native_hold_supported, lease_value
+  from openpilot.selfdrive.ssikssik.bluetooth.physical import native_hold_supported, lease_value
   cp = NS(brand='other' if fault == 'protocol' else 'hyundai', passive=fault == 'passive',
           openpilotLongitudinalControl=fault != 'longitudinal', extFlags=0 if fault == 'contract' else 1 << 19,
           carFingerprint='ANY_MATCHING_CAR')

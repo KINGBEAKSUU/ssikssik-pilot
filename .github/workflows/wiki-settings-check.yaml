@@ -5,7 +5,7 @@ on:
     branches:
       - carrot-wip
     paths:
-      - "openpilot/selfdrive/carrot_settings.json"
+      - "openpilot/selfdrive/ssikssik_settings.json"
       - "tools/docs/wiki_settings/**"
       - "docs/user/ko/**"
       - "docs/user/en/**"

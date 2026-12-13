@@ -3,7 +3,7 @@ import pytest
 
 from opendbc.car.toyota.ars510.interface import Ars510NativeRadarInterface, FUSED_CONFIG
 from opendbc.car.toyota.ars510.support import parse_0x192, parse_acc_target, parse_acc_target_position
-from opendbc.car.toyota.tests.test_ars510_carrot import speed_frame
+from opendbc.car.toyota.tests.test_ars510_ssikssik import speed_frame
 
 
 def test_toyota_ego_reference_is_corrected_without_rescaling_direct_ego():

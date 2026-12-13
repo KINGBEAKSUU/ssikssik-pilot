@@ -1,4 +1,4 @@
-"""Recorded-input Carrot state-machine replay, NOT MPC or vehicle simulation.
+"""Recorded-input ssikssik state-machine replay, NOT MPC or vehicle simulation.
 
 Only load trusted local decoded.pkl files. Camera observer timestamps are causal;
 labels are consulted after decisions for scoring. Parameter polling, lane-change
@@ -21,7 +21,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
-from openpilot.selfdrive.carrot.signal_assist import SignalAssist
+from openpilot.selfdrive.ssikssik.signal_assist import SignalAssist
 
 
 def load_file(path, name):
@@ -46,15 +46,15 @@ class Events:
 
 
 def planner_class(source):
-  helpers = load_file(REPO / 'openpilot/selfdrive/carrot/t_follow.py', 'replay_tf')
-  stop = load_file(REPO / 'openpilot/selfdrive/carrot/traffic_stop.py', 'replay_stop')
+  helpers = load_file(REPO / 'openpilot/selfdrive/ssikssik/t_follow.py', 'replay_tf')
+  stop = load_file(REPO / 'openpilot/selfdrive/ssikssik/traffic_stop.py', 'replay_stop')
   filters = load_file(REPO / 'openpilot/common/filter_simple.py', 'replay_filters')
   driving = Enum('DrivingMode', dict(Eco=1, Safe=2, Normal=3, High=4))
   ns = dict(time=time, np=np, Enum=Enum, DT_MDL=.05, CV=NS(MS_TO_KPH=3.6, KPH_TO_MS=1/3.6),
             DrivingMode=driving, DrivingModeDetector=NS, LaneChangeGapPlan=NS, LaneChangeGapTracker=NS,
             Params=lambda: NS(get_int=lambda name: 2 if name == 'MyDrivingMode' else 0),
             Events=Events, EventName=EventNames(), log=NS(LongitudinalPersonality=NS(standard=1)),
-            get_carrot_man=lambda sm: None, get_mode_lead_response=lambda requested, mode: requested,
+            get_ssikssik_man=lambda sm: None, get_mode_lead_response=lambda requested, mode: requested,
             RADAR_TO_CAMERA=1.52, MyMovingAverage=filters.MyMovingAverage,
             TrafficStopModelLeadMatcher=stop.TrafficStopModelLeadMatcher,
             is_traffic_stop_entry_allowed=stop.is_traffic_stop_entry_allowed)
@@ -63,7 +63,7 @@ def planner_class(source):
            (isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) and
             all(isinstance(t, ast.Name) and t.id.isupper() for t in n.targets))]
   exec(compile(ast.Module(nodes, type_ignores=[]), 'carrot_source_replay', 'exec'), ns)
-  cls = ns['CarrotPlanner']
+  cls = ns['SsikssikPlanner']
   cls._params_update = lambda self: None
   cls._update_driving_mode = lambda self, sm: None
   cls._update_model_desire = lambda self, sm: None
@@ -79,7 +79,7 @@ def nested(x):
 
 
 def run(root, out, reference, cadence, latency):
-  source = (REPO / 'openpilot/selfdrive/carrot/carrot_functions.py').read_text(encoding='utf-8')
+  source = (REPO / 'openpilot/selfdrive/ssikssik/ssikssik_functions.py').read_text(encoding='utf-8')
   cls, ns = planner_class(source)
   old_cls, old_ns = planner_class(reference)
   planners = [old_cls(), cls(), cls(SignalAssist())]
@@ -167,7 +167,7 @@ def run(root, out, reference, cadence, latency):
                  moving_changed_stop_frames=sum(r['base_state'] not in (3, 5) and r['state'] in (3, 5) for r in moving),
                  moving_min_distance=min((r['stop'] for r in moving), default=None),
                  reason_counts=dict(collections.Counter(r['reason'] for r in trace)),
-                 limits='Recorded-input Carrot state machine only. No actuator/MPC/changed camera response. Defaults for saved Params; recorded mode, no carrotMan navigation. Forward ROI is not ego-lane proof. Reused reviewed video.')
+                 limits='Recorded-input ssikssik state machine only. No actuator/MPC/changed camera response. Defaults for saved Params; recorded mode, no carrotMan navigation. Forward ROI is not ego-lane proof. Reused reviewed video.')
   stem = f'{cadence}_{round(latency*1000)}'
   (out / (stem+'.json')).write_text(json.dumps(summary, indent=2))
   (out / (stem+'.jsonl')).write_text(''.join(json.dumps(r)+'\n' for r in trace))

@@ -83,7 +83,7 @@ retained. A fresh active Jetlink nav status requests map rendering without
 misusing `UsbGpuActive`, which controls the separate eGPU path. Map rendering
 stops when that demand expires unless HUD/Web/eGPU independently needs it.
 
-Existing Carrot navigation source selection, map tile credentials/availability,
+Existing ssikssik navigation source selection, map tile credentials/availability,
 driver monitoring, control/validity policies and internal fallback remain from
 the base branch. No map or route is fabricated when a provider is unavailable.
 The guarded external-model join and failure/disengagement signaling are retained.
@@ -122,7 +122,7 @@ before activation. A failed candidate retains the previous runtime.
 | --- | --- |
 | `codex/jetson-nav-rl` | Root-registered `nav-rl-80eedcdd-v1` |
 | `codex/jetson-resaction` | Previously registered `resaction-2fb4ac4-v2` |
-| Official Carrot branch | Its signed official release via existing Internet updates |
+| Official ssikssik branch | Its signed official release via existing Internet updates |
 
 Change the comma branch, then **restart Jetson with comma USB attached**.
 Changing the comma branch while keeping Jetson powered does not rerun the boot
@@ -140,7 +140,7 @@ queue to FP16, as the TensorRT backend does. Map/state weights are unchanged.
 
 ONNX Runtime 1.31.0 CPUExecutionProvider compared **140 continuous frames plus
 8 frames replayed after reset** through the actual Jetlink client, host session,
-state queues and Carrot output parser. All 18580 driving values and all five
+state queues and ssikssik output parser. All 18580 driving values and all five
 next-state tensors were exactly equal (maximum absolute difference 0).
 Inputs cover all byte values, black/white/noise images, desire transitions,
 both traffic conventions, varying action delays, map+instruction, instruction

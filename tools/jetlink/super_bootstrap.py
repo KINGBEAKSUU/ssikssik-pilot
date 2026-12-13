@@ -153,7 +153,7 @@ def main():
     fcntl.flock(lock, fcntl.LOCK_EX)
     try:
       if not Path('/etc/carrot-jetlink-image.json').is_file():
-        raise ValueError('Expected a Carrot SD image')
+        raise ValueError('Expected a ssikssik SD image')
       info = inspect()
       validate_storage()
       previous = read_state(STATE)

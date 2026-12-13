@@ -198,7 +198,7 @@ def test_lamp_and_synthesized_stalk_feedback_cannot_request_steering(monkeypatch
   t = TestDesireHelperDriverIntent()
   t.setup_method()
   t.helper.bluetooth_commands = N(read=lambda **kw: None)
-  t.carrot_man.atcType = 'none'
+  t.ssikssik_man.atcType = 'none'
   t.helper.boundary_indicator.blocked = 1
   from openpilot.selfdrive.controls.tests.test_desire_helper import make_car_state
 
@@ -207,7 +207,7 @@ def test_lamp_and_synthesized_stalk_feedback_cannot_request_steering(monkeypatch
   cs.rightBlinkerStalkCount = 0
   for i in range(30):
     cs.leftBlinkerStalkCount = i
-    t.helper.update(cs, N(), True, 0.1, t.carrot_man, N())
+    t.helper.update(cs, N(), True, 0.1, t.ssikssik_man, N())
     assert t.helper.lane_change_state == log.LaneChangeState.off
     assert t.helper.desire == log.Desire.none
   t.helper.boundary_indicator.blocked = 0
@@ -233,7 +233,7 @@ def test_actual_source_loop_journals_then_taps_legacy_or_holds_observation(monke
   from contextlib import nullcontext
   import blink_source as source
   from test_blinker import Vehicle
-  from openpilot.selfdrive.carrot.bluetooth import model
+  from openpilot.selfdrive.ssikssik.bluetooth import model
 
   clock, sent, saved = [10.0], [], []
   sm = Vehicle()
@@ -403,9 +403,9 @@ def test_desire_helper_observes_manual_motion_during_navigation_preparation(monk
   # The real helper passes the navigation-independent admission to the detector.
   seen = []
   t.helper.boundary_indicator.update = lambda *a, **kw: seen.append(kw)
-  t.carrot_man.atcType = atc
+  t.ssikssik_man.atcType = atc
   t.helper.lane_change_state = log.LaneChangeState.preLaneChange
-  t.helper.update(cs, md, False, .1, t.carrot_man, N(), indicator_valid=True)
+  t.helper.update(cs, md, False, .1, t.ssikssik_man, N(), indicator_valid=True)
   assert seen == [{'enabled':True, 'valid':True, 'busy':False}]
 
 

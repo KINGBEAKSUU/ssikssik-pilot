@@ -4,7 +4,7 @@ from openpilot.cereal import car, log
 from openpilot.selfdrive.car.tesla_lane_signals import TeslaLaneSignals
 from openpilot.selfdrive.car.tesla_turn_signals import TeslaTurnSignals
 from openpilot.selfdrive.car.tests.test_tesla_turn_signals import N, echo, feedback, intent
-from openpilot.selfdrive.carrot.xiaoge.xiaoge_vision import XiaogeVisionResult
+from openpilot.selfdrive.ssikssik.xiaoge.xiaoge_vision import XiaogeVisionResult
 from openpilot.selfdrive.controls.lib.desire_helper import DesireHelper
 
 
