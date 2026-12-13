@@ -38,11 +38,11 @@ class TestJetlinkSleep(unittest.TestCase):
     usb.spawn_worker = Mock()
     usb.note_marks()
     self.attached.reset_mock()
-    usb.note_server("modeld", {"device": "orin", "sleep_after": 120})
+    usb.note_server("modeld", {"device": "orin", "sleep_after": 300})
 
   def test_release_after_idle_and_wake_on_next_drive(self):
     usb = self.usb
-    self.clock.return_value += 59.5
+    self.clock.return_value += 299.5
     usb.step()
     self.transport.close.assert_not_called()
     self.clock.return_value += .5
@@ -62,21 +62,39 @@ class TestJetlinkSleep(unittest.TestCase):
 
   def test_model_or_provisioning_keeps_usb_alive(self):
     usb = self.usb
-    self.clock.return_value += 120
+    self.clock.return_value += 360
     usb.lender.lent = True
     usb.step()
     usb.lender.lent = False
     usb.worker = Mock()
     usb.worker.poll.return_value = None
-    self.clock.return_value += 120
+    self.clock.return_value += 360
     usb.step()
     self.transport.close.assert_not_called()
     usb.worker.poll.return_value = usb.worker.returncode = 0
     usb.step()
     self.assertFalse(usb.dormant)
-    self.clock.return_value += 60
+    self.clock.return_value += 299.5
+    usb.step()
+    self.transport.close.assert_not_called()
+    self.clock.return_value += .5
     usb.step()
     self.assertTrue(usb.dormant)
+
+  def test_short_restart_gets_a_fresh_hold_even_without_a_borrower(self):
+    self.clock.return_value += 290
+    self.usb.step()
+    self.params.put_bool("IsOffroad", False)
+    self.usb.step()
+    self.clock.return_value += 600
+    self.params.put_bool("IsOffroad", True)
+    self.usb.step()
+    self.clock.return_value += 299.5
+    self.usb.step()
+    self.transport.close.assert_not_called()
+    self.clock.return_value += .5
+    self.usb.step()
+    self.transport.close.assert_called_once_with()
 
   def test_server_without_sleep_keeps_usb(self):
     self.usb.note_server("modeld", {"device": "orin", "sleep_after": 0})
@@ -86,7 +104,7 @@ class TestJetlinkSleep(unittest.TestCase):
     self.assertFalse(gadget.dormant())
 
   def test_settings_only_show_live_offroad_status(self):
-    record = {"mode": "usb", "at": self.clock(), "present": True, "dormant": True, "server": {"sleep_after": 120}}
+    record = {"mode": "usb", "at": self.clock(), "present": True, "dormant": True, "server": {"sleep_after": 300}}
     with patch.object(bridge, "hooks") as hooks:
       status = hooks.return_value.status.return_value
       status.phase, status.enabled, status.active, status.reason = "prepared", True, False, None

@@ -54,11 +54,9 @@ from pathlib import Path
 from jetlink.comma import gadget, lending, port, root
 
 POLL = 0.5
-# how long the gadget is held after the last thing that wanted it. The server
-# sleeps 120 s after the gadget goes; a stop inside the hold rejoins at once,
-# one outside it costs the ~8 s wake. It also covers a jetson that is still
-# enumerating when the run that woke it has already finished
-DORMANT_HOLD = 60.0
+# Hold USB for five idle minutes after parking. The server starts its
+# independent sleep timer only once the gadget disappears.
+DORMANT_HOLD = 300.0
 # how long settle() waits for its own re-enumeration before carrying on
 SETTLE_TIMEOUT = 10.0
 # after a borrower lets go. The server has just lost its client and is closing
@@ -187,6 +185,7 @@ class Owner:
     # process start: this daemon lives across ignitions, so a hold measured
     # from its birth would expire once and then release the gadget on every
     # wake with the jetson still coming up
+    self.was_offroad = True
     self.idle_since = time.monotonic()
     self.next_attempt = 0.0
     self.next_gadget_attempt = 0.0
@@ -759,6 +758,10 @@ class Owner:
     self.port.update(configured=self.configured, charge=ios and self.settings.charge_phone())
 
     offroad = self.settings.offroad()
+    if offroad and not self.was_offroad:
+      # Time spent onroad without a USB borrower must not shorten the hold.
+      self.idle_since = time.monotonic()
+    self.was_offroad = offroad
     if self.switch_mode(offroad, ios):
       return
     self.attached = gadget.host_attached()
