@@ -790,6 +790,16 @@
   font-size: 13px;
 }
 
+.setting-sheet__key {
+  margin-top: 4px;
+  color: var(--set-ink2);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 19px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
 .setting-sheet__title {
   margin: 0;
   font-size: 22px;
@@ -1123,14 +1133,6 @@
   letter-spacing: -0.01em;
   white-space: pre-line;
   overflow-wrap: anywhere;
-}
-
-.setting-sheet__key {
-  display: none;
-  margin-top: 10px;
-  color: var(--set-ink3);
-  font-family: var(--font-mono);
-  font-size: 12px;
 }
 
 .setting-sheet__acts {

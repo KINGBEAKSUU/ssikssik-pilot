@@ -1114,6 +1114,7 @@ function openSettingSheet(options) {
       <div class="setting-sheet__heading">
         <div class="setting-sheet__kicker"></div>
         <h2 class="setting-sheet__title" id="settingSheetTitle"></h2>
+        <div class="setting-sheet__key" dir="ltr"></div>
       </div>
       <button type="button" class="setting-sheet__close">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
@@ -1129,14 +1130,15 @@ function openSettingSheet(options) {
     </div>
     <div class="setting-sheet__tools"></div>
     <p class="setting-sheet__descr"></p>
-    <div class="setting-sheet__key"></div>
     <div class="setting-sheet__acts"></div>
   `;
   sheet.querySelector(".setting-sheet__title").textContent = title;
   const kickerNode = sheet.querySelector(".setting-sheet__kicker");
   if (kicker && kicker !== title) kickerNode.textContent = kicker;
   else kickerNode.remove();
-  sheet.querySelector(".setting-sheet__key").textContent = item.name;
+  const keyNode = sheet.querySelector(".setting-sheet__key");
+  if (item.name && item.name !== title) keyNode.textContent = item.name;
+  else keyNode.remove();
   const close = sheet.querySelector(".setting-sheet__close");
   close.setAttribute("aria-label", getUIText("setting_sheet_close", "Close"));
   close.onclick = () => closeSettingSheet();
