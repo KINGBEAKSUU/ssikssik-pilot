@@ -15,7 +15,7 @@ export function settingUnits(item = {}, metric = true, language = "en") {
   const decimals = item.display_decimals || 0;
   const quantum = 1 / (10 ** decimals);
   let scale = quantum;
-  if (decimals && type === "timeSec") unit = ({ ko: "초", zh: "秒" })[language] || unit;
+  if (item.display_decimals != null && type === "timeSec") unit = ({ ko: "초", zh: "秒" })[language] || unit;
   let precision = 4;
   if (!metric) {
     if (type === "speedKph") { unit = "mph"; scale = 1 / 1.609344; precision = 2; }

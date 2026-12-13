@@ -909,7 +909,7 @@ def test_every_declared_display_unit_is_one_the_ui_knows(params):
 def test_fixed_point_units_use_integer_storage(params):
   for item in params:
     if 'display_decimals' in item:
-      assert item['display_decimals'] in (1, 2, 3)
+      assert item['display_decimals'] in (0, 1, 2, 3)
       assert all(isinstance(item[key], int) for key in ('min', 'max', 'unit', 'default'))
       assert not item.get('options')
 

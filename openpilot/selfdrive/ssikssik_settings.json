@@ -899,18 +899,20 @@
     {
       "group": "감속제어",
       "name": "AutoCurveSpeedResponse",
-      "title": "커브감속 미리보기 시간",
-      "descr": "커브 감속을 얼마나 미리 시작할지 정합니다. 1/10초 단위이며 기본 10(1.0초)입니다. 높이면 감속이 더 일찍 시작됩니다. 속도 계획이 낮아진 목표를 2~3초에 걸쳐 따라가므로, 램프 진입이 빠르면 20(2.0초)부터 시험하세요. 높으면 커브 전에 더 일찍 느려집니다.",
+      "title": "커브 감속 미리보기 시간",
+      "descr": "카메라 모델이 예측한 커브에 맞춰 감속을 얼마나 미리 준비할지 정하는 기준 시간입니다. 0.1초 단위로 입력합니다. 값이 클수록 감속을 더 일찍 준비합니다. 실제 감속 시점은 속도와 가속도에 따라 달라집니다.",
       "egroup": "DECEL",
       "etitle": "CurveDecelLookahead",
-      "edescr": "How early curve slowing starts. Units of 0.1 s, default 10 (1.0 s). Higher values start slowing earlier. The planner follows a lowered target over 2-3 s, so if ramp entries are fast, start testing at 20 (2.0 s). Too high slows down earlier before curves.",
+      "edescr": "Base preview time for slowing down before a curve predicted by the camera model. Enter seconds in steps of 0.1. Higher values prepare for deceleration earlier. Actual timing depends on speed and acceleration.",
       "cgroup": "减速控制",
       "ctitle": "弯道减速预判时间",
-      "cdescr": "决定弯道减速提前多久开始。单位0.1秒，默认10(1.0秒)。数值越高减速越早开始。速度规划需2~3秒跟随降低的目标，若进匝道过快，建议从20(2.0秒)开始测试。过高会在弯道前更早减速。",
+      "cdescr": "根据摄像头模型预测的弯道提前准备减速的基准时间。以 0.1 秒为单位输入。数值越大，越早准备减速。实际时机取决于车速和加速度。",
       "min": 5,
       "max": 30,
       "default": 10,
-      "unit": 1
+      "unit": 1,
+      "display_decimals": 1,
+      "display_unit": "timeSec"
     },
     {
       "group": "차량 조향",
@@ -1097,8 +1099,8 @@
     {
       "group": "조향일반",
       "name": "KeepRightLaneTime",
-      "title": "1차선 장시간 주행 시 2차선 복귀",
-      "descr": "고속도로·자동차전용도로 60km/h 이상에서 1차선(최좌측) 주행이 설정 시간 지속되면 비전·레이더로 2차선 안전(3초 연속) 확인 후 자동 복귀 (0=사용안함)",
+      "title": "1차로에서 2차로 복귀 대기 시간",
+      "descr": "고속도로·자동차전용도로에서 60km/h 이상으로 1차로를 주행할 때 적용합니다. 설정한 시간이 지나고 카메라와 레이더로 3초 연속 오른쪽 차로가 안전하다고 판단하면 2차로 복귀를 시도합니다. 0을 입력하면 이 기능이 꺼집니다.",
       "egroup": "LATSET",
       "etitle": "Keep Right From Lane 1",
       "edescr": "Return to lane 2 on highways (>=60kph) after staying in lane 1 for the set time once vision and radar confirm lane 2 is clear for 3s (0=off)",
@@ -1108,7 +1110,14 @@
       "min": 0,
       "max": 120,
       "default": 30,
-      "unit": 5
+      "unit": 5,
+      "display_unit": "timeSec",
+      "zero_label": {
+        "ko": "꺼짐",
+        "en": "Off",
+        "zh": "关闭"
+      },
+      "display_decimals": 0
     },
     {
       "group": "조향일반",
@@ -1838,7 +1847,7 @@
     {
       "group": "주행튜닝",
       "name": "AChangeCostStarting",
-      "title": "AChangeCostStarting",
+      "title": "출발 시 가속도 변화 억제",
       "descr": "출발가속도제한, 0:빠른가속도",
       "egroup": "LONG",
       "etitle": "AChangeCostStarting",
@@ -1887,7 +1896,7 @@
     {
       "group": "주행튜닝",
       "name": "TrafficStopDistanceAdjust",
-      "title": "TrafficStopDistanceAdjust",
+      "title": "신호 정차 위치 보정",
       "descr": "신호정지위치 보정. 정지점 바로 앞의 정지차가 확인되면 자동으로 차량 기준 보정",
       "egroup": "LONG",
       "etitle": "TrafficStopDistanceAdjust",
@@ -1980,7 +1989,7 @@
     {
       "group": "주행튜닝",
       "name": "VEgoStopping",
-      "title": "정지출발민감도x0.01",
+      "title": "정지·재출발 판단 속도",
       "descr": "계획 속도를 기준으로 정지 진입과 재출발을 판단합니다. 낮추면 정지 판단이 늦어지고 출발 시 정지 상태가 더 빨리 풀릴 수 있습니다. 최저값은 10(0.10m/s)이며, 기존에 10 미만으로 저장된 값도 자동으로 10으로 올립니다.",
       "egroup": "LONG",
       "etitle": "VEgoStoppingx0.01",

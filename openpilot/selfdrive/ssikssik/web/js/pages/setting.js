@@ -914,7 +914,7 @@ function formatSettingDisplayValue(p, value) {
 
 function formatSettingRangeMin(item) {
   // Keep the numeric input boundary visible when zero has a special meaning.
-  if (item?.display_decimals && item.zero_label && item.min === 0) return getSettingUnits(item).format(0);
+  if (item?.display_decimals != null && item.zero_label && item.min === 0) return getSettingUnits(item).format(0);
   return formatSettingDisplayValue(item, item?.min);
 }
 

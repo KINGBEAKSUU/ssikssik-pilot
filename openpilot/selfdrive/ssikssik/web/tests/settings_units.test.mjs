@@ -135,3 +135,30 @@ test("stopping distance keeps foot steps, deceleration stays signed and HDP keep
   assert.equal(hdp.title, "CCNC 계기판 HDP 표시");
   assert.deepEqual([hdp.min, hdp.max, hdp.default, hdp.options], [0, 2, 0, undefined]);
 });
+
+test("keep right shows seconds or off, retaining raw seconds and the navigation time settings", () => {
+  const p = item("KeepRightLaneTime");
+  const units = settingUnits(p, true, "ko");
+  const context = vm.createContext({ LANG: "ko", getDeclaredSettingOptionLabel: () => null, getSettingUnits: () => units });
+  vm.runInContext(fn("formatSettingDisplayValue") + "\n" + fn("formatSettingRangeMin"), context);
+  assert.equal(context.formatSettingDisplayValue(p, 0), "꺼짐");
+  assert.equal(context.formatSettingDisplayValue(p, p.default), "30초");
+  assert.equal(context.formatSettingRangeMin(p), "0초");
+  assert.equal(units.toRaw(35), 35);
+  for (const name of ["VehicleNaviCurveCtrlEnd", "VehicleSpeedCameraDistanceTime"]) {
+    const nav = item(name);
+    assert.equal(settingUnits(nav, true, "ko").format(nav.default), String(nav.default));
+  }
+});
+
+test("curve preview is editable in tenths of a second while stop and start keep their raw scales", () => {
+  const preview = settingUnits(item("AutoCurveSpeedResponse"), true, "ko");
+  assert.equal(preview.format(10), "1.0초");
+  assert.equal(preview.stepNumber(1), "0.1");
+  assert.equal(Math.round(preview.toRaw("1.3")), 13);
+  for (const [name, expected] of [["TrafficStopDistanceAdjust", "-150cm"], ["VEgoStopping", "50"], ["AChangeCostStarting", "10"]]) {
+    const p = item(name);
+    assert.equal(settingUnits(p, true, "ko").format(p.default), expected);
+    assert.equal(settingUnits(p).step, 1);
+  }
+});
