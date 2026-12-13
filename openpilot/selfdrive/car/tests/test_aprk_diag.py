@@ -278,6 +278,7 @@ def test_card_step_runs_probe_and_consumes_invalid_requests(rig, mode):
   controller = NS(CC=NS(aprk_state=1 if mode == 'owner' else 0, steer_angle_test=30 if mode == 'steering_owner' else 0))
   card = NS(CP=r.cp, CI=controller, aprk_diag=r.diag, sm=r.sm, initialized_prev=mode != 'startup',
             state_update=lambda: r.cs, state_publish=lambda cs: None,
+            v_cruise_helper=NS(frame=1, runtime_timing={}), apply_detail={},
             cruise_main_toggle=NS(update=lambda *a: False), card_diag_stage_current={}, card_diag_recv_ns=10_000_000_000,
             pm=NS(send=lambda name, msg: sent.append(msg)), runtime_diagnostics=NS(record=lambda **k: None),
             controls_update=lambda *a: controls.append(a))

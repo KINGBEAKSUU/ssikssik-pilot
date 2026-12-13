@@ -105,36 +105,11 @@
           "groups": [
             {
               "id": "LAB_BLINKER_KICK",
-              "ko": "[CAN-FD·CAN] Kick — 핸들로 차선을 넘으면 깜빡이",
-              "en": "[CAN-FD·CAN] Kick — blink when steering across a lane line",
-              "zh": "[CAN-FD·CAN] Kick — 转向越过车道线时闪烁",
+              "ko": "모델 차로변경",
+              "en": "Model lane changes",
+              "zh": "模型变道",
               "params": [
-                "CanfdBlinkerKick",
-                "CanfdBlinkerKickMode",
                 "CanfdBlinkerKickModelMode"
-              ]
-            },
-            {
-              "id": "LAB_BLINKER_EXT",
-              "ko": "[CAN-FD] 외부장치 Jetson·B1",
-              "en": "[CAN-FD] External device Jetson·B1",
-              "zh": "[CAN-FD] 外部设备 Jetson·B1",
-              "params": [
-                "AutoBlinkerControl",
-                "ManualLaneChangeIndicator",
-                "ManualTurnIndicator",
-                "ModelDesireIndicator",
-                "ModelPathIndicator"
-              ]
-            },
-            {
-              "id": "LAB_BLINKER_LEVER",
-              "ko": "[CAN-FD] 레버 판단 (0x3C1 읽기)",
-              "en": "[CAN-FD] Lever reading (0x3C1)",
-              "zh": "[CAN-FD] 拨杆判断 (读取 0x3C1)",
-              "params": [
-                "BlinkerLatchedTurn",
-                "LaneChangeLeverWait"
               ]
             },
             {
@@ -721,6 +696,47 @@
             "HyundaiCameraSCC",
             "IsLdwsCar",
             "HapticFeedbackWhenSpeedCamera"
+          ]
+        },
+        {
+          "id": "VEH_INDICATORS",
+          "ko": "깜박이 제어",
+          "en": "Indicator Control",
+          "zh": "转向灯控制",
+          "groups": [
+            {
+              "id": "INDICATOR_AUTO",
+              "ko": "자동 점등",
+              "en": "Automatic Indication",
+              "zh": "自动点亮",
+              "params": [
+                "AutoBlinkerControl",
+                "ManualLaneChangeIndicator",
+                "ManualTurnIndicator",
+                "ModelDesireIndicator",
+                "ModelPathIndicator"
+              ]
+            },
+            {
+              "id": "INDICATOR_OUTPUT",
+              "ko": "출력 장치",
+              "en": "Output Device",
+              "zh": "输出设备",
+              "params": [
+                "CanfdBlinkerKick",
+                "CanfdBlinkerKickMode"
+              ]
+            },
+            {
+              "id": "INDICATOR_LEVER",
+              "ko": "레버 동작",
+              "en": "Lever Behavior",
+              "zh": "拨杆操作",
+              "params": [
+                "BlinkerLatchedTurn",
+                "LaneChangeLeverWait"
+              ]
+            }
           ]
         },
         {
@@ -2426,15 +2442,15 @@
       "unit": 1
     },
     {
-      "group": "Joongyu Lab",
+      "group": "조향일반",
       "name": "ManualLaneChangeIndicator",
-      "title": "수동 차선변경 Turnlight (시험)",
+      "title": "수동 차선변경 깜박이(시험)",
       "descr": "수동 차선변경 자동깜박이는 좌측 차선 색상·중앙선 분류와 우측 로드에지 거리로 점등을 제한하지 않습니다. 5km/h 이상, 같은 방향 조향 의도와 실제 차선 접근, 차로 폭·경계 연속성·최근 차선 신뢰도 조건은 유지합니다. 자동조향은 요청하지 않습니다. 2초 이내 끝난 접근 신호 뒤에도 같은 방향의 실제 수동 턴을 별도로 확인해 새 요청을 만들며, 반대 방향의 새 차선접근은 연속 1초 소등 후 다시 확인할 수 있습니다. 운전자 레버·반대 램프·입력 오류·취소가 우선하며 자동조향 피드백 격리는 유지합니다. 중앙선 접근이나 도로 밖으로 움직이는 경우에도 표시될 수 있습니다.\n기존 수동 점등 중 최근 0.25초 안에 경계 0.5m 이내까지 접근했다면, 경계가 잠깐 물러나는 현상을 최대 0.25초 확인합니다. 양쪽 차선의 같은 방향 재배정이 확인된 Panda/SPAS 요청은 기존 첫 송신 기준 최소 2초를 적용하고, 재점등 대기는 확인된 차선 넘김 시점을 기준으로 계산합니다. 실제 반대 조향·레버·입력 오류는 즉시 취소합니다.",
-      "egroup": "Joongyu Lab",
-      "etitle": "Manual lane change Turnlight (test)",
+      "egroup": "LATSET",
+      "etitle": "Manual lane-change indicator (trial)",
       "edescr": "Manual lane-change indication no longer excludes OEM left marking colours or centre-line classifications, or right road-edge clearance. The 5km/h minimum, driver intent, measured boundary approach, valid lane width, continuity and recent target-line confidence remain required. It never requests automatic steering. After a boundary attempt ends within two seconds, an independently confirmed same-side manual turn can create a new request; a fresh opposite boundary approach can rearm after one continuous dark second. Driver lever, opposite lamps, invalid inputs and cancellation retain priority; steering-feedback isolation remains. Centre-line approaches and movements beyond the road can also indicate.\nDuring an existing manual indication, a boundary observed within 0.5m in the last 0.25s can bridge up to 0.25s of retreat. A confirmed paired lane reassignment on Panda/SPAS uses the existing two-second minimum from first submission, with rearm measured from the confirmed crossing. Opposite driver steering, stalk intervention and invalid inputs still cancel immediately.",
-      "cgroup": "Joongyu Lab",
-      "ctitle": "手动变道 Turnlight (测试)",
+      "cgroup": "转向设置",
+      "ctitle": "手动变道转向灯（试验）",
       "cdescr": "手动变道转向灯不再以左侧线色或中央线分类、右侧道路边缘间距限制点灯。仍要求车速至少5km/h、驾驶员意图、实际边界接近、有效车道宽度、连续性和近期目标线可信度，不请求自动转向。两秒内结束的接近请求后，独立确认的同向手动转弯可发出新请求；新的反向边界接近在双灯连续熄灭一秒后可重新确认。拨杆、反向灯、无效输入和取消仍优先，保留转向反馈隔离。接近中央线或驶向路外也可能点灯。\n已有手动指示期间，若最近0.25秒内接近边界至0.5米以内，可等待最多0.25秒确认短暂回退。Panda/SPAS确认双侧车道同向重新分配后，沿用首次发送起至少两秒的保持，重新允许点灯的等待从确认跨线时计算。驾驶员反向转向、拨杆操作和无效输入仍立即取消。",
       "min": 0,
       "max": 1,
@@ -2444,15 +2460,15 @@
       "risk": "high"
     },
     {
-      "group": "Joongyu Lab",
+      "group": "조향일반",
       "name": "ManualTurnIndicator",
-      "title": "수동 턴 Turnlight (시험)",
-      "descr": "손으로 좌·우회전하면(5~60km/h) 그쪽 깜빡이를 대신 켜고, 핸들이 돌아오면 끕니다.\n외부 깜빡이 장치(USB2CAN·BLE), Turnlight 자동제어 1·2에서만 동작합니다(SPAS·Kick을 켜면 꺼짐).\n주의: 주차장 코너·급커브에서도 켜질 수 있습니다.",
-      "egroup": "Joongyu Lab",
-      "etitle": "Manual turn Turnlight (test)",
-      "edescr": "When you turn left or right by hand (5–60 km/h), turns on that side's blinker and turns it off when the wheel returns.\nExternal blinker device (USB2CAN·BLE) only, with External device Turnlight auto control 1 or 2 (off when SPAS or Kick is on).\nCaution: it can also light in parking-lot corners and sharp curves.",
-      "cgroup": "Joongyu Lab",
-      "ctitle": "手动转弯 Turnlight (测试)",
+      "title": "수동 턴 자동깜박이(시험)",
+      "descr": "손으로 좌·우회전하면(5~60km/h) 그쪽 깜빡이를 대신 켜고, 핸들이 돌아오면 끕니다.\n외부 깜빡이 장치(USB2CAN·BLE), 깜박이 자동제어 1·2에서만 동작합니다(SPAS·Kick을 켜면 꺼짐).\n주의: 주차장 코너·급커브에서도 켜질 수 있습니다.",
+      "egroup": "LATSET",
+      "etitle": "Manual turn indicator (trial)",
+      "edescr": "When you turn left or right by hand (5–60 km/h), turns on that side's blinker and turns it off when the wheel returns.\nExternal blinker device (USB2CAN·BLE) only, with Automatic turn signals set to 1 or 2 (off when SPAS or Kick is on).\nCaution: it can also light in parking-lot corners and sharp curves.",
+      "cgroup": "转向设置",
+      "ctitle": "手动转弯转向灯（试验）",
       "cdescr": "手动左转或右转时(5–60km/h)自动打开该侧转向灯，方向盘回正后关闭。\n仅限外部转向灯设备(USB2CAN·BLE)，外部设备 Turnlight 自动控制为 1·2 时工作(开启 SPAS 或 Kick 时不工作)。\n注意: 停车场转角、急弯时也可能打开。",
       "min": 0,
       "max": 1,
@@ -2462,15 +2478,15 @@
       "risk": "high"
     },
     {
-      "group": "Joongyu Lab",
+      "group": "조향일반",
       "name": "ModelDesireIndicator",
-      "title": "모델 desire Turnlight (시험)",
-      "descr": "오픈파일럿이 스스로 회전·차선변경할 때 그쪽 깜빡이를 켭니다.\n외부 깜빡이 장치(USB2CAN·BLE), Turnlight 자동제어 1·2에서만 동작합니다(SPAS·Kick을 켜면 꺼짐).\n주의: 시험 기능입니다.",
-      "egroup": "Joongyu Lab",
-      "etitle": "Model desire Turnlight (test)",
-      "edescr": "Turns on the blinker when openpilot turns or changes lanes by itself.\nExternal blinker device (USB2CAN·BLE) only, with External device Turnlight auto control 1 or 2 (off when SPAS or Kick is on).\nCaution: test feature.",
-      "cgroup": "Joongyu Lab",
-      "ctitle": "模型 desire Turnlight (测试)",
+      "title": "모델 desire 자동깜박이(시험)",
+      "descr": "오픈파일럿이 스스로 회전·차선변경할 때 그쪽 깜빡이를 켭니다.\n외부 깜빡이 장치(USB2CAN·BLE), 깜박이 자동제어 1·2에서만 동작합니다(SPAS·Kick을 켜면 꺼짐).\n주의: 시험 기능입니다.",
+      "egroup": "LATSET",
+      "etitle": "Model desire indicator (trial)",
+      "edescr": "Turns on the blinker when openpilot turns or changes lanes by itself.\nExternal blinker device (USB2CAN·BLE) only, with Automatic turn signals set to 1 or 2 (off when SPAS or Kick is on).\nCaution: test feature.",
+      "cgroup": "转向设置",
+      "ctitle": "模型意图转向灯（试验）",
       "cdescr": "openpilot 自行转弯或变道时打开该侧转向灯。\n仅限外部转向灯设备(USB2CAN·BLE)，外部设备 Turnlight 自动控制为 1·2 时工作(开启 SPAS 或 Kick 时不工作)。\n注意: 测试功能。",
       "min": 0,
       "max": 1,
@@ -2480,15 +2496,15 @@
       "risk": "high"
     },
     {
-      "group": "Joongyu Lab",
+      "group": "조향일반",
       "name": "ModelPathIndicator",
-      "title": "모델 경로 Turnlight (시험)",
+      "title": "모델 경로 자동깜박이(시험)",
       "descr": "30km/h 이상에서 모델의 1~3초 경로가 차선 곡선을 넘어 이어지고 실제 제어 곡률도 같은 방향이면 깜박이를 표시합니다. 대상 차선 신뢰도 10% 이상, 연속적인 경계와 반복 관측이 필요합니다. 좌측 중앙선·우측 로드에지 제외 조건을 적용하며 자동 조향 요청은 추가하지 않습니다. 기본 꺼짐. 규격이 확인된 USB2CAN·BLE 출력 및 자동 깜박이 1·2번에서 지원합니다. 실제 램프와 주행 검증은 별도로 필요합니다.",
-      "egroup": "Joongyu Lab",
-      "etitle": "Model path Turnlight (test)",
+      "egroup": "LATSET",
+      "etitle": "Model path indicator (trial)",
       "edescr": "At 30km/h or above, indicates a model path crossing the curved boundary within 1–3 seconds while commanded curvature agrees. Requires target-line confidence of at least 10%, continuous geometry and repeated observations. Applies left centre-line and right road-edge exclusions; adds no steering request. Default OFF; verified USB2CAN·BLE output and AutoBlinkerControl 1 or 2. Physical lamp and road validation remain separate.",
-      "cgroup": "Joongyu Lab",
-      "ctitle": "模型路径 Turnlight (测试)",
+      "cgroup": "转向设置",
+      "ctitle": "模型路径转向灯（试验）",
       "cdescr": "车速至少30km/h，模型未来1至3秒路径持续越过弯曲车道边界，且控制曲率方向一致时显示转向灯。要求目标线置信度至少10%、连续边界及重复观测。排除左侧中央线及右侧道路边缘，不新增自动转向请求。 默认关闭，仅支持已确认规格的USB2CAN·BLE输出及自动转向灯模式1或2；实车验证另行进行。",
       "min": 0,
       "max": 1,
@@ -2498,15 +2514,15 @@
       "risk": "high"
     },
     {
-      "group": "Joongyu Lab",
+      "group": "조향일반",
       "name": "AutoTurnControlRightLaneChange",
-      "title": "CANFD(후측방 BSD) 우회전 전 자동 차선변경 거리(m)",
+      "title": "우회전 전 자동 차선변경 거리(m)",
       "descr": "0m는 끄기이며 최대 2000m까지 설정합니다. 최신 내비 정보로 고속도로·자동차전용도로가 확인되면 설정값을 사용하고, 일반도로·도로 정보 미확인 또는 만료 시에는 설정값과 500m 중 작은 거리를 사용합니다. 2000m로 설정하면 일반도로 500m·고속도로 2000m입니다. 차선 개수만으로 고속도로로 판단하지 않습니다. 기존 저장값은 유지합니다. 기존 켜짐 설정은 최초 재시작 시 250m로 전환합니다. 기존 ATC에 추가되는 기능입니다. ATC 1·2번에서 10km/h 이상이며 TBT 우회전·우측 분기까지 설정 거리 이내일 때 실제 턴 시작 전까지 우측 깜박이를 요청합니다. protocol-matched USB2CAN, BLE or Panda/SPAS 구성, AutoBlinkerControl=2, LaneChangeNeedTorque=0이 필요합니다. 후방은 유효한 차량 BSD 경고만 확인하며 코너 거리는 사용하지 않습니다. 우측 차선 전방 차량은 현재 거리와 상대속도로 예측한 3초 뒤 거리가 모두 5m 이상이어야 합니다. 전방 레이더 오류·수신 지연 시 시작하지 않습니다. 요청 전 조향은 조건 확인을 다시 시작하며, 요청 후 운전자 조향·수동 개입은 취소합니다. 10~30km/h에서 시작한 신호는 끝날 때까지 표시 전용으로 유지합니다. 30km/h 이상에서 시작한 신호만 기존 차선변경 흐름으로 연결합니다. 우측 차선부터 로드에지까지 2.5m 이상 여유가 필요합니다. 네이티브 Kick에서도 조건을 통과한 30km/h 이상 ATC 요청의 실제 점등을 기존 차선변경 판단으로 연결합니다. 표시 전용 신호와 취소 후 남은 점멸은 자동 조향에서 제외합니다. 시작 대기 4초와 기존 취소 조건은 유지하므로 최소 점멸 횟수를 보장하지 않습니다.",
-      "egroup": "Joongyu Lab",
-      "etitle": "CANFD(rear BSD) Auto lane change distance before a right turn (m)",
+      "egroup": "LATSET",
+      "etitle": "Right lane-change distance before a turn (m)",
       "edescr": "With fork preparation enabled, this distance also limits rightward pre-positioning on the mainline. Zero metres disables the add-on; the maximum setting is 2000m. Fresh, explicit motorway/expressway navigation uses the selected distance. Other roads, unknown or expired road information use the smaller of the setting and 500m. Selecting 2000m gives 500m on local roads and 2000m on highways. Lane count alone does not identify a highway. Existing stored values are preserved. The former ON setting migrates to 250m at startup. Adds to existing ATC modes 1 and 2. At 10km/h or above and within the configured distance of a TBT right turn or right fork, requests the right indicator until the turn starts. Requires the protocol-matched USB2CAN, BLE or Panda/SPAS setup, AutoBlinkerControl=2 and LaneChangeNeedTorque=0. Rear admission uses fresh OEM BSD warnings only, without corner distances. Every detected right-lane front target must be at least 5m away now and after a three-second constant-relative-speed projection. Radar errors or stale input block initiation. Steering before a request resets confirmation; driver intervention after a request cancels it. Signals started below 30km/h remain indication-only until they end; only starts at or above 30km/h enter ordinary lane-change handling. Requires at least 2.5m beyond the right boundary to the road edge. Native Kick also passes the physical lamp of an admitted ATC request started at or above 30km/h to ordinary lane-change admission. Display-only signals and remaining flashes after cancellation stay excluded from automatic steering. The four-second start wait and existing cancellation conditions remain; no minimum flash count is guaranteed.",
-      "cgroup": "Joongyu Lab",
-      "ctitle": "CANFD(后侧 BSD) 右转前自动变道距离(米)",
+      "cgroup": "转向设置",
+      "ctitle": "右转前自动变道距离(米)",
       "cdescr": "开启分岔提前变道后，此距离也用于限制主线右侧提前变道的启动范围。0米关闭，最大可设置2000米。最新导航明确确认为高速公路或汽车专用道路时使用设定距离；普通道路、道路类型未知或信息过期时使用设定值与500米中的较小值。设为2000米时，普通道路500米、高速公路2000米。不会仅凭车道数量判断高速公路。保留原有设置值。原开启设置在启动时转换为250米。附加于ATC模式1或2。车速至少10km/h时，距TBT右转或右侧分岔设定距离以内且尚未开始转弯时请求右转向灯。需要protocol-matched USB2CAN, BLE or Panda/SPAS、AutoBlinkerControl=2及LaneChangeNeedTorque=0。后方仅检查有效原车BSD警告，不使用角雷达距离。右侧目标车道的前方车辆当前距离及按相对速度预测3秒后的距离均须至少5米。前雷达故障或数据过期时不启动。请求前转向会重新确认条件，请求后驾驶员干预会取消。 低于30km/h开始的信号始终仅作显示；至少30km/h开始时才进入既有变道流程。右侧车道线到道路边缘须至少2.5米。 原生Kick也将至少30km/h启动且通过条件检查的ATC请求的实际灯光反馈交给既有变道判断。仅显示的信号和取消后的剩余闪烁仍不触发自动转向。保留4秒开始等待和原有取消条件，不保证最少闪烁次数。",
       "min": 0,
       "max": 2000,
@@ -4038,15 +4054,15 @@
       "unit": 1
     },
     {
-      "group": "Joongyu Lab",
+      "group": "조향일반",
       "name": "AutoBlinkerControl",
-      "title": "외부장치 Turnlight 자동제어",
+      "title": "깜박이 자동제어",
       "descr": "외부 깜빡이 장치(Jetson USB-CAN·B1)로 깜빡이를 자동으로 켜고 유지합니다.\n0: 끔\n1: 블루투스 깜빡이를 회전이 끝날 때까지 유지, ATC 회전 때 자동 점등\n2: 1 + ATC 자동 차선변경 때 점등",
-      "egroup": "Joongyu Lab",
-      "etitle": "External device Turnlight auto control",
+      "egroup": "LAT",
+      "etitle": "Automatic turn signals",
       "edescr": "Turns on and holds the blinker automatically through an external blinker device (Jetson USB-CAN·B1).\n0: Off\n1: Holds a Bluetooth blinker until the turn ends; lights automatically for ATC turns\n2: 1 + lights during ATC automatic lane changes",
-      "cgroup": "Joongyu Lab",
-      "ctitle": "外部设备 Turnlight 自动控制",
+      "cgroup": "转向",
+      "ctitle": "自动转向灯",
       "cdescr": "通过外部转向灯设备(Jetson USB-CAN·B1)自动打开并保持转向灯。\n0: 关闭\n1: 蓝牙转向灯保持到转弯结束；ATC 转弯时自动亮灯\n2: 1 + ATC 自动变道时亮灯",
       "min": 0,
       "max": 2,
@@ -4055,15 +4071,15 @@
       "risk": "high"
     },
     {
-      "group": "Joongyu Lab",
+      "group": "조향일반",
       "name": "BlinkerLatchedTurn",
-      "title": "CANFD(0x3C1) 레버로 회전/차선변경 구분 (km/h, 0=끔)",
+      "title": "깜빡이 레버로 회전/차선변경 구분 (km/h, 0=끔)",
       "descr": "현대 CAN-FD(0x3C1 레버 신호) 전용. 0이면 끔. 설정 속도 이하에서는 반만 밀어(원터치) 깜빡이가 켜짐-꺼짐-켜짐을 본 뒤 끝까지 걸면(고정) 좌/우회전, 그냥 고정하거나 원터치만 하면 차선변경으로 정하고, 레버가 원터치 위치에 있는 동안은 차선변경을 시작하지 않습니다(고정도 걸리기 전 약 0.1초 그 위치를 지나감). 설정 속도를 넘으면 레버를 고정해도 차선변경만 합니다.",
-      "egroup": "Joongyu Lab",
-      "etitle": "CANFD(0x3C1) Turn vs lane change by lever (km/h, 0=off)",
+      "egroup": "LAT",
+      "etitle": "Turn-signal lever selects turn / lane change (km/h, 0=off)",
       "edescr": "Hyundai CAN-FD only (0x3C1 lever signal). 0 = off. At or below the set speed a one-touch (half) press, then latching the lever after the lamp has lit, gone dark and lit again, means a left/right turn; a plain latch or a one-touch press means a lane change; no lane change starts while the lever is still in the one-touch position (a latch passes through it for about 0.1 s). Above the set speed any lever input, latched included, is a lane change.",
-      "cgroup": "Joongyu Lab",
-      "ctitle": "CANFD(0x3C1) 按拨杆区分转弯/变道 (km/h, 0=关)",
+      "cgroup": "转向",
+      "ctitle": "转向灯拨杆区分转弯/变道 (km/h, 0=关)",
       "cdescr": "仅限现代 CAN-FD（0x3C1 拨杆信号）。0 为关闭。设定速度及以下时，先半拨（单触），转向灯亮-灭-亮之后再拨到底（锁定）为左/右转弯；直接锁定或仅单触为变道；拨杆仍在单触位置时不开始变道（锁定前也会经过该位置约 0.1 秒）。超过设定速度时，即使锁定拨杆也只变道。",
       "min": 0,
       "max": 80,
@@ -4073,15 +4089,15 @@
       "risk": "high"
     },
     {
-      "group": "Joongyu Lab",
+      "group": "조향일반",
       "name": "LaneChangeLeverWait",
-      "title": "CANFD(0x3C1)·Tesla 원터치 차선변경 5회 대기",
+      "title": "원터치 차선변경 요청 5회 대기",
       "descr": "현대 CAN-FD(0x3C1 레버 신호) 전용. 레버를 원터치로 눌렀는데 차선변경이 바로 승인되지 않으면(BSD·옆 차량·차선 등 기존 판단), 누른 시점부터 깜빡이 5회(약 4초) 동안 깜빡이를 유지하며 기다립니다. 그 안에 풀리면 차선변경하고, 안 풀리면 요청을 포기하며 남은 깜빡임으로는 다시 시작하지 않습니다. 레버를 고정한 경우는 기존대로 계속 기다립니다.",
-      "egroup": "Joongyu Lab",
-      "etitle": "CANFD(0x3C1)·Tesla One-touch lane change waits 5 flashes",
+      "egroup": "LAT",
+      "etitle": "One-touch lane change request waits 5 flashes",
       "edescr": "Hyundai CAN-FD only (0x3C1 lever signal). When a one-touch lever press is not approved at once (BSD, side vehicle, lane lines: the existing checks), the turn signal is held and the request waits for 5 flashes (about 4 s) from the press. If it clears in time the lane change starts; otherwise the request is dropped and the remaining flashes do not start it. A latched lever keeps waiting as before.",
-      "cgroup": "Joongyu Lab",
-      "ctitle": "CANFD(0x3C1)·Tesla 单触变道等待 5 次闪烁",
+      "cgroup": "转向",
+      "ctitle": "单触变道请求等待 5 次闪烁",
       "cdescr": "仅限现代 CAN-FD（0x3C1 拨杆信号）。单触拨杆后若变道未立即获批（BSD、侧方车辆、车道线等原有判断），从拨杆起保持转向灯并等待 5 次闪烁（约 4 秒）。期间解除则变道，否则放弃请求，剩余闪烁不会再触发。锁定拨杆时照旧持续等待。",
       "min": 0,
       "max": 1,

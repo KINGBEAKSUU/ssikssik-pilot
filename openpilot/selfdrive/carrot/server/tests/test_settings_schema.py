@@ -491,6 +491,28 @@ def test_driver_monitoring_setting_is_default_on_search_only_and_session_state_i
   assert '{"DriverMonitoringSessionDisabled", {CLEAR_ON_MANAGER_START | CLEAR_ON_IGNITION_ON, BOOL}}' in params_keys
 
 
+def test_shared_indicators_are_only_in_vehicle_settings(settings):
+  _, by_name, _ = group_index(settings)
+  categories = build_menu_categories(settings, by_name)
+  vehicle = next(c for c in categories if c["id"] == "VEHICLE")
+  [card] = [g for g in vehicle["groups"] if g["id"] == "VEH_INDICATORS"]
+  assert {s["id"]: s["items"] for s in card["sections"]} == {
+    "INDICATOR_AUTO": ["AutoBlinkerControl", "ManualLaneChangeIndicator", "ManualTurnIndicator",
+                       "ModelDesireIndicator", "ModelPathIndicator"],
+    "INDICATOR_OUTPUT": ["CanfdBlinkerKick", "CanfdBlinkerKickMode"],
+    "INDICATOR_LEVER": ["BlinkerLatchedTurn", "LaneChangeLeverWait"],
+  }
+  names = [key for c in categories for g in c["groups"] for s in g["sections"] for key in s["items"]]
+  for section in card["sections"]:
+    for key in section["items"]:
+      assert names.count(key) == 1
+  lab = next(c for c in categories if c["id"] == "LAB")
+  lab_keys = {key for g in lab["groups"] for s in g["sections"] for key in s["items"]}
+  assert {"CanfdBlinkerKickModelMode", "TunnelLaneChangeHold", "RoundaboutLaneChangeHold"} <= lab_keys
+  assert lab_keys == {key for key, item in by_name.items() if item["group"] == "Joongyu Lab"}
+  assert by_name["AutoTurnControlRightLaneChange"]["detail_parent"] == "AutoTurnControl"
+
+
 def test_atc_has_one_shared_control_group_and_stock_route_switches(settings):
   _, by_name, _ = group_index(settings)
   categories = build_menu_categories(settings, by_name)
