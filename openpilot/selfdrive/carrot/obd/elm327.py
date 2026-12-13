@@ -83,14 +83,19 @@ class Elm:
 
   def request(self, ecu, req, wait=2.5, parked=False):
     """Carrot Web diagnostic request -> raw reply text (diag.parse() reads it). A clear is never re-sent."""
-    check(ecu, req, parked)
-    return self._send(ecu, req, wait, retry=req != CLEAR)
+    check(ecu, req, parked() if callable(parked) else parked)
+    return self._send(ecu, req, wait, retry=req != CLEAR, parked=parked)
 
-  def _send(self, ecu, req, wait, retry):
+  def _send(self, ecu, req, wait, retry, parked=False):
     if ecu != self.header:
-      self.link.cmd('ATSH%03X' % ecu, 0.8)
-      self.link.cmd('ATCRA%03X' % (ecu + 8), 0.8)  # replies come from ecu + 8
+      self.header = None
+      for command in ('ATSH%03X' % ecu, 'ATCRA%03X' % (ecu + 8)):
+        if self.link.cmd(command, 0.8).strip().upper() != 'OK':
+          raise ConnectionError('진단 대상 설정 실패')
       self.header = ecu
+    if req == CLEAR:
+      # Header changes may block. Recheck parking and the deadline immediately before sending.
+      check(ecu, req, parked() if callable(parked) else parked)
     reply = self.link.cmd(req, wait)
     if retry and 'CANERROR' in reply.replace(' ', '').upper():  # seen on the first query after a header switch: retry once
       reply = self.link.cmd(req, wait)

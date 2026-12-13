@@ -160,7 +160,14 @@ class Obdd:
       if self.elm is None:
         raise ConnectionError(f'동글 연결 안 됨 ({self.state})')
       ecu, cmd = req.get('ecu'), req.get('req')
-      raw = self.elm.request(ecu, cmd, parked=cmd == CLEAR and self.parked())
+
+      def can_clear():
+        deadline = req.get('deadline')
+        if not isinstance(deadline, (float, int)) or not self.clock() < deadline < math.inf:
+          raise ValueError('고장코드 삭제 요청 만료')
+        return self.enabled() and self.parked()
+
+      raw = self.elm.request(ecu, cmd, parked=can_clear if cmd == CLEAR else False)
       self.nq += 1
       ok, data = parse(raw, cmd)
       if not ok and data.startswith('거부 78') and cmd != CLEAR:  # response pending: ask a read again, never a clear

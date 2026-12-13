@@ -1,9 +1,11 @@
 # mici true speed ("95") under the current speed (GpsSpeedCalib -> GpsSpeedRatio): wiring + text format.
 # hud_renderer needs pyray/msgq, so the helper is compiled out of its AST (same trick as test_obd_tire_panel).
 import ast
+import math
 from pathlib import Path
 
 from openpilot.common.constants import CV
+from openpilot.selfdrive.carrot.speed_calib import K_MAX, K_MIN
 
 UI_DIR = Path(__file__).resolve().parents[1]
 HUD = UI_DIR / "mici" / "onroad" / "hud_renderer.py"
@@ -21,13 +23,17 @@ def _method(tree, cls_name, name):
 
 def _helper():
   fn = next(n for n in _tree(HUD).body if isinstance(n, ast.FunctionDef) and n.name == "true_speed_text")
-  ns = {"CV": CV}
+  ns = {"CV": CV, "math": math, "K_MIN": K_MIN, "K_MAX": K_MAX}
   exec(compile(ast.Module(body=[fn], type_ignores=[]), str(HUD), "exec"), ns)
   return ns["true_speed_text"]
 
 
 def test_text_format():
   f = _helper()
+  assert f(25., math.nan, True, 94.) == ""
+  assert f(25., math.inf, True, 94.) == ""
+  assert f(25., 0.01, True, 94.) == ""
+  assert f(25., 2., True, 94.) == ""
   assert f(25.0, 0.0, True, 94.0) == ""  # off or not learned
   # owner's car: cluster 94.0 km/h for vEgo 25 m/s (90 km/h), true 88.0 -> 88/94 - 1 = -6.4 %
   assert f(25.0, 0.978, True, 94.0) == "88"  # owner 12-09: just the true speed under the big number; 12-11: no parentheses
@@ -60,7 +66,7 @@ def test_ui_state_refreshes_the_ratio_only_while_the_toggle_is_on():
 
 def test_calibrating_text_until_learned():
   fn = next(n for n in _tree(HUD).body if isinstance(n, ast.FunctionDef) and n.name == "calibrating_text")
-  ns = {}
+  ns = {"math": math}
   exec(compile(ast.Module(body=[fn], type_ignores=[]), "hud", "exec"), ns)
   f = ns["calibrating_text"]
   assert f(False, 0.0, 120.0) == ""  # toggle off

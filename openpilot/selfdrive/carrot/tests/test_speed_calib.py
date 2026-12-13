@@ -180,3 +180,9 @@ def test_carrot_serv_routes_only_camera_paths_through_the_conversion():
                  "self.xSpdLimit if self.xSpdType == 22 else self._camera_target_kph(self.xSpdLimit, CS)"):
     assert needle in body, needle
   assert body.count("_camera_target_kph") == 4
+
+
+@pytest.mark.parametrize('k,ratio', [(float('nan'), 1.), (float('inf'), 1.), (0.01, 1.),
+                                      (2., 1.), (1., float('nan')), (1., float('inf'))])
+def test_invalid_speed_conversion_keeps_stock_target(k, ratio):
+  assert sc.camera_target_kph(80., k, ratio) == 80.

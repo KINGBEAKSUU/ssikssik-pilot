@@ -328,6 +328,10 @@ def classic_link(monkeypatch, props, channel=2):
     def recv(self, n): return ours.recv(n)
     def fileno(self): return ours.fileno()
     def close(self): ours.close()
+  # The fake socket also runs on hosts without Linux Bluetooth constants.
+  for key in ('AF_BLUETOOTH', 'BTPROTO_RFCOMM'):
+    if not hasattr(socket, key):
+      monkeypatch.setattr(socket, key, object(), raising=False)
   monkeypatch.setattr(elm327.socket, 'socket', Sock)
   link = elm327.BleLink(target=lambda: '11:99:17:42:C7:0D')
   link.mac = '11:99:17:42:C7:0D'
@@ -340,6 +344,7 @@ def test_classic_pin_dongle_connects_over_rfcomm_and_talks_elm(monkeypatch):
   link.bredr_index = '0'  # an earlier BLE try switched BR/EDR off: RFCOMM needs it back
   states = []
   assert link._classic(states.append)
+  assert made == [(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)]
   assert link.sock.connected == ('11:99:17:42:C7:0D', 2) and states == ['connecting'] and link.name == 'OBDII'
   assert calls == [('btmgmt', '--index', '0', c, v) for c, v in (('power', 'off'), ('bredr', 'on'), ('power', 'on'))]
   assert link.bredr_index is None

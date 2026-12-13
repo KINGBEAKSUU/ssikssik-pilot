@@ -10,6 +10,7 @@ import json
 import os
 import secrets
 import time
+from contextlib import suppress
 from urllib.parse import urlsplit
 
 from aiohttp import web
@@ -90,16 +91,17 @@ async def ask(ecu, req, timeout=TIMEOUT_S):
     raise web.HTTPConflict(text=s['message'])
   rid = '%016x%s' % (time.time_ns(), secrets.token_hex(2))  # sortable: obdd serves the oldest first
   req_path, res_path = (os.path.join(diag.DIAG_DIR, f'{kind}_{rid}.json') for kind in ('req', 'res'))
-  write_json(req_path, {'ecu': ecu, 'req': req})
   end = time.monotonic() + timeout
-  while (res := read_json(res_path, None)) is None:
-    if time.monotonic() > end:
-      try:
-        os.unlink(req_path)
-      except FileNotFoundError:  # obdd already took it: a late result file stays in /dev/shm (tiny)
-        pass
-      raise web.HTTPGatewayTimeout(text='obdd 응답 시간 초과')
-    await asyncio.sleep(0.1)
+  write_json(req_path, {'ecu': ecu, 'req': req, 'deadline': end})
+  try:
+    while (res := read_json(res_path, None)) is None:
+      if time.monotonic() > end:
+        raise web.HTTPGatewayTimeout(text='obdd 응답 시간 초과')
+      await asyncio.sleep(0.1)
+  finally:
+    # Withdraw unclaimed requests on timeout or cancellation. obdd checks the deadline after claiming.
+    with suppress(FileNotFoundError):
+      os.unlink(req_path)
   os.unlink(res_path)
   if res.get('ok'):
     res['decoded'] = diag.decode(ecu, req, bytes.fromhex(res.get('hex', '')))
@@ -166,7 +168,9 @@ async def clear(request):
     before = await ask(ecu, '1902FF')
     if not before.get('ok'):
       raise web.HTTPConflict(text=f'고장코드를 먼저 읽지 못해 지우지 않았습니다: {before.get("error")}')
-    stamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
+    if not (before.get('decoded') or {}).get('dtcs'):
+      raise web.HTTPConflict(text='백업할 고장코드가 없어 삭제하지 않았습니다')
+    stamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S_%f')
     path = os.path.join(BACKUP_DIR, f'diag_before_clear_{ecu:03X}_{stamp}.json')
     os.makedirs(BACKUP_DIR, exist_ok=True)
     write_json(path, {'ecu': '%03X' % ecu, 'name': diag.ECUS[ecu][0], 'time': stamp, 'raw': before.get('raw'),

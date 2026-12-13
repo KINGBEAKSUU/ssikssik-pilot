@@ -95,7 +95,15 @@ def parse(resp, req):
   if i >= 0:
     rest = hx[i + len(echo):]
     b = bytes.fromhex(rest[:len(rest) // 2 * 2])
-    return True, b[:max(0, total - len(echo) // 2)] if total else b
+    if total is not None:
+      size = total - len(echo) // 2
+      if not 0 <= size <= len(b):
+        return False, '응답 길이 부족'
+      b = b[:size]
+    # A fault-list backup must contain the availability byte and whole 4-byte records.
+    if req == '1902FF' and (not b or (len(b) - 1) % 4):
+      return False, '불완전한 고장코드 목록'
+    return True, b
   if neg := re.search('7F%02X([0-9A-F]{2})' % sid, hx):
     c = int(neg.group(1), 16)
     return False, '거부 %02X: %s' % (c, NRC.get(c, '알 수 없음'))

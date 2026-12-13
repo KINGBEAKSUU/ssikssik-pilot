@@ -1,4 +1,5 @@
 # Carrot Web OBD tool: request policy, DTC decode and the obdd file queue with a fake ELM327 link.
+import asyncio
 import json
 from types import SimpleNamespace
 
@@ -65,7 +66,7 @@ def queue(tmp_path, parked=False, replies=None):
 
 
 def ask(d, tmp_path, rid, ecu, req, steps=3):
-  (tmp_path / f'req_{rid}.json').write_text(json.dumps({'ecu': ecu, 'req': req}))
+  (tmp_path / f'req_{rid}.json').write_text(json.dumps({'ecu': ecu, 'req': req, 'deadline': d.clock() + 20}))
   for _ in range(steps):
     d.step()
     if (tmp_path / f'res_{rid}.json').exists():
@@ -108,3 +109,90 @@ def test_watch_polls_only_that_ecu_and_expires(tmp_path):
   for _ in range(5):
     d.step()
   assert 'ATSH7D1' not in link.sent[n:]
+
+
+def test_truncated_fault_list_is_not_a_backup():
+  for reply in ('5902', '5902FFC101', '00B 0:5902FFC10100 1:2F'):
+    assert not diag.parse(reply, '1902FF')[0]
+
+
+def test_expired_clear_is_not_replayed_on_reconnect(tmp_path):
+  d, link, clock = queue(tmp_path, parked=True)
+  req = {'ecu': 0x7E4, 'req': diag.CLEAR, 'deadline': clock() - 1}
+  (tmp_path / 'req_late.json').write_text(json.dumps(req))
+  for _ in range(3):
+    d.step()
+  assert diag.CLEAR not in link.sent
+  assert not json.loads((tmp_path / 'res_late.json').read_text())['ok']
+
+
+def test_header_failure_does_not_use_previous_ecu():
+  link = FakeLink(Clock())
+  elm = Elm(link)
+  elm.header = 0x7E3
+  link.cmd = lambda command, wait: link.sent.append(command) or '?'
+  with pytest.raises(ConnectionError):
+    elm.request(0x7E4, diag.CLEAR, parked=True)
+  assert elm.header is None and diag.CLEAR not in link.sent
+
+
+def test_park_lost_while_changing_header_aborts_clear(tmp_path):
+  states = iter([True, False])
+  d, link, _ = queue(tmp_path)
+  d.parked = lambda: next(states)
+  res = ask(d, tmp_path, '05', 0x7E4, diag.CLEAR)
+  assert not res['ok'] and diag.CLEAR not in link.sent
+
+
+@pytest.mark.parametrize('case', ['empty', 'backup_error', 'complete'])
+def test_web_clear_requires_saved_backup(tmp_path, monkeypatch, case):
+  from openpilot.selfdrive.carrot.server.features import obd_diag as api
+
+  async def body():
+    return {'ecu': '7E4'}
+
+  dtcs = [] if case == 'empty' else [{'code': 'U0101'}]
+  sent = []
+
+  async def answer(ecu, req):
+    sent.append(req)
+    if req == diag.CLEAR:
+      backup, = tmp_path.glob('diag_before_clear_*.json')
+      assert json.loads(backup.read_text())['dtcs'] == dtcs
+    return {'ok': True, 'decoded': {'dtcs': dtcs}}
+
+  monkeypatch.setattr(api, 'ask', answer)
+  monkeypatch.setattr(api, 'parked_now', lambda: True)
+  monkeypatch.setattr(api, 'BACKUP_DIR', str(tmp_path))
+  request = SimpleNamespace(headers={}, json=body, app={api.LOCK: asyncio.Lock()})
+  if case == 'empty':
+    with pytest.raises(api.web.HTTPConflict):
+      asyncio.run(api.clear(request))
+  elif case == 'backup_error':
+    def disk_full(*args):
+      raise OSError('disk full')
+
+    monkeypatch.setattr(api, 'write_json', disk_full)
+    with pytest.raises(OSError, match='disk full'):
+      asyncio.run(api.clear(request))
+  else:
+    assert asyncio.run(api.clear(request)).status == 200
+  assert sent == (['1902FF', diag.CLEAR] if case == 'complete' else ['1902FF'])
+
+
+def test_cancelled_web_request_withdraws_unclaimed_clear(tmp_path, monkeypatch):
+  from openpilot.selfdrive.carrot.server.features import obd_diag as api
+
+  monkeypatch.setattr(diag, 'DIAG_DIR', str(tmp_path))
+  monkeypatch.setattr(api, 'state', lambda: {'running': True})
+
+  async def cancel():
+    task = asyncio.create_task(api.ask(0x7E4, diag.CLEAR))
+    await asyncio.sleep(0)
+    assert list(tmp_path.glob('req_*.json'))
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+      await task
+
+  asyncio.run(cancel())
+  assert not list(tmp_path.glob('req_*.json'))

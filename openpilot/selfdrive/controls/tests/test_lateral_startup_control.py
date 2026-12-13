@@ -11,6 +11,7 @@ import pytest
 from openpilot.cereal import car, log
 from openpilot.common.realtime import DT_CTRL
 from openpilot.common.constants import CV
+from openpilot.selfdrive.carrot.carrot_man_input import curve_speed_kph
 from openpilot.selfdrive.car.voice_indicator import set_lane_change_blinkers
 from openpilot.selfdrive.selfdrived.vehicle_faults import inhibit_faulted_controls
 from opendbc.car.vehicle_model import VehicleModel
@@ -37,7 +38,7 @@ def control_fixture():
         'LaneChangeDirection': log.LaneChangeDirection, 'ACTUATOR_FIELDS': tuple(car.CarControl.Actuators.schema.fields),
         'clip_curvature': clip_curvature, 'read_lat_accel_limits': read_lat_accel_limits,
         'laneless_curvature_smooth_tau': laneless_curvature_smooth_tau,
-        'get_carrot_man': lambda sm: None,
+        'get_carrot_man': lambda sm: None, 'curve_speed_kph': curve_speed_kph,
         'resolve_vehicle_model_steer_ratio': resolve_vehicle_model_steer_ratio,
         'lateral_vehicle_parameters': lateral_vehicle_parameters,
         'set_lane_change_blinkers': set_lane_change_blinkers,
@@ -242,10 +243,23 @@ def test_nnff_desired_lat_jerk_time_uses_live_delay_when_param_is_zero():
   assert lac.desired_lat_jerk_time == pytest.approx(0.40)
 
   control.LaC = lac
+  control.sm['liveDelay'].status = log.LiveDelayData.Status.estimated
   control.sm['liveDelay'].lateralDelay = 0.225
   control.sm.valid['liveDelay'] = control.sm.alive['liveDelay'] = control.sm.freq_ok['liveDelay'] = True
   step()
   assert lac.desired_lat_jerk_time == pytest.approx(0.525)
+
+  for status in (log.LiveDelayData.Status.invalid, log.LiveDelayData.Status.unestimated):
+    control.sm['liveDelay'].status = status
+    control.sm['liveDelay'].lateralDelay = 0.1
+    step()
+    assert lac.desired_lat_jerk_time == pytest.approx(0.525)
+  control.sm['liveDelay'].status = log.LiveDelayData.Status.estimated
+  control.sm.alive['liveDelay'] = False
+  step()
+  assert lac.desired_lat_jerk_time == pytest.approx(0.525)
+  control.sm.alive['liveDelay'] = True
+  control.sm['liveDelay'].lateralDelay = 0.225
 
   # 0 이하 또는 비정상 liveDelay 값은 기존 유효 지연을 덮어쓰지 않아야 함
   lac.update_live_delay(0.0)
@@ -263,3 +277,50 @@ def test_nnff_desired_lat_jerk_time_uses_live_delay_when_param_is_zero():
   lac.frame = 19
   step()
   assert lac.desired_lat_jerk_time == pytest.approx(0.525)
+
+
+def test_gv80_nnff_v4_loads_full_input_and_is_monotonic():
+  from opendbc.car.hyundai.values import CAR
+  from opendbc.car.interfaces import get_nn_model
+
+  model = get_nn_model(CAR.GENESIS_GV80, '')
+  assert (model.input_size, model.output_size) == (18, 1)
+  for speed in (5., 15., 25.):
+    for roll in (0., float(model.input_mean[0, 3])):
+      values = [model.evaluate([speed, accel, 0., roll] + [accel] * 7 + [roll] * 7)
+                for accel in np.linspace(-1., 1., 21)]
+      assert np.isfinite(values).all()
+      assert (np.diff(values) > 0.).all()
+      assert values[0] < 0 < values[-1]
+
+
+@pytest.mark.parametrize("speed", [5., 15., 25., 35.])
+def test_gv80_nnff_neutral_and_small_commands(speed):
+  from opendbc.car.hyundai.values import CAR
+  from opendbc.car.interfaces import get_nn_model
+  from openpilot.selfdrive.modeld.constants import ModelConstants
+
+  control, _ = control_fixture()
+  cp = control.CP.as_builder()
+  cp.carFingerprint = CAR.GENESIS_GV80
+  ci = control.CI
+  ci.use_nnff = True
+  ci.lat_torque_nn_model = get_nn_model(CAR.GENESIS_GV80, '')
+  ci.get_ff_nn = ci.lat_torque_nn_model.evaluate
+  cs = car.CarState.new_message(vEgo=speed)
+  cc = car.CarControl.new_message()
+  params = log.LiveParametersData.new_message()
+  zeros = np.zeros(len(ModelConstants.T_IDXS))
+
+  def run(accel):
+    # Start each direction with the same empty history and zero integral.
+    lac = LatControlTorque(cp.as_reader(), ci)
+    plan = NS(orientation=NS(x=zeros, y=zeros), acceleration=NS(y=zeros + accel))
+    torque, _, state = lac.update(True, cs, control.VM, params, False, accel / speed**2, cc, False, plan)
+    assert state.active and math.isfinite(torque) and abs(torque) <= 1
+    assert lac.update(False, cs, control.VM, params, False, 0., cc, False, plan)[0] == 0.
+    return torque
+
+  assert run(0.) == pytest.approx(0., abs=1e-6)
+  assert run(-0.02) > 0 > run(0.02)
+  assert run(-1.5) > 0 > run(1.5)

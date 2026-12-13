@@ -1775,6 +1775,9 @@ class CarState(CarStateBase):
     # 0x4B5 단독 TBT 회전(0xA9)만 큐에 등록한다. 분기(0x49/0x01)는 기존
     # junction 경로가 담당하며 회전 안내로 승격하지 않는다. 등록 조건의
     # calc 비트(BYTE_5 bit3)가 이중 잠금의 첫 번째 잠금이다.
+    if self.vehicleNaviRoutePathIndex not in (None, path):
+      self.vehicleNaviTbtTurnEvents.clear()
+      self.vehicleNaviGv80TollgateTarget = None
     after = max(previous_ts, self.vehicleNaviRouteResetTimestamp)
     for ts, values in self._vehicle_navi_stub_batch(cp, LEGACY_NAVI_SEGMENT_4B5_MSG):
       if not after < ts <= latest_ts:
@@ -1783,7 +1786,8 @@ class CarState(CarStateBase):
       header = int.from_bytes(raw[:3], "little")
       offset = header & 0x1fff
       if ((header >> 13) & 0x3f != path or (header >> 21) & 0x07 != 0 or
-          raw[3] != VEHICLE_NAVI_GV80_TBT_TURN_TYPE or not raw[4] & VEHICLE_NAVI_SEGMENT_4B5_ACTIVE_MASK or
+          raw[3] != VEHICLE_NAVI_GV80_TBT_TURN_TYPE or (raw[4] & 7) == 7 or
+          not raw[4] & VEHICLE_NAVI_SEGMENT_4B5_ACTIVE_MASK or
           not 0 < offset <= VEHICLE_NAVI_JUNCTION_MAX_DISTANCE):
         continue
       turn_angle = int.from_bytes(raw[5:6], "little", signed=True) * 1.40625
@@ -1822,7 +1826,7 @@ class CarState(CarStateBase):
     if not getattr(self, "gv80_navi", False):
       return
     self.vehicleNaviTbtTurnEvents = [
-      ev for ev in self.vehicleNaviTbtTurnEvents if ev["target"] >= self.totalDistance - 15.0
+      ev for ev in self.vehicleNaviTbtTurnEvents if ev["target"] >= self.totalDistance
     ]
     if hda_fresh and self.hda_info_4a3 is not None and int(self.hda_info_4a3.get("TollExist", 0)) > 0:
       near_tg = self.totalDistance + 40.0
@@ -1842,7 +1846,7 @@ class CarState(CarStateBase):
     best_turn = None
     # 이중 잠금의 두 번째 잠금: 목적지 안내 중(routeState==1)일 때만 제시.
     # 고속도로 본선(link_class==1)에서는 교차로 회전을 억제한다.
-    if self.vehicleNaviRouteState == 1 and not (hda_fresh and link_class == 1):
+    if self.vehicleNaviRouteState == 1 and hda_fresh and link_class > 1:
       candidates = [ev for ev in self.vehicleNaviTbtTurnEvents
                     if ev["target"] - self.totalDistance <= 2000.0]
       if candidates:
@@ -2931,10 +2935,11 @@ class CarState(CarStateBase):
     return "camera", (speed_code - 1) * 5, kind
 
   def _handle_vehicle_navi_profile(self, values, timestamp, ret, speed_limit_cam, on_controlled_access_road,
-                                   hda_fresh=False, now_ns=0):
+                                   hda_fresh=False, now_ns=0, *, from_4b8=False):
     profile = self._decode_vehicle_navi_profile(values)
-    if (getattr(self, "gv80_navi", False) and profile["profile_type"] == 16 and
+    if (from_4b8 and getattr(self, "gv80_navi", False) and profile["profile_type"] == 16 and
         profile["value"] == 8 and 0 < profile["offset"] <= VEHICLE_NAVI_MAX_EVENT_DISTANCE and
+        profile["path_index"] in (0, self.vehicleNaviRoutePathIndex or 8) and
         timestamp > self.vehicleNaviRouteResetTimestamp):
       # GV80 0x4B8 kind=8(톨게이트·하이패스 예고)을 기존 vNAVI 톨게이트(turnInfo=6)에 매치.
       self.vehicleNaviGv80TollgateTarget = self.totalDistance + float(profile["offset"])
@@ -3381,6 +3386,8 @@ class CarState(CarStateBase):
           self.vehicleNaviRoadHorizon = ([(self.totalDistance, road_class_4b4)]
                                          if road_class_4b4 > 0 else [])
           if getattr(self, "gv80_navi", False):
+            self.vehicleNaviTbtTurnEvents.clear()
+            self.vehicleNaviGv80TollgateTarget = None
             self.vehicleNaviLaneHorizon = ([(self.totalDistance, lanes_4b4)]
                                            if 1 <= lanes_4b4 <= 6 else [])
           self._gv80_prune_bumps_on_reset(road_class_4b4)
@@ -3459,7 +3466,8 @@ class CarState(CarStateBase):
       if values is not None and timestamp > getattr(self, timestamp_attr):
         setattr(self, timestamp_attr, timestamp)
         self._handle_vehicle_navi_profile(values, timestamp, ret, speed_limit_cam, on_controlled_access_road,
-                                          hda_fresh=hda_fresh, now_ns=now_ns)
+                                          hda_fresh=hda_fresh, now_ns=now_ns,
+                                          from_4b8=timestamp_attr == "vehicleNaviProfile4b8Timestamp")
         if timestamp_attr == "vehicleNaviProfileTimestamp" and self.navi_profile_msg == CANFD_NAVI_PROFILE_MSG:
           slot1 = self._decode_canfd_profile_slot1(getattr(cp, "dat", {}).get(0x93, b""))
           if slot1 is not None:

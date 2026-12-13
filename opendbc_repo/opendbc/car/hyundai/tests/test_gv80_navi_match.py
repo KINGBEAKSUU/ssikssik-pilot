@@ -17,6 +17,7 @@ def _state(gv80=True):
   state.vehicleNaviTbtTurnEvents = []
   state.vehicleNaviGv80TollgateTarget = None
   state.vehicleNaviRouteState = 1
+  state.vehicleNaviRoutePathIndex = 8
   state.vehicleNaviRouteResetTimestamp = 0
   state.hda_info_4a3 = None
   return state
@@ -137,3 +138,31 @@ def test_non_gv80_is_untouched():
   ret = _ret()
   state._update_gv80_navi_match_output(ret, link_class=5, hda_fresh=True)
   assert ret.vehicleNaviTurnInfo == -1 and ret.vehicleNaviMappedLaneCount == 0
+
+
+def test_unconfirmed_road_and_passed_turn_do_not_publish_a_turn():
+  state = _state()
+  state._gv80_add_tbt_turn(2, 100., 90.)
+  ret = _ret()
+  state._update_gv80_navi_match_output(ret, link_class=0, hda_fresh=False)
+  assert ret.vehicleNaviTurnInfo == -1
+  state.totalDistance = 104.
+  state._update_gv80_navi_match_output(ret, link_class=5, hda_fresh=True)
+  assert ret.vehicleNaviTurnInfo == -1
+
+
+def test_new_path_does_not_reuse_a_previous_turn_or_toll():
+  state = _state()
+  state.vehicleNaviRoutePathIndex = 8
+  state.vehicleNaviGv80TollgateTarget = 120.
+  state._gv80_add_tbt_turn(2, 100., 90.)
+  state._gv80_consume_tbt_turn_frames(_parser([_frame(500, 9, 0xa9, 8, -90)]), 0, 100_000_000, 9)
+  ret = _ret()
+  state._update_gv80_navi_match_output(ret, link_class=5, hda_fresh=True)
+  assert (ret.vehicleNaviTurnInfo, ret.vehicleNaviTurnDistance) == (1, 500.)
+
+
+def test_invalid_road_class_never_queues_a_turn():
+  state = _state()
+  state._gv80_consume_tbt_turn_frames(_parser([_frame(100, 8, 0xa9, 15, -90)]), 0, 100_000_000, 8)
+  assert not state.vehicleNaviTbtTurnEvents

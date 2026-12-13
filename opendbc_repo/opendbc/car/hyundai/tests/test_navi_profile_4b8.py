@@ -167,3 +167,20 @@ def test_alternate_camera_keeps_pv5_current_warning_requirement(navi, warning):
   ret = output(state, parsers, speed=50., warning=warning)
   assert ret.vehicleNaviActive == (warning or not state.canfd_wrapped_navi)
   assert state.vehicleNaviCameraTarget == (100. if ret.vehicleNaviActive else None)
+
+
+@pytest.mark.parametrize('name,path,match', [('NEW_MSG_4B8', 8, True), ('NEW_MSG_4B8', 9, False),
+                                             ('NEW_MSG_4B8', 63, False), ('NEW_MSG_4BE', 8, False)])
+def test_gv80_tollgate_only_on_own_path_and_4b8(navi, name, path, match):
+  state, parsers = navi()
+  bus = parsers[Bus.pt].bus
+  frame = CANPacker('hyundai_canfd_generated').make_can_msg(name, bus, {
+    'PROLONG_PROFILE_TYPE': 16, 'PROLONG_VALUE': 8, 'PROLONG_PATH_INDEX': path, 'PROLONG_OFFSET': 200})
+  receive(state, parsers, 1., [frame])
+  state.controls_ready_count = 122
+  receive(state, parsers, 1.1)
+  output(state, parsers)
+  ret = output(state, parsers)
+  assert (ret.vehicleNaviTurnInfo == 6) == (match and state.gv80_navi)
+  if match and state.gv80_navi:
+    assert ret.vehicleNaviTurnDistance == 200.

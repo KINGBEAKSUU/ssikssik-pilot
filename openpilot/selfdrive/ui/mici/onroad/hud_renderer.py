@@ -5,7 +5,7 @@ import numpy as np
 import pyray as rl
 from dataclasses import dataclass
 from typing import Optional
-from openpilot.selfdrive.carrot.speed_calib import MIN_SAMPLES as SPEED_CALIB_MIN_SAMPLES
+from openpilot.selfdrive.carrot.speed_calib import K_MIN, K_MAX, MIN_SAMPLES as SPEED_CALIB_MIN_SAMPLES
 from openpilot.common.constants import CV
 from openpilot.selfdrive.carrot.deceleration_source import (
   deceleration_source_presentation,
@@ -132,7 +132,7 @@ def true_speed_text(v_ego: float, ratio: float, is_metric: bool, shown: float) -
   기기 > 캘리브레이션 상태.
   "" while off or not learned. `shown` (the big number) is kept in the signature for the call site / tests.
   """
-  if ratio <= 0:
+  if not K_MIN <= ratio <= K_MAX or not math.isfinite(v_ego):
     return ""
   true = max(0.0, v_ego) * ratio * (CV.MS_TO_KPH if is_metric else CV.MS_TO_MPH)
   return f"{round(true)}"
@@ -143,7 +143,7 @@ def calibrating_text(enabled: bool, ratio: float, samples: float, min_samples: i
 
   Progress = stored samples / MIN_SAMPLES (saved every 60 s), capped at 99 % until the ratio is published.
   """
-  if not enabled or ratio > 0:
+  if not enabled or ratio > 0 or not math.isfinite(samples):
     return ""
   return f"속도 보정 중 {min(99, int(max(0.0, samples) * 100 / max(1, min_samples)))}%"
 

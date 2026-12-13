@@ -23,6 +23,7 @@ Why this shape (owner's car, 12-08 log, 108 segments, steady |a|<0.4):
 Invariants: GpsSpeedRatio is 0 (total < MIN_SAMPLES) or in [K_MIN, K_MAX]; GpsSpeedRatioWeight = total <= W_CAP (+ 2-decimal
 rounding) after a save; nothing is written before the drive-start load (n > n_saved only while started).
 """
+import math
 from collections import deque
 
 from openpilot.common.swaglog import cloudlog
@@ -65,7 +66,7 @@ def camera_target_kph(target_kph, k, v_clu_ratio):
   For true speed == target: vEgo = target/k -> cluster = vEgo / vCluRatio = target / (k * vCluRatio).
   k <= 0 (not learned) or an implausible vCluRatio leaves the target unchanged.
   """
-  if k <= 0 or v_clu_ratio <= 0.5 or target_kph >= 250:
+  if not K_MIN <= k <= K_MAX or not 0.5 < v_clu_ratio < math.inf or target_kph >= 250:
     return target_kph
   return target_kph / (k * v_clu_ratio)
 
@@ -85,17 +86,19 @@ class GpsSpeedCalib:
     raw = self.params.get("GpsSpeedHist")
     try:
       hist = {int(i): float(c) for i, c in (raw or {}).items()}
-      hist = {i: c for i, c in hist.items() if 0 <= i < N_BINS and c > 0}
+      hist = {i: c for i, c in hist.items() if 0 <= i < N_BINS and 0 < c <= W_CAP}
     except (AttributeError, TypeError, ValueError):
       cloudlog.warning(f"GpsSpeedCalib: bad GpsSpeedHist {raw!r:.80}, starting empty")
       hist = {}
     if not hist:
       k, w = self.params.get_float("GpsSpeedRatio"), self.params.get_float("GpsSpeedRatioWeight")
-      if k > 0 and w > 0 and 0 <= bin_of(k) < N_BINS:
+      if K_MIN <= k <= K_MAX and 0 < w < math.inf:
         hist = {bin_of(k): min(w, W_CAP)}
     self.hist, self.n, self.n_saved = hist, 0, 0
 
   def add_ratio(self, ratio):
+    if not math.isfinite(ratio):
+      return
     i = bin_of(ratio)
     if 0 <= i < N_BINS:
       self.hist[i] = self.hist.get(i, 0.0) + 1

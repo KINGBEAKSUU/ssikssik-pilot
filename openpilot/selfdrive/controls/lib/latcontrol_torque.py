@@ -116,6 +116,8 @@ class LatControlTorque(LatControl):
       # Past value is computed using previous desired lat accel and observed roll
       self.torque_from_nn = CI.get_ff_nn
       self.nn_friction_override = CI.lat_torque_nn_model.friction_override
+      self.center_nnff = (CP.carFingerprint == "GENESIS_GV80" and
+                          CI.lat_torque_nn_model.model_id == "2026-12-08_GV80_PURE_V4_ALL88_ROLL_+1.81DEG_TQ_-0.0180")
 
       # setup future time offsets
       self.nn_time_offset = CP.steerActuatorDelay + 0.2
@@ -134,7 +136,7 @@ class LatControlTorque(LatControl):
 
 
   def _update_desired_lat_jerk_time(self):
-    delay = self.steer_actuator_delay_param if self.steer_actuator_delay_param > 0.0 else self.live_steer_actuator_delay
+    delay = self.steer_actuator_delay_param if 0.0 < self.steer_actuator_delay_param < math.inf else self.live_steer_actuator_delay
     self.desired_lat_jerk_time = delay + 0.3
 
   def update_live_delay(self, lateral_delay: float):
@@ -263,11 +265,14 @@ class LatControlTorque(LatControl):
         torque_from_setpoint = self.torque_from_nn(nnff_setpoint_input)
         torque_from_measurement = self.torque_from_nn(nnff_measurement_input)
 
+        # GV80 v4 has a speed-dependent offset even at zero roll and acceleration.
+        # It cancels in setpoint minus measurement. Center only the two absolute predictions.
+        neutral = self.torque_from_nn([CS.vEgo, 0.0]) if self.center_nnff else 0.0
         pid_log.error = float(torque_from_setpoint - torque_from_measurement)
         error_blend_factor = np.interp(abs(desired_lateral_accel), [1.0, 2.0], [0.0, 1.0])
         if error_blend_factor > 0.0:  # blend in stronger error response when in high lat accel
           nnff_error_input = [CS.vEgo, setpoint - measurement, lateral_jerk_setpoint - lateral_jerk_measurement, 0.0]
-          torque_from_error = self.torque_from_nn(nnff_error_input)
+          torque_from_error = self.torque_from_nn(nnff_error_input) - neutral
           if sign(pid_log.error) == sign(torque_from_error) and abs(pid_log.error) < abs(torque_from_error):
             pid_log.error = float(pid_log.error * (1.0 - error_blend_factor) + torque_from_error * error_blend_factor)
 
@@ -277,7 +282,7 @@ class LatControlTorque(LatControl):
         nn_input = [CS.vEgo, desired_lateral_accel, friction_input, roll] \
                    + past_lateral_accels_desired + future_planned_lateral_accels \
                    + past_rolls + future_rolls
-        ff = self.torque_from_nn(nn_input)
+        ff = self.torque_from_nn(nn_input) - neutral
 
         # apply friction override for cars with low NN friction response
         if self.nn_friction_override:

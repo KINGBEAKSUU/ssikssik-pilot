@@ -46,6 +46,7 @@ def screen():
   view._fade_texture = object()
   view._plot_mode = 0
   view._side_shown = False
+  view._hud_renderer.draw_jetlink_status.return_value = False
   view._alert_renderer.will_render.return_value = (None, False)
   # The Mochi screensaver stays off here so the road view itself is rendered.
   view._mochi_screensaver = Mock(gestures_enabled=False)
@@ -105,3 +106,14 @@ def test_render_combinations_preserve_alerts_and_cluster_preference(screen, mode
   view._alert_renderer.render.assert_called_once()
   view._driver_state_renderer.draw_onroad.assert_called_once_with(view.rect, False)
   view._wayon_driver_renderer.draw_onroad.assert_called_once_with(view.rect, True)
+
+
+def test_jetlink_badge_leaves_space_in_driver_preview(screen):
+  view, _, rl = screen
+  view._hud_renderer.draw_jetlink_status.return_value = True
+  view._render(None)
+  view._driver_state_renderer.draw_onroad.assert_called_once_with(rl.Rectangle(0, 0, 518, 960), False)
+  view._hud_renderer.show_side_labels.assert_called_once_with()
+  view._render(None)
+  view._hud_renderer.show_side_labels.assert_called_once_with()
+  assert view._hud_renderer.draw_obd_tires_side.call_count == 2

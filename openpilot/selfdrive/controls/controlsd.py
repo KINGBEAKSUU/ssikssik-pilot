@@ -155,9 +155,11 @@ class Controls:
       if self.sm.all_checks(['liveTorqueParameters']) and torque_params.useParams:
         self.LaC.update_live_torque_params(torque_params.latAccelFactorFiltered, torque_params.latAccelOffsetFiltered,
                                            torque_params.frictionCoefficientFiltered)
-      live_delay = self.sm['liveDelay']
       if 'liveDelay' in self.sm.valid and self.sm.all_checks(['liveDelay']) and hasattr(self.LaC, 'update_live_delay'):
-        self.LaC.update_live_delay(live_delay.lateralDelay)
+        live_delay = self.sm['liveDelay']
+        # lagd can publish the initial delay with a valid envelope but no usable estimate.
+        if live_delay.status == log.LiveDelayData.Status.estimated:
+          self.LaC.update_live_delay(live_delay.lateralDelay)
 
     long_plan = self.sm['longitudinalPlan']
     model_v2 = self.sm['modelV2']

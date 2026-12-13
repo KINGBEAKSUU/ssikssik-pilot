@@ -144,7 +144,7 @@ Carrot and stock navigation share the existing general ATC values. Previous vNAV
 
 ## Driving control
 
-The Driving category contains 198 settings. Change one item at a time.
+The Driving category contains 182 settings. Change one item at a time.
 
 <a id="start-auto"></a>
 ### Startup and auto — 9 settings; Tesla — 6 settings
@@ -217,6 +217,8 @@ Previously ignored ID.4 values now take effect. For example, with `CustomSR=0`, 
 
 Disabling turns off this NNFF option without changing the separate `NNFFLite` value. Changes apply at the next onroad start or after a device reboot, rather than immediately during a drive. An absent startup notice alone does not establish whether NNFF is active.
 
+The GV80 supports NNFF v4. For this model, the controller subtracts the speed-dependent output predicted for straight driving on a level surface. With NNFF or NNFFLite torque steering, setting `SteerActuatorDelay` to zero uses a valid live delay estimate. The controller starts with the vehicle default and keeps the last valid estimate when updates stop. A positive manual value takes precedence.
+
 In Carrot Web **Settings → Driving → Steering → Wide Model Input**, select `ModelWideFov`: stock (about 59°), 65°, 70°, 75°, or 80°. It changes only the calibrated wide camera input in about 0.25 seconds. Stock restores the original projection; the narrow input and camera display are unchanged. Vehicle steering and braking behavior are unvalidated.
 
 #### Steering recovery after driver intervention
@@ -279,7 +281,9 @@ Stock-navigation curve deceleration and junction acceleration assistance default
 
 `TrafficLightDetectMode` is `0` off, `1` stop detection, or `2` stop and go detection. This is model-based assistance; the driver must always verify the signal.
 
-### Cruise and following gap — 29 settings overall, 26 on Hyundai/Kia/Genesis
+### Cruise and following distance
+
+**GPS true speed calibration** (`GpsSpeedCalib`) defaults to off. The device learns the ratio of GPS speed to vehicle speed even when the setting is off. Once enabled with at least 300 valid samples, it displays corrected speed below the cluster speed and adjusts speed camera and average speed zone targets. This can increase passing speed at the same settings. Cruise set speed and speed bump targets stay unchanged.
 
 | Section | Parameters | Purpose |
 |---|---|---|
@@ -330,7 +334,9 @@ These settings describe the car, harness, and device hardware configuration. Do 
 | Radar | `EnableRadarTracks`, `RadarTrackFlip`, `EnableCornerRadar`, `CarrotRadarMode`, `CarrotRadarCutInSensitivity` | SCC radar, front-track orientation, corner radar, and Carrot Radar processing and cut-in sensitivity |
 | Driver monitoring | `DriverMonitoringEnabled` (search only), `DriverMonitoringMode`, `CarrotVisionEnabled`, `MuteDoor`, `MuteSeatbelt` | Driver monitoring and selected vehicle alerts |
 | Vehicle assistance | `MaxAngleFrames`, `SpeedFromPCM` | Steering-angle frames and stock-SCC speed control |
-| Device hardware | `CommaPedalEnabled`, `HardwareC3xLite` | Comma Pedal permission for vehicles without ACC, and C3X Lite hardware configuration |
+| Device hardware | `CommaPedalEnabled`, `HardwareC3xLite`, `ObdBleDongle` | Comma Pedal permission, C3X Lite configuration and OBD logging |
+
+**OBD logging** (`ObdBleDongle`) defaults to off. Select a supported adapter and enable the setting to log available vehicle data. Clearing diagnostic codes requires a stationary vehicle in Park and a successful backup of the fault list. The backup is a record for review and cannot restore cleared codes.
 
 > [!CAUTION]
 > Incorrect `HyundaiCameraSCC`, `CanfdHDA2`, `EnableRadarTracks`, `CarrotRadarMode`, `CarrotRadarCutInSensitivity`, or `SpeedFromPCM` values can change vehicle identification, SCC, radar, or longitudinal behavior. Confirm the vehicle, model year, HDA generation, harness location, and whether stock ACC is retained.

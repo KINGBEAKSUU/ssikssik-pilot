@@ -403,7 +403,19 @@ def test_c3x_lite_hardware_setting_is_exposed(settings, params):
 
   vehicle = next(category for category in settings["menu"] if category["id"] == "VEHICLE")
   device_hardware = next(group for group in vehicle["groups"] if group["id"] == "VEH_DEVICE")
-  assert device_hardware["params"] == ["HardwareC3xLite", "CommaPedalEnabled"]
+  assert device_hardware["params"] == ["HardwareC3xLite", "CommaPedalEnabled", "ObdBleDongle"]
+
+
+def test_obd_and_gps_calibration_are_opt_in(settings, params):
+  by_name = {p["name"]: p for p in params}
+  keys = PARAMS_KEYS_PATH.read_text(encoding="utf-8")
+  for name in ("ObdBleDongle", "GpsSpeedCalib"):
+    item = by_name[name]
+    assert (item["control"], item["min"], item["max"], item["default"]) == ("toggle", 0, 1, 0)
+    assert '{"' + name + '", {PERSISTENT, BOOL, "0"}}' in keys
+  driving = next(category for category in settings["menu"] if category["id"] == "DRIVING")
+  cruise = next(section for group in driving["groups"] for section in group.get("groups", []) if section["id"] == "LAB_CRUISE")
+  assert "GpsSpeedCalib" in cruise["params"]
 
 
 def test_comma_pedal_toggle_is_default_off_and_under_device_hardware(settings, params):
