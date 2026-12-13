@@ -1,6 +1,8 @@
 "use strict";
 const EN = {
   title: "Driving models", internal: "Internal model",
+  pick: "Change", guide: "Model guide", egpu: "eGPU model", boot: "This boot",
+  after_boot: "Next boot", help: "eGPU changes apply after a restart. Select the Jetson model separately with Jetlink USB enabled while parked.",
   internal_saved: "Saved. Park, turn ignition off and reboot comma to apply the internal model.",
   internal_next: "Internal model after restart", internal_help: "Internal model changes apply after reboot. Park, turn ignition off and reboot comma. First use compiles the selected model. External Jetson/eGPU selection is independent.",
   change: "Change model", close: "Close", pending_apply: "Apply after restart",
@@ -23,6 +25,38 @@ const ORIN_CHOICES = [
 const CINQUE_V2 = "09d080f36965bb2a0790500452bd328aa03c484d0222aa79d1ad9f021a522aec";
 function t(key) { return typeof getUIText === "function" ? getUIText(`model_library_${key}`, EN[key]) : EN[key]; }
 function text(tag, value) { const e = document.createElement(tag); e.textContent = value; return e; }
+function part(tag, className, value = "") {
+  const el = text(tag, value);
+  el.className = className;
+  return el;
+}
+
+// Keep the native picker for long lists and keyboard navigation. The visible
+// name is the saved selection, independent of which model is running.
+function modelCard(title, select, name, { badge = "", pending = false } = {}) {
+  const card = part("section", "model-choice");
+  const label = part("label", "model-choice__row");
+  const info = part("span", "model-choice__info");
+  const heading = part("span", "model-choice__title", title);
+  heading.append(part("span", "model-choice__count", String(select.children.length)));
+  if (pending) heading.append(part("span", "model-choice__pending", t("after_boot")));
+  const line = part("span", "model-choice__line");
+  line.append(text("strong", name));
+  if (badge) line.append(part("span", "model-choice__badge", badge));
+  info.append(heading, line);
+  const change = part("span", "model-choice__change", t("pick"));
+  change.append(select);
+  label.append(info, change);
+  card.append(label);
+  return card;
+}
+
+function note(card, message, tone = "") {
+  const el = part("p", "model-choice__note", message);
+  if (tone) el.dataset.tone = tone;
+  card.append(el);
+}
+
 export function hostModelName(library, host) {
   const sha = String(host?.sha256 || "").toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(sha)) return "";
@@ -70,7 +104,8 @@ export function renderLibrary(library, force = false, host = null) {
     ? `Jetson · ${orinChoice[1]}` : selected?.name || library.selected;
   const card = document.getElementById("egpuModelCard");
   const internalName = library.internal || "Cheddar";
-  const runningHost = host?.state === "ready" && host.severity !== "error" ? hostModel(library, host) : "";
+  const hostReady = host?.state === "ready" && host.severity !== "error" && !String(host.reason || "").includes("[adb-handoff:");
+  const runningHost = hostReady ? hostModel(library, host) : "";
   const hostText = runningHost ? `${t("host_running")}: ${runningHost}` : "";
   const state = card && !card.hidden ? document.getElementById("egpuModelState").textContent : `${t("internal")}: ${internalName}`;
   const amount = card && !card.hidden ? document.getElementById("egpuModelAmount").textContent : "";
@@ -82,10 +117,11 @@ export function renderLibrary(library, force = false, host = null) {
   document.getElementById("modelLibraryTitle").textContent = t("title");
   document.getElementById("btnCloseModelLibrary").setAttribute("aria-label", t("close"));
   const signature = JSON.stringify([library.models, library.selected, library.effective,
-    library.effective_name, library.effective_noo, library.reboot_required, library.internal_selection,
-    library.orin_models, library.orin_model, library.orin_next_model, library.orin_can_schedule, library.orin_enabled, library.orin_editable, library.orin_progress, host?.sha256, host?.state, host?.severity, t("title")]);
+    library.effective_name, library.effective_noo, library.reboot_required, internalName, library.internal_selection,
+    library.orin_models, library.orin_model, library.orin_next_model, library.orin_can_schedule, library.orin_enabled, library.orin_editable, library.orin_progress, host?.sha256, hostReady, host?.severity, t("title")]);
   if (!force && editor.dataset.signature === signature) return;
   editor.dataset.signature = signature;
+  const guideOpen = editor.querySelector("details")?.open;
   editor.replaceChildren();
 
   async function save(kind, model) {
@@ -107,46 +143,51 @@ export function renderLibrary(library, force = false, host = null) {
     }
   }
 
+  let jetsonCard;
   if (orinChoice) {
     const title = `${t("orin_label")} (${choices.length})`;
-    const orinLabel = text("label", title);
+    const nextChoice = choices.find(([id]) => id === library.orin_next_model);
+    const displayChoice = nextChoice || orinChoice;
+    let choiceName;
     const orin = document.createElement("select");
     orin.setAttribute("aria-label", title);
     for (const [id, name] of choices) {
       const option = text("option", id === "default" ? t("orin_default") : id === "n16-kr-v8" ? `${name} (${t("orin_trial")})` : name);
       option.value = id;
+      if (id === displayChoice[0]) choiceName = option.textContent;
       orin.append(option);
     }
-    const nextChoice = choices.find(([id]) => id === library.orin_next_model);
-    orin.value = nextChoice?.[0] || orinChoice[0];
+    orin.value = displayChoice[0];
     if (library.orin_models) orin.disabled = !(library.orin_can_schedule ?? library.orin_editable) || !library.orin_enabled;
     orin.addEventListener("change", () => save("orin", orin.value));
-    orinLabel.append(orin);
-    editor.append(orinLabel);
-    if (orin.disabled) editor.append(text("p", t("orin_locked")));
-    else if (library.orin_can_schedule && !library.orin_editable) editor.append(text("p", t("orin_schedule_help")));
-    if (library.orin_progress) editor.append(text("p", library.orin_progress));
-    else if (nextChoice && !library.orin_editable) editor.append(text("p", `${t("orin_next")}: ${nextChoice[1]}`));
+    jetsonCard = modelCard(t("orin_label"), orin, choiceName);
+    if (orin.disabled) note(jetsonCard, t("orin_locked"));
+    else if (library.orin_can_schedule && !library.orin_editable) note(jetsonCard, t("orin_schedule_help"));
+    if (library.orin_progress) note(jetsonCard, library.orin_progress, "pending");
+    else if (nextChoice && !library.orin_editable) note(jetsonCard, `${t("orin_next")}: ${choiceName}`, "pending");
     const [, name, sha] = orinChoice;
-    if (sha) {
-      const connected = host?.state === "ready" && host.severity !== "error" && String(host.sha256 || "").toLowerCase() === sha;
-      const pending = connected ? "" : ` · ${t("orin_pending")}`;
-      editor.append(text("p", `${t("app_pick")}: ${name}${pending}`));
+    if (sha && library.orin_enabled) {
+      const connected = hostReady && String(host.sha256 || "").toLowerCase() === sha;
+      if (nextChoice) note(jetsonCard, `${t("app_pick")}: ${name}`);
+      if (!connected) note(jetsonCard, t("orin_pending"), "pending");
     }
   }
+  jetsonCard ??= part("section", "model-choice");
+  if (hostText) note(jetsonCard, hostText, host.severity === "ok" ? "ready" : "");
   if (library.orin_models) {
-    const usb = document.createElement("button");
+    const usb = part("button", "model-choice__usb", "Jetlink USB");
     usb.type = "button";
     usb.setAttribute("aria-pressed", String(!!library.orin_enabled));
-    usb.textContent = `Jetlink USB · ${library.orin_enabled ? "ON" : "OFF"}`;
     usb.disabled = !library.orin_editable;
     usb.addEventListener("click", () => save("orin_usb", !library.orin_enabled));
-    editor.append(usb);
+    const track = part("span", "c-switch c-switch--sm");
+    track.setAttribute("aria-hidden", "true");
+    track.append(part("span", "c-switch__track"));
+    usb.append(track);
+    jetsonCard.append(usb);
   }
-  if (hostText) editor.append(text("p", hostText));
-  editor.append(text("p", `${t("current")} ${effectiveName} · ${t((effective?.noo ?? library.effective_noo) ? "noo" : "no_noo")}`));
+  if (jetsonCard.children.length) editor.append(jetsonCard);
   const egpuTitle = `${t("next")} (${library.models.length})`;
-  const label = text("label", egpuTitle);
   const select = document.createElement("select");
   select.setAttribute("aria-label", egpuTitle);
   for (const model of library.models) {
@@ -155,14 +196,21 @@ export function renderLibrary(library, force = false, host = null) {
     select.append(option);
   }
   select.value = library.selected;
-  label.append(select);
   select.addEventListener("change", () => save("select", select.value));
-  editor.append(label);
-  editor.append(text("p", t("shared")));
-  editor.append(text("p", `${t("internal")}: ${internalName}`));
+  const egpuPending = library.selected !== library.effective;
+  const egpuCard = modelCard(t("egpu"), select, selected?.name || library.selected, {
+    badge: selected ? t(selected.noo ? "noo" : "no_noo") : "",
+    pending: egpuPending,
+  });
+  if (egpuPending) {
+    const support = t((effective?.noo ?? library.effective_noo) ? "noo" : "no_noo");
+    note(egpuCard, `${t("boot")}: ${effectiveName} · ${support}`);
+    note(egpuCard, t("saved"), "pending");
+  }
+  editor.append(egpuCard);
+
   const internal = library.internal_selection;
   if (internal?.models) {
-    const internalLabel = text("label", t("internal_next"));
     const internalSelect = document.createElement("select");
     internalSelect.setAttribute("aria-label", t("internal_next"));
     for (const model of internal.models) {
@@ -171,11 +219,21 @@ export function renderLibrary(library, force = false, host = null) {
       internalSelect.append(option);
     }
     internalSelect.value = internal.selected;
-    internalLabel.append(internalSelect);
     internalSelect.addEventListener("change", () => save("select_internal", internalSelect.value));
-    editor.append(internalLabel, text("p", t("internal_help")));
-    if (internal.reboot_required) editor.append(text("p", `${t("pending_apply")} · ${t("internal")}: ${internalName} → ${internal.models.find(m => m.id === internal.selected)?.name || internal.selected}`));
+    const nextName = internal.models.find(m => m.id === internal.selected)?.name || internal.selected;
+    const internalCard = modelCard(t("internal"), internalSelect, nextName, { pending: internal.reboot_required });
+    if (internal.reboot_required) {
+      note(internalCard, `${t("boot")}: ${internalName}`);
+      note(internalCard, t("internal_saved"), "pending");
+    }
+    editor.append(internalCard);
+  } else {
+    note(egpuCard, `${t("internal")}: ${internalName}`);
   }
-  if (library.selected !== library.effective) editor.append(text("p", t("saved")));
-  if (internal?.reboot_required) editor.append(text("p", t("internal_saved")));
+
+  const guide = part("details", "model-guide");
+  guide.open = !!guideOpen;
+  guide.append(text("summary", t("guide")), text("p", t("help")), text("p", t("shared")));
+  if (internal?.models) guide.append(text("p", t("internal_help")));
+  editor.append(guide);
 }

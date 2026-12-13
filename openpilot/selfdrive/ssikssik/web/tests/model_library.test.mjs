@@ -122,7 +122,13 @@ test('internal choices are independent, show pending state and survive polling w
     effective: 'cheddar', selected: 'cheddar', reboot_required: false,
   }};
   renderLibrary(payload);
-  const selects = editor.children.filter(e => e.tag === 'label').map(e => e.querySelector('select'));
+  function checkPendingInternal(name) {
+    const card = editor.querySelectorAll('section')[1];
+    assert.equal(card.querySelector('strong').textContent, name);
+    assert.ok(card.querySelectorAll('span').some(e => e.textContent === 'Next boot'));
+    assert.ok(card.querySelectorAll('p').some(e => e.textContent === 'This boot: Cheddar'));
+  }
+  const selects = editor.querySelectorAll('select');
   assert.equal(selects.length, 2);
   assert.equal(selects[0].value, 'flip-flop');
   assert.deepEqual(selects[1].children.map(x => x.value), ['cd210', 'cheddar', 'springbock', 'dtr6']);
@@ -138,13 +144,13 @@ test('internal choices are independent, show pending state and survive polling w
   const saving = selects[1].events.change();
   assert.ok(selects.every(e => e.disabled));
   renderLibrary(payload);
-  assert.equal(editor.children.filter(e => e.tag === 'label')[1].querySelector('select').value, 'cd210');
+  assert.equal(editor.querySelectorAll('select')[1].value, 'cd210');
   finish({ library: { ...payload, reboot_required: true,
     internal_selection: { ...payload.internal_selection, selected: 'cd210', reboot_required: true } } });
   await saving;
-  assert.ok(editor.children.some(e => /Cheddar → CD210/.test(e.textContent || '')));
+  checkPendingInternal("CD210");
   assert.equal(root.querySelector('strong').textContent, 'Flip Flop');
-  const internal = editor.children.filter(e => e.tag === 'label')[1].querySelector('select');
+  const internal = editor.querySelectorAll('select')[1];
   globalThis.postJson = async (url, body) => {
     assert.deepEqual(body, { action: 'select_internal', model: 'dtr6' });
     return { library: { ...payload, reboot_required: true,
@@ -152,7 +158,7 @@ test('internal choices are independent, show pending state and survive polling w
   };
   internal.value = 'dtr6';
   await internal.events.change();
-  assert.ok(editor.children.some(e => /Cheddar → DTR6/.test(e.textContent || '')));
+  checkPendingInternal("DTR6");
   assert.equal(root.querySelector('strong').textContent, 'Flip Flop');
 });
 
@@ -180,8 +186,8 @@ test('Jetson choices appear first and unlock when offroad with USB enabled', asy
   const editable = { ...payload, orin_editable: true };
   renderLibrary({ ...editable, orin_can_schedule: true, orin_next_model: orin_models[0][0], orin_progress: "build 65%" });
   assert.equal(editor.querySelector('button').disabled, false);
-  assert.ok(editor.children.some(e => e.textContent === 'build 65%'));
-  assert.ok(!editor.children.some(e => e.textContent.startsWith('Next drive:')));
+  assert.ok(editor.querySelectorAll('p').some(e => e.textContent === 'build 65%'));
+  assert.ok(!editor.querySelectorAll('p').some(e => e.textContent.startsWith('Next drive:')));
   renderLibrary(editable);
   const calls = [];
   globalThis.postJson = async (url, body) => {
@@ -224,8 +230,35 @@ test('onroad requests show the next drive separately and leave the live model an
     await picker.events.change();
     assert.equal(editor.querySelector('select').value, id);
     assert.equal(root.querySelector('strong').textContent, 'Jetson · Current');
-    assert.equal(editor.children.some(e => e.textContent === 'Next drive: Other'), id === next);
+    assert.equal(editor.querySelectorAll('p').some(e => e.textContent === 'Next drive: Other'), id === next);
   }
   renderLibrary({ ...library, orin_enabled: false });
   assert.ok(editor.querySelector('select').disabled);
+});
+
+test('Jetlink USB disables the picker and clears reconnect status without closing the guide', async t => {
+  const old = { document: globalThis.document, postJson: globalThis.postJson };
+  t.after(() => Object.assign(globalThis, old));
+  const { editor } = setupDocument();
+  const sha = 'b'.repeat(64);
+  const payload = { ...data, orin_models: [[sha, 'N16', sha]], orin_model: sha, orin_editable: true, orin_enabled: true };
+  renderLibrary(payload);
+  const reconnect = () => editor.querySelectorAll('p').some(p => p.textContent === 'waiting for reconnect');
+  assert.ok(reconnect());
+  assert.equal(editor.querySelector('button').attributes['aria-pressed'], 'true');
+  editor.querySelector('details').open = true;
+  renderLibrary(payload, false, { state: 'ready', severity: 'ok', sha256: sha });
+  assert.ok(!reconnect());
+  assert.equal(editor.querySelector('details').open, true);
+  const calls = [];
+  globalThis.postJson = async (url, body) => {
+    calls.push(body);
+    return { library: { ...payload, orin_enabled: false } };
+  };
+  await editor.querySelector('button').events.click();
+  assert.deepEqual(calls, [{ action: 'orin_usb', model: false }]);
+  assert.equal(editor.querySelector('button').attributes['aria-pressed'], 'false');
+  assert.ok(editor.querySelector('select').disabled);
+  assert.ok(!reconnect());
+  assert.equal(editor.querySelector('details').open, true);
 });

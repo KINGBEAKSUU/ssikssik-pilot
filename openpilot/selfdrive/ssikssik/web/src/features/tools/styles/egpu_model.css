@@ -29,7 +29,7 @@
 .model-library__summary strong { font-size: 17px; letter-spacing: -0.025em; }
 .model-library__summary p { margin: 4px 0 0; font-size: 13px; color: var(--md-on-surface-var); line-height: 1.45; }
 .model-library[data-state="error"] .model-library__summary p { color: var(--md-danger); }
-.model-library > .btn, #modelLibraryEditor button {
+.model-library > .btn {
   flex: 0 0 auto;
   max-width: 45%;
   min-height: 36px;
@@ -44,32 +44,174 @@
   cursor: pointer;
   white-space: normal;
 }
-.model-library-dialog__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-#modelLibraryEditor {
-  margin-top: 20px;
-  padding: 16px 18px;
-  background: var(--md-surface-cont);
-  border-radius: var(--c-radius-card);
-  box-shadow: var(--c-card-shadow);
+
+#modelLibraryDialog {
+  padding-block-start: 0;
+  scroll-padding-top: 80px;
 }
-#modelLibraryEditor p { margin: 7px 0; font-size: 13px; line-height: 1.5; color: var(--md-on-surface-var); }
-#modelLibraryEditor label { display: grid; gap: 8px; font-size: 16px; font-weight: 650; }
-#modelLibraryEditor label:not(:first-child) { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--c-line); }
-#modelLibraryEditor select {
-  min-width: 0;
-  width: 100%;
-  padding: 10px;
-  background: var(--c-fill);
-  color: inherit;
-  font: inherit;
+
+.model-library-dialog__heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 0 16px;
+  background: var(--md-surface);
+}
+
+#modelLibraryEditor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.model-choice {
+  padding: 16px 18px;
+  background: var(--tl-card);
+  border-radius: var(--tl-radius);
+  box-shadow: var(--tl-shadow);
+}
+
+.model-choice__row, .model-choice__usb {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.model-choice__info { min-width: 0; }
+.model-choice__title, .model-choice__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.model-choice__title {
   font-size: 14px;
   font-weight: 500;
-  text-overflow: ellipsis;
-  border: 0;
-  border-radius: 12px;
+  letter-spacing: -.01em;
+  color: var(--tl-ink2);
 }
-#modelLibraryEditor button { max-width: 100%; margin: 8px 0; }
-#modelLibraryEditor button[aria-pressed="false"] { background: var(--c-fill); color: var(--md-on-surface); }
-#modelLibraryEditor :disabled { opacity: .55; cursor: default; }
-.model-library-dialog .egpu-model-card { margin: 16px 0 0; }
-.model-library-dialog .egpu-model-card__footer { flex-wrap: wrap; }
+
+.model-choice__count, .model-choice__badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--tl-fill);
+  color: var(--tl-ink2);
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.model-choice__line { margin-top: 5px; }
+.model-choice__line strong {
+  font-size: 20px;
+  line-height: 1.22;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
+}
+
+.model-choice__change {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 16px;
+  height: 38px;
+  border-radius: 999px;
+  background: var(--tl-fill);
+  color: var(--tl-ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.model-choice__change::after, .model-guide summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid var(--tl-ink2);
+  border-width: 0 1.6px 1.6px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.model-choice__change select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+.model-choice__change:focus-within { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+.model-choice__change:has(:disabled), .model-choice__usb:disabled { opacity: .48; cursor: default; }
+.model-choice__row:active .model-choice__change { background: var(--tl-fill-press); }
+
+.model-choice__note, .model-guide p {
+  margin: 7px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--tl-ink2);
+  overflow-wrap: anywhere;
+}
+.model-choice__note[data-tone], .model-choice__pending { color: var(--tl-accent); font-weight: 600; }
+.model-choice__note[data-tone="ready"] { color: var(--md-success); }
+.model-choice__note[data-tone]::before {
+  content: "";
+  display: inline-block;
+  vertical-align: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 7px;
+  background: currentColor;
+}
+.model-choice__usb {
+  margin: 14px 0 -4px;
+  padding: 12px 0 4px;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--tl-line);
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--tl-ink);
+}
+.model-choice__usb[aria-pressed="true"] .c-switch__track { background: var(--tl-ink); }
+.model-choice__usb[aria-pressed="true"] .c-switch__track::after {
+  transform: translate(calc(var(--switch-w) - var(--switch-h)), -50%);
+  background: var(--tl-card);
+}
+.model-guide { padding: 0 16px; }
+.model-guide summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  list-style: none;
+  color: var(--tl-ink2);
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.model-guide summary::-webkit-details-marker { display: none; }
+.model-guide[open] summary::after { transform: rotate(225deg); }
+.model-guide[open] { padding-bottom: 12px; }
+
+#modelLibraryDialog .egpu-model-card { margin: 8px 0 0; padding: 15px 18px; }
+#modelLibraryDialog .egpu-model-card__heading,
+#modelLibraryDialog .egpu-model-card__footer { flex-wrap: wrap; gap: 5px 10px; }
+#pageTools #modelLibraryDialog .egpu-model-card__state { white-space: normal; }
+#pageTools #modelLibraryDialog .egpu-model-card[data-state="compiled"] .egpu-model-card__state { color: var(--tl-ink2); }
+#pageTools #modelLibraryDialog .egpu-model-card__heading strong { color: var(--tl-ink); font-size: 15px; font-weight: 650; }
+#modelLibraryDialog #jetlinkHealth { font-size: 13px; font-weight: 400; color: var(--tl-ink2); }
+#modelLibraryDialog .egpu-model-card__detail:empty,
+#modelLibraryDialog .egpu-model-card__footer:not(:has(.egpu-model-card__amount:not(:empty), .btn:not([hidden]))) { display: none; }
