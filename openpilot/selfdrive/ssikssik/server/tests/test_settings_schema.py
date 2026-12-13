@@ -689,9 +689,13 @@ def test_atc_has_one_shared_control_group_and_stock_route_switches(settings):
   assert len(curve["items"]) == 5
   assert junction["items"] == ["VehicleNaviJunctionAssist"]
   assert not any(key.startswith("VehicleNaviAtc") for key in by_name)
+  registry = PARAMS_KEYS_PATH.read_text(encoding="utf-8")
+  assert '"VehicleNaviAtc' not in registry
+  for key in shared["items"] + tbt["items"]:
+    assert f'"{key}"' in registry
   for key in ("AtcPreLaneChange", "VehicleNaviForkShadow"):
     assert by_name[key]["default"] == 0
-    assert '{"' + key + '", {PERSISTENT, BOOL, "0"}}' in PARAMS_KEYS_PATH.read_text(encoding="utf-8")
+    assert '{"' + key + '", {PERSISTENT, BOOL, "0"}}' in registry
 
   placements = {name: (cat["id"], group["id"], section["id"])
                 for cat in categories for group in cat["groups"] for section in group["sections"] for name in section["items"]}
