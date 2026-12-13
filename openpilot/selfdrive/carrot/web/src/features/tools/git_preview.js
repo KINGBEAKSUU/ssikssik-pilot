@@ -1,3 +1,5 @@
+import { translatePreview } from "./git_translation.js";
+
 function commitRow(commit) {
   const row = document.createElement("li");
   const subject = document.createElement("strong");
@@ -19,7 +21,30 @@ function commitRow(commit) {
   const meta = document.createElement("small");
   meta.textContent = [commit.hash, commit.date].filter(Boolean).join(" · ");
   row.append(meta);
-  return row;
+  const translated = {};
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "git-preview__translation";
+  let original = false;
+  function renderText() {
+    subject.textContent = (!original && translated.subject) || commit.subject || commit.hash;
+    const body = row.querySelector("p");
+    if (body) body.textContent = (!original && translated.body) || commit.body;
+    toggle.textContent = original ? getUIText("tools_preview_korean", "View Korean translation")
+      : getUIText("tools_preview_original", "Auto-translated · View original");
+  }
+  toggle.onclick = () => {
+    original = !original;
+    renderText();
+  };
+  return {
+    row,
+    translate(field, value) {
+      translated[field] = value;
+      if (!toggle.parentNode) meta.append(toggle);
+      renderText();
+    },
+  };
 }
 
 export function openGitPreview(pullUpdate) {
@@ -54,7 +79,12 @@ export function openGitPreview(pullUpdate) {
         return;
       }
       if (!data.commits?.length) throw new Error("Missing commit list");
-      list.append(...data.commits.map(commitRow));
+      const entries = data.commits.map(commitRow);
+      list.append(...entries.map(entry => entry.row));
+      if (typeof LANG !== "undefined" && LANG === "ko") {
+        const active = () => dialog.open && more.onclick === load && revision === next && LANG === "ko";
+        void translatePreview(data, offset, active, (i, field, value) => entries[i].translate(field, value));
+      }
       const count = getUIText("git_update_commit_count", "{count} commits", { count: data.behind });
       status.textContent = [data.branch, count].filter(Boolean).join(" · ");
       more.textContent = getUIText("tools_preview_more", "Show more");

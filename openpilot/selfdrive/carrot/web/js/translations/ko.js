@@ -85,6 +85,8 @@ window.CarrotTranslations.register("ko", {
     tools_update_notes_title: "이번 업데이트 내용",
     tools_update_notes_more: "외 {count}개",
     tools_update_notes_undescribed: "설명 없는 변경 {count}개",
+    tools_preview_original: "자동 번역 · 원문 보기",
+    tools_preview_korean: "한글 번역 보기",
     tools_preview_body: "본문 보기",
     tools_preview_more: "더 보기",
     tools_preview_retry: "다시 시도",

@@ -40,11 +40,24 @@
   color: var(--tl-ink2);
 }
 .git-preview small {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
   margin-top: 8px;
   font-size: 13px;
   color: var(--tl-ink2);
   font-variant-numeric: tabular-nums;
+}
+
+#gitPreview .git-preview__translation {
+  color: var(--tl-ink);
+  background: var(--tl-fill);
+  padding: 7px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .git-preview footer {
