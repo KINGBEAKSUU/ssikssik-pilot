@@ -438,7 +438,7 @@ USB external HUD output is fixed at **10 FPS**; while the eGPU is active, render
 
 Onroad, the main UI uses CPU 6 and the external HUD uses CPU 7 with low-priority normal scheduling (nice 19). Offroad, both return to CPUs 0–3 so CPUs 4–7 can enter power save; always-on debug output follows the same rule. FPS selection, CPU selection, and realtime priority settings have been removed, and previously stored values are ignored. Actual refresh rates may fall below the output cap under load.
 
-Choose an on-road graph under **System → Developer settings → Diagnostics and debug → Show Debug Plot** (`ShowPlotMode`). Select `0` to turn it off. Modes `4` and `5` both use the primary lead vehicle (`radarState.leadOne`), and the mici device display also updates these graphs when the lead message values change.
+Choose an on-road graph under **System → Developer settings → Diagnostics and debug → Debug graph** (`ShowPlotMode`). Select `0` to turn it off. Modes `4` and `5` both use the primary lead vehicle (`radarState.leadOne`), and the mici device display also updates these graphs when the lead message values change.
 
 | Color | `4`: Lead acceleration/relative speed | `5`: Lead acceleration/jerk |
 |---|---|---|
@@ -511,9 +511,9 @@ System includes 30 settings covering recording, power, cameras, network, maps, s
 | Developer settings → Diagnostics and debug | `ShowPlotMode`, `SoftwareMenu` | Debug graph and software menu visibility |
 | Developer settings → Experimental features | `ModelWideFov` | Model wide field of view |
 
-**Enable Software menu** (`SoftwareMenu`) shows the Software menu in the Device tab. It is on by default.
+**Enable software menu** (`SoftwareMenu`) shows the Software menu in the Device tab. It is on by default.
 
-In **Settings → System → Developer settings → Experimental features**, choose **Model Wide FOV (Experimental)** (`ModelWideFov`). The available angles are stock (about 59°), 65°, 70°, 75°, and 80°. The setting changes only the calibrated wide camera input in about 0.25 seconds. Stock restores the original projection. The narrow input and camera display stay the same. Vehicle steering and braking behavior are unvalidated.
+In **Settings → System → Developer settings → Experimental features**, choose **Wide model FOV (trial)** (`ModelWideFov`). The available angles are stock (about 59°), 65°, 70°, 75°, and 80°. The setting changes only the calibrated wide camera input in about 0.25 seconds. Stock restores the original projection. The narrow input and camera display stay the same. Vehicle steering and braking behavior are unvalidated.
 
 Check storage use for recording and network use, heat, and privacy before enabling live streaming.
 

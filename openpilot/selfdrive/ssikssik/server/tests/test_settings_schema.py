@@ -77,6 +77,21 @@ def test_the_catalogue_is_readable_and_populated(params):
   assert all(isinstance(p.get("name"), str) and p["name"] for p in params)
 
 
+def test_web_settings_have_localized_labels_and_descriptions(params):
+  for item in params:
+    for field in ("etitle", "ctitle"):
+      title = item[field].strip()
+      assert title and title != item["name"], item["name"]
+      assert not re.search(r"^_|[x×*]0\.0|Turnlight", title), title
+    if item["descr"].strip():
+      assert item["edescr"].strip() and item["cdescr"].strip(), item["name"]
+    if "options" in item:
+      options = item["options"]
+      for lang in ("en", "zh"):
+        assert len(options[lang]) == len(options["ko"]), item["name"]
+        assert all(label.strip() for label in options[lang]), item["name"]
+
+
 def test_tesla_switches_have_a_dedicated_browser_group(settings):
   _, by_name, _ = group_index(settings)
   categories = build_menu_categories(settings, by_name)
@@ -839,6 +854,7 @@ def test_external_hud_brightness_and_orientation_use_catalog_controls(settings, 
     "Driving left / info right",
     "Info left / driving right",
   ]
+  assert panel_layout["options"]["zh"] == ["左侧驾驶 / 右侧信息", "左侧信息 / 右侧驾驶"]
   screen_mode = by_name["ClusterHudScreenMode"]
   assert (screen_mode["min"], screen_mode["max"], screen_mode["default"]) == (-1, 7, 0)
   assert screen_mode["descr"].startswith("-1: 3D 전체화면\n0: 기본(내비/주행 리포트)")
@@ -865,7 +881,8 @@ def test_external_hud_brightness_and_orientation_use_catalog_controls(settings, 
   assert (camera_view["min"], camera_view["max"], camera_view["default"]) == (0, 4, 0)
   assert camera_view["control"] == "select"
   assert camera_view["options"]["ko"][2:] == ["일반 카메라", "광각 카메라", "속도 자동"]
-  assert camera_view["options"]["en"][2:] == ["Narrow camera", "Wide camera", "Speed automatic"]
+  assert camera_view["options"]["en"][2:] == ["Standard camera", "Wide camera", "Auto by speed"]
+  assert camera_view["options"]["zh"][2:] == ["普通摄像头", "广角摄像头", "按车速切换"]
 
   params_keys = PARAMS_KEYS_PATH.read_text(encoding="utf-8")
   assert '{"ClusterHudBrightness", {PERSISTENT, INT, "0"}}' in params_keys
