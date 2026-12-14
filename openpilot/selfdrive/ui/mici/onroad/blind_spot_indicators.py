@@ -39,11 +39,15 @@ class BlindSpotIndicators:
     return self._left_alpha.x > 0.01
 
   @property
+  def right_opacity(self) -> float:
+    return self._right_alpha.x if self._right_alpha.x > 0.01 else 0.
+
+  @property
   def detected(self) -> bool:
-    return self.left_visible or self._right_alpha.x > 0.01
+    return self.left_visible or self.right_opacity > 0.
 
   def render(self, rect: rl.Rectangle):
     for texture, alpha, x in ((self._left, self._left_alpha.x, rect.x + 20),
-                              (self._right, self._right_alpha.x, rect.x + rect.width - 20 - self._right.width)):
+                              (self._right, self.right_opacity, rect.x + rect.width - 20 - self._right.width)):
       if alpha > 0.01:
         rl.draw_texture_ex(texture, rl.Vector2(int(x), int(rect.y + 100)), 0., 1., rl.Color(255, 255, 255, int(255 * alpha)))

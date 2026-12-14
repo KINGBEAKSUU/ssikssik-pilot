@@ -11,7 +11,7 @@ JETLINK_COLORS = {
 }
 
 
-def draw_jetlink_badge(wordmark: rl.Texture, color: rl.Color, right: float, bottom: float) -> rl.Rectangle:
+def draw_jetlink_badge(wordmark: rl.Texture, color: rl.Color, right: float, bottom: float, opacity: float = 1.) -> rl.Rectangle:
   # 4x Wanted Sans on 246 x 87 canvases: SemiBold for jetSON, Bold for vNAVI and NAVI.
   wordmark_scale = 0.25 * BADGE_SCALE
   scale = 0.85 * BADGE_SCALE
@@ -19,7 +19,9 @@ def draw_jetlink_badge(wordmark: rl.Texture, color: rl.Color, right: float, bott
   width = wordmark.width * wordmark_scale + 2 * pad_x
   height = wordmark.height * wordmark_scale + 2 * pad_y
   bounds = rl.Rectangle(right - width, bottom - height, width, height)
-  rl.draw_rectangle_rounded(bounds, 0.35, 8, rl.Color(0, 0, 0, 150))
+  if opacity < 1.:
+    color = rl.Color(color.r, color.g, color.b, round(color.a * opacity))
+  rl.draw_rectangle_rounded(bounds, 0.35, 8, rl.Color(0, 0, 0, round(150 * opacity)))
   rl.draw_rectangle_rounded_lines_ex(bounds, 0.35, 8, 2 * scale, color)
   rl.draw_texture_ex(wordmark, rl.Vector2(bounds.x + pad_x, bounds.y + pad_y), 0, wordmark_scale, color)
   return bounds

@@ -35,6 +35,15 @@ class WayonHud:
   def drawing_top_icons(self) -> bool:
     return self._speed_alpha.x > 1e-2
 
+  def corner_badge_opacity(self) -> float:
+    # Clock and robot views skip draw() but still show the corner badges.
+    if ui_state.clock_ui or ui_state.robot_ui:
+      self._blind_spots.update()
+    # Reverse the same fade even if detection flickers. Clear the corner
+    # before the warning reaches full opacity so its image stays legible.
+    t = min(1., self._blind_spots.right_opacity / 0.7)
+    return 1. - t * t * (3. - 2. * t)
+
   def draw(self, rect: rl.Rectangle, hud):
     if self._started_frame != ui_state.started_frame:
       self.reset()

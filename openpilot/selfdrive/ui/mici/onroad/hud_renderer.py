@@ -290,7 +290,10 @@ class HudRenderer(Widget):
 
   def draw_corner_badges(self, rect: rl.Rectangle, alert=None) -> int:
     """Draw from the bottom up and return the height to reserve on the right rail."""
-    if (not ui_state.started or alert is not None or self._status_timer_visible or ui_state.sm["carState"].rightBlindspot):
+    if not ui_state.started:
+      return 0
+    opacity = self._wayon_hud.corner_badge_opacity()
+    if alert is not None or self._status_timer_visible or opacity <= 0.:
       return 0
 
     right, bottom = rect.x + rect.width - 8, rect.y + rect.height - 8
@@ -298,13 +301,13 @@ class HudRenderer(Widget):
     status = _navigation_status(ui_state.sm)
     if status is not None:
       wordmark, color = (self._navi_wordmark, NAVI_COLOR) if status[0] == "NAVI" else (self._vnavi_wordmark, VNAVI_COLOR)
-      bounds = draw_jetlink_badge(wordmark, color, right, bottom)
+      bounds = draw_jetlink_badge(wordmark, color, right, bottom, opacity)
       bottom = bounds.y - 4
 
     if ui_state.jetlink_badge and not ui_state.usbgpu_active and not ui_state.usbgpu_recovery_badge:
       color = JETLINK_COLORS.get(ui_state.jetlink_badge[1])
       if color is not None:
-        bounds = draw_jetlink_badge(self._jetson_wordmark, color, right, bottom)
+        bounds = draw_jetlink_badge(self._jetson_wordmark, color, right, bottom, opacity)
     return math.ceil(rect.y + rect.height - bounds.y + 1) if bounds is not None else 0
 
   def show_side_labels(self) -> bool:

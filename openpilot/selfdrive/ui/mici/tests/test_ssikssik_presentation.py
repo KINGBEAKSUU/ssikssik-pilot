@@ -7,7 +7,7 @@ import pyray as rl
 from openpilot import jetlink_adapter
 from openpilot.cereal import messaging
 from openpilot.selfdrive.ui.mici.layouts.main import MiciMainLayout
-from openpilot.selfdrive.ui.mici.onroad import hud_renderer, navigation
+from openpilot.selfdrive.ui.mici.onroad import blind_spot_indicators, hud_renderer, navigation, wayon_hud
 from openpilot.selfdrive.ui.mici.onroad.navigation import current_instruction, distance_text
 
 
@@ -25,11 +25,11 @@ def test_jetson_uses_one_wordmark_in_the_bottom_corner(monkeypatch, phase, state
   monkeypatch.setattr(hud_renderer, "ui_state", ui)
   draw = Mock(return_value=rl.Rectangle(469.35, 208.775, 70.65, 27.225))
   monkeypatch.setattr(hud_renderer, "draw_jetlink_badge", draw)
-  hud = NS(_jetson_wordmark=object(), _status_timer_visible=False)
+  hud = NS(_jetson_wordmark=object(), _status_timer_visible=False, _wayon_hud=NS(corner_badge_opacity=lambda: 1.))
   rect = rl.Rectangle(12, 4, 536, 240)
   assert hud_renderer.HudRenderer.draw_corner_badges(hud, rect) == (37 if state else 0)
   if state:
-    draw.assert_called_once_with(hud._jetson_wordmark, hud_renderer.JETLINK_COLORS[state], 540, 236)
+    draw.assert_called_once_with(hud._jetson_wordmark, hud_renderer.JETLINK_COLORS[state], 540, 236, 1.)
   else:
     draw.assert_not_called()
   draw.reset_mock()
@@ -57,6 +57,7 @@ def test_navigation_anchors_the_corner_and_only_moves_jetson_when_visible(monkey
           usbgpu_active=False, usbgpu_recovery_badge=None)
   monkeypatch.setattr(hud_renderer, "ui_state", ui)
   hud = NS(_jetson_wordmark=NS(width=246, height=87, label="jetSON"),
+           _wayon_hud=NS(corner_badge_opacity=Mock(return_value=1.)),
            _navi_wordmark=NS(width=246, height=87, label="NAVI"),
            _vnavi_wordmark=NS(width=246, height=87, label="vNAVI"), _status_timer_visible=False)
   rect = rl.Rectangle(12, 4, 536, 240)
@@ -80,9 +81,63 @@ def test_navigation_anchors_the_corner_and_only_moves_jetson_when_visible(monkey
   hud._status_timer_visible = True
   assert not draw(hud, rect)
   hud._status_timer_visible = False
-  sm["carState"].rightBlindspot = True
+  hud._wayon_hud.corner_badge_opacity.return_value = 0.
   assert not draw(hud, rect)
   assert not labels
+
+
+@pytest.mark.parametrize("fps,mode,external", [(60, "wayon", True), (20, "wayon", False), (60, "clock", False), (60, "robot", True)])
+def test_corner_badges_follow_right_blindspot_fade(monkeypatch, fps, mode, external):
+  class Messages(dict):
+    alive = valid = dict.fromkeys(("carState", "carrotMan", "carrotNavi"), True)
+    recv_frame = {"carState": 10}
+
+  cs = NS(leftBlindspot=True, rightBlindspot=False)
+  sm = Messages(carState=cs, carrotMan=NS(vehicleNaviAvailable=True, remote=""), carrotNavi=NS(connected=external))
+  ui = NS(started=True, started_frame=10, sm=sm, clock_ui=mode == "clock", robot_ui=mode == "robot",
+          jetlink_badge=("jetSON", "ready"), usbgpu_active=False, usbgpu_recovery_badge=None)
+  for module in (blind_spot_indicators, wayon_hud, hud_renderer):
+    monkeypatch.setattr(module, "ui_state", ui)
+  monkeypatch.setattr(blind_spot_indicators, "gui_app", NS(texture=Mock(), target_fps=fps))
+  wayon = wayon_hud.WayonHud.__new__(wayon_hud.WayonHud)
+  wayon._blind_spots = blind_spot_indicators.BlindSpotIndicators()
+  wordmark = NS(width=246, height=87)
+  hud = NS(_wayon_hud=wayon, _status_timer_visible=False, _jetson_wordmark=wordmark,
+           _navi_wordmark=wordmark, _vnavi_wordmark=wordmark)
+  rect = rl.Rectangle(0, 0, 536, 240)
+  alphas = []
+  for func in ("draw_rectangle_rounded", "draw_rectangle_rounded_lines_ex", "draw_texture_ex"):
+    monkeypatch.setattr(rl, func, lambda *args: alphas.append(args[-1].a))
+
+  def frame():
+    alphas.clear()
+    if mode == "wayon":
+      wayon._blind_spots.update()
+    height = hud_renderer.HudRenderer.draw_corner_badges(hud, rect)
+    assert height == (68 if alphas else 0)
+    if not alphas:
+      return 0
+    # Background, border and text fade together without changing the ready colour's lower alpha.
+    assert alphas == pytest.approx([a * alphas[1] / 230 for a in (150, 230, 230, 150, 210, 210)], abs=1)
+    return alphas[1]
+
+  assert frame() == 230  # Left-only warning leaves this corner free.
+  cs.rightBlindspot = True
+  first = frame()
+  assert 0 < first < 230
+  cs.rightBlindspot = False
+  assert first < frame() < 230
+  cs.rightBlindspot = True
+  outgoing = [frame() for _ in range(fps)]
+  assert outgoing == sorted(outgoing, reverse=True) and outgoing[-1] == 0
+  cs.rightBlindspot = False
+  incoming = [frame() for _ in range(fps)]
+  assert incoming == sorted(incoming) and incoming[0] == 0 and incoming[-1] == 230
+  assert any(0 < a < 230 for a in incoming)
+  cs.rightBlindspot = True
+  assert frame() == pytest.approx(first, abs=1)  # The filter still has a sub-pixel tail after one second.
+  ui.started_frame += 1
+  assert frame() == 230
 
 
 @pytest.mark.parametrize("valid,alive,frame,age,kind,distance,shown", [

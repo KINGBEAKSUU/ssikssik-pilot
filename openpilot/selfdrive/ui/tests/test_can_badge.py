@@ -11,12 +11,17 @@ def _hud(path):
   return tree, next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "HudRenderer")
 
 
-def test_both_huds_keep_temperature_without_can_badge():
+def test_huds_keep_their_jetlink_status_without_can_badge():
   for path in HUD_PATHS:
     _, cls = _hud(path)
     methods = {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef)}
     assert "_draw_can_badge" not in methods
-    assert "jetlink_temperature_badge" in ast.unparse(methods["_draw_egpu_badge"])
+    if "mici" in path.parts:
+      # C4 uses a colour-coded corner wordmark without a temperature readout.
+      assert "jetlink_temperature_badge" not in ast.unparse(cls)
+      assert "ui_state.jetlink_badge" in ast.unparse(methods["draw_corner_badges"])
+    else:
+      assert "jetlink_temperature_badge" in ast.unparse(methods["_draw_egpu_badge"])
 
 
 def test_no_pyray_union_annotation_evaluated_at_import():
