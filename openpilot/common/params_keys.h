@@ -239,7 +239,6 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"SmoothFinalStop", {PERSISTENT, BOOL, "0"}},
     {"CarrotCruiseAtcDecel", {PERSISTENT, INT, "-1"}},
 
-    {"AutoGasTokSpeed", {PERSISTENT, INT, "0"}},
     {"AutoGasCancelSpeed", {PERSISTENT, INT, "30"}},
     {"AutoGasSyncSpeed", {PERSISTENT, INT, "0"} },
     {"ApplyModelSpeed", {PERSISTENT, INT, "0"} },

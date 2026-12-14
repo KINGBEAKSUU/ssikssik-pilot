@@ -61,6 +61,13 @@ test("clock and volume pairs start expanded with their own original settings", (
   }
 });
 
+test("auto cruise keeps the accelerator tap step without a start speed setting", () => {
+  const start = menu.flatMap(category => category.groups).find(group => group.id === "START_AUTO");
+  const { params } = start.groups.find(group => group.id === "BASIC_AUTOCRUISE");
+  assert.ok(params.includes("CruiseSpeedUnit"));
+  assert.ok(!params.includes("AutoGasTokSpeed"));
+});
+
 test("collapsible sections start open and remember an independent collapse", () => {
   for (const [group, keys] of [
     ["STEER", ["ClampMinDistLane", "ClampMinDistEdge", "ClampSteerGain", "ClampSteerAlert"]],
@@ -69,7 +76,6 @@ test("collapsible sections start open and remember an independent collapse", () 
     ["ATC_GENERAL", ["VehicleNaviCurveControl", "VehicleNaviCurveMppControl", "VehicleNaviRampCurveControl",
       "VehicleNaviCurveSpeedFactor", "VehicleNaviCurveCtrlEnd"]],
     ["SPEED", ["AutoNaviSpeedBumpTime", "AutoNaviSpeedBumpSpeed", "AutoNaviSpeedBumpEndDistance"]],
-    ["START_AUTO", ["AutoGasTokSpeed", "CruiseSpeedUnit"]],
   ]) {
     const { button, names } = renderGroup(group, keys[0]);
     assert.deepEqual(names, keys);

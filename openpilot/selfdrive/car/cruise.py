@@ -28,6 +28,7 @@ IMPERIAL_INCREMENT = round(CV.MPH_TO_KPH, 1)  # round here to avoid rounding err
 ButtonEvent = car.CarState.ButtonEvent
 ButtonType = car.CarState.ButtonEvent.Type
 CRUISE_LONG_PRESS = 50
+GAS_TAP_MIN_KPH = 0
 # Keep automatic re-engagement out of parking/full-lock turns. Hyundai EPS
 # fault avoidance begins at 85 degrees, so leave margin below that boundary.
 AUTO_CRUISE_MAX_STEERING_ANGLE = 70.0
@@ -280,7 +281,6 @@ class VCruiseSsikssik:
     if self.frame % 10 == 0:
       self.autoCruiseControl = self.params.get_int("AutoCruiseControl") * unit_factor
       self.soft_hold_on_cancel = self.params.get_bool("SoftHoldOnCancel")
-      self.autoGasTokSpeed = self.params.get_int("AutoGasTokSpeed") * unit_factor
       self.autoGasCancelSpeed = self.params.get_int("AutoGasCancelSpeed") * unit_factor
       self.autoGasSyncSpeed = self.params.get_int("AutoGasSyncSpeed")
       self.applyModelSpeed = self.params.get_float("ApplyModelSpeed") * 0.01
@@ -961,7 +961,7 @@ class VCruiseSsikssik:
       #self._cruise_cancel_state = False
       pass
 
-    if not self.disengage_on_accelerator and self._gas_tok and self.v_ego_kph_set >= self.autoGasTokSpeed:
+    if not self.disengage_on_accelerator and self._gas_tok and self.v_ego_kph_set >= GAS_TAP_MIN_KPH:
       if not CC.enabled:
         #self._cruise_cancel_state = False
         self._cruise_control(1, -1, "Cruise on (gas tok)")
@@ -982,13 +982,13 @@ class VCruiseSsikssik:
         self._cruise_control(-1, 3, "Cruise off (traffic sign)")
       elif CS.leftBlinker or CS.rightBlinker:
         pass
-      elif not self.disengage_on_accelerator and self.v_ego_kph_set >= self.autoGasTokSpeed and not CC.enabled:
+      elif not self.disengage_on_accelerator and self.v_ego_kph_set >= GAS_TAP_MIN_KPH and not CC.enabled:
         v_cruise_kph = min(self.v_ego_kph_set, v_cruise_kph)
         self._cruise_control(1, -1 if self.aTarget > 0.0 else 0, "Cruise on (gas pressed)")
     elif self._brake_pressed_count == -1 and self._soft_hold_active == 0:
       if CS.leftBlinker or CS.rightBlinker:
         pass
-      elif self.v_ego_kph_set > self.autoGasTokSpeed:
+      elif self.v_ego_kph_set > GAS_TAP_MIN_KPH:
         v_cruise_kph = self.v_ego_kph_set
         self._cruise_control(1, -1 if self.aTarget > 0.0 else 0, "Cruise on (speed)")
       elif abs(CS.steeringAngleDeg) < 20:

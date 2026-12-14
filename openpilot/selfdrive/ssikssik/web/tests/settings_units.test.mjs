@@ -44,7 +44,8 @@ test("binary settings show localized switch states or named choices everywhere",
 
 test("fixed-unit settings convert, existing selected-unit cruise steps do not convert twice", () => {
   assert.equal(settingUnits(item("AutoNaviSpeedBumpSpeed"), false).format(35), "21.75mph");
-  for (const name of ["CruiseSpeedUnitBasic", "CruiseSpeedUnit", "AutoGasTokSpeed"]) {
+  assert.equal(item("AutoGasTokSpeed"), undefined);
+  for (const name of ["CruiseSpeedUnitBasic", "CruiseSpeedUnit"]) {
     assert.equal(settingUnits(item(name), false).format(30), "30mph", name);
     assert.equal(settingUnits(item(name), true).format(30), "30km/h", name);
   }

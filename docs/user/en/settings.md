@@ -54,7 +54,7 @@ On a fresh install, `Tools > Web Settings > Layout` starts with **Area 1 full sc
 
 Expand the options below the overtaking or external HUD switch even when the feature is off. The two volumes and the CPU and GPU clocks are grouped in pairs.
 
-Clamp, lane centering, ATC lane preparation distances, stock navigation curves, speed bumps and accelerator taps start expanded. Tap a heading to collapse or expand its rows. The accelerator tap threshold and speed step are together under **Start & Auto → Auto Cruise**.
+Clamp, lane centering, ATC lane preparation distances, stock navigation curves and speed bumps start expanded. Tap a heading to collapse or expand its rows. The accelerator tap threshold is fixed at 0 km/h. You can adjust the speed step under **Start & Auto → Auto Cruise**.
 
 ssikssik Web provides:
 
@@ -123,7 +123,7 @@ Ignoring `x0.01`, `x0.001`, `cm`, `km/h`, or `%` can make a value appear one hun
 
 ## Settings map
 
-ssikssik Web lists 260 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
+ssikssik Web lists 259 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
 
 After identification, Tesla settings and EV4 shudder damping appear only on the corresponding vehicles. Vehicles with angle control hide the entire **Advanced Torque** menu and its entries in search results and favorites. Custom torque coefficients appear on vehicles that use or can switch to torque control. These settings stay visible while identification is pending. Hiding them preserves saved values.
 
@@ -131,7 +131,7 @@ On an angle-controlled EV4, the web settings hide the minimum steering speed ove
 
 | Category | Settings | Contents |
 |---|---:|---|
-| Driving | 157 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
+| Driving | 156 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
 | Vehicle & Hardware | 40 | Vehicle, CAN FD, indicators, radar, driver monitoring and device hardware |
 | Display | 30 | Information, brightness, driving view and external HUD |
 | System | 33 | Recording, power, camera, navigation, sound and software, clocks and developer settings |
@@ -157,13 +157,13 @@ ssikssik and stock navigation share the existing general ATC values. Previous vN
 The Driving category contains 157 settings. Change one item at a time.
 
 <a id="start-auto"></a>
-### Startup and auto — 9 settings; Tesla — 6 settings
+### Startup and auto (10 settings) and Tesla (6 settings)
 
 | Section | Parameters | Purpose |
 |---|---|---|
 | Startup | `AlwaysLateral`, `AutoEngage`, `DisableMinSteerSpeed` | Always-on lateral control, automatic engagement, and low-speed steering limits |
 | Driving > Tesla > Tesla Features | `TeslaAutoTurnSignals`, `TeslaCanTrafficStop`, `TeslaManualLaneSignals`, `TeslaModelDesireSignals`, `TeslaModelPathSignals`, `TeslaAutoSpeedLimit` | Six independent default-OFF switches; restart required |
-| Auto cruise | `AutoCruiseControl`, `AutoRoadSpeedOnEngage`, `AutoGasTokSpeed`, `CruiseSpeedUnit`, `AutoGasCancelSpeed`, `AutoGasSyncSpeed`, `CruiseOnDist` | Automatic cruise activation and accelerator-pedal behavior |
+| Auto cruise | `AutoCruiseControl`, `AutoRoadSpeedOnEngage`, `SoftHoldOnCancel`, `CruiseSpeedUnit`, `AutoGasCancelSpeed`, `AutoGasSyncSpeed`, `CruiseOnDist` | Automatic cruise activation and accelerator-pedal behavior |
 
 - `AlwaysLateral` permits lateral control even when cruise is not engaged. Tesla's three-finger screen contact toggles it live instead of Experimental Mode; OFF does not disengage steering under active driving control. On supported Tesla vehicles it can also steer at true standstill in a forward-driving gear; moving below the minimum steering speed remains restricted. See [Tesla engagement](tesla.md#engagement-and-standstill).
 - Confirmed persistent CAN-controller errors or recurring Casper front-safety-system faults trigger an alert and disable always-on steering too; re-engagement is blocked until the fault clears.

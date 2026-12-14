@@ -33,7 +33,6 @@
               "params": [
                 "AutoCruiseControl",
                 "SoftHoldOnCancel",
-                "AutoGasTokSpeed",
                 "CruiseSpeedUnit",
                 "AutoGasCancelSpeed",
                 "AutoGasSyncSpeed",
@@ -1477,23 +1476,6 @@
       "max": 1,
       "default": 0,
       "unit": 1
-    },
-    {
-      "group": "오토크루즈",
-      "name": "AutoGasTokSpeed",
-      "title": "오토크루즈: 엑셀톡 시작속도",
-      "descr": "엑셀톡기능:가속페달을 톡 밟았다가 뗌\n설정속도 이상에서 작동",
-      "egroup": "AUTOCRUISE",
-      "etitle": "Auto Cruise: Accelerator Tap Start Speed",
-      "edescr": "Operates only above the set speed — GasTab : Tap the accelerator pedal for 0.6 seconds",
-      "cgroup": "自动巡航",
-      "ctitle": "自动巡航: 踩油门起步速度",
-      "cdescr": "仅在设定速度以上运行 — GasTab: 踩油门 0.6 秒",
-      "min": 0,
-      "max": 200,
-      "default": 0,
-      "unit": 5,
-      "display_unit": "speedKph"
     },
     {
       "group": "오토크루즈",

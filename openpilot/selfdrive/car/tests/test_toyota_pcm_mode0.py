@@ -24,7 +24,7 @@ from openpilot.selfdrive.ssikssik.ssikssik_man_input import get_ssikssik_man
 class MemoryParams:
   def __init__(self, *args, **kwargs):
     self.values = {"CruiseSpeedUnit": 10, "CruiseSpeedUnitBasic": 1, "CruiseButtonLongDelay": 50,
-                   "CruiseButtonMode": 0, "AutoNaviSpeedSafetyFactor": 100, "AutoGasTokSpeed": 30,
+                   "CruiseButtonMode": 0, "AutoNaviSpeedSafetyFactor": 100,
                    "AutoGasCancelSpeed": 30, "SpeedFromPCM": 0}
 
   def get_int(self, key):

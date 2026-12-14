@@ -63,6 +63,21 @@ def make_cruise_helper(button_kph, ssikssik_cruise_active, cruise_enabled,
   return helper, CS, CC
 
 
+@pytest.mark.parametrize("metric", [True, False])
+def test_gas_tap_ignores_old_threshold_and_keeps_selected_step(metric):
+  helper, CS, CC = make_cruise_helper(42, False, True)
+  del helper._update_cruise_state
+  values = {"AutoGasTokSpeed": 80, "CruiseSpeedUnit": 5}
+  helper.params = SimpleNamespace(get_int=lambda k: values.get(k, 0), get_float=lambda k: 0., get_bool=lambda k: False)
+  helper.frame = 0
+  helper.update_params(metric)
+  helper._gas_tok, helper._gas_tok_timer = True, 40
+  helper._gas_pressed_count, helper._brake_pressed_count = -1, -2
+  helper._auto_speed_up = lambda speed: speed
+  helper.v_ego_kph_set, helper.d_rel, helper.xState = 0, 0., 0
+  assert helper._update_cruise_state(CS, CC, 42) == 45
+
+
 def test_accel_exits_ssikssik_cruise_without_increasing_speed():
   helper, CS, CC = make_cruise_helper(
     81,
