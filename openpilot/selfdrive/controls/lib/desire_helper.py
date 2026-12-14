@@ -291,6 +291,9 @@ class DesireHelper:
     self.auto_overtake_return_wait_timer = 0.0
     self.auto_overtake_return_clear_timer = 0.0
     self.auto_overtake_blue_lane_hold = 0.0
+    self.vetoed_pulse_side = BLINKER_NONE
+    self.vetoed_pulse_frames = 0
+    self.held_lever_press_side = BLINKER_NONE  # unfiltered side of the last press while the lever stays off neutral
     self._bus_lane_now_kst = None
     self._bus_lane_cached_kst = None
     self._bus_lane_kst_frame = -100
@@ -1109,7 +1112,7 @@ class DesireHelper:
           self.auto_overtake_rear_block_until[side] = now + AUTO_OVERTAKE_REAR_SAMPLE_S
     samples.append((now, distance))
 
-  def _guard_ev4_auto_lane(self, cs, radar, inputs_valid, driver_request):
+  def _guard_ev4_auto_lane(self, cs, radar, inputs_valid, driver_request, vetoed_side=BLINKER_NONE):
     """Inhibit only autonomous passing and keep-right, without interrupting an executing lateral move."""
     self.ev4_auto_lane_hold = max(0., self.ev4_auto_lane_hold - DT_MDL)
     traffic = self.ev4_traffic
@@ -1125,10 +1128,12 @@ class DesireHelper:
     moving_left = self.lane_change_direction == LaneChangeDirection.left if executing else left
     moving_right = self.lane_change_direction == LaneChangeDirection.right if executing else right or waiting_right
     opposed = cs.steeringPressed and ((moving_left and cs.steeringTorque < 0) or (moving_right and cs.steeringTorque > 0))
-    if opposed or (driver_request and (left or right or waiting_right)):
+    if opposed or vetoed_side or (driver_request and (left or right or waiting_right)):
       self.ev4_auto_lane_hold = KEEP_RIGHT_CANCEL_COOLDOWN_S
-      side = BLINKER_LEFT if moving_left else BLINKER_RIGHT
-      traffic.record_cancellation(side if opposed and not driver_request and traffic.stamp is not None else BLINKER_NONE)
+      # A countersteer veto already cleared the request flags, so it supplies the cancelled side itself.
+      side = vetoed_side or (BLINKER_LEFT if moving_left else BLINKER_RIGHT)
+      countersteered = opposed or vetoed_side != BLINKER_NONE
+      traffic.record_cancellation(side if countersteered and not driver_request and traffic.stamp is not None else BLINKER_NONE)
       self.auto_overtake_return_pending = False
       self.auto_overtake_return_wait_timer = 0.
     if traffic.cancel_side and (driver_request or self.ev4_auto_lane_hold == 0.):
@@ -1337,6 +1342,63 @@ class DesireHelper:
       self.auto_overtake_return_pending = False
       self.auto_overtake_return_in_progress = False
       self.auto_overtake_cooldown = cooldown_s
+
+  def _cancel_lane_change_by_countersteer(self, carstate, atc_valid, atc_now):
+    """Driver countersteer ends the lane change and every automatic request that would restart it."""
+    if self.fork_cancel is not None and atc_valid and self.fork_cancel.opposed(carstate, self.fork_cancel.fork):
+      self.fork_cancel.cancel(self.fork_cancel.fork, self.driver_blinker_state)
+    if self.atc_pre_lane_move:
+      self.atc_pre_lane_cancel_time = atc_now
+    self.lane_change_direction = LaneChangeDirection.none
+    self.lane_change_state = LaneChangeState.off
+    self.blinker_ignore = True
+    if self.merge_lane_change_in_progress or self.merge_left_pending:
+      self.merge_lane_change_in_progress = False
+      self.merge_left_pending = False
+      self.merge_left_driver_handled = True
+      self.merge_left_wait_timer = 0.0
+      self.merge_left_clear_timer = 0.0
+      self.ssikssik_lane_change_count = 0
+    if self.keep_right_in_progress:
+      self.keep_right_in_progress = False
+      self.keep_right_lane1_timer = 0.0
+      self.keep_right_clear_timer = 0.0
+      self.keep_right_cooldown = max(self.keep_right_cooldown, float(self.keepRightLaneTime), KEEP_RIGHT_CANCEL_COOLDOWN_S)
+      self.ssikssik_lane_change_count = 0
+
+  def _auto_overtake_driver_veto(self, carstate) -> int:
+    """Driver countersteer against a requested or executing automatic pass/return; returns the vetoed side.
+
+    Like the ATC veto, it applies from the queued request through the end of the change. The side is
+    known before the FSM sets a direction, and a vetoed pass or return is not retried by itself.
+    """
+    if self.lane_change_state == LaneChangeState.off and self.ssikssik_lane_change_count <= 0:
+      return BLINKER_NONE
+    if self.auto_overtake_in_progress:
+      side, opposed = BLINKER_LEFT, carstate.steeringTorque < 0
+    elif self.auto_overtake_return_in_progress:
+      side, opposed = BLINKER_RIGHT, carstate.steeringTorque > 0
+    else:
+      return BLINKER_NONE
+    if not (carstate.steeringPressed and opposed):
+      return BLINKER_NONE
+    self.auto_overtake_in_progress = False
+    self.auto_overtake_fast_triggered = False
+    self.auto_overtake_return_pending = False
+    self.auto_overtake_return_in_progress = False
+    self.auto_overtake_return_wait_timer = 0.0
+    self.auto_overtake_return_clear_timer = 0.0
+    self.overtake_start_lane = (0, 0)
+    if not self.ev4_lane_checks:
+      # EV4 instead holds automatic lanes for 60 s and re-arms early once the traffic has changed.
+      self.auto_overtake_cooldown = float(self.autoOvertakeCooldown)
+    # Free the shared pulse for new requests, but keep checking an opposite lamp against the vetoed side
+    # for the rest of its lifetime, as before the veto (an unverified lamp then still needs torque).
+    if self.ssikssik_lane_change_count > 0:
+      self.vetoed_pulse_side = self.ssikssik_blinker_state
+      self.vetoed_pulse_frames = self.ssikssik_lane_change_count
+    self.ssikssik_lane_change_count = 0
+    return side
 
   def _update_centerline_return_guard(self, carstate, lateral_active, below_lane_change_speed, trailer_maneuver_blocked,
                                       carrotMan, driver_enabled, stalk_press, remote):
@@ -1823,6 +1885,11 @@ class DesireHelper:
       atc_blinker_state = BLINKER_NONE
       self.atc_active = 2
       self.atc_lamp_conflict = driver_blinker_state
+    if (driver_blinker_state != BLINKER_NONE and self.vetoed_pulse_frames > 0 and
+        self.vetoed_pulse_side != BLINKER_NONE and driver_blinker_state != self.vetoed_pulse_side):
+      # A countersteer-cancelled pass/return keeps its echo check even when new guidance points the same way as the lamp,
+      # but must not latch atc_active and block that guidance.
+      self.atc_lamp_conflict = driver_blinker_state
 
     atc_desire_enabled = atc_blinker_state in (BLINKER_LEFT, BLINKER_RIGHT)
     if self.tesla_auto_signals and self._auto_app_direction and self.lane_change_state not in (
@@ -2054,6 +2121,7 @@ class DesireHelper:
 
     # counts
     self.ssikssik_lane_change_count = max(0, self.ssikssik_lane_change_count - 1)
+    self.vetoed_pulse_frames = max(0, self.vetoed_pulse_frames - 1)
     self.lane_change_delay = max(0.0, self.lane_change_delay - DT_MDL)
 
     v_ego = carstate.vEgo
@@ -2177,10 +2245,13 @@ class DesireHelper:
       assistant_direction = None
     if self.tesla_auto_signals:
       self._update_auto_app_request(carstate, lateral_active, carrotMan, remote, driver_st, stalk_press)
+    # Before the EV4 guard and _update_auto_overtake, which would otherwise clear a request pressed
+    # together with a lever, or a waiting one, without the countersteer cleanup and cooldown.
+    cancel_auto_overtake = self._auto_overtake_driver_veto(carstate)
     if self.ev4_lane_checks:
       # Both modeld validity flags require fresh car controls and radar. ATC additionally needs navigation.
       self._guard_ev4_auto_lane(carstate, radarState, assistant_valid or atc_valid,
-                                ev4_driver_stalk or stalk_press != BLINKER_NONE or bool(remote))
+                                ev4_driver_stalk or stalk_press != BLINKER_NONE or bool(remote), vetoed_side=cancel_auto_overtake)
     route_blocks_overtake = self.autoOvertakeEnabled and atc_valid and self._right_exit_blocks_left_overtake(carstate, carrotMan)
     self._update_auto_overtake(carstate, lateral_active, below_lane_change_speed, trailer_maneuver_blocked,
                                carrotMan, radarState, driver_enabled, stalk_press, remote, driver_st=driver_st,
@@ -2206,14 +2277,38 @@ class DesireHelper:
         self.atc_solid_time[direction] = now
     atc_st, atc_enabled = self._update_atc_blinker(carrotMan, driver_st, remote, pre_lane_direction)
     # An unconfirmed lamp opposite to ATC cancels ATC but still needs driver torque to change lanes.
-    confirmed_driver = bool(lever or physical_stalk_press or
-                            (getattr(carstate, "turnSignalDriverValid", False) and
-                             getattr(carstate, "turnSignalDriverDirection", 0) == driver_st))
-    if driver_st != self.atc_unverified_lamp:
+    # Only lever input toward the lamp's own side confirms it (the lever position itself carries no side).
+    reported_side = (getattr(carstate, "turnSignalDriverDirection", 0)
+                     if getattr(carstate, "turnSignalDriverValid", False) else BLINKER_NONE)
+    # last_press_side only follows lamp-filtered presses, so also remember the raw side until the lever is released.
+    if not lever:
+      self.held_lever_press_side = BLINKER_NONE
+    if physical_stalk_press != BLINKER_NONE:
+      self.held_lever_press_side = physical_stalk_press
+    contrary_lever = any(side in (BLINKER_LEFT, BLINKER_RIGHT) and side != driver_st
+                         for side in (physical_stalk_press, reported_side, self.held_lever_press_side))
+    confirmed_driver = driver_st in (BLINKER_LEFT, BLINKER_RIGHT) and not contrary_lever and (
+      physical_stalk_press == driver_st or reported_side == driver_st or
+      (lever and self.last_press_side in (BLINKER_NONE, driver_st)))
+    # The driver's own lever is not an echo of a cancelled pass/return pulse (the lever used to clear that pulse).
+    # Only an actual lever side away from the cancelled one counts; lamps are what is being checked.
+    lever_side = physical_stalk_press if physical_stalk_press != BLINKER_NONE else reported_side
+    if lever_side in (BLINKER_LEFT, BLINKER_RIGHT) and lever_side != self.vetoed_pulse_side:
+      self.vetoed_pulse_frames = 0
+    # Both lamps briefly together are not the unverified lamp going dark.
+    if driver_st != self.atc_unverified_lamp and not (carstate.leftBlinker and carstate.rightBlinker):
       self.atc_unverified_lamp = BLINKER_NONE
     if confirmed_driver:
       self.atc_unverified_lamp = BLINKER_NONE
-    elif self.atc_lamp_conflict != BLINKER_NONE:
+    elif contrary_lever and driver_st in (BLINKER_LEFT, BLINKER_RIGHT):
+      # Lever input the other way withdraws an earlier confirmation until the lamp goes dark or is confirmed again.
+      self.atc_unverified_lamp = driver_st
+    elif contrary_lever and carstate.leftBlinker and carstate.rightBlinker:
+      # With both lamps on, a lever side still withdraws the confirmation of the other lamp.
+      lever_dir = next(side for side in (physical_stalk_press, reported_side, self.held_lever_press_side)
+                       if side in (BLINKER_LEFT, BLINKER_RIGHT))
+      self.atc_unverified_lamp = BLINKER_LEFT if lever_dir == BLINKER_RIGHT else BLINKER_RIGHT
+    elif self.atc_lamp_conflict in (BLINKER_LEFT, BLINKER_RIGHT):  # both lamps say nothing about the side
       self.atc_unverified_lamp = self.atc_lamp_conflict
 
     self.atc_pre_lane_move = bool(atc_enabled and not driver_enabled and not self._auto_app_direction and
@@ -2440,8 +2535,13 @@ class DesireHelper:
       self.atc_repeat_crossed = self.next_lane_change = False
       self.lane_change_ll_prob = 1.0
 
+    if cancel_auto_overtake:
+      # Same cleanup as the ordinary countersteer cancel below, which no longer runs once the FSM is off.
+      self._cancel_lane_change_by_countersteer(carstate, atc_valid, atc_now)
+      self.lane_change_ll_prob = 1.0
+
     # ───────────────────────── FSM ─────────────────────────
-    if cancel_atc_change or not lateral_active or self.lane_change_timer > LANE_CHANGE_TIME_MAX or trailer_maneuver_blocked:
+    if cancel_atc_change or cancel_auto_overtake or not lateral_active or self.lane_change_timer > LANE_CHANGE_TIME_MAX or trailer_maneuver_blocked:
       self.lane_change_state = LaneChangeState.off
       self.lane_change_direction = LaneChangeDirection.none
       self.turn_direction = TurnDirection.none
@@ -2577,7 +2677,8 @@ class DesireHelper:
             rear_far_active = (side.rear_far_blocked or side.rear_ttc_blocked) and (not ignore_bsd)
             side_clear_without_line = (side.lane_available or side.edge_available) and \
                                       (not side.side_object_detected) and (not bsd_active) and (not rear_far_active)
-            atc_driver_confirm = atc_lane_change_requested and driver_enabled
+            # An unconfirmed lamp (possibly our own echo) is not the driver confirming the ATC change.
+            atc_driver_confirm = atc_lane_change_requested and driver_enabled and self.atc_unverified_lamp != blinker_state
             atc_geometry_release = atc_lane_change_only and auto_lane_change_trigger
             atc_line_release = ramp_ready or ((atc_driver_confirm or atc_geometry_release) and side_clear_without_line)
             if city_atc_auto and not city_dashed_ok:
@@ -2817,26 +2918,7 @@ class DesireHelper:
       (carstate.steeringTorque > 0 and cancel_right)
     )
     if steering_pressed_cancel and self.lane_change_state != LaneChangeState.off:
-      if self.fork_cancel is not None and atc_valid and self.fork_cancel.opposed(carstate, self.fork_cancel.fork):
-        self.fork_cancel.cancel(self.fork_cancel.fork, self.driver_blinker_state)
-      if self.atc_pre_lane_move:
-        self.atc_pre_lane_cancel_time = atc_now
-      self.lane_change_direction = LaneChangeDirection.none
-      self.lane_change_state = LaneChangeState.off
-      self.blinker_ignore = True
-      if self.merge_lane_change_in_progress or self.merge_left_pending:
-        self.merge_lane_change_in_progress = False
-        self.merge_left_pending = False
-        self.merge_left_driver_handled = True
-        self.merge_left_wait_timer = 0.0
-        self.merge_left_clear_timer = 0.0
-        self.ssikssik_lane_change_count = 0
-      if self.keep_right_in_progress:
-        self.keep_right_in_progress = False
-        self.keep_right_lane1_timer = 0.0
-        self.keep_right_clear_timer = 0.0
-        self.keep_right_cooldown = max(self.keep_right_cooldown, float(self.keepRightLaneTime), KEEP_RIGHT_CANCEL_COOLDOWN_S)
-        self.ssikssik_lane_change_count = 0
+      self._cancel_lane_change_by_countersteer(carstate, atc_valid, atc_now)
 
     if self.lane_change_state in (LaneChangeState.off, LaneChangeState.preLaneChange):
       self.crossing = LaneCrossing()

@@ -470,3 +470,26 @@ def test_curved_road_vision_distance_is_relative_to_the_camera():
   assert h._auto_overtake_return_right_safe(car, model, radar)
   model.leadsV3[0].x[0] = 42.7
   assert not h._auto_overtake_return_right_safe(car, model, radar)
+
+
+@pytest.mark.parametrize("direction", ["pass", "return"])
+@pytest.mark.parametrize("executing", [False, True])
+def test_countersteer_keeps_ev4_hold_records_side_and_runs_shared_cleanup(direction, executing, monkeypatch):
+  h, car, radar = _queue(direction)
+  h.autoOvertakeCooldown, h.auto_overtake_cooldown = 120, 0.
+  radar.mdMonoTime = 1_000_000_000
+  if executing:
+    _step(h, car, radar)
+    assert h.lane_change_state == State.laneChangeStarting
+    radar.mdMonoTime += 50_000_000
+  calls = []
+  original = h._cancel_lane_change_by_countersteer
+  monkeypatch.setattr(h, "_cancel_lane_change_by_countersteer", lambda *a: (calls.append(a), original(*a)))
+  car.steeringPressed, car.steeringTorque = True, -2. if direction == "pass" else 2.
+  _step(h, car, radar)
+  # EV4 keeps its own 60 s hold, which re-arms early after a traffic change, instead of the configured pass wait.
+  assert h.ev4_auto_lane_hold == 60.
+  assert h.ev4_traffic.cancel_side == (1 if direction == "pass" else 2)  # BLINKER_LEFT / BLINKER_RIGHT
+  if not executing:
+    assert h.auto_overtake_cooldown == 0.
+  assert len(calls) == 1  # merge-left / ATC cancellation is recorded in the waiting phase too

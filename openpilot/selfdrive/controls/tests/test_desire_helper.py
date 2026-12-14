@@ -4,6 +4,7 @@ import pytest
 
 from openpilot.cereal import log
 from openpilot.selfdrive.controls.lib.desire_helper import DesireHelper
+from openpilot.selfdrive.controls.lib.desire_lib.constants import BLINKER_LEFT, BLINKER_NONE
 
 
 def clear_atc_radar():
@@ -253,6 +254,306 @@ class TestAutoOvertakeAndReturn:
     assert self.helper.lane_change_direction == log.LaneChangeDirection.right
     assert self.helper.auto_overtake_return_in_progress
     assert self.helper.auto_overtake_direction == log.LaneChangeDirection.right
+
+  def _steer(self, v_kph, torque=0.0):
+    car = self._car(v_kph, 110.0)
+    car.steeringTorque, car.steeringPressed = torque, torque != 0.0
+    return car
+
+  @pytest.mark.parametrize("maneuver", ["pass", "return"])
+  @pytest.mark.parametrize("phase", ["waiting", "starting", "finishing"])
+  def test_driver_countersteer_vetoes_pass_and_return_without_retry(self, maneuver, phase):
+    helper = self.helper
+    helper.laneChangeDelay = 2.0 if phase == "waiting" else 0.0
+    nav = SimpleNamespace(atcType="none", xDistToTurn=0.0, carrotCmdIndex=0, carrotCmd="", carrotArg="")
+    passing = maneuver == "pass"
+    v_kph, radar = (98.0, self._radar(True)) if passing else (105.0, self._radar(False))
+    if passing:
+      helper.auto_overtake_slow_timer = 9.95
+    else:
+      helper.auto_overtake_return_pending = True
+      helper.auto_overtake_return_wait_timer, helper.auto_overtake_return_clear_timer = 5.0, 3.0
+    target = log.LaneChangeState.preLaneChange if phase == "waiting" else log.LaneChangeState.laneChangeStarting
+    for _ in range(40):
+      helper.update(self._steer(v_kph), SimpleNamespace(), True, 0.1, nav, radar)
+      if helper.lane_change_state == target:
+        break
+    for _ in range(20 if phase == "finishing" else 0):
+      helper.update(self._steer(v_kph), SimpleNamespace(), True, 0.0, nav, radar)
+      if helper.lane_change_state == log.LaneChangeState.laneChangeFinishing:
+        break
+    expected = log.LaneChangeState.laneChangeFinishing if phase == "finishing" else target
+    assert helper.lane_change_state == expected
+    assert helper.auto_overtake_in_progress if passing else helper.auto_overtake_return_in_progress
+
+    # Leftward (positive) torque opposes a return, rightward (negative) torque opposes a pass.
+    helper.update(self._steer(v_kph, 200.0 if not passing else -200.0), SimpleNamespace(), True, 0.0, nav, radar)
+    assert helper.lane_change_state == log.LaneChangeState.off
+    assert helper.desire == log.Desire.none
+    assert not (helper.auto_overtake_in_progress or helper.auto_overtake_return_in_progress or
+                helper.auto_overtake_return_pending)
+    assert helper.auto_overtake_cooldown >= helper.autoOvertakeCooldown - 0.1
+
+    for _ in range(400):  # 20 s: the vetoed maneuver is neither retried nor followed by a return
+      helper.update(self._steer(v_kph), SimpleNamespace(), True, 0.1, nav, radar)
+      assert helper.lane_change_state == log.LaneChangeState.off
+    assert not (helper.auto_overtake_in_progress or helper.auto_overtake_return_pending or
+                helper.auto_overtake_return_in_progress)
+
+  def _queue_return(self, delay):
+    helper = self.helper
+    helper.laneChangeDelay = delay
+    helper.auto_overtake_return_pending = True
+    helper.auto_overtake_return_wait_timer, helper.auto_overtake_return_clear_timer = 5.0, 3.0
+    nav = SimpleNamespace(atcType="none", xDistToTurn=0.0, carrotCmdIndex=0, carrotCmd="", carrotArg="")
+    for _ in range(40):
+      helper.update(self._steer(105.0), SimpleNamespace(), True, 0.1, nav, self._radar(False))
+      if helper.lane_change_state == log.LaneChangeState.preLaneChange:
+        break
+    assert helper.auto_overtake_return_in_progress and helper.ssikssik_lane_change_count > 0
+    return nav
+
+  def test_countersteer_veto_runs_the_shared_cancel_cleanup(self, monkeypatch):
+    helper = self.helper
+    nav = self._queue_return(2.0)
+    calls = []
+    original = helper._cancel_lane_change_by_countersteer
+    monkeypatch.setattr(helper, "_cancel_lane_change_by_countersteer", lambda *a: (calls.append(a), original(*a)))
+    helper.update(self._steer(105.0, 200.0), SimpleNamespace(), True, 0.1, nav, self._radar(False))
+    # The ordinary countersteer cancel no longer runs once the FSM is off, so the veto must record the
+    # ATC fork veto, the pre-lane retry limit and merge/keep-right cancellation through the same cleanup.
+    assert len(calls) == 1
+    for _ in range(40):
+      helper.update(self._steer(105.0), SimpleNamespace(), True, 0.1, nav, self._radar(False))
+      assert helper.lane_change_state == log.LaneChangeState.off
+
+  def test_driver_lever_with_countersteer_vetoes_the_queued_return(self):
+    helper = self.helper
+    nav = self._queue_return(5.0)
+    car = self._steer(105.0, 200.0)
+    car.leftBlinker = True
+    helper.update(car, SimpleNamespace(), True, 0.1, nav, self._radar(False))
+    assert not (helper.auto_overtake_return_in_progress or helper.auto_overtake_return_pending)
+    assert helper.ssikssik_lane_change_count == 0
+    assert helper.auto_overtake_cooldown >= helper.autoOvertakeCooldown - 0.1
+    for _ in range(200):  # the lamp goes dark: the old pulse must not start a right change
+      helper.update(self._steer(105.0), SimpleNamespace(), True, 0.1, nav, self._radar(False))
+      assert helper.lane_change_direction != log.LaneChangeDirection.right
+      assert helper.lane_change_state != log.LaneChangeState.laneChangeStarting
+
+  @pytest.mark.parametrize("maneuver", ["pass", "return"])
+  @pytest.mark.parametrize("delay", [0.0, 2.0])
+  @pytest.mark.parametrize("flicker", [False, True])
+  @pytest.mark.parametrize("countersteer", [False, True])
+  def test_unverified_opposite_lamp_still_needs_torque_after_cancelling(self, maneuver, delay, flicker, countersteer):
+    helper = self.helper
+    helper.laneChangeDelay = delay
+    nav = SimpleNamespace(atcType="none", xDistToTurn=0.0, carrotCmdIndex=0, carrotCmd="", carrotArg="")
+    passing = maneuver == "pass"
+    v_kph, radar = (98.0, self._radar(True)) if passing else (105.0, self._radar(False))
+    if passing:
+      helper.auto_overtake_slow_timer = 9.95
+    else:
+      helper.auto_overtake_return_pending = True
+      helper.auto_overtake_return_wait_timer, helper.auto_overtake_return_clear_timer = 5.0, 3.0
+    for _ in range(40):
+      helper.update(self._steer(v_kph), SimpleNamespace(), True, 0.1, nav, radar)
+      if helper.ssikssik_lane_change_count > 0:
+        break
+    assert helper.auto_overtake_in_progress if passing else helper.auto_overtake_return_in_progress
+    for i in range(60):  # a lamp opposite to the request, with no lever or stalk, and torque at most on the first frame
+      car = self._steer(v_kph, (-200.0 if passing else 200.0) if countersteer and i == 0 else 0.0)
+      car.leftBlinker, car.rightBlinker = (False, True) if passing else (True, False)
+      if flicker and i in (3, 4):  # both lamps briefly seen together
+        car.leftBlinker = car.rightBlinker = True
+      helper.update(car, SimpleNamespace(), True, 0.1, nav, radar)
+      assert helper.lane_change_state != log.LaneChangeState.laneChangeStarting
+    assert not (helper.auto_overtake_in_progress or helper.auto_overtake_return_in_progress)
+
+  def test_vetoed_request_does_not_hold_back_a_new_request(self):
+    helper = self.helper
+    nav = self._queue_return(5.0)
+    helper.update(self._steer(105.0, 200.0), SimpleNamespace(), True, 0.1, nav, self._radar(False))
+    assert not helper.auto_overtake_return_in_progress
+    commands = iter(["laneLeft"])
+    helper.bluetooth_commands = SimpleNamespace(read=lambda allowed: next(commands, None) if allowed else None)
+    helper.update(self._steer(105.0), SimpleNamespace(), True, 0.1, nav, self._radar(False))
+    assert helper.ssikssik_lane_change_count > 0 and helper.ssikssik_blinker_state == BLINKER_LEFT
+
+  def test_vetoed_pulse_lamp_conflict_does_not_block_later_atc_guidance(self):
+    helper = self.helper
+    nav = self._queue_return(5.0)
+    helper.update(self._steer(105.0, 200.0), SimpleNamespace(), True, 0.1, nav, self._radar(False))
+    for _ in range(3):  # an unconfirmed left lamp while the cancelled right pulse would still be running
+      car = self._steer(105.0)
+      car.leftBlinker = True
+      helper.update(car, SimpleNamespace(), True, 0.1, nav, self._radar(False))
+      assert helper.atc_unverified_lamp == BLINKER_LEFT
+    turn = SimpleNamespace(atcType="turn left", xDistToTurn=80.0, carrotCmdIndex=0, carrotCmd="", carrotArg="")
+    for _ in range(3):
+      helper.update(self._steer(105.0), SimpleNamespace(), True, 0.1, turn, self._radar(False))
+    assert helper.atc_active == 1
+
+  @pytest.mark.parametrize("flicker", [False, True])
+  def test_unverified_lamp_after_veto_still_needs_torque_for_matching_atc(self, flicker):
+    helper = self.helper
+    nav = self._queue_return(2.0)
+    helper.update(self._steer(105.0, 200.0), SimpleNamespace(), True, 0.1, nav, self._radar(False))
+    fork = SimpleNamespace(atcType="fork left", xDistToTurn=300.0, carrotCmdIndex=0, carrotCmd="", carrotArg="")
+    lamps = [(True, False), (True, True), (True, False)] if flicker else [(True, False)]
+    for i in range(80):  # an unconfirmed left lamp, then left fork guidance, with no lever or torque
+      car = self._steer(105.0)
+      car.leftBlinker, car.rightBlinker = lamps[min(i, len(lamps) - 1)]
+      helper.update(car, SimpleNamespace(), True, 0.1, fork if i >= len(lamps) - 1 else nav, self._radar(False))
+      assert helper.lane_change_state not in (log.LaneChangeState.laneChangeStarting, log.LaneChangeState.laneChangeFinishing)
+
+  @pytest.mark.parametrize("solid", [False, True])
+  @pytest.mark.parametrize("lever", ["none", "neutral", "cancelled_side"])
+  def test_unverified_lamp_after_veto_does_not_count_as_driver_confirmation(self, solid, lever):
+    helper = self.helper
+    helper.laneLineCheck = 2
+    nav = self._queue_return(2.0)
+    if solid:
+      helper.left.lane_change_available_geom = helper.left.lane_change_available = False
+
+    def car(torque=0.0, lamp=False, right_presses=0):
+      c = self._steer(105.0, torque)
+      c.leftBlinker = lamp
+      if lever == "neutral":  # a valid lever reading that stays neutral
+        c.turnSignalDriverValid, c.turnSignalDriverDirection = True, 0
+      elif lever == "cancelled_side":  # the driver presses toward the cancelled return
+        c.leftBlinkerStalkCount, c.rightBlinkerStalkCount = 0, right_presses
+      return c
+
+    helper.update(car(200.0), SimpleNamespace(), True, 0.1, nav, self._radar(False))
+    helper.update(car(right_presses=1), SimpleNamespace(), True, 0.1, nav, self._radar(False))
+    helper.update(car(right_presses=1), SimpleNamespace(), True, 0.1, nav, self._radar(False))
+    fork = SimpleNamespace(atcType="fork left", xDistToTurn=300.0, carrotCmdIndex=0, carrotCmd="", carrotArg="")
+    for _ in range(80):  # an unconfirmed left lamp together with left fork guidance, with no lever or torque
+      car_state = car(lamp=True, right_presses=1)
+      helper.update(car_state, SimpleNamespace(), True, 0.1, fork, self._radar(False))
+      assert helper.lane_change_state not in (log.LaneChangeState.laneChangeStarting, log.LaneChangeState.laneChangeFinishing)
+
+  @pytest.mark.parametrize("scenario", ["right_lever_both_lamps", "right_press_on_left_lamp"])
+  def test_lever_toward_the_cancelled_side_does_not_confirm_an_opposite_lamp(self, scenario):
+    helper = self.helper
+    helper.laneLineCheck = 2
+    nav = self._queue_return(2.0)
+    helper.left.lane_change_available_geom = helper.left.lane_change_available = False  # solid line on the left
+    fork = SimpleNamespace(atcType="fork left", xDistToTurn=300.0, carrotCmdIndex=0, carrotCmd="", carrotArg="")
+
+    def step(guidance, torque=0.0, left=False, right=False, presses=0, direction=0):
+      c = self._steer(105.0, torque)
+      c.leftBlinker, c.rightBlinker = left, right
+      c.leftBlinkerStalkCount, c.rightBlinkerStalkCount = 0, presses
+      c.turnSignalDriverValid, c.turnSignalDriverDirection = True, direction
+      helper.update(c, SimpleNamespace(), True, 0.1, guidance, self._radar(False))
+      assert helper.lane_change_state not in (log.LaneChangeState.laneChangeStarting, log.LaneChangeState.laneChangeFinishing)
+
+    step(nav)
+    if scenario == "right_lever_both_lamps":
+      step(nav, 200.0, presses=1, direction=2)  # cancel with countersteer while pressing right
+      assert helper.vetoed_pulse_frames > 0
+      step(nav, left=True, right=True, presses=1, direction=2)  # both lamps briefly, lever still right
+      assert helper.vetoed_pulse_frames > 0
+      step(nav, presses=1)
+      step(nav, presses=1)
+    else:
+      step(nav, 200.0)
+      step(fork, left=True)
+      assert helper.atc_unverified_lamp == BLINKER_LEFT
+      step(fork, left=True, presses=1)  # a right press does not confirm the left lamp
+      assert helper.atc_unverified_lamp == BLINKER_LEFT
+    for _ in range(80):  # then a left lamp with left fork guidance, with no left lever and no torque
+      step(fork, left=True, presses=1)
+    assert helper.atc_unverified_lamp == BLINKER_LEFT
+
+  @pytest.mark.parametrize("direction_after_press", ["reported", "lost", "never_valid"])
+  def test_held_lever_without_a_known_side_does_not_override_an_opposite_press(self, direction_after_press):
+    helper = self.helper
+    helper.kick_model, helper.kick_supported = True, False
+    helper.laneLineCheck = 2
+    nav = self._queue_return(2.0)
+    helper.left.lane_change_available_geom = helper.left.lane_change_available = False  # solid line on the left
+    turn = SimpleNamespace(atcType="turn right", xDistToTurn=80.0, carrotCmdIndex=0, carrotCmd="", carrotArg="")
+    fork = SimpleNamespace(atcType="fork left", xDistToTurn=300.0, carrotCmdIndex=0, carrotCmd="", carrotArg="")
+    frames = [  # guidance, left lamp, right lamp, torque, lever position, reported direction, right presses
+      (nav, False, False, 0.0, 0, 0, 0),
+      (nav, False, True, 200.0, 0, 0, 0),
+      (turn, False, False, 0.0, 0, 0, 0),
+      (nav, False, False, 0.0, 0, 0, 0),
+      (fork, True, False, 0.0, 0, 0, 0),
+    ] + [(fork, True, False, 0.0, 1, 2, 1)] + [(fork, True, False, 0.0, 1, None if direction_after_press == "lost" else 2, 1)] * 80
+    for guidance, left, right, torque, lever, direction, presses in frames:
+      c = self._steer(105.0, torque)
+      c.leftBlinker, c.rightBlinker, c.blinkerLever = left, right, lever
+      valid = direction is not None and direction_after_press != "never_valid"
+      c.turnSignalDriverValid, c.turnSignalDriverDirection = valid, direction if valid else 0
+      c.leftBlinkerStalkCount, c.rightBlinkerStalkCount = 0, presses
+      helper.update(c, SimpleNamespace(), True, 0.1, guidance, self._radar(False))
+      assert helper.lane_change_state not in (log.LaneChangeState.laneChangeStarting, log.LaneChangeState.laneChangeFinishing)
+
+  @pytest.mark.parametrize("both_lamps_after", [False, True])
+  @pytest.mark.parametrize("press_lamps", ["left", "left_then_both", "both"])
+  def test_opposite_lever_withdraws_an_earlier_lamp_confirmation(self, both_lamps_after, press_lamps):
+    helper = self.helper
+    helper.kick_model, helper.kick_supported = True, False
+    helper.laneLineCheck = 2
+    nav = self._queue_return(2.0)
+    helper.left.lane_change_available_geom = helper.left.lane_change_available = False  # solid line on the left
+    fork = SimpleNamespace(atcType="fork left", xDistToTurn=300.0, carrotCmdIndex=0, carrotCmd="", carrotArg="")
+    frames = [  # guidance, left lamp, right lamp, torque, lever position, reported direction, left/right presses
+      (nav, False, False, 0.0, 0, 0, (0, 0)),
+      (nav, False, True, 200.0, 0, 0, (0, 0)),
+      (nav, False, False, 0.0, 0, 0, (0, 0)),
+      (nav, False, False, 0.0, 1, 1, (1, 0)),  # a genuine left press
+    ] + [(nav, True, False, 0.0, 0, 0, (1, 0))] * 6 + \
+        [(fork, True, press_lamps == "both", 0.0, 1, 2, (1, 1)), (fork, True, press_lamps != "left", 0.0, 1, 2, (1, 1))] + \
+        [(nav, True, both_lamps_after, 0.0, 0, 0, (1, 1))] + \
+        [(fork, True, False, 0.0, 0, 0, (1, 1))] * 80  # then a right press while the left lamp stays on
+    for i, (guidance, left, right, torque, lever, direction, presses) in enumerate(frames):
+      c = self._steer(105.0, torque)
+      c.leftBlinker, c.rightBlinker, c.blinkerLever = left, right, lever
+      c.turnSignalDriverValid, c.turnSignalDriverDirection = True, direction
+      c.leftBlinkerStalkCount, c.rightBlinkerStalkCount = presses
+      helper.update(c, SimpleNamespace(), True, 0.1, guidance, self._radar(False))
+      if i >= 10:
+        assert helper.lane_change_state not in (log.LaneChangeState.laneChangeStarting,
+                                                log.LaneChangeState.laneChangeFinishing)
+    assert helper.atc_unverified_lamp == BLINKER_LEFT
+
+  @pytest.mark.parametrize("lamp_on_press", [True, False])
+  def test_driver_lever_after_veto_is_not_treated_as_an_unverified_lamp(self, lamp_on_press):
+    helper = self.helper
+    nav = self._queue_return(2.0)
+
+    def car(torque=0.0, lamp=False, presses=0):
+      c = self._steer(105.0, torque)
+      c.leftBlinker = lamp
+      c.leftBlinkerStalkCount, c.rightBlinkerStalkCount = presses, 0
+      return c
+
+    helper.update(car(200.0), SimpleNamespace(), True, 0.1, nav, self._radar(False))
+    helper.update(car(lamp=lamp_on_press, presses=1), SimpleNamespace(), True, 0.1, nav, self._radar(False))  # one-touch left
+    started = False
+    for _ in range(80):
+      helper.update(car(lamp=True, presses=1), SimpleNamespace(), True, 0.1, nav, self._radar(False))
+      started |= helper.lane_change_state == log.LaneChangeState.laneChangeStarting
+    assert helper.atc_unverified_lamp == BLINKER_NONE
+    assert started
+
+  def test_same_direction_torque_does_not_veto_an_executing_pass(self):
+    helper = self.helper
+    helper.laneChangeDelay = 0.0
+    helper.auto_overtake_slow_timer = 9.95
+    nav = SimpleNamespace(atcType="none", xDistToTurn=0.0, carrotCmdIndex=0, carrotCmd="", carrotArg="")
+    for _ in range(40):
+      helper.update(self._steer(98.0), SimpleNamespace(), True, 0.1, nav, self._radar(True))
+      if helper.lane_change_state == log.LaneChangeState.laneChangeStarting:
+        break
+    helper.update(self._steer(98.0, 200.0), SimpleNamespace(), True, 0.1, nav, self._radar(True))
+    assert helper.lane_change_state == log.LaneChangeState.laneChangeStarting
+    assert helper.auto_overtake_in_progress
 
   @pytest.mark.parametrize(("lane", "distance", "valid", "blocked"), (
     (4, 2035, True, True), (4, 2300, True, False), (3, 2450, True, True), (4, 2035, False, False),

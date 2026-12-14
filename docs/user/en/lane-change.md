@@ -8,6 +8,8 @@ ATC can use Mapbox routes and turn instructions together with Waze speed limits 
 
 When the driver steers against an ATC lane change, the system cancels both the lane change and the automatic indicator request. The vehicle may finish flashing briefly.
 
+Automatic passes and returns are cancelled the same way. Once the pass or return has been requested, steering against it while it waits to start or while it is under way cancels it, and it is not retried. A cancelled pass schedules no return, and the next automatic pass waits for **Wait before next pass**. EV4 does not start **Wait before next pass** for this cancellation. It keeps its existing 60-second pause of automatic passes and returns instead, and ends that pause early once a change in the surrounding traffic is confirmed. A **Wait before next pass** that was already running still applies.
+
 [한국어](../ko/lane-change.md)
 
 [View the Wiki guide](https://github.com/ajouatom/openpilot/wiki/Guide-Lane-Change)
