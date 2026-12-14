@@ -25,7 +25,7 @@ from openpilot.selfdrive.controls.lib.steer_ratio import resolve_vehicle_model_s
 from openpilot.selfdrive.controls.tests.test_lateral_readiness import Messages
 
 
-def control_fixture():
+def control_fixture(*, clock=None, entry_lead=0):
   # Execute the complete production state_control and actual torque controller,
   # replacing only IPC/settings, the longitudinal loop and hardware construction.
   path = Path(__file__).parents[1] / 'controlsd.py'
@@ -33,7 +33,7 @@ def control_fixture():
   cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'Controls')
   names = {'lateral_control_allowed', 'state_control'}
   nodes = [n for n in tree.body + cls.body if isinstance(n, ast.FunctionDef) and n.name in names]
-  ns = {'time': NS(monotonic=lambda: 10.), 'math': math, 'np': np, 'Number': Number, 'car': car, 'log': log, 'DT_CTRL': DT_CTRL, 'CV': CV,
+  ns = {'time': clock or NS(monotonic=lambda: 10.), 'math': math, 'np': np, 'Number': Number, 'car': car, 'log': log, 'DT_CTRL': DT_CTRL, 'CV': CV,
         'MIN_LATERAL_CONTROL_SPEED': MIN_LATERAL_CONTROL_SPEED, 'LaneChangeState': log.LaneChangeState,
         'LaneChangeDirection': log.LaneChangeDirection, 'ACTUATOR_FIELDS': tuple(car.CarControl.Actuators.schema.fields),
         'clip_curvature': clip_curvature, 'read_lat_accel_limits': read_lat_accel_limits,
@@ -66,7 +66,7 @@ def control_fixture():
   sm.valid['radarState'] = sm.alive['radarState'] = sm.freq_ok['radarState'] = True
   sm['carState'].gearShifter = 'drive'
   sm['carState'].latEnabled = True
-  settings = {'AlwaysLateral': True, 'SteerRatioRate': 88, 'CustomSR': 0, 'LatSmoothSec': 13}
+  settings = {'AlwaysLateral': True, 'SteerRatioRate': 88, 'CustomSR': 0, 'LatSmoothSec': 13, 'LatEntryLead': entry_lead}
   params = NS(get=lambda k, **kw: settings.get(k), get_float=lambda k: float(settings.get(k, 0)), get_int=lambda k: int(settings.get(k, 0)),
               get_bool=lambda k: bool(settings.get(k, False)))
   control = NS(CP=cp, CI=ci, sm=sm, params=params, VM=VehicleModel(cp), LaC=LatControlTorque(cp, ci),
@@ -74,7 +74,7 @@ def control_fixture():
                       smooth_lead_stop=False),
                ssikssik_controls=NS(lat_suspend_control=lambda cs, active: active), is_vw_meb=False,
                desired_curvature=0.0, lateral_startup=LateralStartupGate(), lateral_started=False,
-               early_route_turn=None, narrow_curve=None, steer_limited_by_safety=False,
+               early_route_turn=None, narrow_curve=None, high_speed_curve=None, steer_limited_by_safety=False,
                clamp_steer_corrector=ClampSteerCorrector(params),
                lane_center_corrector=LaneCenterCorrector(params),
                camera_offset_corrector=CameraOffsetCorrector(params),

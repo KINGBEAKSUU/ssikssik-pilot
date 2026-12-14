@@ -37,6 +37,7 @@ from openpilot.common.realtime import DT_CTRL, DT_MDL
 from openpilot.selfdrive.modeld.constants import ModelConstants
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N
 from openpilot.selfdrive.controls.lib.early_route_turn import EarlyRouteTurn
+from openpilot.selfdrive.controls.lib.high_speed_curve import HighSpeedCurve
 from openpilot.selfdrive.controls.lib.narrow_curve import NarrowCurveEntry
 from openpilot.selfdrive.modeld.modeld import LAT_SMOOTH_SECONDS
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
@@ -74,6 +75,7 @@ class Controls:
 
     self.CI = interfaces[self.CP.carFingerprint](self.CP)
     self.early_route_turn = EarlyRouteTurn() if self.CP.carFingerprint == "KIA_EV4" else None
+    self.high_speed_curve = HighSpeedCurve() if self.CP.carFingerprint == "KIA_EV4" else None
     self.narrow_curve = NarrowCurveEntry() if self.CP.carFingerprint == "KIA_EV4" else None
     self.physical_blinker_hold = HoldReader(self.CP, self.params)
 
@@ -239,10 +241,11 @@ class Controls:
       alpha = 1 - np.exp(-DT_CTRL / tau) if tau > 0 else 1
       return alpha * val + (1 - alpha) * prev_val
 
+    eligible = False
     entry_weight = 0.
     model_curvature = model_v2.action.desiredCurvature
     now, fresh = 0., False
-    if self.early_route_turn is not None or self.narrow_curve is not None:
+    if self.early_route_turn is not None or self.narrow_curve is not None or self.high_speed_curve is not None:
       now = time.monotonic()
       fresh = all(self.sm.valid[k] and 0 <= now - self.sm.recv_time[k] < 0.25
                   for k in ('carState', 'modelV2', 'radarState', 'carrotMan'))
@@ -284,10 +287,11 @@ class Controls:
       offset_kappa = self.camera_offset_corrector.update(model_v2, CS.vEgo, lane_changing)
       target_curvature = model_curvature + clamp_kappa + center_kappa + offset_kappa
       laneless_tau = laneless_curvature_smooth_tau(CS.vEgo, target_curvature, self.desired_curvature)
-      if self.narrow_curve is not None:
+      if self.narrow_curve is not None or self.high_speed_curve is not None:
         eligible = (fresh and self.sm.valid['lateralPlan'] and 0 <= now - self.sm.recv_time['lateralPlan'] < .25 and
                     not lane_changing and not lane_avoidance.applyEnabled and
                     not (clamp_kappa or center_kappa or offset_kappa) and model_curvature == model_v2.action.desiredCurvature)
+      if self.narrow_curve is not None:
         weight = self.narrow_curve.update(CS, model_v2, self.sm['radarState'], self.sm['carrotMan'], now, eligible)
         # Slow only a same-direction increase. Keep the original steady target,
         # sign changes, unwinding and downstream acceleration/jerk limits.
@@ -313,6 +317,11 @@ class Controls:
                                                   CC.latActive and not self.is_vw_meb, entry_suppress)
     if self.narrow_curve is not None:
       entry_lead = self.narrow_curve.scale_lead(entry_lead, entry_weight, CS.vEgo, DT_CTRL)
+
+    if self.high_speed_curve is not None:
+      entry_lead += self.high_speed_curve.update(
+        CS, model_v2, now, eligible and self.entry_lead_corrector.lead_time > 0. and not curvature_limited,
+        self.desired_curvature, entry_lead, lp.roll, (lat_accel_low, lat_accel_high, lat_jerk))
 
     # VW MEB 폐루프 곡률 보정 = infiniteCable2 LatControlCurvature.update() 정확 복제.
     # carrot엔 곡률 전용 횡제어기가 없어 모델 목표곡률을 open-loop로 보내면 EPS가 명령만큼 안 꺾여
