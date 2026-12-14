@@ -10,7 +10,7 @@ const EN = {
   host_running: "Jetlink host running", app_pick: "Sent to Jetlink host",
   noo: "NOO supported", no_noo: "NOO not supported", shared: "N16 supports navigation inputs. Flip Flop, Light speed and Light speed 2 do not.",
   orin_label: "Jetson models", orin_default: "Existing connection",
-  orin_usb_off: "Stop in Park or turn off the ignition, then enable Jetlink USB in Setting → Device → Device Info.",
+  orin_usb_off: "Stop in Park or turn off the ignition, then enable Jetlink USB in Setting → Device → Jetson.",
   orin_locked: "Stop in Park or turn off the ignition to select a Jetson model.",
   orin_schedule_help: "Your choice is saved for the next drive. Select the current model to cancel.",
   orin_next: "Next drive", orin_queued: "Model saved for the next drive.",

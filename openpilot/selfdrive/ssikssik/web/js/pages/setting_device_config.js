@@ -6,6 +6,7 @@ const DEVICE_SSH_REFRESH_MS = 3000;
 const DEVICE_GROUPS = [
   { id: "Device", labelKey: "device_group_info", defaultLabel: "Device Info" },
   { id: "Network", labelKey: "device_group_network", defaultLabel: "Network" },
+  { id: "Jetson", labelKey: "device_group_jetson", defaultLabel: "Jetson" },
   { id: "Toggles", labelKey: "device_group_toggles", defaultLabel: "Toggles" },
   { id: "Software", labelKey: "device_group_software", defaultLabel: "Software" },
   { id: "Developer", labelKey: "device_group_developer", defaultLabel: "Developer" },

@@ -401,6 +401,9 @@ async function refreshDeviceSshPanel() {
 }
 
 async function getDeviceGroupValues(groupId) {
+  if (groupId === "Jetson") {
+    return getJson("/api/egpu/model").catch((error) => ({ error: error.message }));
+  }
   if (groupId === "Network") {
     await loadDeviceNetwork(true);
     return deviceParamValues;
@@ -450,13 +453,11 @@ async function renderDeviceItems(groupId, showItemsScreen = true, options = {}) 
     itemsContainer.innerHTML = `<div class="muted mt-md text-center">${escapeHtml(getUIText("loading", "Loading..."))}</div>`;
   }
 
-  const [values, jetlink] = await Promise.all([options.preparedValues || (
+  const values = options.preparedValues || await (
     silentRefresh && groupId === "Network"
       ? loadDeviceNetwork(false).then(() => deviceParamValues)
       : getDeviceGroupValues(groupId)
-  ), groupId === "Device"
-    ? getJson("/api/egpu/model").catch((error) => ({ error: error.message }))
-    : null]);
+  );
 
   if (CURRENT_SETTING_TAB !== "device" || CURRENT_DEVICE_GROUP !== groupId) {
     syncDeviceNetworkRefresh();
@@ -467,27 +468,19 @@ async function renderDeviceItems(groupId, showItemsScreen = true, options = {}) 
   // Wrap device items in the same card box the ssikssik pilot tab uses
   // (setting-section-block > setting-group-card > setting-group-card__body) so
   // the device submenu looks identical, not the old flat rows.
-  const deviceItemsHtml = renderDeviceGroupItems(groupId, values, jetlink);
+  const deviceItemsHtml = renderDeviceGroupItems(groupId, values);
   const card = html => `<div class="setting-section-block"><div class="setting-group-card"><div class="setting-group-card__body">${html}</div></div></div>`;
   const nextHtml = deviceItemsHtml ? card(deviceItemsHtml) : `<div class="muted mt-md text-center">-</div>`;
-  let target = itemsContainer;
-  if (groupId === "Network") {
-    // Network scans refresh every three seconds. Keep the sharing card and any pending approval mounted.
-    if (!itemsContainer.querySelector("[data-network-rows]")) {
-      itemsContainer.innerHTML = card('<jetlink-wifi class="setting device-setting"></jetlink-wifi>') + '<div data-network-rows></div>';
-    }
-    target = itemsContainer.querySelector("[data-network-rows]");
-  }
-  if (silentRefresh && target.innerHTML === nextHtml) {
+  if (silentRefresh && itemsContainer.innerHTML === nextHtml) {
     syncDeviceNetworkRefresh();
     syncDeviceSshRefresh();
     return;
   }
-  target.innerHTML = nextHtml;
+  itemsContainer.innerHTML = nextHtml;
   if (!silentRefresh && options.animateItems !== false && !willSlide) {
     applyDeviceItemsStagger(itemsContainer);
   }
-  bindDeviceTabEvents(target);
+  bindDeviceTabEvents(itemsContainer);
   syncDeviceGroupActiveState(groupId);
   syncDeviceGroupChrome(groupId);
   syncDeviceNetworkRefresh();
@@ -509,7 +502,10 @@ function renderJetlinkSettings(status) {
   </div></div>`;
 }
 
-function renderDeviceGroupItems(groupId, values, jetlink = null) {
+function renderDeviceGroupItems(groupId, values) {
+  if (groupId === "Jetson") {
+    return renderJetlinkSettings(values) + '<jetlink-wifi class="setting device-setting"></jetlink-wifi>';
+  }
   const data = { ...deviceParamValues, ...(values || {}) };
 
   if (groupId === "Device") {
@@ -530,7 +526,6 @@ function renderDeviceGroupItems(groupId, values, jetlink = null) {
       language: data.LanguageSetting || "main_en",
       languages: DEVICE_LANGUAGES,
     });
-    if (jetlink) html += renderJetlinkSettings(jetlink);
     return html;
   }
 

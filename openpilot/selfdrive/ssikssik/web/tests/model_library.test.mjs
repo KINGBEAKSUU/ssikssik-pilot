@@ -236,7 +236,7 @@ test('onroad requests show the next drive separately and keep the current model 
   assert.ok(editor.querySelector('select').disabled);
 });
 
-test('the model picker follows USB changes from Device Info without a local switch', t => {
+test('the model picker follows USB changes from the Jetson settings without a local switch', t => {
   const old = globalThis.document;
   t.after(() => { globalThis.document = old; });
   const { editor } = setupDocument();
@@ -253,7 +253,7 @@ test('the model picker follows USB changes from Device Info without a local swit
   assert.equal(editor.querySelector('details').open, true);
   renderLibrary({ ...payload, orin_enabled: false });
   assert.equal(editor.querySelector('button'), undefined);
-  assert.ok(editor.querySelectorAll('p').some(p => p.textContent.includes('Device Info')));
+  assert.ok(editor.querySelectorAll('p').some(p => p.textContent.includes('Device → Jetson')));
   assert.ok(editor.querySelector('select').disabled);
   assert.ok(!editor.querySelectorAll('select')[1].disabled);
   assert.ok(!reconnect());

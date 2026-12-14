@@ -9,7 +9,7 @@ export function wifiActions(view) {
   return ["find", "stop"];
 }
 
-// Only poll while the sharing card is visible on the Network page.
+// Only poll while the sharing card is visible on the Jetson page.
 if (globalThis.customElements) {
   customElements.define("jetlink-wifi", class extends HTMLElement {
     connectedCallback() {
