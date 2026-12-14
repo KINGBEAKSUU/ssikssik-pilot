@@ -468,7 +468,7 @@ def test_vehicle_settings_visibility(settings, brand, model, steering, tuning, c
   categories = build_menu_categories(settings, by_name)
   filtered, _, menu, hidden = filter_settings_catalog_for_brand(
     groups, groups_list, categories, vehicle.brand, fingerprint=vehicle.fingerprint, torque_available=vehicle.torque_available,
-    angle_control=vehicle.angle_control)
+    angle_control=vehicle.angle_control, hidden_settings=vehicle.hidden_settings)
   names = {item["name"] for items in filtered.values() for item in items}
   menu_names = {k for cat in menu for group in cat["groups"] for section in group["sections"] for k in section["items"]}
   assert names == menu_names == set(by_name) - hidden
@@ -476,12 +476,16 @@ def test_vehicle_settings_visibility(settings, brand, model, steering, tuning, c
   limits_and_nnff = {"NNFF", "CustomSteerMax", "CustomSteerDeltaUp", "CustomSteerDeltaDown",
                      "CustomSteerDeltaUpLC", "CustomSteerDeltaDownLC"}
   assert names & limits_and_nnff == (set() if steering == "angle" and model else limits_and_nnff)
+  if brand in ("gm", "tesla", "toyota"):
+    assert {"IsLdwsCar", "MaxAngleFrames", "CommaPedalEnabled", "Ioniq9ClusterTest", "PalisadeBlinkerTest"}.isdisjoint(names)
+    assert "DisableMinSteerSpeed" in names
   assert {"CruiseButtonTest1", "CruiseButtonTest2", "CruiseButtonTest3", "LaneChangeNeedTorque"} <= names
   assert all(section["items"] for cat in menu for group in cat["groups"] for section in group["sections"])
   assert categories == build_menu_categories(settings, by_name)
 
 
-def test_settings_catalog_and_snapshot_follow_vehicle_capability_changes(monkeypatch, settings):
+@pytest.fixture
+def settings_feature(monkeypatch, settings):
   import importlib.util
   import sys
   import types
@@ -509,6 +513,12 @@ def test_settings_catalog_and_snapshot_follow_vehicle_capability_changes(monkeyp
   monkeypatch.setattr(feature, "observe_param_values", lambda values: None)
   monkeypatch.setattr(feature, "get_param_values", lambda names, defaults: {
     name: 50 if name == "LongTuningKiV" else defaults[name] for name in names})
+  return feature
+
+
+def test_settings_catalog_and_snapshot_follow_vehicle_capability_changes(monkeypatch, settings_feature):
+  feature = settings_feature
+  _, groups, _, _ = feature.get_settings_cached()
   tuning = {"LongTuningKpV", "LongTuningKiV", "LongTuningKf"}
   favorites = ["LongTuningKiV", "ShowTpms", "ObdBleDongle", "TeslaAutoSpeedLimit", "LateralTorqueCustom", "NNFF", "CustomSteerMax"]
   monkeypatch.setattr(feature, "read_setting_favorites", lambda: {"favorites": favorites})
@@ -551,6 +561,50 @@ def test_settings_catalog_and_snapshot_follow_vehicle_capability_changes(monkeyp
     assert "LaneChangeNeedTorque" in visible
     if model == "KIA_EV4":
       assert "EV4ShudderDamping" in visible
+
+
+def test_vehicle_specific_settings_follow_current_car(monkeypatch, settings_feature):
+  from openpilot.cereal import car
+  from opendbc.car.hyundai.values import CAR, HyundaiFlags, HyundaiSafetyFlags
+
+  feature = settings_feature
+  keys = {"DisableMinSteerSpeed", "IsLdwsCar", "MaxAngleFrames", "CommaPedalEnabled", "Ioniq9ClusterTest", "PalisadeBlinkerTest"}
+  params = {"CarName": b"KIA_EV4"}
+  monkeypatch.setattr(feature, "current_device_type", lambda: "mici")
+  monkeypatch.setattr(feature, "current_vehicle_settings_context", lambda: current_vehicle_settings_context(params))
+  monkeypatch.setattr(feature, "read_setting_favorites", lambda: {"favorites": sorted(keys)})
+
+  def check(expected):
+    snapshot = feature._settings_snapshot_payload()
+    catalog = snapshot["settings"]
+    visible = {item["name"] for items in catalog["items_by_group"].values() for item in items}
+    menu = {name for cat in catalog["categories"] for g in cat["groups"] for sec in g["sections"] for name in sec["items"]}
+    assert visible == menu == set(snapshot["values"])
+    assert visible & keys == set(snapshot["favorites"]) == expected
+    assert "LaneChangeNeedTorque" in visible
+    assert {"CanfdAprkDiag", "HyundaiCanfdClusterDirectTx", "ClusterHud", "BlinkerStalkTest"} <= visible
+
+  check(keys)  # CarName alone is not enough.
+  classic = {"IsLdwsCar", "MaxAngleFrames"}
+  for model, angle, camera, cgw, expected in (
+    (CAR.KIA_EV4, True, True, False, set()),
+    (CAR.KIA_EV4, True, False, False, set()),
+    (CAR.HYUNDAI_IONIQ_9, True, True, False, {"Ioniq9ClusterTest"}),
+    (CAR.HYUNDAI_IONIQ_9, True, False, False, set()),
+    (CAR.GENESIS_GV80, False, False, False, {"MaxAngleFrames"}),
+    (CAR.HYUNDAI_ELANTRA, False, False, True, classic | {"DisableMinSteerSpeed", "PalisadeBlinkerTest"}),
+    (CAR.HYUNDAI_PALISADE, False, False, False, classic),
+    (CAR.KIA_RAY_EV, False, False, False, classic | {"CommaPedalEnabled"}),
+  ):
+    # A zero runtime minimum also occurs when the driver enabled DisableMinSteerSpeed.
+    cp = car.CarParams.new_message(brand="hyundai", carFingerprint=str(model), minSteerSpeed=0,
+                                  steerControlType="angle" if angle else "torque", openpilotLongitudinalControl=camera)
+    cp.flags = int(model.config.flags | (HyundaiFlags.CAMERA_SCC if camera else 0) | (HyundaiFlags.ANGLE_CONTROL if angle else 0))
+    cp.init("safetyConfigs", 1)[0].safetyParam = int(HyundaiSafetyFlags.PALISADE_CGW_TEST) if cgw else 0
+    params["CarParamsPersistent"] = cp.to_bytes()
+    check(expected)
+  params["CarParamsPersistent"] = b"invalid"
+  check(keys)
 
 
 def test_c3x_lite_hardware_setting_is_exposed(settings, params):

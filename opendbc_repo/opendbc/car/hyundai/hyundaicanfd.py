@@ -7,7 +7,7 @@ from opendbc.car.hyundai import ccnc_lane_marking
 from opendbc.car.hyundai.scalar import clip_float, interp_float
 from opendbc.car import CanBusBase, DT_CTRL, structs
 from opendbc.car.carlog import carlog
-from opendbc.car.hyundai.values import CAR, SMOOTH_LEAD_STOP_CAR, HyundaiFlags, HyundaiExtFlags
+from opendbc.car.hyundai.values import CAR, DASHED_LANE_CARS, SMOOTH_LEAD_STOP_CAR, HyundaiFlags, HyundaiExtFlags
 from opendbc.car.hyundai.stopping import MOVING_SPEED, STOP_LOWER_BAND
 from opendbc.car.hyundai.stop_object import apply_signal_stop_object
 from openpilot.common.params import Params
@@ -1132,10 +1132,9 @@ def _set_raw_bits(msg, bits, value):
 # Every CAN-FD car shares one DBC, so a value its VAL_ table names goes to every CCNC cluster. The cluster-test values
 # it does not name (ALERTS_5 9, ALERTS_4 215, 0x162 bit 188) go only to clusters seen to draw them: Ioniq 5 PE (cluster
 # tests 10-29), GN7 / EV4 (owner report 11-12, no log). Older non-DBC values: lane 14, background 5/8 are unchanged.
-NON_DBC_CLUSTER_VALUE_CARS = (CAR.HYUNDAI_IONIQ_5_PE, CAR.HYUNDAI_AZERA_7TH_GEN, CAR.KIA_EV4)
+NON_DBC_CLUSTER_VALUE_CARS = DASHED_LANE_CARS
 # The dashed codes 8/10 only on the clusters above (an allow list since 11-14; Ioniq 5 PE seen 10-18, GN7 / EV4 by the
 # same 11-12 owner report, no log). IONIQ 9 / EV9 drew no line for them (owner reports 10-28~30); others stay solid
-DASHED_LANE_CARS = NON_DBC_CLUSTER_VALUE_CARS
 
 
 def _ioniq9_cluster_test():

@@ -35,6 +35,41 @@ class VehicleSettingsContext:
   fingerprint: str = ""
   torque_available: bool | None = None
   angle_control: bool = False
+  hidden_settings: frozenset[str] = frozenset()
+
+
+def _unavailable_vehicle_settings(cp, brand: str, fingerprint: str, angle_control: bool) -> frozenset[str]:
+  from opendbc.car.hyundai.values import CAR, DASHED_LANE_CARS, PEDAL_INTERCEPTOR_PARAMS, HyundaiFlags, HyundaiSafetyFlags
+
+  if not fingerprint:
+    return frozenset()
+  if brand != "hyundai":
+    # Other brands can set a minimum steering speed dynamically in their interface.
+    return frozenset({"IsLdwsCar", "MaxAngleFrames", "CommaPedalEnabled", "Ioniq9ClusterTest", "PalisadeBlinkerTest"})
+
+  model = CAR.__members__.get(fingerprint)
+  if model is None:
+    return frozenset()
+  flags = model.config.flags | int(cp.flags)
+  canfd = bool(flags & HyundaiFlags.CANFD)
+  hidden = set()
+  # The override itself zeroes cp.minSteerSpeed. Keep the switch available to undo it.
+  if model.config.specs.minSteerSpeed == 0 and cp.minSteerSpeed == 0:
+    hidden.add("DisableMinSteerSpeed")
+  if canfd:
+    hidden.add("IsLdwsCar")
+  if angle_control:
+    hidden.add("MaxAngleFrames")
+  # A supported adapter must be selectable before the pedal is enabled.
+  pedal_incompatible = HyundaiFlags.CANFD | HyundaiFlags.LEGACY | HyundaiFlags.CAMERA_SCC
+  if model not in PEDAL_INTERCEPTOR_PARAMS or not flags & HyundaiFlags.CC_ONLY_CAR or flags & pedal_incompatible:
+    hidden.add("CommaPedalEnabled")
+  ccnc_output = canfd and bool(flags & HyundaiFlags.CAMERA_SCC) and cp.openpilotLongitudinalControl
+  if not ccnc_output or model in DASHED_LANE_CARS:
+    hidden.add("Ioniq9ClusterTest")
+  if canfd or not cp.safetyConfigs or not cp.safetyConfigs[-1].safetyParam & HyundaiSafetyFlags.PALISADE_CGW_TEST:
+    hidden.add("PalisadeBlinkerTest")
+  return frozenset(hidden)
 
 
 def current_vehicle_settings_context(params=None) -> VehicleSettingsContext:
@@ -54,6 +89,7 @@ def current_vehicle_settings_context(params=None) -> VehicleSettingsContext:
         brand = _param_text(cp.brand).lower()
         if brand and brand != "mock" and not cp.notCar:
           fingerprint = _param_text(cp.carFingerprint)
+          angle_control = cp.steerControlType == car.CarParams.SteerControlType.angle
           torque_available = None
           if fingerprint:
             # Match controlsd. Volt and CT6 can select torque on the next start even while running PID.
@@ -61,7 +97,8 @@ def current_vehicle_settings_context(params=None) -> VehicleSettingsContext:
             torque_available = (cp.steerControlType == car.CarParams.SteerControlType.torque and
                                 (cp.lateralTuning.which() == "torque" or switchable))
           return VehicleSettingsContext(brand, is_ray_pedal_control(cp), is_hda1_ccnc(cp), fingerprint, torque_available,
-                                        angle_control=cp.steerControlType == car.CarParams.SteerControlType.angle)
+                                        angle_control=angle_control,
+                                        hidden_settings=_unavailable_vehicle_settings(cp, brand, fingerprint, angle_control))
   except Exception:
     pass
 
@@ -212,6 +249,7 @@ def filter_settings_catalog_for_brand(
   fingerprint: str = "",
   torque_available: bool | None = None,
   angle_control: bool = False,
+  hidden_settings: frozenset[str] = frozenset(),
 ) -> tuple[Dict[str, list], List[Dict[str, Any]], List[Dict[str, Any]] | None, set[str]]:
   """Return a catalog view with brand- and device-restricted settings removed.
 
@@ -231,6 +269,7 @@ def filter_settings_catalog_for_brand(
   }
   if normalized_brand == "hyundai" and ray_pedal_control:
     hidden_names.difference_update(("LongTuningKpV", "LongTuningKiV", "LongTuningKf"))
+  hidden_names.update(hidden_settings)
   # visible_hda1 (joongyu01): an HDA1 CCNC-only setting shows only on such a car (VehicleSettingsContext.hda1_ccnc), hidden while unknown
   if not hda1_ccnc:
     hidden_names.update(str(item.get("name")) for items in groups.values() for item in items if item.get("visible_hda1"))
