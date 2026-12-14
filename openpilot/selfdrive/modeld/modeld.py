@@ -3,7 +3,6 @@ import os
 os.environ['GMMU'] = '0' # for usbgpu fast loading, noop for qcom
 from tinygrad.tensor import Tensor
 import time
-import socket
 import threading
 import numpy as np
 import openpilot.cereal.messaging as messaging
@@ -448,14 +447,6 @@ def main(demo=False):
   boundary_observer = BoundaryObserver(cloudlog.event) if DH.boundary_indicator_supported else None
   nav_input = MapInput()
 
-  from openpilot.selfdrive.modeld.turn_shadow import N16_SHA, send_context
-  compare_socket = None
-  if link is not None and params.get_bool("JetsonTurnComparison"):
-    try:
-      compare_socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    except OSError:
-      cloudlog.warning("turn comparison socket unavailable")
-
   frame = 0
   custom_lat_delay = 0.0
   lat_smooth_seconds = LAT_SMOOTH_SECONDS
@@ -741,15 +732,6 @@ def main(demo=False):
       pm.send('modelV2', modelv2_send)
       pm.send('drivingModelData', drivingdata_send)
       pm.send('cameraOdometry', posenet_send)
-      if compare_socket is not None and link is not None and model.chestnut and model.spec.sha256 == N16_SHA and modelv2_send.valid:
-        send_context(compare_socket, meta_main, meta_extra, transforms, main_wide=main_wide_camera, dual=use_extra_client,
-                     desire_pulse=vec_desire.tolist(), traffic_convention=traffic_convention.tolist(),
-                     action_t=inputs['action_t'].tolist(), speed=v_ego, smooth=lat_smooth_seconds, stop_speed=vEgoStopping,
-                     lateral_control_params=inputs['lateral_control_params'].tolist() if 'lateral_control_params' in inputs else None,
-                     curvature=float(action.desiredCurvature), distance=int(sm['carrotMan'].xDistToTurn),
-                     lat_active=bool(sm['carControl'].latActive), pressed=bool(sm['carState'].steeringPressed),
-                     map_nonempty='nav_map' in inputs and bool(np.any(inputs['nav_map'])),
-                     frame_drops=vipc_dropped_frames, n16_ms=model_execution_time * 1000)
       if usbgpu_startup_pending:
         # Clear only after all first-frame outputs are on the bus so selfdrived
         # cannot observe "ready" before modelV2 and its dependants can run.

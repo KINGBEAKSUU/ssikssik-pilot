@@ -182,8 +182,6 @@ procs = [
   PythonProcess("timed", "openpilot.system.timed", always_run, enabled=not PC),
 
   PythonProcess("modeld", "openpilot.selfdrive.modeld.modeld", only_onroad),
-  PythonProcess("turnshadowmodeld", "openpilot.selfdrive.modeld.turn_shadow",
-                lambda started, params, CP: started and params.get_bool("JetsonTurnComparison"), enabled=TICI, spawn=True),
   PythonProcess("signalcolord", "openpilot.selfdrive.modeld.signal_color_shadow", signal_color_observer, spawn=True),
   NativeProcess(jetlink_adapter.OWNER, ".", [sys.executable, "-m", "openpilot.jetlink_adapter"],
                 jetlink_adapter.should_run, enabled=TICI and HARDWARE.get_device_type() == "mici"),
