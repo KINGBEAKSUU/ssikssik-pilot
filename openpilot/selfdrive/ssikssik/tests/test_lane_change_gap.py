@@ -82,6 +82,23 @@ def test_credit_is_only_after_clearance_and_never_changes_common_tf():
   assert values.max() == pytest.approx(1.95)
 
 
+@pytest.mark.parametrize('speed,tf,limit', [(15., .8, 2.4), (15., 1.3, 3.75), (20., 1.3, 4.)])
+def test_normal_credit_respects_follow_fraction_time_and_distance_limits(speed, tf, limit):
+  primary = replace(lead(), vLead=speed)
+  target = replace(lead(120., track=2), vLead=speed)
+  _, values = credit(p=plan(targets=(target,)), primary=primary, v_ego=speed, t_follow=tf, ratio=.5)
+  assert values.max() == pytest.approx(limit)
+
+
+@pytest.mark.parametrize('clearance', [.5, 1.5])
+def test_normal_credit_waits_for_clearance_but_fast_ramp_is_independent(clearance):
+  times = np.array([.15, .40, .65, clearance + .35, clearance + .60, clearance + .85])
+  normal = plan(clearance_s=clearance)
+  args = (lead(), times, 15., 1., 1.3, 6., .5)
+  np.testing.assert_allclose(normal.credit(*args), [0., 0., 0., 0., 1.875, 3.75], atol=1e-12)
+  np.testing.assert_allclose(replace(normal, fast=True).credit(*args), [0., 9.75, 19.5, 19.5, 19.5, 19.5])
+
+
 @pytest.mark.parametrize('ratio', [.2, .5, .8, .9, .95, 1., 0., -1., math.nan, math.inf])
 def test_old_aggressive_values_are_bounded_and_invalid_values_disable(ratio):
   _, values = credit(ratio=ratio)

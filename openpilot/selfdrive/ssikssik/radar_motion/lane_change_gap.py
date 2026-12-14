@@ -18,9 +18,10 @@ import numpy as np
 
 
 BODY_CLEARANCE_M = 2.5  # combined half widths plus uncertainty; not lane centres
-MAX_CREDIT_S = 0.50
-MAX_CREDIT_M = 8.0
-MIN_RETAINED_RATIO = 0.55
+CLEARANCE_MARGIN_S = 0.35
+MAX_CREDIT_S = 0.25
+MAX_CREDIT_M = 4.0
+MIN_RETAINED_RATIO = 0.80
 CHECK_TIMES = np.linspace(0.0, 3.0, 61)
 
 # LaneChangeFastAccel (opt-in). Logs (EV4, 8 overtakes) showed the default
@@ -97,6 +98,7 @@ class LaneChangeGapPlan:
     # Check the whole transition under the allowed ego acceleration, not only
     # the arrival point or the previous MPC trajectory. Targets retain full TF.
     accel = max(0.0, max_accel)
+    clearance_end = self.clearance_s + CLEARANCE_MARGIN_S
     ego_x = v_ego * CHECK_TIMES + 0.5 * accel * CHECK_TIMES**2
     ego_v = v_ego + accel * CHECK_TIMES
     for obstacle in (lead, *self.targets):
@@ -106,7 +108,7 @@ class LaneChangeGapPlan:
       obstacle_v = np.maximum(0.0, obstacle.vLead + brake * CHECK_TIMES)
       gap = obstacle_x - ego_x
       if obstacle is lead:
-        before_clearance = (CHECK_TIMES <= self.clearance_s + 0.35) if self.clearance_s > 0.0 else np.ones_like(CHECK_TIMES, dtype=bool)
+        before_clearance = (CHECK_TIMES <= clearance_end) if self.clearance_s > 0.0 else np.ones_like(CHECK_TIMES, dtype=bool)
         minimum = max(8.0, stop_distance + 2.0) + np.maximum(0.0, ego_v - obstacle_v)**2 / 5.0
         if np.any(gap[before_clearance] <= minimum[before_clearance]):
           return empty
@@ -129,10 +131,12 @@ class LaneChangeGapPlan:
       # Release the departing lead's following time only. Its collision
       # margin above was checked up to measured body clearance.
       amount = t_follow * v_ego * self.confidence
+      start = 0.15
     else:
       amount = min(MAX_CREDIT_M, MAX_CREDIT_S * v_ego,
                    (1.0 - max(MIN_RETAINED_RATIO, ratio)) * t_follow * v_ego) * self.confidence
-    return amount * np.clip((horizons - 0.15) / 0.5, 0.0, 1.0)
+      start = clearance_end
+    return amount * np.clip((horizons - start) / 0.5, 0.0, 1.0)
 
 
 class LaneChangeGapTracker:
