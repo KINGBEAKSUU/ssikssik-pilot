@@ -24,13 +24,13 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/jetlink"
           ort=$(scripts/build-linux.sh linux-aarch64 ort)
-          LD_LIBRARY_PATH="$ort/lib" swift test --package-path JetlinkKit -Xcc -I"$ort/include" --filter 'N16Tests|USBTransportTests'
+          LD_LIBRARY_PATH="$ort/lib" swift test --package-path JetlinkKit -Xcc -I"$ort/include" --filter 'N16Tests|USBTransportTests|TrtSpaceTests'
       - name: Check the executable
         run: |
           cd "$RUNNER_TEMP/jetlink/dist"
           tar -xzf jetlink-server-*-linux-aarch64.tar.gz
           test -s ./jetlink-server-*-linux-aarch64/bin/ssikssik_wifi.py
-          ./jetlink-server-*-linux-aarch64/bin/jetlink-server --version | grep -Fx '0.10.4-ssikssik-n16.2'
+          ./jetlink-server-*-linux-aarch64/bin/jetlink-server --version | grep -Fx '0.10.4-ssikssik-n16.3'
       - uses: actions/upload-artifact@v4
         with:
           name: ssikssik-jetlink-n16-aarch64

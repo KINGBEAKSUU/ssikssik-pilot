@@ -13,9 +13,11 @@ for patch in n16 wifi trt-cache; do
   git -C "$src" apply --check "$here/$patch.patch"
   git -C "$src" apply "$here/$patch.patch"
 done
+cp "$here/TrtSpace.swift" "$src/JetlinkKit/Sources/JetlinkServer/"
+cp "$here/TrtSpaceTests.swift" "$src/JetlinkKit/Tests/JetlinkServerTests/"
 cp "$here/ssikssik_wifi.py" "$src/"
 cd "$src"
-export JETLINK_VERSION=0.10.4-ssikssik-n16.2
+export JETLINK_VERSION=0.10.4-ssikssik-n16.3
 if [[ ${2:-} == --source-only ]]; then exit 0; fi
 scripts/build-linux.sh linux-aarch64 server
 (cd dist && sha256sum -c "jetlink-server-$JETLINK_VERSION-linux-aarch64.tar.gz.sha256")

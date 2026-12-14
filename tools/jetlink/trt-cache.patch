@@ -1,11 +1,33 @@
+diff --git a/JetlinkKit/Sources/JetlinkServer/EngineHost.swift b/JetlinkKit/Sources/JetlinkServer/EngineHost.swift
+index 8b42942..0985cf1 100644
+--- a/JetlinkKit/Sources/JetlinkServer/EngineHost.swift
++++ b/JetlinkKit/Sources/JetlinkServer/EngineHost.swift
+@@ -481,4 +481,7 @@ public final class EngineHost: @unchecked Sendable {
+       spec = try backend.deriveSpec(model: modelPath, sha256: request.sha256, nbytes: request.nbytes, frameSkip: request.frameSkip)
+     }
++    if backend.name == "trt" {
++      try cache.reserveTrtSpace(for: request.sha256, modelBytes: Files.size(of: modelPath))
++    }
+     try backend.build(model: modelPath, artifact: entry.path, report: progressFn, metaExtra: ["spec": spec!.dictionary()])
+     cache.prune(protect: entry.path)
+diff --git a/JetlinkKit/Sources/JetlinkServer/ServerCache.swift b/JetlinkKit/Sources/JetlinkServer/ServerCache.swift
+index 4fac754..30d83dc 100644
 --- a/JetlinkKit/Sources/JetlinkServer/ServerCache.swift
 +++ b/JetlinkKit/Sources/JetlinkServer/ServerCache.swift
-@@ -19,5 +19,7 @@
-     layout = CacheLayout(root: root)
-     self.backend = backend
--    self.keep = keep
-+    // The ssikssik catalog includes 40 models. A single new build must not
-+    // evict the rest of a prebuilt Jetson catalog.
-+    self.keep = backend.name == "trt" && keep == CacheLayout.keepArtifacts ? max(keep, 40) : keep
-     for directory in [layout.engines, layout.models] {
-       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+@@ -77,7 +77,16 @@ public final class ServerCache: Sendable {
+   }
+
++  func reserveTrtSpace(for sha: String, modelBytes: Int64) throws {
++    let selected = PickStore(layout: layout).current()?.sha256
++    let protected = Set([sha, lastLoaded()?.sha256, selected].compactMap { $0 })
++    try TrtSpace.reserve(store: store, modelBytes: modelBytes, protected: protected) {
++      Files.freeBytes(at: self.layout.engines)
++    }
++  }
++
+   /// Keep the newest few artifacts of this backend's kind. `protect` is never
+   /// pruned whatever its mtime says.
+   public func prune(protect: URL? = nil) {
++    guard backend.name != "trt" else { return }
+     store.prune(keep: keep, protect: protect)
+   }
