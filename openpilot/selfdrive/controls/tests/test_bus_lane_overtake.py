@@ -1,4 +1,5 @@
 from datetime import datetime
+from functools import partial
 from types import SimpleNamespace
 
 from openpilot.cereal import log
@@ -12,6 +13,7 @@ from openpilot.selfdrive.controls.lib.desire_lib.bus_lane import (
 
 def _helper() -> DesireHelper:
   helper = DesireHelper(fingerprint="KIA_EV4")
+  helper.update = partial(helper.update, assistant_valid=True)  # Fresh vehicle and radar inputs from modeld.
   helper.laneChangeDelay = 0.0
   helper.laneChangeNeedTorque = 0
   helper.laneChangeBsd = 0
