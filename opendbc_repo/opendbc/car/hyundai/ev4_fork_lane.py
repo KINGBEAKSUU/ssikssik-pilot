@@ -11,6 +11,7 @@ MAX_AGE_NS = 150_000_000_000
 PATH = 8
 FORK_WINDOW_M = 150.
 TAPER_WINDOW_M = 50.
+SHORT_TAPER_M = 100.
 
 
 class Leg(NamedTuple):
@@ -54,6 +55,7 @@ class Ev4ForkLane:
     self.lanes = None
     self.lane_since = 0
     self.confirmed = None
+    self.opening_since = 0
 
   def _clear(self):
     self.segments.clear()
@@ -100,6 +102,8 @@ class Ev4ForkLane:
   def update(self, cp, distance, ret, *, live, reset_time):
     ret.vehicleNaviForkLane = 0
     ret.vehicleNaviForkLaneHold = False
+    previous_opening, self.opening_since = self.opening_since, 0
+    ret.vehicleNaviForkLaneOpeningMonoTime = 0
     now = cp._last_update_nanos
     previous, self.last_time = self.last_time, now
     tbt = getattr(ret, 'vehicleNaviStockTbtMonoTime', 0)
@@ -197,4 +201,14 @@ class Ev4ForkLane:
     # split. Wait for the selected taper as well as a stable extra lane.
     opening = stable and count == base + 1 and not earlier and self.distance >= taper.start
     ret.vehicleNaviForkLaneHold = lane > base or (lane == base and not opening)
+    # Let ATC observe the divider during camera stabilization, never before the
+    # extra lane is visible. Keep the original physical opening and hold above.
+    # Exclude renumbered tapers and require a tighter match than the forecast.
+    if (previous_fork == key and lane == base and count == base + 1 and not earlier and
+        taper.lane == base + 1 and taper.mainline == base and taper.end - taper.start <= SHORT_TAPER_M and
+        abs(taper.end - other.target) <= 10 and abs(other.target - self.distance - remaining) <= 30 and
+        math.isfinite(ret.vEgo) and ret.vEgo > 0 and
+        taper.start - min(10., ret.vEgo * STABLE_NS / 1e9) <= self.distance < taper.end):
+      self.opening_since = previous_opening or now
+      ret.vehicleNaviForkLaneOpeningMonoTime = self.opening_since
     self.confirmed = key

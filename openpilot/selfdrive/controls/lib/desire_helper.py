@@ -28,7 +28,9 @@ from openpilot.selfdrive.controls.lib.desire_lib.constants import (
   DESIRES, TURN_DESIRES
 )
 from openpilot.selfdrive.controls.lib.desire_lib.side_state import SIDE_REAR_FAR_MIN_DIST, SideState
-from openpilot.selfdrive.controls.lib.desire_lib.lane_estimator import HybridLaneEstimator, LanePositionEstimate, atc_lane_change_unneeded
+from openpilot.selfdrive.controls.lib.desire_lib.lane_estimator import (
+  HybridLaneEstimator, LanePositionEstimate, atc_lane_change_unneeded, stock_fork_matches,
+)
 from openpilot.selfdrive.controls.lib.desire_lib.bus_lane import (
   KST,
   external_sdi_bus_lane_active,
@@ -140,6 +142,28 @@ KEEP_RIGHT_LEFT_MAX_PROB = 0.3
 KEEP_RIGHT_LEFT_MAX_EDGE_M = 3.2
 KEEP_RIGHT_COOLDOWN_S = 30.0
 KEEP_RIGHT_CANCEL_COOLDOWN_S = 60.0
+
+
+@dataclass
+class ShortExitDashes:
+  """Evidence from one uninterrupted right exit opening, never a request to change lanes."""
+  opening: int
+  distance: float
+  first: float
+  stamp: float
+  samples: int = 1
+
+  def observe(self, opening, distance, stamp):
+    if opening != self.opening or distance > self.distance + 15 or not 0 <= stamp - self.stamp <= .15:
+      return False
+    self.distance = min(self.distance, distance)
+    if stamp > self.stamp:
+      self.samples += 1
+      self.stamp = stamp
+    return True
+
+  def ready(self):
+    return self.samples >= 5 and self.stamp - self.first >= ATC_DASHED_CONFIRM_S
 
 
 @dataclass
@@ -259,6 +283,7 @@ class DesireHelper:
     self.atc_dashed_count = 0
     self.atc_dashed_time = 0.0
     self.mainline_exit: MainlineExit | None = None
+    self.short_exit_dashes: ShortExitDashes | None = None
     self.ramp_open_count = 0
     self.lane_change_busy_time = 0.0       # last time the FSM was out of off
     self.atc_pre_lane_cancel_time = -1e9   # last driver torque cancel of a pre-lane move
@@ -2152,8 +2177,9 @@ class DesireHelper:
     pre_lane_enabled = (highway_distance if self._controlled_access_road(carstate) else city_distance) > 0
     position = self.lane_position
     # Native CAN receipts use the system boot clock, including suspend time.
+    opening_ns = getattr(carstate, 'vehicleNaviForkLaneOpeningMonoTime', 0) if self.ev4_lane_checks else 0
     stock_now_ns = (time.clock_gettime_ns(getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC))
-                    if self.ev4_lane_checks and getattr(carstate, 'vehicleNaviForkLaneHold', False) else 0)
+                    if self.ev4_lane_checks and (opening_ns or getattr(carstate, 'vehicleNaviForkLaneHold', False)) else 0)
     lane_satisfied = (atc_valid and prev_lane_change_state in (LaneChangeState.off, LaneChangeState.preLaneChange) and
                       atc_lane_change_unneeded(carstate, carrotMan, sensor_lane=position.current_lane,
                                                sensor_count=position.total_lanes,
@@ -2343,7 +2369,7 @@ class DesireHelper:
     )
     atc_lane_change_only = atc_lane_change_requested and not driver_enabled
     # An active fork/ATC cue can independently request another change after
-    # preparation. Require fresh dashed confirmation again when the veto ends.
+    # preparation. Only a confirmed short exit can overlap the two checks.
     hold_atc_lane = (lane_satisfied and atc_enabled and not driver_enabled and
                      not self._auto_app_direction and self.ssikssik_lane_change_count == 0)
     signal = self.city_lane_signal
@@ -2430,7 +2456,7 @@ class DesireHelper:
       (not getattr(carstate, 'leftBlindspot', True) and not getattr(carstate, 'tbtLeftRearBlocked', False))
     )
     atc_inputs_clear = (
-      not hold_atc_lane and
+      (not hold_atc_lane or opening_ns > 0) and
       (right_atc_lane_change or new_automatic_move) and (not new_automatic_move or (not atc_bsd_blocked and freeway_pre_ready)) and
       self.lane_change_state == LaneChangeState.preLaneChange and self.laneChangeNeedTorque == 0 and
       (not self.next_lane_change or self.atc_repeat_crossed) and
@@ -2444,10 +2470,11 @@ class DesireHelper:
     )
     # Hyundai type 0 is ordinary dashed, type 5 is DLM inner-dashed. Keep the
     # IC opening separate: white undecided (12) never qualifies as dashed.
-    atc_dashed_clear = (atc_inputs_clear and side.lane_line_info_raw in (10, 15, 30, 35) and
-                        side.lane_change_available and target_front_clear(radarState, left=target_left))
+    dashed_observed = (atc_inputs_clear and side.lane_line_info_raw in (10, 15, 30, 35) and
+                       side.lane_change_available and target_front_clear(radarState, left=target_left))
+    atc_dashed_clear = not hold_atc_lane and dashed_observed
     ramp_clear = (
-      self.ev4_lane_checks and right_atc_lane_change and self.atc_type == "fork right" and atc_inputs_clear and
+      not hold_atc_lane and self.ev4_lane_checks and right_atc_lane_change and self.atc_type == "fork right" and atc_inputs_clear and
       getattr(carstate, "vehicleNaviIsolatedRightFork", False) and getattr(carrotMan, "vehicleNaviAtcActive", False) and
       carrotMan.xTurnInfo == 4 and 0 < carrotMan.nRoadLimitSpeed <= 60 and carstate.cruiseState.enabled and
       not carstate.vehicleNaviControlledAccessRoad and not carstate.naviMotorway and
@@ -2462,6 +2489,7 @@ class DesireHelper:
     if not 0 <= atc_now - self.atc_dashed_time <= .15:
       self.atc_dashed_count = 0
       self.ramp_open_count = 0
+      self.short_exit_dashes = None
     self.ramp_open_count = self.ramp_open_count + 1 if ramp_clear and self._right_ramp_opening(modeldata) else 0
     # Sustained widening ahead only prepares the turn. Wait for the normal near and far
     # clearance probes too, without waiting for a parallel lane to appear at the split.
@@ -2486,17 +2514,36 @@ class DesireHelper:
     )
     if not exit_tracking or (self.mainline_exit and self.mainline_exit.left != target_left):
       self.mainline_exit = None
+    short_clear = False
     if exit_tracking:
       if self.mainline_exit is None and atc_nav_lane == (1 if target_left else atc_nav_count) and side.lane_line_info_raw == 11:
         self.mainline_exit = MainlineExit(target_left, atc_nav_count, exit_distance, line_stamp, line_stamp)
-      exit_clear = (atc_dashed_clear and side.lane_line_info_raw in (10, 15) and
+      exit_clear = (dashed_observed and side.lane_line_info_raw in (10, 15) and
                     not atc_bsd_blocked and atc_side_bsd_clear and freeway_pre_ready and self.lane_change_delay == 0 and
                     not side.rear_far_blocked and not side.rear_ttc_blocked and
                     not (carstate.leftBlindspotOem if target_left else carstate.rightBlindspotOem))
+      # Count fresh white dashes in parallel with the camera's 250 ms lane-count
+      # check. Keep the general retry counter empty until the hold is released.
+      short_clear = (exit_clear and 0 < opening_ns <= carstate.laneLineInfoMonoTime <= stock_now_ns and right_atc_lane_change and
+                     not self.ssikssik_lane_change_count and not physical_stalk_press and not lever and
+                     carrotMan.atcType == 'fork right' and stock_fork_matches(carstate, carrotMan, stock_now_ns) and
+                     carstate.vehicleNaviCurveRouteState == 1 and carstate.vehicleNaviTurnDistance <= 150 and
+                     not (carstate.vehicleNaviJunctionType == 1 and carstate.vehicleNaviJunctionSide == 1) and
+                     atc_nav_lane == carstate.vehicleNaviMappedLaneCount and atc_nav_count == carstate.vehicleNaviForkLane)
       if self.mainline_exit and not self.mainline_exit.observe(
-          carstate, side, atc_nav_lane, atc_nav_count, exit_distance, line_stamp, exit_clear):
+          carstate, side, atc_nav_lane, atc_nav_count, exit_distance, line_stamp, exit_clear and not hold_atc_lane):
         self.mainline_exit = None
-    exit_ready = atc_dashed_ready and self.mainline_exit is not None and self.mainline_exit.ready()
+    if not short_clear or (self.short_exit_dashes and not self.short_exit_dashes.observe(opening_ns, exit_distance, line_stamp)):
+      self.short_exit_dashes = None
+    if short_clear and hold_atc_lane and self.short_exit_dashes is None:
+      self.short_exit_dashes = ShortExitDashes(opening_ns, exit_distance, line_stamp, line_stamp)
+    # Held samples belong only to this opening. Never credit them to the
+    # ordinary recent-solid timer on a dropout, reroute or source change.
+    short_ready = (self.short_exit_dashes is not None and not hold_atc_lane and
+                   not carstate.vehicleNaviForkLaneHold and self.short_exit_dashes.ready())
+    atc_dashed_ready |= short_ready
+    exit_ready = atc_dashed_ready and self.mainline_exit is not None and (
+      self.mainline_exit.ready() or (short_ready and self.mainline_exit.armed and self.mainline_exit.expanded))
     # Do not treat a blocked->available retry as permission to cross solid/unknown lines.
     # Geometry-based ATC at the last lane still works when the lane/road edge opens up.
     atc_lane_change_retry_line_blocked = (

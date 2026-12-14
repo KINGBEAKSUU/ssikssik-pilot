@@ -28,8 +28,9 @@ class LanePositionEstimate:
   label: str = ""             # e.g. "2/4"
 
 
-def _stock_fork_hold(cs, nav, now_ns: int) -> bool:
-  if not now_ns or not getattr(cs, 'vehicleNaviForkLaneHold', False) or getattr(nav, 'externalRouteActive', False):
+def stock_fork_matches(cs, nav, now_ns: int) -> bool:
+  """Match the EV4 prediction to the currently active native fork, including its release frame."""
+  if not now_ns or not getattr(nav, 'vehicleNaviAtcActive', False) or getattr(nav, 'externalRouteActive', False):
     return False
   stamp = cs.vehicleNaviStockTbtMonoTime
   turn, distance = cs.vehicleNaviTurnInfo, cs.vehicleNaviTurnDistance
@@ -52,7 +53,7 @@ def _stock_fork_hold(cs, nav, now_ns: int) -> bool:
 def atc_lane_change_unneeded(cs, nav, *, sensor_lane=0, sensor_count=0, confidence_percent=0, stock_now_ns=0) -> bool:
   """Veto only. Never choose a new direction or grant permission to cross a line."""
   if getattr(nav, 'vehicleNaviAtcActive', False):
-    return _stock_fork_hold(cs, nav, stock_now_ns)
+    return bool(getattr(cs, 'vehicleNaviForkLaneHold', False) and stock_fork_matches(cs, nav, stock_now_ns))
   mask = getattr(nav, "atcRecommendedLaneMask", 0)
   if not mask or not getattr(nav, "externalRouteActive", False):
     return False

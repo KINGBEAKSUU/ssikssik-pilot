@@ -38,16 +38,17 @@ class Approach:
     self.now = 1_000_000_000
 
   def step(self, *frames, ms=100, traveled=0., turn=4, remaining=None, lane=2, count=2, base=2,
-           live=True, reset=0, source=1, age=0, pending=False, route=1, projected=False, pos_path=8):
+           live=True, reset=0, source=1, age=0, pending=False, route=1, projected=False, pos_path=8, speed=25.):
     self.now += ms * 1_000_000
     self.cp.update([self.now, [*frames, packet(0x363, pos_path << 13 | base << 50), packet(0x364, 1)]])
-    ret = structs.CarState(vehicleNaviMainline=True, vehicleNaviTurnSource=source,
+    ret = structs.CarState(vEgo=speed, vehicleNaviMainline=True, vehicleNaviTurnSource=source,
                            vehicleNaviStockTbtMonoTime=0 if projected else self.now - age * 1_000_000,
                            vehicleNaviTurnDistanceUnconfirmed=pending, vehicleNaviCurveRouteState=route, vehicleNaviTurnInfo=turn,
                            vehicleNaviTurnDistance=700 - traveled if remaining is None else remaining,
                            vehicleNaviCurrentLane=lane, vehicleNaviLaneCount=count, vehicleNaviMappedLaneCount=base)
     self.receiver.update(self.cp, traveled, ret, live=live, reset_time=reset)
     with structs.CarState.from_bytes(ret.to_bytes()) as state:
+      self.opening = state.vehicleNaviForkLaneOpeningMonoTime
       return state.vehicleNaviForkLane, state.vehicleNaviForkLaneHold
 
   def right(self, *zone):
@@ -101,6 +102,61 @@ def test_consecutive_exits_wait_for_selected_opening():
   a.step(count=3, traveled=200)
   assert a.step(count=3, traveled=300, ms=300) == (3, True)
   assert a.step(count=3, traveled=341) == (3, False)
+
+
+def test_short_exit_observation_includes_camera_debounce_but_never_releases_early():
+  a = Approach()
+  assert a.right(taper(648, length=26)) == (3, True)
+  assert a.step(traveled=641, count=3) == (3, True)
+  assert not a.opening
+  assert a.step(traveled=643, count=3, ms=80) == (3, True)
+  start = a.now
+  assert a.opening == start
+  assert a.step(traveled=648, count=3, ms=160) == (3, True)
+  assert a.opening == start
+  assert a.step(traveled=649, count=3, ms=20) == (3, False)
+  assert a.opening == start
+  assert a.step(traveled=650, count=3, lane=3) == (3, True)
+  assert not a.opening
+
+
+def test_short_exit_requires_continuous_observation_and_actual_taper():
+  a = Approach()
+  a.right(taper(600, length=50))
+  a.step(traveled=595, count=3)
+  first = a.opening
+  assert first
+  a.step(traveled=596, count=2)
+  assert not a.opening
+  a.step(traveled=597, count=3)
+  assert a.opening > first
+  assert a.step(traveled=599, count=3, ms=300) == (3, True)
+  assert a.step(traveled=600, count=3) == (3, False)
+  a.step(traveled=601, count=3, projected=True)
+  assert not a.opening
+
+
+@pytest.mark.parametrize('zone,inputs', [
+  (taper(598, length=51), {}), (taper(600, length=44), {}), (taper(600, length=50), {'remaining': 155}),
+  (taper(600, length=50), {'speed': 0}), (taper(600, length=50), {'speed': float('nan')}),
+  (taper(600, length=50), {'speed': 10}), (taper(600, length=50), {'lane': 1}),
+  (taper(600, length=50), {'lane': 3}), (taper(600, length=50), {'pending': True}),
+])
+def test_no_short_exit_observation_without_close_match(zone, inputs):
+  a = Approach()
+  a.right(zone)
+  a.step(traveled=595, count=3, **inputs)
+  assert not a.opening
+
+
+def test_short_exit_does_not_use_camera_expansion_at_earlier_exit():
+  a = Approach()
+  a.step(leg(570, 0xA9, 0, 2))
+  a.step(leg(570, 0x49, 11, 1), ms=350)
+  a.right(taper(600, length=50))
+  a.step(count=3, traveled=595)
+  assert a.step(count=3, traveled=600, ms=300) == (0, False)  # two nearby forks are ambiguous
+  assert not a.opening
 
 
 @pytest.mark.parametrize('fault', [

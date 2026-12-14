@@ -3,7 +3,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from openpilot.cereal import car, log
-from openpilot.selfdrive.controls.lib.desire_helper import DesireHelper
+from openpilot.selfdrive.controls.lib.desire_helper import DesireHelper, ShortExitDashes
 from openpilot.selfdrive.controls.lib.desire_lib.fork_cancel import ForkCancel
 from openpilot.selfdrive.controls.lib.desire_lib.lane_estimator import atc_lane_change_unneeded
 
@@ -32,10 +32,11 @@ def drive(monkeypatch):
   state = NS(h=helper, cs=cs, md=md, radar=radar, nav=nav, now=10.0, valid=True, indicator_valid=False, lateral=True, stale_line=False)
   state.stock_tbt_age = None
 
-  def step(n=1, probability=0.5):
+  def step(n=1, probability=0.5, *, repeat_line=False):
     for _ in range(n):
       state.now += 0.05
-      cs.laneLineInfoMonoTime = int((state.now - (1.0 if state.stale_line else 0.01)) * 1e9)
+      if not repeat_line:
+        cs.laneLineInfoMonoTime = int((state.now - (1.0 if state.stale_line else 0.01)) * 1e9)
       if state.stock_tbt_age is not None:
         cs.vehicleNaviStockTbtMonoTime = int((state.now - state.stock_tbt_age) * 1e9)
       helper.update(cs, md, state.lateral, probability, nav, radar, atc_valid=state.valid, indicator_valid=state.indicator_valid)
@@ -1377,3 +1378,149 @@ def test_ev4_stock_fork_matching_distances_outside_approach_do_not_hold(stock_fo
   d.cs.vehicleNaviTurnDistance = d.nav.xDistToTurn = distance
   d.step()
   assert not atc_lane_change_unneeded(d.cs, d.nav, stock_now_ns=int(d.now * 1e9))
+
+
+def arm_short_exit(d, *, solid=True, line=15):
+  d.cs.vehicleNaviTurnDistance = d.nav.xDistToTurn = 52
+  d.cs.vehicleNaviCurveRouteState = 1
+  d.cs.rightLaneLine = 11 if solid else 15
+  assert d.step(25) == LCS.preLaneChange
+  d.cs.vehicleNaviLaneCount = 3
+  d.cs.vehicleNaviForkLaneOpeningMonoTime = int(d.now * 1e9)
+  d.cs.rightLaneLine = line
+
+
+@pytest.mark.parametrize('solid', [False, True])
+@pytest.mark.parametrize('line', [10, 15])
+@pytest.mark.parametrize('pre_lane', [False, True])
+def test_ev4_short_exit_overlaps_checks_but_waits_for_real_opening(stock_fork, solid, line, pre_lane):
+  d = stock_fork
+  d.h.atcPreLaneChange = pre_lane
+  arm_short_exit(d, solid=solid, line=line)
+  assert all(d.step() == LCS.preLaneChange for _ in range(6))
+  assert d.h.atc_dashed_count == 0
+  d.cs.vehicleNaviForkLaneHold = False
+  assert d.step() == LCS.laneChangeStarting
+  assert d.h.atc_lane_change
+
+
+def test_ev4_short_exit_does_not_skip_sample_count(stock_fork):
+  d = stock_fork
+  arm_short_exit(d)
+  assert d.step(3) == LCS.preLaneChange
+  d.cs.vehicleNaviForkLaneHold = False
+  assert d.step() == LCS.preLaneChange
+  assert d.step(2) == LCS.laneChangeStarting
+
+
+def test_ev4_short_exit_preserves_recent_solid_hold_without_confirmed_white_edge(stock_fork):
+  d = stock_fork
+  d.cs.rightLaneLine = 21
+  assert d.step(25) == LCS.preLaneChange
+  d.cs.vehicleNaviTurnDistance = d.nav.xDistToTurn = 52
+  d.cs.vehicleNaviCurveRouteState = 1
+  d.cs.vehicleNaviLaneCount = 3
+  d.cs.vehicleNaviForkLaneOpeningMonoTime = int(d.now * 1e9)
+  d.cs.rightLaneLine = 15
+  assert d.step(6) == LCS.preLaneChange
+  assert d.h.short_exit_dashes.ready() and d.h.mainline_exit is None
+  d.cs.vehicleNaviForkLaneHold = False
+  assert all(d.step() == LCS.preLaneChange for _ in range(12))
+
+
+@pytest.mark.parametrize('line', [11, 12, 20, 21, 22, 25])
+def test_ev4_short_exit_cannot_promote_nonpermitted_markings(stock_fork, line):
+  d = stock_fork
+  arm_short_exit(d, line=line)
+  assert d.step(6) == LCS.preLaneChange
+  d.cs.vehicleNaviForkLaneHold = False
+  assert all(d.step() == LCS.preLaneChange for _ in range(25))
+
+
+@pytest.mark.parametrize('fault', [
+  'rear', 'oem', 'front', 'stale_line', 'stale_tbt', 'gap', 'missing_opening', 'new_opening', 'conflict',
+  'external', 'earlier', 'tbt_jump', 'torque_required', 'bad_marking', 'driver', 'arrived', 'no_map', 'outside', 'route', 'future',
+])
+def test_ev4_short_exit_discards_held_evidence_on_interruption(stock_fork, fault):
+  d = stock_fork
+  arm_short_exit(d, solid=False)
+  assert d.step(6) == LCS.preLaneChange
+  assert d.h.short_exit_dashes is not None and d.h.short_exit_dashes.ready()
+  if fault == 'rear':
+    d.cs.tbtRightRearBlocked = True
+  elif fault == 'oem':
+    d.cs.rightBlindspotOem = True
+  elif fault == 'front':
+    d.radar.leadsRight = [{'status': True, 'dRel': 3.0, 'vRel': -1.0, 'vLead': 19.0, 'dPath': 2.0, 'radarTrackId': 1}]
+  elif fault == 'stale_line':
+    d.stale_line = True
+  elif fault == 'stale_tbt':
+    d.stock_tbt_age = .65
+  elif fault == 'gap':
+    d.now += .16
+  elif fault == 'missing_opening':
+    d.cs.vehicleNaviForkLaneOpeningMonoTime = 0
+  elif fault == 'new_opening':
+    d.cs.vehicleNaviForkLaneOpeningMonoTime = int(d.now * 1e9)
+  elif fault == 'conflict':
+    d.cs.vehicleNaviJunctionType, d.cs.vehicleNaviJunctionSide = 1, 1
+  elif fault == 'external':
+    d.nav.externalRouteActive = True
+  elif fault == 'earlier':
+    d.cs.vehicleNaviJunctionType, d.cs.vehicleNaviJunctionSide, d.cs.vehicleNaviJunctionDistance = 1, 2, 20
+    d.cs.vehicleNaviTurnDistance = d.nav.xDistToTurn = 140
+  elif fault == 'tbt_jump':
+    d.cs.vehicleNaviTurnDistance = d.nav.xDistToTurn = 75
+  elif fault == 'torque_required':
+    d.h.laneChangeNeedTorque = 1
+  elif fault == 'bad_marking':
+    d.cs.rightLaneLine = 25
+  elif fault == 'driver':
+    d.cs.steeringPressed, d.cs.steeringTorque = True, 420
+  elif fault == 'arrived':
+    d.cs.vehicleNaviCurrentLane = 3
+  elif fault == 'no_map':
+    d.cs.vehicleNaviMappedLaneCount = 0
+  elif fault == 'route':
+    d.cs.vehicleNaviCurveRouteState = 2
+  elif fault == 'future':
+    d.cs.vehicleNaviForkLaneOpeningMonoTime = int((d.now + 1.) * 1e9)
+  else:
+    d.cs.vehicleNaviTurnDistance = d.nav.xDistToTurn = 29
+  assert d.step() != LCS.laneChangeStarting
+  assert d.h.short_exit_dashes is None or not d.h.short_exit_dashes.ready()
+  if fault in ('rear', 'front', 'stale_line', 'bad_marking', 'new_opening', 'gap'):
+    d.cs.tbtRightRearBlocked = d.stale_line = False
+    d.cs.rightLaneLine = 15
+    d.radar.leadsRight = []
+    d.cs.vehicleNaviForkLaneHold = False
+    assert d.step(3) == LCS.preLaneChange
+
+
+def test_ev4_short_exit_repeated_timestamp_does_not_accumulate():
+  dashes = ShortExitDashes(123, 50., 1., 1.)
+  for t in (1.10, 1.10, 1.10, 1.21, 1.21):
+    assert dashes.observe(123, 46., t)
+  assert not dashes.ready()
+  assert not dashes.observe(123, 46., 1.18)
+
+
+@pytest.mark.parametrize('change', ['missing', 'replaced', 'stale', 'external', 'distance'])
+def test_short_exit_loss_cannot_credit_held_dashes_to_recent_solid(stock_fork, change):
+  d = stock_fork
+  arm_short_exit(d)
+  assert d.step(6) == LCS.preLaneChange
+  d.cs.vehicleNaviForkLaneHold = False
+  if change == 'missing':
+    d.cs.vehicleNaviForkLaneOpeningMonoTime = 0
+  elif change == 'replaced':
+    d.cs.vehicleNaviForkLaneOpeningMonoTime = int(d.now * 1e9)
+  elif change == 'stale':
+    d.stock_tbt_age = .65
+  elif change == 'external':
+    d.nav.externalRouteActive = True
+  else:
+    d.cs.vehicleNaviTurnDistance = d.nav.xDistToTurn = 29
+  # Five model frames, only three separate camera receipts after the release.
+  for i in range(5):
+    assert d.step(repeat_line=bool(i % 2)) == LCS.preLaneChange

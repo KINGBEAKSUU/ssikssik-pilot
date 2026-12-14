@@ -12,7 +12,9 @@ ATC prefers the stock camera lane number. When unavailable, a sensor estimate me
 
 On the EV4, with native navigation active 30–700 m before a mainline fork, ATC estimates the target lane from the selected route, branch geometry, map and camera lane data. If the two left lanes continue through the fork and the car is in lane 2, ATC can hold a further automatic move to lane 1. For right exits, it waits at the mainline edge until any earlier exit has passed, the selected exit lane has begun and the camera consistently sees the extra lane. Normal lane markings, traffic and driver checks still apply.
 
-The estimate can only inhibit an additional automatic lane change. It can differ from the recommendation on the navigation screen and may arrive late on short exits. Missing lane numbers or inconsistent guidance leave normal ATC rules in effect. This estimate does not apply to CarPlay guidance.
+For right exits with an estimated taper length of 100 m or less, ATC can check for a white dashed line while confirming the new lane count. This requires matching map and fork positions and a visible extra lane. Once the exit opens and the count is stable, ATC can use the continuous 0.2 s of dashed-line observations it has already collected. It discards these observations if an earlier exit is still ahead or if lane markings, traffic clearance or guidance no longer qualify.
+
+The estimated target alone cannot start a lane change. It can differ from the recommendation on the navigation screen. Late lane or marking detection can still delay the maneuver. Missing lane numbers or inconsistent guidance leave normal ATC rules in effect. This estimate does not apply to CarPlay guidance.
 
 When the driver steers against an ATC lane change, the system cancels both the lane change and the automatic indicator request. The vehicle may finish flashing briefly.
 
