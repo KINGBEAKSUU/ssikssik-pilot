@@ -1692,3 +1692,47 @@ def test_ev4_fork_shadow_never_changes_guidance(monkeypatch):
   ret.vehicleNaviCurveRouteActive = False
   CarState._log_fork_candidate(state, ret)
   assert len(records) == 2 and records[-1].endswith('cleared')
+
+
+@pytest.mark.parametrize('other', ['repeat', 'near', 'before', 'after', 'opposite', 'taper', 'next', 'mismatch', 'different_attrs', 'late', 'lost'])
+def test_ev4_isolated_ic_requires_unique_raw_branch(monkeypatch, other):
+  cs, _, _ = _make_hyundai_state(monkeypatch, CAR.KIA_EV4)
+  cs.vehicleNaviCurvePathIndex, cs.vehicleNaviCurveRouteState = 8, 0
+  cs.totalDistance = 0.
+  stub = cs._decode_vehicle_navi_stub(dict(STUB_OFFSET=583, STUB_BRANCH_TYPE=0x49, STUB_PATH_INDEX=8,
+                                           STUB_TURN_ANGLE=14.0625, STUB_ROAD_ATTR=0xa1))
+  cs._add_vehicle_navi_junction(stub)
+  cs.totalDistance = 0.8
+  cs._add_vehicle_navi_junction(stub)
+  if other in ('near', 'before', 'after'):
+    cs._add_vehicle_navi_junction({**stub, 'offset': {'near': 555, 'before': 400, 'after': 650}[other]})
+  if other == 'opposite':
+    cs._add_vehicle_navi_junction({**stub, 'side': 1, 'angle': -14.0625})
+    cs._add_vehicle_navi_junction(stub)
+  if other == 'different_attrs':
+    cs._add_vehicle_navi_junction({**stub, 'branch_attrs': (0, 0xa2, 0)})
+  if other == 'taper':
+    cs._add_vehicle_navi_junction({**stub, 'source': 'taper', 'offset': 480, 'length': 50.})
+  cs.totalDistance = 400.
+  ret = _curve_ret()
+  ret.vehicleNaviTurnInfo, ret.vehicleNaviTurnDisplayType, ret.vehicleNaviTurnSource = 4, 0x42, 1
+  ret.vehicleNaviTurnDistance, ret.vehicleNaviTurnNextDistance = 180., 0.
+  ret.vehicleNaviTurnDistanceUnconfirmed = False
+  ret.vehicleNaviJunctionType = ret.vehicleNaviJunctionSide = 0
+  cs._update_vehicle_navi_junction_output(ret, 2, 0, True)
+  if other != 'late':
+    assert cs._isolated_right_fork(ret, 2, True) == (other in ('repeat', 'mismatch', 'next', 'lost'))
+  if other == 'lost':
+    assert not cs._isolated_right_fork(ret, 2, False)
+  cs.totalDistance = 560.
+  ret.vehicleNaviTurnDistance = 70. if other == 'mismatch' else 20.
+  ret.vehicleNaviTurnNextDistance = 55. if other == 'next' else 0.
+  ret.vehicleNaviTurnDistanceUnconfirmed = False
+  ret.vehicleNaviJunctionType = ret.vehicleNaviJunctionSide = 0
+  cs._update_vehicle_navi_junction_output(ret, 2, 0, True)
+  assert cs._isolated_right_fork(ret, 2, True) == (other == 'repeat')
+  assert not cs._isolated_right_fork(ret, 1, True)
+  assert not cs._isolated_right_fork(ret, 3, True)
+  assert not cs._isolated_right_fork(ret, 2, False)
+  ret.vehicleNaviTurnDistanceUnconfirmed = True
+  assert not cs._isolated_right_fork(ret, 2, True)

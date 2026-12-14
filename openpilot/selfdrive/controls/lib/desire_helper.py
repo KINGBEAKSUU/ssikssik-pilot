@@ -199,6 +199,7 @@ class DesireHelper:
     self.next_lane_change = False
     self.atc_dashed_count = 0
     self.atc_dashed_time = 0.0
+    self.ramp_open_count = 0
     self.lane_change_busy_time = 0.0       # last time the FSM was out of off
     self.atc_pre_lane_cancel_time = -1e9   # last driver torque cancel of a pre-lane move
     self.atc_repeat_crossed = False
@@ -945,6 +946,20 @@ class DesireHelper:
     if not 1 <= lane <= count < 15:
       return True
     return lane + 1 >= count if side == 2 else lane - 1 <= 1
+
+  @staticmethod
+  def _right_ramp_opening(model):
+    # Compare the edge to the lane boundary at the SAME horizons. A bend or a wide,
+    # parallel shoulder alone is not a diverge. T_IDXS[7, 14, 16] = 0.48, 1.91, 2.50 s.
+    if (len(model.roadEdges) < 2 or len(model.roadEdgeStds) < 2 or not 0 <= model.roadEdgeStds[1] < 0.8 or
+        len(model.laneLines) < 4 or len(model.laneLineProbs) < 4 or
+        not 0.2 <= model.laneLineProbs[2] <= 1.0 or not 0 <= model.laneLineProbs[3] < 0.2):
+      return False
+    edge, line = model.roadEdges[1].y, model.laneLines[2].y
+    if min(len(edge), len(line)) < 17:
+      return False
+    near, split, far = (edge[i] - line[i] for i in (7, 14, 16))
+    return 1.6 < near < 2.5 and 2.5 < split < far and 2.75 <= far < 5.0 and far - near >= 0.8
 
   def _earlier_exit(self, cs, nav):
     if not self.ev4_lane_checks or nav.atcType not in ("fork right prepare", "fork left prepare", "fork right", "fork left"):
@@ -2129,7 +2144,7 @@ class DesireHelper:
       if atc_is_right_dir else
       (not getattr(carstate, 'leftBlindspot', True) and not getattr(carstate, 'tbtLeftRearBlocked', False))
     )
-    atc_dashed_clear = (
+    atc_inputs_clear = (
       (right_atc_lane_change or new_automatic_move) and (not new_automatic_move or (not atc_bsd_blocked and freeway_pre_ready)) and
       self.lane_change_state == LaneChangeState.preLaneChange and self.laneChangeNeedTorque == 0 and
       (not self.next_lane_change or self.atc_repeat_crossed) and
@@ -2138,15 +2153,34 @@ class DesireHelper:
       math.isfinite(v_ego) and not below_lane_change_speed and not carstate.steeringPressed and not self.desire_disable_count and
       not getattr(carstate, 'cruiseCancelState', False) and str(getattr(carstate, 'gearShifter', '')) == 'drive' and
       not getattr(carstate, 'steerFaultTemporary', True) and not getattr(carstate, 'steerFaultPermanent', True) and
-      line_stamp > 0 and 0 <= atc_now - line_stamp < .35 and
-      # Hyundai type 0 is an ordinary dashed line; type 5 is DLM inner-dashed.
-      # Color 0 is unknown. Keep both dashed types for known white/blue lines.
-      side.lane_line_info_raw in (10, 15, 30, 35) and side.lane_change_available and
-      side.bsd_hold_counter == 0 and not side.side_object_detected and
-      (not new_automatic_move or atc_side_bsd_clear) and not target_bsd and getattr(carstate, 'tbtRearInputsAvailable', False) and target_front_clear(radarState, left=target_left)
+      line_fresh and side.bsd_hold_counter == 0 and not side.side_object_detected and
+      (not new_automatic_move or atc_side_bsd_clear) and not target_bsd and getattr(carstate, 'tbtRearInputsAvailable', False)
+    )
+    # Hyundai type 0 is ordinary dashed, type 5 is DLM inner-dashed. Keep the
+    # IC opening separate: white undecided (12) never qualifies as dashed.
+    atc_dashed_clear = (atc_inputs_clear and side.lane_line_info_raw in (10, 15, 30, 35) and
+                        side.lane_change_available and target_front_clear(radarState, left=target_left))
+    ramp_clear = (
+      self.ev4_lane_checks and right_atc_lane_change and self.atc_type == "fork right" and atc_inputs_clear and
+      getattr(carstate, "vehicleNaviIsolatedRightFork", False) and getattr(carrotMan, "vehicleNaviAtcActive", False) and
+      carrotMan.xTurnInfo == 4 and 0 < carrotMan.nRoadLimitSpeed <= 60 and carstate.cruiseState.enabled and
+      not carstate.vehicleNaviControlledAccessRoad and not carstate.naviMotorway and
+      0 < carrotMan.xDistToTurn and abs(carrotMan.xDistToTurn - carstate.vehicleNaviJunctionDistance) <= 15 and
+      0 < carstate.vehicleNaviJunctionDistance <= min(35., v_ego * 1.7) and not earlier_exit and
+      self.auto_lane_change_enable and self._is_last_lane(side) and not ev4_right_interior and
+      not self.next_lane_change and not self.atc_pre_lane_move and not self.ssikssik_lane_change_count and
+      not physical_stalk_press and not lever and not atc_bsd_blocked and freeway_pre_ready and self.lane_change_delay == 0 and
+      side.lane_line_info_raw == 12 and not carstate.rightBlindspotOem and not side.rear_far_blocked and
+      not side.rear_ttc_blocked and target_front_clear(radarState)
     )
     if not 0 <= atc_now - self.atc_dashed_time <= .15:
       self.atc_dashed_count = 0
+      self.ramp_open_count = 0
+    self.ramp_open_count = self.ramp_open_count + 1 if ramp_clear and self._right_ramp_opening(modeldata) else 0
+    # Sustained widening ahead only prepares the turn. Wait for the normal near and far
+    # clearance probes too, without waiting for a parallel lane to appear at the split.
+    ramp_ready = (self.ramp_open_count > round(ATC_DASHED_CONFIRM_S / DT_MDL) and
+                  side.edge_count.true_count >= 2 and side.dist_to_edge > 2.5 and side.dist_to_edge_far > 2.5)
     self.atc_dashed_time = atc_now
     self.atc_dashed_count = self.atc_dashed_count + 1 if atc_dashed_clear else 0
     atc_dashed_ready = self.atc_dashed_count > round(ATC_DASHED_CONFIRM_S / DT_MDL)
@@ -2345,7 +2379,7 @@ class DesireHelper:
                                       (not side.side_object_detected) and (not bsd_active) and (not rear_far_active)
             atc_driver_confirm = atc_lane_change_requested and driver_enabled
             atc_geometry_release = atc_lane_change_only and auto_lane_change_trigger
-            atc_line_release = (atc_driver_confirm or atc_geometry_release) and side_clear_without_line
+            atc_line_release = ramp_ready or ((atc_driver_confirm or atc_geometry_release) and side_clear_without_line)
             if city_atc_auto and not city_dashed_ok:
               atc_line_release = False
             # In a tunnel (lane changes banned) or just after a roundabout sign nothing starts without the driver's own
@@ -2405,7 +2439,7 @@ class DesireHelper:
                     can_start = True
                 else:
                   if torque_applied or ((not atc_lane_change_manual_only) and (
-                    auto_lane_change_trigger or side.lane_line_info_edge_detect or block_released_auto or atc_dashed_ready
+                    auto_lane_change_trigger or side.lane_line_info_edge_detect or block_released_auto or atc_dashed_ready or ramp_ready
                   )):
                     # 여기서는 시작 직전 안전성 체크
                     if side.lane_change_available or atc_line_release:

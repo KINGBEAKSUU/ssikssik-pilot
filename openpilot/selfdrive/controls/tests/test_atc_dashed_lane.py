@@ -919,3 +919,82 @@ def test_stock_city_presignal_follows_city_distance(city_drive):
   d.h.atcCityPreLaneChangeDistance = 0
   d.step()
   assert not d.h.city_lane_signal.request_ns
+
+
+def _ic_split(drive):
+  h, cs, nav, md = drive.h, drive.cs, drive.nav, drive.md
+  h.ev4_lane_checks = True
+  h.laneLineCheck = 1
+  nav.vehicleNaviAtcActive, nav.xTurnInfo, nav.xDistToTurn, nav.nRoadLimitSpeed = True, 4, 20, 40
+  cs.cruiseState.enabled = cs.vehicleNaviCurveRoadAllowed = cs.vehicleNaviIsolatedRightFork = True
+  cs.vehicleNaviJunctionType, cs.vehicleNaviJunctionSide, cs.vehicleNaviJunctionDistance = 1, 2, 24.
+  cs.vehicleNaviExitPoints = [dict(source=1, side=2, distance=24.)]
+  cs.rightLaneLine = 12
+  md.laneLineProbs = [0., .9, .5, 0.]
+  md.roadEdgeStds = [.3, .4]
+  md.roadEdges[1].y = [3.8] * 33
+  assert drive.step(25) == LCS.preLaneChange
+  # Opening ahead for 0.2 s, but still only a shoulder at the 1 s probe.
+  md.roadEdges[1].y = [3.8] * 11 + [4.1, 4.3, 4.5, 4.6, 4.7] + [4.9] * 17
+  assert drive.step(5) == LCS.preLaneChange
+  md.roadEdges[1].y = [4.1] * 9 + [4.25, 4.45, 4.55, 4.65, 4.75, 4.85, 4.95] + [5.05] * 17
+  assert drive.step() == LCS.preLaneChange
+
+
+def test_isolated_ev4_ic_opening_before_parallel_lane(drive):
+  _ic_split(drive)
+  assert drive.step() == LCS.laneChangeStarting
+  assert drive.h.atc_lane_change and not drive.h.right.edge_available and not drive.h.right.lane_available
+
+
+@pytest.mark.parametrize('fault', ['second_exit', 'external', 'other_car', 'other_turn', 'too_far', 'stale', 'bsd',
+                                   'rear', 'radar', 'object', 'driver', 'solid', 'yellow', 'recent_solid', 'torque',
+                                   'wide_shoulder', 'uncertain', 'interior', 'cancel', 'no_cruise', 'delay', 'gap'])
+def test_ev4_ic_opening_requires_current_clear_inputs(drive, fault):
+  _ic_split(drive)
+  h, cs, nav = drive.h, drive.cs, drive.nav
+  if fault == 'second_exit':
+    cs.vehicleNaviIsolatedRightFork = False
+  elif fault == 'external':
+    nav.vehicleNaviAtcActive = False
+  elif fault == 'other_car':
+    h.ev4_lane_checks = False
+  elif fault == 'other_turn':
+    nav.xDistToTurn = 80
+  elif fault == 'too_far':
+    cs.vehicleNaviJunctionDistance = nav.xDistToTurn = 50
+  elif fault == 'stale':
+    drive.stale_line = True
+  elif fault == 'bsd':
+    cs.rightBlindspotOem = True
+  elif fault == 'rear':
+    cs.tbtRightRearBlocked = True
+  elif fault == 'radar':
+    drive.radar.radarErrors.radarFault = True
+  elif fault == 'object':
+    drive.radar.leadsRight = [dict(status=True, dRel=18., vRel=-6.)]
+  elif fault == 'driver':
+    cs.steeringPressed, cs.steeringTorque = True, 300
+  elif fault == 'solid':
+    cs.rightLaneLine = 11
+  elif fault == 'yellow':
+    cs.rightLaneLine = 22
+  elif fault == 'recent_solid':
+    h.atc_solid_time[2] = drive.now - 0.5
+  elif fault == 'torque':
+    h.laneChangeNeedTorque = 1
+  elif fault == 'wide_shoulder':
+    drive.md.roadEdges[1].y = [4.6] * 33
+  elif fault == 'uncertain':
+    drive.md.roadEdgeStds = [.3, .9]
+  elif fault == 'interior':
+    cs.vehicleNaviCurrentLane, cs.vehicleNaviLaneCount = 1, 2
+  elif fault == 'cancel':
+    nav.atcType = "fork right canceled"
+  elif fault == 'no_cruise':
+    cs.cruiseState.enabled = False
+  elif fault == 'delay':
+    h.lane_change_delay = 1.
+  elif fault == 'gap':
+    drive.now += .3
+  assert drive.step() != LCS.laneChangeStarting

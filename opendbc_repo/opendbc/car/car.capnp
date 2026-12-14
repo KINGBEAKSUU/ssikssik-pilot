@@ -337,6 +337,8 @@ struct CarState {
   vehicleNaviStockTbtMonoTime @150 :UInt64; # accepted native 24-byte TBT receipt, zero for projected or unavailable guidance
   vehicleNaviForkPreview @152 :VehicleNaviForkPreview; # EV4 display only, independent of ATC and exit points
 
+  vehicleNaviIsolatedRightFork @153 :Bool; # EV4 IC link: explicit right TBT matches one unambiguous exit stub
+
   struct VehicleNaviForkPreview {
     distance @0 :Float32; # metres to the nearest corroborated diverge, 0 when absent
     side @1 :UInt8; # 1 left, 2 right, 3 stay on mainline. Unconfirmed previews retain the physical 0x49 side.

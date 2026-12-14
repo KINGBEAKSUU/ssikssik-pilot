@@ -1508,6 +1508,8 @@ class CarState(CarStateBase):
       "lane": 0,
       "side": side,
       "source": "stub",
+      "angle": turn_angle,
+      "branch_attrs": (values.get("STUB_SUB_PATH_FLAGS"), values.get("STUB_ROAD_ATTR"), values.get("STUB_LANE_FOW")),
     }
 
   def _record_vehicle_navi_exit_point(self, junction):
@@ -1520,6 +1522,19 @@ class CarState(CarStateBase):
     position = self.totalDistance + junction["offset"]
     if not hasattr(self, "vehicleNaviExitPoints"):
       self.vehicleNaviExitPoints = []
+    # Dunnae IC (43a/16): a repeated 0x49 burst marks the actual split, with no exit lane taper.
+    # Preserve the original 60 m coalescing below for existing consumers. For early entry, only
+    # identical repeats count, and a second nearby exit disqualifies BOTH even after one is pruned.
+    signature = (junction["offset"], junction.get("angle"), junction["path_index"], junction.get("branch_attrs"))
+    isolated = (self.canfd_ev4_navi and source == 1 and junction["side"] == 2 and junction["path_index"] == 8 and
+                junction["offset"] >= 250 and 11.25 <= junction.get("angle", 0.) <= 45.)
+    for point in self.vehicleNaviExitPoints:
+      if abs(point["position"] - position) <= 450.:
+        if (point["source"] == source and point.get("signature") == signature and
+            abs(point["origin"] - position) <= 3.):
+          point["repeated"] = True
+        else:
+          point["isolated"] = isolated = False
     for point in self.vehicleNaviExitPoints:
       if point["source"] == source and abs(point["position"] - position) < 60.0:
         point["position"] = position
@@ -1528,7 +1543,8 @@ class CarState(CarStateBase):
           point["side"] = junction["side"]
         return
     self.vehicleNaviExitPoints.append({"source": source, "side": junction["side"], "position": position,
-                                       "length": junction["length"]})
+                                       "length": junction["length"], "signature": signature, "origin": position,
+                                       "isolated": isolated, "repeated": False})
     self.vehicleNaviExitPoints.sort(key=lambda item: item["position"])
     del self.vehicleNaviExitPoints[VEHICLE_NAVI_MAX_JUNCTIONS:]
 
@@ -1875,6 +1891,29 @@ class CarState(CarStateBase):
     if ts <= 0 or not (0 <= now - ts <= VEHICLE_NAVI_HDA_TIMEOUT_NS):
       return 0, 0, False
     return int(self.hda_info_4a3.get("LinkClass", 0)), int(self.hda_info_4a3.get("Frwinfo", 0)), True
+
+  def _isolated_right_fork(self, ret, link_class, hda_fresh):
+    if not self.canfd_ev4_navi:
+      return False
+    tracked = getattr(self, "_ic_fork_point", None)
+    self._ic_fork_point = None
+    if not (hda_fresh and link_class == 2 and self.vehicleNaviCurvePathIndex == 8 and
+            self.vehicleNaviCurveRouteState in (0, 1) and
+            len(self.vehicleNaviExitPoints) == 1 and ret.vehicleNaviJunctionType == 1 and ret.vehicleNaviJunctionSide == 2 and
+            ret.vehicleNaviTurnSource == 1 and ret.vehicleNaviTurnInfo == 4 and ret.vehicleNaviTurnDisplayType == 0x42 and
+            not ret.vehicleNaviTurnDistanceUnconfirmed and ret.vehicleNaviTurnNextDistance == 0):
+      return False
+    point = self.vehicleNaviExitPoints[0]
+    distance = point["position"] - self.totalDistance
+    # Projected TBT counts in steps. Do not use a stale icon or a pointer to a different branch.
+    # Never acquire in the final 120 m. A late TBT switch after a neighboring fork,
+    # a lost match or a different point must not start a new early maneuver.
+    if (point.get("isolated") and point["repeated"] and point["side"] == 2 and 0 < distance <= 250 and
+        (distance >= 120 or tracked is point) and abs(ret.vehicleNaviJunctionDistance - distance) <= 2 and
+        ret.vehicleNaviTurnDistance > 0 and abs(ret.vehicleNaviTurnDistance - distance) <= 15):
+      self._ic_fork_point = point
+      return True
+    return False
 
   def _update_vehicle_navi_junction_output(self, ret, link_class, frw_info, hda_fresh):
     ret.vehicleNaviMainline = hda_fresh and link_class == 1
@@ -3432,6 +3471,7 @@ class CarState(CarStateBase):
     self._update_gv80_navi_match_output(ret, link_class, hda_fresh)
     self._update_vehicle_navi_curve_output(ret, link_class, frw_info, hda_fresh, now_ns=now_ns, tbt_pending=tbt_pending)
     self._update_vehicle_navi_junction_output(ret, link_class, frw_info, hda_fresh)
+    ret.vehicleNaviIsolatedRightFork = self._isolated_right_fork(ret, link_class, hda_fresh and not tbt_pending)
     preview = getattr(self, 'ev4_fork_preview', None)
     if preview is not None:
       preview.update(cp, self.totalDistance, ret,

@@ -1784,6 +1784,18 @@ class SsikssikServ:
         # controller's response time on the confirmed approach to the taper.
         approach_dist -= max(0.0, v_ego_kph / 3.6) * RAMP_TAPER_LEAD_SEC
       atc_desired = min(atc_desired, self.calculate_current_speed(approach_dist, atc_speed, safe_sec, decel))
+      # A single IC split can bend immediately even when the through-path curve lies far beyond it.
+      # Plan to the physical stub with the existing adaptive fork target and response time.
+      # Never cache this cap in atc_ramp_fork or transfer it to a later maneuver.
+      if (check_steer and controlled_access and not highway and x_turn_info == 4 and
+          self.vehicle_navi_tbt_active and not self.external_navigation_active and self.vehicleNaviRampCurveControl and
+          getattr(sm["carState"], "vehicleNaviIsolatedRightFork", False)):
+        cs = sm["carState"]
+        if (sm.valid["carState"] and cs.canValid and not cs.naviMotorway and 0 < road_speed <= 60 and
+            abs(cs.vehicleNaviJunctionDistance - x_dist_to_turn) <= 15):
+          ceiling = max(ATC_ADAPTIVE_MIN_KPH, self.autoCurveSpeedLowerLimit, road_speed, ATC_ADAPTIVE_KEEP_RATIO * approach)
+          atc_speed = min(atc_speed, ceiling)
+          atc_desired = min(atc_desired, self.calculate_current_speed(cs.vehicleNaviJunctionDistance, ceiling, safe_sec, decel))
 
 
     return atc_desired, atc_type, atc_speed, atc_dist

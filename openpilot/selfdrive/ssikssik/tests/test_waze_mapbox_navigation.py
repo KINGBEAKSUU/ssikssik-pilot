@@ -973,3 +973,29 @@ def test_waze_conversion_uses_the_current_unit_setting(navigation, monkeypatch):
   serv.update_kisa({'kisawazeroadspdlimit': 40, 'kisawazereportid': 'camera', 'kisawazealertdist': '300 ft'})
   assert serv.nRoadLimitSpeed == pytest.approx(40 * 1.609344)
   assert not serv.is_metric
+
+
+def test_ev4_isolated_ic_speed_does_not_leak_to_other_forks(navigation):
+  serv, sm, _, _ = navigation
+  cs = sm['carState']
+  _ramp_curve(serv, cs, 210., 50.)
+  cs.vehicleNaviCurveIsRamp = False
+  cs.vehicleNaviJunctionDistance = 30.
+  cs.canValid = serv.vehicleNaviCurveControl = True
+  serv.nRoadLimitSpeed = 40
+
+  def speed():
+    return serv.update_auto_turn(75., sm, 4, 25., True, controlled_access=True)[0]
+
+  assert speed() == pytest.approx(75.)
+  cs.vehicleNaviIsolatedRightFork = True
+  assert speed() == pytest.approx(60.)
+  cs.vehicleNaviJunctionDistance = 50.
+  assert speed() == pytest.approx(75.)
+  cs.vehicleNaviJunctionDistance = 30.
+  serv.vehicleNaviRampCurveControl = False
+  assert speed() == pytest.approx(75.)
+  serv.vehicleNaviRampCurveControl = True
+  assert speed() == pytest.approx(60.)
+  cs.vehicleNaviIsolatedRightFork = False
+  assert speed() == pytest.approx(75.)
