@@ -1,4 +1,4 @@
-name: Jetlink N16 for Jetson
+name: ssikssik Jetlink for Jetson
 on:
   workflow_dispatch:
 
@@ -28,11 +28,15 @@ jobs:
       - name: Check the executable
         run: |
           cd "$RUNNER_TEMP/jetlink/dist"
-          tar -xzf jetlink-server-*-linux-aarch64.tar.gz
-          test -s ./jetlink-server-*-linux-aarch64/bin/ssikssik_wifi.py
-          test -s ./jetlink-server-*-linux-aarch64/bin/ssikssik_update.py
-          test -s ./jetlink-server-*-linux-aarch64/bin/usb-install.sh
-          ./jetlink-server-*-linux-aarch64/bin/jetlink-server --version | grep -Fx '0.10.4-ssikssik-n16.4'
+          for archive in jetlink-server-*-linux-aarch64.tar.gz; do
+            tar -xzf "$archive"
+            folder=${archive%.tar.gz}
+            bin=$folder/bin
+            test -s "$bin/ssikssik_wifi.py"
+            test -s "$bin/ssikssik_update.py"
+            test -s "$bin/usb-install.sh"
+            test "jetlink-server-$("$bin/jetlink-server" --version)-linux-aarch64" = "$folder"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: ssikssik-jetlink-n16-aarch64

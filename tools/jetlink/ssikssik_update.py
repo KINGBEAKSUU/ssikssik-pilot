@@ -16,14 +16,20 @@ import tempfile
 ROOT = Path("/opt/jetlink")
 HOST = "raw.githubusercontent.com"
 PATH = "/ssikssik/ssikssik-jetson/main/install-n16.sh"
-PREFIX = "0.10.4-ssikssik-n16."
+PREFIX = "0.10.4-ssikssik-0."
+BRIDGE = "0.10.4-ssikssik-n16.5"
 MAX_BYTES = 64 << 20
 
 
 def revision(version):
+  if version == BRIDGE:
+    return 4
   if not re.fullmatch(re.escape(PREFIX) + r"[1-9][0-9]{0,5}", version):
     raise ValueError("unsupported release")
-  return int(version[len(PREFIX):])
+  number = int(version[len(PREFIX):])
+  if number < 5:
+    raise ValueError("invalid revision")
+  return number
 
 
 def receive(prefix):
@@ -79,8 +85,8 @@ def trusted_release():
   if response.status != 200 or (response.length is None and not response.chunked):
     raise ValueError("missing release metadata")
   text = response.read().decode()
-  version, = re.findall(r"^version=(\S+)$", text, re.M)
-  digest, = re.findall(r"^sha256=([0-9a-f]{64})$", text, re.M)
+  version, = re.findall(r"^readonly version=(\S+)$", text, re.M)
+  digest, = re.findall(r"^readonly sha256=([0-9a-f]{64})$", text, re.M)
   return version, digest
 
 

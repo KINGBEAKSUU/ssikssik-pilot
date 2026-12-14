@@ -11,7 +11,7 @@ import ssikssik_update as receiver
 def root(tmp_path, monkeypatch):
   monkeypatch.setattr(receiver, "ROOT", tmp_path)
   (tmp_path / "current/bin").mkdir(parents=True)
-  (tmp_path / "current/VERSION").write_text(receiver.PREFIX + "4")
+  (tmp_path / "current/VERSION").write_text(receiver.BRIDGE)
   (tmp_path / "current/bin/usb-install.sh").write_text(f"version={receiver.PREFIX}3\nsha256={'0'*64}\n")
   monkeypatch.setattr(receiver.signal, "signal", lambda *args: None)
   return tmp_path
@@ -40,3 +40,10 @@ def test_receiver(root, reason, monkeypatch):
         receiver.main()
       queue.assert_not_called()
       assert not list(root.glob(".usb-update-*"))
+
+def test_version_order():
+  assert receiver.revision(receiver.BRIDGE) < receiver.revision(receiver.PREFIX + "5")
+  assert receiver.revision(receiver.PREFIX + "10") > receiver.revision(receiver.PREFIX + "9")
+  for invalid in ("0.10.4-ssikssik-n16.6", receiver.PREFIX + "05", receiver.PREFIX + "4", receiver.PREFIX + "6/"):
+    with pytest.raises(ValueError):
+      receiver.revision(invalid)
