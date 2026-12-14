@@ -20,6 +20,7 @@ class Ev4StopMotion(NamedTuple):
   wheel_stamp: int
   reversing: bool
   stationary: bool
+  forward: bool = False
 
 
 def ev4_stop_motion(parser, now):
@@ -32,7 +33,7 @@ def ev4_stop_motion(parser, now):
   # kia_ev4_rx_bus0: WHEEL_DIRECTION_3 and _4 occupy bits 60..61 and 62..63.
   directions = parser.dat[0xA0][7] >> 4
   return Ev4StopMotion(max(parser.ts_nanos["WHEEL_SPEEDS"].values()), directions == 0xA,
-                       directions == 0 and tcs["ESC_StdStillVal"] == 1)
+                       directions == 0 and tcs["ESC_StdStillVal"] == 1, directions == 0x5)
 
 
 def ev4_lane_position(camera, now):

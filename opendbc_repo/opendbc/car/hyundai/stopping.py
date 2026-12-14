@@ -38,6 +38,8 @@ FINAL_TAPER_TRACKING_MAX = 1.2
 FINAL_TAPER_URGENT_ACCEL = -1.0  # a stronger request (urgent stop) is never tapered
 EV4_STOP_RELEASE_RATE = 0.5  # m/s^3, release the remaining 0.15 over 0.3 s after standstill
 EV4_BRAKE_HANDOVER_SPEED = 0.3  # m/s
+SCC_ACCEL_RESOLUTION = 0.01  # m/s^2
+SCC_STOP_JERK_UPPER = 2.0  # m/s^3, camera SCC stop and release of residual EV4 braking
 
 
 class StopPhase(StrEnum):
@@ -53,6 +55,7 @@ class StopCommand:
   raw: float
   value: float
   lower: float
+  jerk_upper: float | None = None
 
 
 class CanfdStopping:
@@ -89,6 +92,7 @@ class CanfdStopping:
     self.taper_value = None
     self.reverse_stamp = None
     self.reverse_confirmed = False
+    self.ev4_extra_brake = 0.
 
   def enter(self, phase: StopPhase, reason: str):
     self.phase = phase
@@ -119,10 +123,27 @@ class CanfdStopping:
   def update(self, *, active: bool, requested: bool, speed: float, held: bool,
              accel: float, previous_value: float, jerk_u: float, jerk_l: float,
              smooth_lead_stop: bool = False, a_ego: float | None = None,
-             ev4_motion: Ev4StopMotion | None = None) -> StopCommand | None:
+             ev4_motion: Ev4StopMotion | None = None, allow_ev4_release: bool = False) -> StopCommand | None:
     # Caller validates sensor values and applies pedal/CAN/hold interlocks.
+    # A single reverse wheel, mixed directions or absent data cannot authorize
+    # faster release. Require a consistent observation across the transition.
+    can_release = (allow_ev4_release and self.final_taper and not smooth_lead_stop and not held
+                   and ev4_motion is not None and speed <= EV4_BRAKE_HANDOVER_SPEED
+                   and (ev4_motion.forward or (ev4_motion.stationary and speed <= STOP_SPEED)))
+    extra_brake = self.ev4_extra_brake if can_release else 0.
+    self.ev4_extra_brake = 0.
     if not active or not requested:
       self.reset()
+      # Keep the stop rate only to unwind braking added by the EV4 handoff.
+      # Never cross zero with it or alter the planner's target. A cancelled
+      # departure or a change of direction discards the remaining allowance.
+      if active and extra_brake > 0. and accel >= SCC_ACCEL_RESOLUTION and 0. < jerk_u < SCC_STOP_JERK_UPPER:
+        normal = previous_value + jerk_u * DT
+        release = min(extra_brake, (SCC_STOP_JERK_UPPER - jerk_u) * DT, -normal)
+        # A rounding residue must not prolong the higher packet limit.
+        if release >= SCC_ACCEL_RESOLUTION / 2:
+          self.ev4_extra_brake = extra_brake - release
+          return StopCommand(0, accel, normal + release, STOP_LOWER_BAND, SCC_STOP_JERK_UPPER)
       return None
 
     if self.phase == StopPhase.idle:
@@ -157,7 +178,10 @@ class CanfdStopping:
       return StopCommand(1, APPROACH_ACCEL, value, STOP_LOWER_BAND)
     if self.phase in (StopPhase.request, StopPhase.held):
       if ev4_motion is not None:
-        return self._ev4_handoff(ev4_motion, speed, accel, previous_value, jerk_u, jerk_l)
+        cmd = self._ev4_handoff(ev4_motion, speed, accel, previous_value, jerk_u, jerk_l)
+        if can_release and FINAL_TAPER_ACCEL <= cmd.value < 0.:
+          self.ev4_extra_brake = -cmd.value
+        return cmd
       # Match the observed Ioniq stock entry: both aReq fields become zero in
       # the FIRST StopReq frame, bypassing the ordinary aReqValue jerk ramp.
       return StopCommand(1, 0.0, 0.0, STOP_LOWER_BAND)
@@ -166,12 +190,17 @@ class CanfdStopping:
     raw = min(accel, 0.0 if smooth_lead_stop else APPROACH_ACCEL)
     if self.final_taper and not smooth_lead_stop and accel >= FINAL_TAPER_URGENT_ACCEL and speed < FINAL_TAPER_SPEED:
       if self.taper_value is None:
+        extra_brake = 0.
         self.taper_value = min(0.0, previous_value)
         self.taper_tracking = 1.0
         self.taper_min_rate = max(0.0, (FINAL_TAPER_ACCEL - self.taper_value) / FINAL_TAPER_MAX_TIME)
-      if ev4_motion is not None and speed <= EV4_BRAKE_HANDOVER_SPEED and self.taper_value > FINAL_TAPER_ACCEL:
-        # A zero starting value after pedal release must not freeze the taper at zero.
+      if ev4_motion is not None and speed <= EV4_BRAKE_HANDOVER_SPEED and self.taper_value >= FINAL_TAPER_ACCEL:
+        # Count only braking rebuilt after pedal release. The original approach
+        # value must still unwind at the ordinary rate, even at a rolling restart.
+        before = self.taper_value
         self.taper_value = min(self.taper_value, max(accel, FINAL_TAPER_ACCEL, self.taper_value - jerk_l * DT))
+        if can_release:
+          self.ev4_extra_brake = extra_brake + (before - self.taper_value)
       if a_ego is not None and self.taper_value < -0.05:
         share = min(max(a_ego / self.taper_value, FINAL_TAPER_TRACKING_MIN), FINAL_TAPER_TRACKING_MAX)
         self.taper_tracking += (share - self.taper_tracking) * min(1.0, DT / FINAL_TAPER_TRACKING_TAU)

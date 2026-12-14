@@ -7,8 +7,8 @@ from opendbc.car.hyundai.stopping import CanfdStopping, StopPhase
 from opendbc.car.hyundai.tests.test_stopping import make_cs, send, step
 
 
-def motion(frame, reverse=False, stationary=False):
-  return Ev4StopMotion(1_000_000_000 + frame * 20_000_000, reverse, stationary)
+def motion(frame, reverse=False, stationary=False, forward=False):
+  return Ev4StopMotion(1_000_000_000 + frame * 20_000_000, reverse, stationary, forward)
 
 
 def taper():
@@ -109,7 +109,7 @@ def test_ev4_reverse_uses_both_direction_fields_only(direction):
   vals = {"WHEEL_SPEEDS": {}, "TCS": {"ESC_StdStillVal": 1}, "ESP_STATUS": {"AVH_Sta": 0}}
   now = 1_000_000_000
   parser = NS(bus_timeout=False, dat=packets, vl=vals, ts_nanos={k: {"COUNTER": now} for k in vals})
-  assert ev4_stop_motion(parser, now) == Ev4StopMotion(now, direction in (0xa0, 0xaf), direction == 0)
+  assert ev4_stop_motion(parser, now) == Ev4StopMotion(now, direction in (0xa0, 0xaf), direction == 0, direction == 0x50)
   for name, address in zip(vals, packets, strict=True):
     parser.ts_nanos[name]["COUNTER"] = now - 60_000_001
     assert ev4_stop_motion(parser, now) is None
@@ -120,3 +120,110 @@ def test_ev4_reverse_uses_both_direction_fields_only(direction):
     packets[address] = saved
   parser.bus_timeout = True
   assert ev4_stop_motion(parser, now) is None
+
+
+def ev4_stop_at(speed, *, forward=False):
+  cs, ctrl = make_cs(), taper()
+  cs.out.vEgo = cs.out.vEgoRaw = speed
+  cs.out.wheelSpeeds = NS(fl=speed, fr=speed, rl=speed, rr=speed)
+  cs.ev4_stop_motion = motion(1, stationary=not forward, forward=forward)
+  return cs, ctrl
+
+
+@pytest.mark.parametrize("speed,forward", [(.03, False), (.09, True)])
+def test_ev4_restart_releases_only_remaining_braking(speed, forward):
+  cs, ctrl = ev4_stop_at(speed, forward=forward)
+  previous = send(True, ctrl, cs, previous_value=-.15)["aReqValue"]
+  for i, expected in enumerate((-.11, -.07, -.03, 0., .02, .04, .06)):
+    cs.ev4_stop_motion = motion(2 + i, stationary=not forward, forward=forward)
+    packet = send(True, ctrl, cs, stopping=False, previous_value=previous, accel=.3, jerk_upper=1.)
+    assert packet["StopReq"] == 0 and packet["aReqRaw"] == pytest.approx(.3)
+    assert packet["aReqValue"] == pytest.approx(expected)
+    assert packet["JerkUpperLimit"] == (2. if i < 4 else 1.)
+    previous = packet["aReqValue"]
+
+
+def test_ev4_creep_restart_recovers_only_the_extra_pedal_handoff_braking():
+  cs, ctrl = ev4_stop_at(.18, forward=True)
+  previous = -.09
+  for i in range(5):
+    cs.ev4_stop_motion = motion(1 + i, forward=True)
+    previous = send(True, ctrl, cs, previous_value=previous)["aReqValue"]
+  assert previous == pytest.approx(-.15)
+  for i, expected in enumerate((-.11, -.07, -.03, -.01, .01, .03)):
+    cs.ev4_stop_motion = motion(6 + i, forward=True)
+    packet = send(True, ctrl, cs, stopping=False, previous_value=previous, accel=.06, jerk_upper=1.)
+    assert packet["aReqValue"] == pytest.approx(expected)
+    assert packet["JerkUpperLimit"] == (2. if i < 3 else 1.)
+    assert packet["aReqValue"] <= -.09 + (i + 1) * .02 + 1e-9
+    previous = packet["aReqValue"]
+
+
+@pytest.mark.parametrize("block", ["reverse", "mixed", "missing", "held", "off", "faster", "inconsistent", "no_stop",
+                                   "no_demand", "tiny", "braking", "brakePressed", "gasPressed", "parkingBrake", "brakeHoldActive",
+                                   "invalid", "reverse_gear", "soft", "override", "disabled"])
+def test_ev4_restart_cancels_on_uncertain_direction_or_interruption(block):
+  cs, ctrl = ev4_stop_at(.03)
+  if block != "no_stop":
+    send(True, ctrl, cs, previous_value=-.15)
+  cs.ev4_stop_motion = motion(2, reverse=block == "reverse", stationary=block not in ("reverse", "mixed", "faster"),
+                              forward=block == "faster")
+  if block == "missing":
+    cs.ev4_stop_motion = None
+  elif block == "held":
+    cs.canfdSccHoldActive = True
+  elif block == "off":
+    ctrl.final_taper = False
+  elif block in ("faster", "inconsistent"):
+    cs.out.wheelSpeeds.rr = .31 if block == "faster" else .08
+  elif block == "invalid":
+    cs.out.canValid = False
+  elif block == "reverse_gear":
+    cs.out.gearShifter = "reverse"
+  elif block == "soft":
+    cs.softHoldActive = 1
+  elif block in ("brakePressed", "gasPressed", "parkingBrake", "brakeHoldActive"):
+    setattr(cs.out, block, True)
+  accel = {"no_demand": 0., "tiny": .003, "braking": -.1}.get(block, .2)
+  packet = send(True, ctrl, cs, previous_value=-.15, stopping=False, accel=accel, jerk_upper=1.,
+                enabled=block != "disabled", override=block == "override")
+  blocked = block in ("brakePressed", "gasPressed", "parkingBrake", "brakeHoldActive", "invalid", "reverse_gear", "soft", "override", "disabled")
+  assert packet["aReqValue"] == pytest.approx(0. if blocked else -.13)
+  cs, _ = ev4_stop_at(.03)
+  cs.ev4_stop_motion = motion(3, stationary=True)
+  again = send(True, ctrl, cs, previous_value=-.13, stopping=False, accel=.2, jerk_upper=1.)
+  assert again["aReqValue"] == pytest.approx(-.11)
+
+
+@pytest.mark.parametrize("jerk", [0., 2., 2.4, 3., 5.])
+def test_ev4_restart_preserves_zero_and_higher_jerk_limits(jerk):
+  cs, ctrl = ev4_stop_at(.03)
+  send(True, ctrl, cs, previous_value=-.15)
+  cs.ev4_stop_motion = motion(2, stationary=True)
+  packet = send(True, ctrl, cs, stopping=False, previous_value=-.15, accel=.2, jerk_upper=jerk)
+  assert packet["JerkUpperLimit"] == pytest.approx(jerk)
+  assert packet["aReqValue"] == pytest.approx(-.15 + jerk * .02, abs=.005)
+
+
+@pytest.mark.parametrize("speed,previous", [(.09, -.26), (.18, -.15), (.18, -.25)])
+def test_ev4_restart_leaves_stronger_and_unmodified_approach_braking_alone(speed, previous):
+  cs, ctrl = ev4_stop_at(speed, forward=True)
+  braking = send(True, ctrl, cs, previous_value=previous)
+  cs.ev4_stop_motion = motion(2, forward=True)
+  packet = send(True, ctrl, cs, stopping=False, previous_value=braking["aReqValue"], accel=.2, jerk_upper=1.)
+  assert packet["JerkUpperLimit"] == pytest.approx(1.)
+  assert packet["aReqValue"] == pytest.approx(braking["aReqValue"] + .02)
+
+
+@pytest.mark.parametrize("interrupt", ["stop_again", "direction_lost", "reverse", "target_drop"])
+def test_ev4_partial_release_stops_immediately_when_departure_is_interrupted(interrupt):
+  cs, ctrl = ev4_stop_at(.03)
+  send(True, ctrl, cs, previous_value=-.15)
+  cs.ev4_stop_motion = motion(2, stationary=True)
+  first = send(True, ctrl, cs, stopping=False, previous_value=-.15, accel=.2, jerk_upper=1.)
+  assert first["aReqValue"] == pytest.approx(-.11)
+  cs.ev4_stop_motion = motion(3, stationary=interrupt in ("stop_again", "target_drop"), reverse=interrupt == "reverse")
+  target = -.3 if interrupt in ("stop_again", "target_drop") else .2
+  packet = send(True, ctrl, cs, stopping=interrupt == "stop_again", previous_value=-.11, accel=target, jerk_upper=1.)
+  assert packet["StopReq"] == int(interrupt == "stop_again")
+  assert packet["aReqValue"] == pytest.approx(-.13 if target < 0. else -.09)

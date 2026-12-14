@@ -8,7 +8,7 @@ from opendbc.car.hyundai.scalar import clip_float, interp_float
 from opendbc.car import CanBusBase, DT_CTRL, structs
 from opendbc.car.carlog import carlog
 from opendbc.car.hyundai.values import CAR, DASHED_LANE_CARS, SMOOTH_LEAD_STOP_CAR, HyundaiFlags, HyundaiExtFlags
-from opendbc.car.hyundai.stopping import MOVING_SPEED, STOP_LOWER_BAND
+from opendbc.car.hyundai.stopping import MOVING_SPEED, SCC_STOP_JERK_UPPER, STOP_LOWER_BAND
 from opendbc.car.hyundai.stop_object import apply_signal_stop_object
 from openpilot.common.params import Params
 from openpilot.common.filter_simple import FirstOrderFilter
@@ -34,7 +34,7 @@ def apply_accel_jerk_limit(a_raw: float, a_value_last: float, jerk_u: float, jer
   return clip_float(a_raw, a_value_last - lower_step, a_value_last + upper_step)
 
 
-def apply_canfd_stopping(values, CS, controller, accel, previous_value, jerk_u, jerk_l, smooth_lead_stop=False):
+def apply_canfd_stopping(values, CS, controller, accel, previous_value, jerk_u, jerk_l, smooth_lead_stop=False, *, allow_ev4_release=False):
   """Apply the stopping sequence after the normal SCC interlocks."""
   if controller is None:
     return
@@ -57,6 +57,7 @@ def apply_canfd_stopping(values, CS, controller, accel, previous_value, jerk_u, 
     smooth_lead_stop=smooth_lead_stop and not soft_hold and CS.CP.carFingerprint in SMOOTH_LEAD_STOP_CAR,
     a_ego=CS.out.aEgo,
     ev4_motion=None if soft_hold else getattr(CS, "ev4_stop_motion", None),
+    allow_ev4_release=allow_ev4_release,
   )
   if blocked or values["ACCMode"] != 1:
     values.update(StopReq=0, aReqRaw=0.0, aReqValue=0.0, AccelLimitBandLower=0.0)
@@ -65,6 +66,8 @@ def apply_canfd_stopping(values, CS, controller, accel, previous_value, jerk_u, 
   elif command is not None:
     values.update(StopReq=command.stop_req, aReqRaw=command.raw, aReqValue=command.value,
                   AccelLimitBandUpper=0.0, AccelLimitBandLower=command.lower)
+    if command.jerk_upper is not None:
+      values["JerkUpperLimit"] = command.jerk_upper
   else:
     # Establish the fixed band during ordinary active ACC, before any stop
     # request. Approach/held packets retain it instead of adding a band edge
@@ -542,7 +545,7 @@ def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopp
   elif hyundai_jerk.ssikssik_cruise == 2:
     accel = accel_value_last = hyundai_jerk.ssikssik_cruise_accel
 
-  jerk_u = 2.0 if stopping or soft_hold_active else hyundai_jerk.jerk_u
+  jerk_u = SCC_STOP_JERK_UPPER if stopping or soft_hold_active else hyundai_jerk.jerk_u
   jerk_l = hyundai_jerk.jerk_l
   if not enabled or gas_override:
     a_val, a_raw = 0, 0
@@ -592,7 +595,8 @@ def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopp
   values["AccelLimitBandLower"] = 0.0
 
   values["ZEROS_7"] = 0 if stop_controller is not None else 1
-  apply_canfd_stopping(values, CS, stop_controller, accel, previous_value, jerk_u, jerk_l, smooth_lead_stop)
+  apply_canfd_stopping(values, CS, stop_controller, accel, previous_value, jerk_u, jerk_l, smooth_lead_stop,
+                       allow_ev4_release=hyundai_jerk.ssikssik_cruise == 0)
 
   # OEM SCC_ObjSta=2 denotes an object controllable longitudinally. During a
   # final stop request, also promote a receding real lead from state 1. Keep
