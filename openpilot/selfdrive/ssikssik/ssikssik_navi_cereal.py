@@ -117,6 +117,12 @@ def _guidance(snapshot: dict[str, Any], name: str) -> dict[str, Any]:
 
 def _lane(record: dict[str, Any], value: Any) -> dict[str, Any]:
   lane = _dict(value)
+  # Do not turn a malformed JSON value (e.g. "false", 128.5) into a
+  # visible, recommended lane through bool()/int() coercion.
+  flags_valid = (type(lane.get("visible", True)) is bool and type(lane.get("count")) is int and
+                 type(lane.get("distance_m", 0)) is int and
+                 all(type(item) is int for key in ("turn_info", "available", "etc_info")
+                     for item in _list(lane.get(key))[:MAX_LANE_VALUES]))
   return {
     "meta": _meta(record),
     "count": _integer(lane.get("count"), minimum=0, maximum=16),
@@ -126,7 +132,7 @@ def _lane(record: dict[str, Any], value: Any) -> dict[str, Any]:
     "currentLane": _integer(lane.get("current_lane"), default=-1, minimum=-1, maximum=16),
     "turnCode": _integer(lane.get("turn_code"), default=-1, minimum=-1, maximum=100_000),
     "turnInfo": _int16_list(lane.get("turn_info")),
-    "etcInfo": _int16_list(lane.get("etc_info")),
+    "etcInfo": _int16_list(lane.get("etc_info")) if flags_valid else [],
     "available": _int16_list(lane.get("available")),
     "guideLineColor": _integer(lane.get("guide_line_color"), minimum=-32768, maximum=32767),
     "roadCategory": _integer(lane.get("road_category"), minimum=-32768, maximum=32767),

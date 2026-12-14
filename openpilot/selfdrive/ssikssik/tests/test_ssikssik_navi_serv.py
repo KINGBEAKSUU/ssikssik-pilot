@@ -420,8 +420,7 @@ def test_vehicle_navi_speed_bump_requires_both_settings_and_distance():
   assert not serv._vehicle_speed_bump_enabled(car_state)
 
 
-@pytest.mark.parametrize('mode, expected_source, expected_speed', [(0, 'road', 200), (1, 'vturn', 110), (2, 'route', 70), (3, 'route', 70)])
-def test_curve_selection_ignores_retired_model_speed(monkeypatch, mode, expected_source, expected_speed):
+def _navigation_service(monkeypatch, **values):
   from openpilot.selfdrive.ssikssik import ssikssik_serv
 
   class Params:
@@ -429,8 +428,7 @@ def test_curve_selection_ignores_retired_model_speed(monkeypatch, mode, expected
       pass
 
     def get(self, key):
-      return str({'AutoCurveSpeedLowerLimit': 20, 'TurnSpeedControlMode': mode,
-                  'MapTurnSpeedFactor': 100, 'ModelTurnSpeedFactor': 80}.get(key, 0))
+      return str(values.get(key, 0))
 
     def get_int(self, key):
       return int(self.get(key))
@@ -443,8 +441,14 @@ def test_curve_selection_ignores_retired_model_speed(monkeypatch, mode, expected
 
   monkeypatch.setattr(ssikssik_serv, 'Params', Params)
   serv = SsikssikServ()
-  monkeypatch.setattr(serv, '_update_ssikssik_navi', lambda _sm: False)
   monkeypatch.setattr(serv, '_update_gps', lambda *_args: 0.)
+  return serv
+
+
+@pytest.mark.parametrize('mode, expected_source, expected_speed', [(0, 'road', 200), (1, 'vturn', 110), (2, 'route', 70), (3, 'route', 70)])
+def test_curve_selection_ignores_retired_model_speed(monkeypatch, mode, expected_source, expected_speed):
+  serv = _navigation_service(monkeypatch, AutoCurveSpeedLowerLimit=20, TurnSpeedControlMode=mode, MapTurnSpeedFactor=100, ModelTurnSpeedFactor=80)
+  monkeypatch.setattr(serv, '_update_ssikssik_navi', lambda _sm: False)
   monkeypatch.setattr(serv, 'update_nav_instruction', lambda _sm: None)
   monkeypatch.setattr(serv, 'update_auto_turn', lambda *_args, **_kwargs: (250., 'none', 250., 0.))
   monkeypatch.setattr(serv, '_vehicle_navigation_display', lambda _cs: (False, 0, False))
@@ -464,3 +468,111 @@ def test_curve_selection_ignores_retired_model_speed(monkeypatch, mode, expected
   result = sent['carrotMan'].carrotMan
   assert result.desiredSource == expected_source
   assert result.desiredSpeed == (125 if mode == 1 else expected_speed)
+
+
+@pytest.fixture
+def atc_lanes(monkeypatch):
+  from openpilot.cereal import car, messaging
+  from openpilot.selfdrive.ssikssik import ssikssik_serv
+
+  monkeypatch.setattr(ssikssik_serv.time, "monotonic", lambda: 100.)
+  serv = _navigation_service(monkeypatch, AutoTurnControl=2, AutoTurnControlSpeedTurn=30, AutoNaviSpeedDecelRate=150)
+
+  class SM(dict):
+    alive = {"carState": True, "selfdriveState": True, "navInstruction": False, "carrotNavi": True}
+    valid = alive.copy()
+    seen = alive.copy()
+    updated = alive.copy()
+    recv_time = {"carrotNavi": 100.}
+
+  sm = SM(carState=car.CarState.new_message(vEgo=20., canValid=True), selfdriveState=SimpleNamespace(distanceTraveled=0.))
+  sent = {}
+  pm = SimpleNamespace(send=lambda name, msg: sent.update({name: msg}))
+  data = _message()
+  data["navigationStatus"] = {"meta": _meta(1), "guidanceActive": True}
+  data["guidanceCurrent"]["meta"]["receivedMonoTimeNanos"] = 99_000_000_000
+  data["laneCurrent"] = {
+    "meta": {**_meta(8), "receivedMonoTimeNanos": 99_500_000_000},
+    "visible": True, "count": 4, "distanceM": 131, "currentLane": -1,
+    "turnInfo": [8, 24, 24, 32], "available": [0, 16, 16, 32], "etcInfo": [0, 0, 129, 128],
+  }
+
+  def publish():
+    msg = messaging.new_message("carrotNavi")
+    msg.carrotNavi = data
+    sm["carrotNavi"] = msg.as_reader().carrotNavi
+    serv.update_navi("", sm, pm, 250., [], [], 250., "gpsLocationExternal")
+    result = sent["carrotMan"].as_reader().carrotMan
+    return result.atcLaneCount, result.atcRecommendedLaneMask
+
+  return data, sm, publish
+
+
+def test_7714_atc_recommendations_follow_current_turn_and_left_to_right_lane_order(atc_lanes):
+  data, _, publish = atc_lanes
+  # A compatible but non-recommended lane (lane 2) must not be included.
+  assert publish() == (4, 0b1100)
+  data["guidanceCurrent"].update(turnType=12, distanceM=300)
+  data["guidanceCurrent"]["meta"]["sequence"] += 1
+  assert publish() == (0, 0)
+  data["laneCurrent"].update(distanceM=325, turnInfo=[2, 12, 8, 8], available=[2, 4, 0, 0], etcInfo=[128, 128, 0, 0])
+  data["laneCurrent"]["meta"]["sequence"] += 1
+  assert publish() == (4, 0b0011)
+
+
+@pytest.mark.parametrize("count", [1, 2, 14, 15])
+def test_7714_atc_rejects_out_of_range_counts_even_with_full_arrays(atc_lanes, count):
+  data, _, publish = atc_lanes
+  data["laneCurrent"].update(count=count, turnInfo=[8] * (count - 1) + [32],
+                             available=[0] * (count - 1) + [32], etcInfo=[0] * (count - 1) + [128])
+  assert publish() == ((count, 1 << (count - 1)) if 2 <= count <= 14 else (0, 0))
+
+
+@pytest.mark.parametrize("key, value", [
+  ("visible", False), ("count", 3), ("distanceM", 0), ("distanceM", 157),
+  ("turnInfo", [8, 24, 24]), ("available", [0, 16, 16]), ("etcInfo", [0, 0, 128, 128, 0]),
+  ("available", [0, 16, 32, 16]), ("available", [0, 16, 0, 0]), ("etcInfo", [0, 0, 0, 0]),
+  ("available", [0, 16, 8, 32]), ("turnInfo", [64, 24, 24, 32]), ("etcInfo", [0, 0, -1, 384]),
+])
+def test_7714_atc_ignores_unusable_lane_groups(atc_lanes, key, value):
+  data, _, publish = atc_lanes
+  data["laneCurrent"][key] = value
+  assert publish() == (0, 0)
+
+
+@pytest.mark.parametrize("loss", ["clear", "disconnect", "off_route", "inactive", "session", "direction", "passed", "distance", "transport"])
+def test_7714_atc_drops_previous_recommendations(atc_lanes, loss):
+  data, sm, publish = atc_lanes
+  assert publish() == (4, 0b1100)
+  if loss == "clear":
+    data["laneAhead"] = [data["laneCurrent"]]
+    data["laneCurrent"] = {"meta": _meta(9, present=False)}
+  elif loss == "disconnect":
+    data["connected"] = False
+  elif loss == "off_route":
+    data["navigationStatus"]["offRoute"] = True
+  elif loss == "inactive":
+    data["navigationStatus"]["guidanceActive"] = False
+  elif loss == "session":
+    data["sessionId"] = ""
+  elif loss == "direction":
+    data["guidanceCurrent"]["turnType"] = 12
+    data["guidanceCurrent"]["meta"]["sequence"] += 1
+  elif loss in ("passed", "distance"):
+    sm.updated["carrotNavi"] = False
+    sm["selfdriveState"].distanceTraveled = 132. if loss == "passed" else 26.
+  else:
+    sm.updated["carrotNavi"] = False
+    sm.recv_time["carrotNavi"] = 97.99
+  assert publish() == (0, 0)
+
+
+@pytest.mark.parametrize("lane_s, turn_s, expected", [
+  (90, 92, (4, 0b1100)), (89, 91, (0, 0)), (91, 89, (0, 0)),
+  (96, 99, (0, 0)), (99, 96, (0, 0)), (101, 99, (0, 0)), (99, 101, (0, 0)),
+])
+def test_7714_atc_uses_original_lane_and_turn_receipts_despite_fresh_heartbeat(atc_lanes, lane_s, turn_s, expected):
+  data, _, publish = atc_lanes
+  data["laneCurrent"]["meta"]["receivedMonoTimeNanos"] = lane_s * 10**9
+  data["guidanceCurrent"]["meta"]["receivedMonoTimeNanos"] = turn_s * 10**9
+  assert publish() == expected

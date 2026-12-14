@@ -6,6 +6,10 @@ Open **ATC · vNAVI** under **Driving**. Ordinary lane-change torque, delay, lan
 
 ATC can use Mapbox routes and turn instructions together with Waze speed limits and camera alerts. A connected ssikssik navigator takes priority for speed and route guidance, even when its route is empty. If Mapbox instructions become unavailable, their ATC turn guidance is cleared while Waze speed information remains available.
 
+ATC compares the current lane with ssikssik navigation (7714) recommendations that match the direction and distance of the current turn or fork. If lanes 3 and 4 are both recommended, ATC stops preparing once it reaches lane 3. It also holds automatic moves farther away from all recommended lanes. At the edge of the mainline, a separate exit that matches the direction and distance remains subject to the usual exit checks.
+
+ATC prefers the stock camera lane number. When unavailable, a sensor estimate meeting the lane display threshold can also hold an extra move. If lane counts disagree or the recommendation expires or disappears, normal ATC rules apply. Recommendations alone cannot start a change or interrupt one in progress. The lane position display setting is independent.
+
 When the driver steers against an ATC lane change, the system cancels both the lane change and the automatic indicator request. The vehicle may finish flashing briefly.
 
 Automatic passes and returns are cancelled the same way. Once the pass or return has been requested, steering against it while it waits to start or while it is under way cancels it, and it is not retried. A cancelled pass schedules no return, and the next automatic pass waits for **Wait before next pass**. EV4 does not start **Wait before next pass** for this cancellation. It keeps its existing 60-second pause of automatic passes and returns instead, and ends that pause early once a change in the surrounding traffic is confirmed. A **Wait before next pass** that was already running still applies.

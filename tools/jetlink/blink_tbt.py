@@ -2,6 +2,7 @@
 import math
 from openpilot.common.atc_params import RIGHT_LANE_CHANGE_MAX_M
 from openpilot.selfdrive.controls.lib.desire_lib.constants import LANE_CHANGE_SPEED_MIN
+from openpilot.selfdrive.controls.lib.desire_lib.lane_estimator import atc_lane_change_unneeded
 from openpilot.selfdrive.controls.lib.desire_lib.atc_gap import right_front_clear as right_front_clear
 
 CONFIRM_SEC = 1.0
@@ -81,6 +82,18 @@ class TbtBlinker:
       return None  # Same TBT must not restart after driver cancellation/timeout.
     state, direction = str(model.meta.laneChangeState), str(model.meta.laneChangeDirection)
     active = state in ('laneChangeStarting', 'laneChangeFinishing')
+    # An admitted high-speed lamp can feed back as lane-change intent.
+    # Do not start it in the target lane or withdraw it during a crossing.
+    lane_request = not self.display_only if self.phase == 'waiting' else cs.vEgo >= LANE_CHANGE_SPEED_MIN
+    if not active and lane_request and self.phase in ('idle', 'cooldown', 'waiting'):
+      pos = getattr(model.meta, 'lanePosition', None)
+      if atc_lane_change_unneeded(cs, nav, sensor_lane=getattr(pos, 'currentLane', 0), sensor_count=getattr(pos, 'laneCount', 0),
+                                  confidence_percent=pos.confidencePercent if getattr(pos, 'sensorEstimate', False) else 0):
+        self.ready_since = None
+        if self.phase == 'waiting':
+          return self.cancel('recommended_lane')
+        self.reason = 'recommended_lane'
+        return None
     if self.phase in ('waiting', 'changing', 'finishing'):
       if now-self.started > MANEUVER_TIMEOUT_SEC or (active and direction != 'right'):
         return self.cancel('maneuver')

@@ -1094,3 +1094,144 @@ def test_mainline_exit_rechecks_after_brief_block(drive):
   drive.cs.tbtRightRearBlocked = False
   assert drive.step(4) == LCS.preLaneChange
   assert drive.step(2) == LCS.laneChangeStarting
+
+
+def _recommended(d, lane=3, *, turn=4, mask=0b1100, count=4):
+  d.nav.externalRouteActive, d.nav.vehicleNaviAtcActive = True, False
+  d.nav.xTurnInfo, d.nav.xDistToTurn = turn, 180
+  d.nav.atcLaneCount, d.nav.atcRecommendedLaneMask = count, mask
+  d.cs.vehicleNaviCurrentLane, d.cs.vehicleNaviLaneCount = lane, 4
+  d.cs.leftLaneLine = d.cs.rightLaneLine = 15
+  d.cs.vehicleNaviControlledAccessRoad = turn in (3, 4)
+  d.h.ev4_lane_checks = True
+
+
+@pytest.mark.parametrize('turn,phase,lane,mask', [
+  (4, 'fork right prepare', 3, 0b1100), (3, 'fork left prepare', 2, 0b0011),
+  (2, 'turn right prepare', 3, 0b1100), (1, 'turn left prepare', 2, 0b0011),
+  (4, 'fork right', 3, 0b1100), (3, 'fork left', 2, 0b0011),
+  (2, 'atc right', 3, 0b1100), (1, 'atc left', 2, 0b0011),
+  (4, 'fork right', 3, 0b0010),  # Moving farther right would increase the gap.
+])
+def test_external_recommendation_stops_additional_automatic_changes(drive, turn, phase, lane, mask):
+  _recommended(drive, lane, turn=turn, mask=mask)
+  drive.h.atcPreLaneChange = True
+  drive.nav.atcType = phase
+  for _ in range(40):
+    assert drive.step() not in (LCS.laneChangeStarting, LCS.laneChangeFinishing)
+    assert not drive.h.atc_pre_lane_move
+    assert not drive.h.atc_lane_change
+    assert not drive.h.auto_turn_signal_lane_change
+
+
+@pytest.mark.parametrize('change', ['not_there', 'no_mask', 'other_count', 'map_conflict', 'stock', 'disconnected', 'bad_mask'])
+def test_external_lane_recommendation_fallback_keeps_regular_fork(drive, change):
+  _recommended(drive)
+  if change == 'not_there':
+    drive.cs.vehicleNaviCurrentLane = 2
+  elif change == 'no_mask':
+    drive.nav.atcRecommendedLaneMask = 0
+  elif change == 'other_count':
+    drive.nav.atcLaneCount = 5
+  elif change == 'map_conflict':
+    drive.cs.vehicleNaviMappedLaneCount = 3
+  elif change == 'stock':
+    drive.nav.vehicleNaviAtcActive = True
+  elif change == 'disconnected':
+    drive.nav.externalRouteActive = False
+  else:
+    drive.nav.atcRecommendedLaneMask |= 1 << 4
+  assert drive.step(40) == LCS.laneChangeStarting
+
+
+def test_recommendation_only_stops_next_change_after_crossing(drive):
+  d = drive
+  _recommended(d, 2)
+  assert d.step(30) == LCS.laneChangeStarting
+  d.md.laneLines[2].y[0] = 0.3
+  d.step()
+  d.md.laneLines[2].y[0] = 2.1
+  d.cs.vehicleNaviCurrentLane = 3
+  assert d.step() == LCS.laneChangeStarting and d.h.crossing.since >= 0.
+  d.md.laneLines[2].y[0] = 1.8
+  assert d.step(12, probability=0.) == LCS.laneChangeFinishing
+  assert d.step(50, probability=0.) == LCS.preLaneChange
+  assert not d.h.atc_lane_change
+  # Once the recommendation clears, recheck the dashed boundary from scratch.
+  d.nav.atcRecommendedLaneMask = 0
+  assert d.step(2) == LCS.preLaneChange
+  assert d.step(8) == LCS.laneChangeStarting
+
+
+def test_recommended_lane_keeps_manual_request(drive):
+  _recommended(drive)
+  drive.step(30)
+  drive.cs.rightBlinker = drive.cs.turnSignalDriverValid = True
+  drive.cs.turnSignalDriverDirection = 2
+  assert drive.step(5) == LCS.laneChangeStarting
+  assert not drive.h.atc_lane_change
+
+
+def test_recommended_lane_preserves_intersection_turn(drive):
+  _recommended(drive, turn=2)
+  drive.h.atcPreLaneChange = drive.h.enable_turn_desires = True
+  drive.nav.atcType, drive.nav.xDistToTurn = 'turn right', 50
+  drive.step(35)
+  assert drive.h.desire == log.Desire.none
+  drive.nav.xDistToTurn = 35
+  drive.step()
+  assert drive.h.desire == log.Desire.turnRight
+  assert not drive.h.atc_pre_lane_move
+
+
+def test_turn_in_recommended_lane_cannot_use_pending_lane_change_on_line_edge(drive):
+  d = drive
+  _recommended(d, turn=2)
+  d.h.atcPreLaneChange = d.h.enable_turn_desires = True
+  d.nav.atcType, d.nav.xDistToTurn = 'turn right', 50
+  d.cs.rightLaneLine = 11
+  d.md.roadEdges[1].y = [5.2] * 33  # Classifier keeps the previous lane change while the turn is not open.
+  d.step(5)
+  d.cs.rightLaneLine = 15
+  assert d.step() != LCS.laneChangeStarting
+  d.nav.xDistToTurn = 35
+  d.md.roadEdges[1].y = [8.0] * 33
+  d.step()
+  assert d.h.desire == log.Desire.turnRight
+
+
+@pytest.mark.parametrize('blocked', [False, True])
+def test_recommended_outer_lane_leaves_confirmed_exit_to_existing_admission(drive, blocked):
+  d = drive
+  _recommended(d, 4, mask=0b1000)
+  d.cs.vehicleNaviJunctionType, d.cs.vehicleNaviJunctionSide = 1, 2
+  d.cs.vehicleNaviJunctionDistance = 177.
+  d.cs.rightBlindspot = blocked
+  assert d.step(35) == (LCS.preLaneChange if blocked else LCS.laneChangeStarting)
+
+
+def test_sensor_lane_only_holds_changes_when_count_and_confidence_match(drive):
+  d = drive
+  _recommended(d)
+  d.cs.vehicleNaviCurrentLane = d.cs.vehicleNaviLaneCount = 0
+  d.md.roadEdges[0].y = [-9.] * 33
+  d.md.roadEdges[1].y = [5.4] * 33
+  d.cs.rightBlindspot = True
+  d.step(40)
+  d.cs.rightBlindspot = False
+  assert d.h.lane_position.label == '3/4' and d.h.lane_position.source == 'sensor'
+  assert d.step(60) == LCS.preLaneChange
+  d.nav.atcLaneCount = 5
+  assert d.step(10) == LCS.laneChangeStarting
+
+
+def test_recommendation_flicker_does_not_clear_cancel_for_same_preparation(drive):
+  d = drive
+  _recommended(d)
+  d.h.atcPreLaneChange = True
+  d.nav.atcType, d.nav.xDistToTurn = 'fork right prepare', 750
+  d.h.atc_active = 2  # Driver cancelled this ATC request.
+  d.step(5)
+  d.nav.atcRecommendedLaneMask = 0
+  assert d.step(50) == LCS.off
+  assert d.h.atc_active == 2

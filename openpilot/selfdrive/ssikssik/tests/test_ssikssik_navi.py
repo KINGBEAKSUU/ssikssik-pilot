@@ -977,3 +977,12 @@ def test_payload_rejects_encoded_or_invalid_road_limit():
   speed = speed_payload(300)
   assert speed["roadLimitValid"] is False
   assert speed["roadLimitKph"] == 0
+
+
+@pytest.mark.parametrize('overrides', [{}, {'visible': 'false'}, {'etc_info': [0, 128.5]}, {'available': [0, '16']}, {'count': 2.4}])
+def test_lane_bridge_does_not_coerce_recommendations(overrides):
+  lane = {'count': 2, 'distance_m': 160, 'visible': True, 'turn_info': [8, 24],
+          'available': [0, 16], 'etc_info': [0, 128], 'road_category': 1, **overrides}
+  result = build_ssikssik_navi_payload({'items': {'lane_current': {'present': True, 'value': lane}}})['laneCurrent']
+  assert result['etcInfo'] == ([] if overrides else [0, 128])
+  assert result['roadCategoryValid'] and result['roadCategory'] == 1

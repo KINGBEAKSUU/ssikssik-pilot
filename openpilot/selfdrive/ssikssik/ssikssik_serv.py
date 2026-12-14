@@ -22,7 +22,7 @@ from openpilot.common.gps import get_gps_location_service
 from openpilot.selfdrive.ssikssik.deceleration_source import deceleration_candidates
 from openpilot.selfdrive.ssikssik.gps_sources import GPSSources
 from openpilot.selfdrive.ssikssik.signal_road_policy import ROAD_TIMEOUT, navi_motorway
-from openpilot.selfdrive.ssikssik.ssikssik_navi_control import SsikssikNaviControl, parse_ssikssik_navi_control_sm
+from openpilot.selfdrive.ssikssik.ssikssik_navi_control import SsikssikNaviControl, atc_recommended_lanes, parse_ssikssik_navi_control_sm
 from openpilot.selfdrive.ssikssik.speed_calib import camera_target_kph
 from openpilot.selfdrive.navigation.vehicle_navi_route import read_ramp_status, read_turn_status, turn_side
 
@@ -2341,6 +2341,9 @@ class SsikssikServ:
     msg.carrotMan.xTurnCountDown = int(left_tbt_sec)
     msg.carrotMan.atcType = self.atcType
     msg.carrotMan.vehicleNaviAtcActive = self.vehicle_navi_tbt_active
+    if ssikssik_navi_active and not self.vehicle_navi_tbt_active:
+      msg.carrotMan.atcLaneCount, msg.carrotMan.atcRecommendedLaneMask = atc_recommended_lanes(
+        sm, now, self.ssikssik_navi_control, self.nTBTTurnType, self.xTurnInfo, self.xDistToTurn)
     msg.carrotMan.vTurnSpeed = int(vturn_speed)
     msg.carrotMan.szPosRoadName = f"{self.szPosRoadName} {self.debugText}".strip()
     msg.carrotMan.szTBTMainText = self.szTBTMainText

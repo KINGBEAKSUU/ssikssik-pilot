@@ -6,6 +6,8 @@ import capnp
 import math
 from typing import Any
 
+from openpilot.selfdrive.ssikssik.signal_road_policy import NAVI_TIMEOUT, ROAD_TIMEOUT
+
 
 MAX_ROUTE_POINTS = 256
 MAX_ROAD_LIMIT_KPH = 200
@@ -294,6 +296,47 @@ def parse_ssikssik_navi_control(data: Any) -> SsikssikNaviControl | None:
     guidance_active=guidance_active,
     road_category=road_category,
   )
+
+
+def atc_recommended_lanes(sm, now: float, navi: SsikssikNaviControl, turn_type: int,
+                          turn_info: int, distance: float) -> tuple[int, int]:
+  """Match the visible 7714 lane strip to the current maneuver, never to the next one."""
+  if not (navi and navi.session_id and navi.guidance_active and not navi.off_route and
+          navi.current.present and navi.current.turn_type == turn_type and
+          turn_info in (1, 2, 3, 4) and distance > 0):
+    return 0, 0
+  try:
+    if not (sm.alive['carrotNavi'] and sm.valid['carrotNavi'] and 0 <= now - sm.recv_time['carrotNavi'] <= NAVI_TIMEOUT):
+      return 0, 0
+    data = sm['carrotNavi']
+    lane, cue = data.laneCurrent, data.guidanceCurrent
+    if not (data.connected and data.sessionId == navi.session_id and lane.meta.present and lane.visible and
+            cue.meta.present and cue.meta.sequence == navi.current.sequence and cue.turnType == turn_type):
+      return 0, 0
+    # The two on-change streams have independent sequence numbers. A publisher
+    # heartbeat must not refresh an old lane strip at the following intersection.
+    stamps = (lane.meta.receivedMonoTimeNanos / 1e9, cue.meta.receivedMonoTimeNanos / 1e9)
+    if (not all(t > 0 and 0 <= now - t <= ROAD_TIMEOUT for t in stamps) or abs(stamps[0] - stamps[1]) > NAVI_TIMEOUT or
+        min(lane.distanceM, cue.distanceM) <= 0 or abs(lane.distanceM - cue.distanceM) > 25 or abs(lane.distanceM - distance) > 25):
+      return 0, 0
+    count = lane.count
+    arrays = lane.turnInfo, lane.available, lane.etcInfo
+    if not 2 <= count < 15 or any(len(values) != count for values in arrays):
+      return 0, 0
+    # TMAP arrow bits match the HUD. currentLane has no established index
+    # base, so only use array order here and get ego position from the car.
+    direction = 0x06 if turn_info in (1, 3) else 0x30
+    mask = 0
+    for index, (turn, available, flags) in enumerate(zip(*arrays, strict=True)):
+      if not (0 <= turn <= 0x3f and 0 <= available <= 0x3f and not available & ~turn and 0 <= flags <= 0xff):
+        return 0, 0
+      if flags & 0x80:
+        if not available & direction:
+          return 0, 0
+        mask |= 1 << index
+    return (count, mask) if mask else (0, 0)
+  except (AttributeError, KeyError, TypeError, ValueError, capnp.KjException):
+    return 0, 0
 
 
 def parse_ssikssik_navi_control_sm(sm, service: str = "carrotNavi") -> SsikssikNaviControl | None:

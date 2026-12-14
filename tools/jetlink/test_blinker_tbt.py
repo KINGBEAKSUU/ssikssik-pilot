@@ -153,7 +153,7 @@ def test_no_fixed_sixty_metre_cutoff_but_actual_turn_stops_trigger():
 
 
 @pytest.mark.parametrize('native,fault', [(False, None), (True, None)] +
-  [(True, f) for f in ('bsd', 'inactive', 'driver_invalid', 'steering', 'slow', 'disabled', 'stale')])
+  [(True, f) for f in ('bsd', 'inactive', 'driver_invalid', 'steering', 'slow', 'disabled', 'stale', 'recommended_lane')])
 def test_real_lamp_feedback_uses_unchanged_desire_path(monkeypatch, native, fault):
   import sys
   # Exercise the real maneuver policy without requiring device Params bindings.
@@ -190,12 +190,15 @@ def test_real_lamp_feedback_uses_unchanged_desire_path(monkeypatch, native, faul
   if fault == 'slow': s['cs'].vEgo = 20 / 3.6
   if fault == 'disabled': values['AutoBlinkerControl'] = 0
   if fault == 'stale': journal['time'] = 9.
+  if fault == 'recommended_lane':
+    s['nav'].atcLaneCount, s['nav'].atcRecommendedLaneMask, s['nav'].externalRouteActive = 4, 0b1100, True
+    s['cs'].vehicleNaviCurrentLane, s['cs'].vehicleNaviLaneCount = 3, 4
   h.update(s['cs'], s['model'], fault != 'inactive', .1, s['nav'], NS(), indicator_valid=True)
   assert h.lane_change_state == log.LaneChangeState.off
   s['cs'].rightBlinker = True  # actual lamp feedback, not a lane command
   if fault:
     for _ in range(5):
-      h.update(s['cs'], s['model'], fault != 'inactive', .1, s['nav'], NS(), indicator_valid=True)
+      h.update(s['cs'], s['model'], fault != 'inactive', .1, s['nav'], NS(), indicator_valid=True, atc_valid=fault == 'recommended_lane')
       assert h.desire != log.Desire.laneChangeRight
     assert h.boundary_indicator.blocked == 2
     return
@@ -532,3 +535,34 @@ def test_highway_information_loss_retracts_out_of_local_range_request():
   s['distance_limit'] = 500
   assert t.update(11.1, **s) is None
   assert t.reason == 'route'
+
+
+def test_recommended_lane_suppresses_extra_tbt_request_without_cutting_active_change():
+  t, s = TbtBlinker(), scene()
+  nav, cs = s['nav'], s['cs']
+  nav.atcLaneCount, nav.atcRecommendedLaneMask, nav.externalRouteActive = 4, 0b1100, True
+  cs.vehicleNaviCurrentLane, cs.vehicleNaviLaneCount = 3, 4
+  assert arm(t, s) is None
+  cs.vehicleNaviCurrentLane = 2
+  assert arm(t, s, 11.1) == ('lane', 'right')
+  cs.vehicleNaviCurrentLane = 3
+  s['model'].meta.laneChangeState, s['model'].meta.laneChangeDirection = 'laneChangeStarting', 'right'
+  assert t.update(12.2, **s) == ('lane', 'right')
+
+
+@pytest.mark.parametrize('confidence,expected', [(64, ('lane', 'right')), (65, None)])
+def test_tbt_estimated_lane_uses_same_threshold_as_position_display(confidence, expected):
+  s = scene()
+  s['nav'].atcLaneCount, s['nav'].atcRecommendedLaneMask, s['nav'].externalRouteActive = 4, 0b1100, True
+  s['model'].meta.lanePosition = NS(currentLane=3, laneCount=4, sensorEstimate=True, confidencePercent=confidence)
+  assert arm(TbtBlinker(), s) == expected
+
+
+def test_new_recommendation_ends_pending_lane_lamp_but_preserves_display_only_lamp():
+  for speed, display_only in [(20., False), (5., True)]:
+    t, s = TbtBlinker(), scene()
+    s['cs'].vEgo = speed
+    s['cs'].vehicleNaviCurrentLane, s['cs'].vehicleNaviLaneCount = 3, 4
+    assert arm(t, s) == ('tbt_display' if display_only else 'lane', 'right')
+    s['nav'].atcLaneCount, s['nav'].atcRecommendedLaneMask, s['nav'].externalRouteActive = 4, 0b1100, True
+    assert t.update(11.1, **s) == (('tbt_display', 'right') if display_only else None)

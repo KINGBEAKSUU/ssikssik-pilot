@@ -28,7 +28,7 @@ from openpilot.selfdrive.controls.lib.desire_lib.constants import (
   DESIRES, TURN_DESIRES
 )
 from openpilot.selfdrive.controls.lib.desire_lib.side_state import SIDE_REAR_FAR_MIN_DIST, SideState
-from openpilot.selfdrive.controls.lib.desire_lib.lane_estimator import HybridLaneEstimator, LanePositionEstimate
+from openpilot.selfdrive.controls.lib.desire_lib.lane_estimator import HybridLaneEstimator, LanePositionEstimate, atc_lane_change_unneeded
 from openpilot.selfdrive.controls.lib.desire_lib.bus_lane import (
   KST,
   external_sdi_bus_lane_active,
@@ -2150,10 +2150,15 @@ class DesireHelper:
     driver_input_valid = not self.kick_supported or indicator_valid and carstate.canValid
     highway_distance, city_distance = self._pre_lane_distances()
     pre_lane_enabled = (highway_distance if self._controlled_access_road(carstate) else city_distance) > 0
+    position = self.lane_position
+    lane_satisfied = (atc_valid and prev_lane_change_state in (LaneChangeState.off, LaneChangeState.preLaneChange) and
+                      atc_lane_change_unneeded(carstate, carrotMan, sensor_lane=position.current_lane,
+                                               sensor_count=position.total_lanes,
+                                               confidence_percent=position.confidence * 100 if position.source == 'sensor' else 0))
     stock_city_side = (city_signal_direction(carstate, carrotMan, city_distance > 0, city_distance)
                        if self.city_lane_signal_enabled else BLINKER_NONE)
     driver_st, driver_changed, driver_enabled = self._update_driver_blinker(
-      carstate, valid=driver_input_valid, allow_tbt_lane=not (stock_city_side or self.city_lane_signal.request_ns or
+      carstate, valid=driver_input_valid, allow_tbt_lane=not (lane_satisfied or stock_city_side or self.city_lane_signal.request_ns or
                                                              self.city_lane_signal.blocked_direction))
     physical_stalk_press = self._update_stalk(carstate, valid=driver_input_valid)
     stalk_press = (physical_stalk_press if self.kick_supported and getattr(carstate, 'turnSignalDriverValid', False)
@@ -2268,6 +2273,10 @@ class DesireHelper:
       not below_lane_change_speed and not trailer_maneuver_blocked and not driver_enabled, max_distance=city_distance)
     if city_direction != BLINKER_NONE:
       pre_lane_direction = city_direction
+    # Keep the city turn handoff. A cancelled request must still reach the
+    # blinker state machine so a brief recommendation cannot clear its veto.
+    if lane_satisfied and self.atc_active != 2 and carrotMan.atcType not in ('turn left', 'turn right'):
+      pre_lane_direction = BLINKER_NONE
     earlier_exit = self._earlier_exit(carstate, carrotMan)
     if earlier_exit or not atc_valid or trailer_maneuver_blocked or driver_enabled:
       pre_lane_direction = BLINKER_NONE
@@ -2329,6 +2338,10 @@ class DesireHelper:
       self.atc_type in ("fork left", "atc left") and not pre_lane_enabled
     )
     atc_lane_change_only = atc_lane_change_requested and not driver_enabled
+    # An active fork/ATC cue can independently request another change after
+    # preparation. Require fresh dashed confirmation again when the veto ends.
+    hold_atc_lane = (lane_satisfied and atc_enabled and not driver_enabled and
+                     not self._auto_app_direction and self.ssikssik_lane_change_count == 0)
     signal = self.city_lane_signal
     pending_city_signal = bool(signal.request_ns)
     city_signal_checked = False
@@ -2413,6 +2426,7 @@ class DesireHelper:
       (not getattr(carstate, 'leftBlindspot', True) and not getattr(carstate, 'tbtLeftRearBlocked', False))
     )
     atc_inputs_clear = (
+      not hold_atc_lane and
       (right_atc_lane_change or new_automatic_move) and (not new_automatic_move or (not atc_bsd_blocked and freeway_pre_ready)) and
       self.lane_change_state == LaneChangeState.preLaneChange and self.laneChangeNeedTorque == 0 and
       (not self.next_lane_change or self.atc_repeat_crossed) and
@@ -2760,6 +2774,9 @@ class DesireHelper:
                 oem_bsd = getattr(carstate, "leftBlindspotOem" if target_left else "rightBlindspotOem", False)
                 can_start = (not earlier_exit and not oem_bsd and
                              (exit_ready or now - self.atc_solid_time.get(blinker_state, -1e9) >= ATC_SOLID_HOLD_S))
+              # Even a turn cue can retain a pending lane change on a line edge.
+              if hold_atc_lane and not torque_applied:
+                can_start = False
               if can_start and assistant_direction and not self.tesla_auto_signals and self.assistant_lane.signal_route != 'ordinary':
                 # Reserve our lamp before publishing its intent. A delayed blink must never become driver input.
                 self.boundary_indicator.own(time.monotonic(), blinker_state)

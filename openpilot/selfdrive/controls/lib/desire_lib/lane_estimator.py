@@ -28,6 +28,35 @@ class LanePositionEstimate:
   label: str = ""             # e.g. "2/4"
 
 
+def atc_lane_change_unneeded(cs, nav, *, sensor_lane=0, sensor_count=0, confidence_percent=0) -> bool:
+  """Veto only. Never choose a new direction or grant permission to cross a line."""
+  mask = getattr(nav, "atcRecommendedLaneMask", 0)
+  if not mask or not getattr(nav, "externalRouteActive", False) or getattr(nav, "vehicleNaviAtcActive", False):
+    return False
+  count = getattr(nav, "atcLaneCount", 0)
+  if not (2 <= count < 15 and 0 < mask < (1 << count) and cs.canValid and
+          getattr(cs, "vehicleNaviMappedLaneCount", 0) in (0, count) and
+          nav.xTurnInfo in (1, 2, 3, 4) and nav.xDistToTurn > 0):
+    return False
+  lane, total = getattr(cs, "vehicleNaviCurrentLane", 0), getattr(cs, "vehicleNaviLaneCount", 0)
+  # A matching diverge outside the numbered mainline is a separate exit,
+  # not another preparation move. Leave its normal entry checks in charge.
+  if (total == count and nav.xTurnInfo in (3, 4) and lane == (1 if nav.xTurnInfo == 3 else count) and
+      nav.atcType == ('fork left' if nav.xTurnInfo == 3 else 'fork right') and
+      getattr(cs, 'vehicleNaviJunctionType', 0) == 1 and cs.vehicleNaviJunctionSide == nav.xTurnInfo - 2 and
+      cs.vehicleNaviJunctionDistance > 0 and abs(cs.vehicleNaviJunctionDistance - nav.xDistToTurn) <= 15):
+    return False
+  if not (lane or total) and 65 <= confidence_percent <= 100:
+    lane, total = sensor_lane, sensor_count
+  if total != count or not 1 <= lane <= count:
+    return False
+  here = 1 << (lane - 1)
+  # Stop at the first recommended lane. If all recommendations are behind
+  # us laterally, do not move even farther away or request a reversal.
+  toward = here - 1 if nav.xTurnInfo in (1, 3) else (1 << count) - 2 * here
+  return bool(mask & here) or not (mask & toward)
+
+
 class HybridLaneEstimator:
   DEFAULT_LANE_W = 3.45
   MAX_TOTAL_LANES = 6
