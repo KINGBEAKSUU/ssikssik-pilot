@@ -7,7 +7,7 @@ from opendbc.car.structs import CarParams
 from opendbc.safety.tests.libsafety import libsafety_py
 import opendbc.safety.tests.common as common
 from opendbc.safety.tests.common import CANPackerPanda
-from opendbc.safety.tests.hyundai_common import HyundaiButtonBase, HyundaiLongitudinalBase
+from opendbc.safety.tests.hyundai_common import Buttons, HyundaiButtonBase, HyundaiLongitudinalBase
 
 
 # 4 bit checkusm used in some hyundai messages
@@ -113,6 +113,27 @@ class TestHyundaiSafety(HyundaiButtonBase, common.PandaCarSafetyTest, common.Dri
     values = {"CR_Lkas_StrToqReq": torque, "CF_Lkas_ActToi": steer_req}
     return self.packer.make_can_msg_panda("LKAS11", 0, values)
 
+  def _prime_forwarding(self):
+    self.assertTrue(self._tx(self._torque_cmd_msg(0, steer_req=0)))
+    self.assertTrue(self._tx(common.make_msg(0, 0x485)))
+
+  def test_fwd_hook(self):
+    # Classic CAN suppresses stock messages while replacement messages are fresh.
+    # At time zero even unused timers look fresh. Start beyond the longest window.
+    now = 1_000_000
+    self.safety.set_timer(now)
+    for addr in self.FWD_BLACKLISTED_ADDRS[2]:
+      self.assertEqual(0, self.safety.safety_fwd_hook(2, addr), hex(addr))
+    self._prime_forwarding()
+    super().test_fwd_hook()
+
+    for timeout, addresses in ((200_000, (0x340, 0x485)), (400_000, (0x420, 0x421, 0x389)), (800_000, (0x50A,))):
+      for elapsed in (timeout - 1, timeout):
+        self.safety.set_timer(now + elapsed)
+        for addr in addresses:
+          blocked = addr in self.FWD_BLACKLISTED_ADDRS[2] and elapsed < timeout
+          self.assertEqual(-1 if blocked else 0, self.safety.safety_fwd_hook(2, addr), (addr, elapsed))
+
 
 class TestHyundaiSafetyAltLimits(TestHyundaiSafety):
   MAX_RATE_UP = 2
@@ -206,6 +227,15 @@ class TestHyundaiLongitudinalSafety(HyundaiLongitudinalBase, TestHyundaiSafety):
     self.safety.set_safety_hooks(CarParams.SafetyModel.hyundai, HyundaiSafetyFlags.LONG)
     self.safety.init_tests()
 
+  def test_button_source_isolated_between_tests(self):
+    # The relay address sweep includes the alternate button source (0x3EF).
+    self.assertTrue(self._rx(common.make_msg(0, 0x3EF)))
+    self._reset_safety_hooks()
+    self.safety.init_tests()
+    self.safety.set_controls_allowed(True)
+    self.assertTrue(self._rx(self._button_msg(Buttons.CANCEL)))
+    self.assertFalse(self.safety.get_controls_allowed())
+
   def _accel_msg(self, accel, aeb_req=False, aeb_decel=0):
     values = {
       "aReqRaw": accel,
@@ -241,6 +271,13 @@ class TestHyundaiLongitudinalSafetyCameraSCC(HyundaiLongitudinalBase, TestHyunda
   TX_MSGS = [[0x340, 0], [0x4F1, 2], [0x485, 0], [0x420, 0], [0x421, 0], [0x50A, 0], [0x389, 0], [0x4A2, 0]]
 
   FWD_BLACKLISTED_ADDRS = {2: [0x340, 0x485, 0x420, 0x421, 0x50A, 0x389]}
+  # Camera SCC originates on bus 2. SCC12 on bus 0 is a relay fault in LONG mode.
+  RELAY_MALFUNCTION_ADDRS = {0: (0x340, 0x421)}
+
+  def _prime_forwarding(self):
+    super()._prime_forwarding()
+    self.assertTrue(self._tx(self._accel_msg(0)))
+    self.assertTrue(self._tx(common.make_msg(0, 0x50A)))
 
   def setUp(self):
     self.packer = CANPackerPanda("hyundai_kia_generic")

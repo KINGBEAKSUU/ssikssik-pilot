@@ -177,6 +177,18 @@ void init_tests(void){
   safety_mode_cnt = 2U;  // avoid ignoring relay_malfunction logic
   alternative_experience = 0;
   set_timer(0);
+  if ((current_safety_mode == SAFETY_HYUNDAI) || (current_safety_mode == SAFETY_HYUNDAI_LEGACY)) {
+    // A new test starts with a fresh classic-CAN button source and clock.
+    // In particular the relay scan receives every address, including 0x3EF.
+    hyundai_cruise_buttons_alt = false;
+    last_ts_lkas11_from_op = 0U;
+    last_ts_lfahda_mfc_from_op = 0U;
+    last_ts_mdps12_from_op = 0U;
+    last_ts_scc12_from_op = 0U;
+    last_ts_scc13_from_op = 0U;
+    last_ts_fca11_from_op = 0U;
+    last_ts_fca12_from_op = 0U;
+  }
   ts_steer_req_mismatch_last = 0;
   valid_steer_req_count = 0;
   invalid_steer_req_count = 0;
