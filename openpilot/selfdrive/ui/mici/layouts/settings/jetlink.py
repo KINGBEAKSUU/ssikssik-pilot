@@ -5,6 +5,7 @@ from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigToggle, Gre
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot import jetlink_park
+from openpilot.jetlink_adapter import USB_KEY
 
 
 def editable():
@@ -90,7 +91,7 @@ class JetlinkSettingsLayout(NavScroller):
     self._jetlink_refresh = 0.
     def toggle(enabled):
       if editable():
-        ui_state.params.put_bool("SsikJetlinkUSB", enabled)
+        ui_state.params.put_bool(USB_KEY, enabled)
         if enabled:
           jetlink_park.request()
       self._jetlink_refresh = 0.
@@ -109,7 +110,7 @@ class JetlinkSettingsLayout(NavScroller):
     if time.monotonic() >= self._jetlink_refresh:
       self._jetlink_refresh = time.monotonic() + 1.
       value = ""
-      enabled = ui_state.params.get_bool("SsikJetlinkUSB")
+      enabled = ui_state.params.get_bool(USB_KEY)
       self._jetlink_model.set_visible(enabled)
       self._jetlink_wifi.set_visible(enabled)
       if enabled:

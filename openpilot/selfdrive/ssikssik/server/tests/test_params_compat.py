@@ -324,3 +324,23 @@ def test_map_param_reader_reads_map_fps_file_while_native_registry_is_stale(tmp_
   reader = ssikssik_navi.ClusterNaviMapParamReader(stale_params)
 
   assert reader._read_int("ClusterNaviMapFps", 1) == 3
+
+
+@pytest.mark.parametrize("version", [2, 4])
+def test_jetlink_usb_legacy_qr_codes(monkeypatch, version):
+  old, new = "SsikJetlinkUSB", "SsikssikJetlinkUSB"
+  monkeypatch.setattr(params_service, "_backup_param_names", lambda: [old])
+  monkeypatch.setattr(params_service, "_backup_param_type_map", lambda names: {})
+  build = getattr(params_service, f"_build_params_qr_payload_v{version}")
+  qr = build({old: "1"})
+  monkeypatch.setattr(params_service, "_backup_param_names", lambda: [new])
+  assert params_service.parse_params_qr_payload(qr["payload"]) == {new: "1"}
+  assert params_service.parse_params_qr_payload(build({new: "0"})["payload"]) == {new: "0"}
+
+
+def test_jetlink_usb_legacy_file_and_canonical_precedence(tmp_path):
+  old, new = "SsikJetlinkUSB", "SsikssikJetlinkUSB"
+  path = tmp_path / "params.json"
+  path.write_text(json.dumps({old: "1"}))
+  assert params_service.read_param_backup_values(str(path)) == {new: "1"}
+  assert params_service.parse_params_qr_payload({old: "1", new: "0"}) == {new: "0"}

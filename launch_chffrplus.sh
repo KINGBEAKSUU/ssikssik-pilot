@@ -660,6 +660,18 @@ function show_startup_failure {
   done
 }
 
+function start_jetlink_usb {
+  # The first boot after upgrading precedes the manager's parameter migration.
+  local jetlink_usb="$1"/SsikssikJetlinkUSB
+  if [[ ! -e "$jetlink_usb" ]]; then
+    jetlink_usb="$1"/SsikJetlinkUSB
+  fi
+  if [[ -r "$jetlink_usb" && "$(< "$jetlink_usb")" == 1 ]] &&
+     grep -aq "comma mici" /sys/firmware/devicetree/base/model; then
+    sudo -n bash "$DIR/jetlink/comma/jetlink-root.sh" boot "$jetlink_usb" &
+  fi
+}
+
 function launch {
   # Protect the checkout throughout bootstrap, SCons and manager initialization.
   # The manager releases this inherited flock after init; background web/recovery
@@ -733,10 +745,7 @@ function launch {
 
   # hardware specific init
   if [ -f /AGNOS ]; then
-    if [[ -r /data/params/d/SsikJetlinkUSB && "$(< /data/params/d/SsikJetlinkUSB)" == 1 ]] &&
-       grep -aq "comma mici" /sys/firmware/devicetree/base/model; then
-      sudo -n bash "$DIR/jetlink/comma/jetlink-root.sh" boot /data/params/d/SsikJetlinkUSB &
-    fi
+    start_jetlink_usb /data/params/d
     # The updater UI imports TiciLPA through HARDWARE before the full runtime
     # bootstrap. Its pure-Python serial dependency also works on the old OS.
     if ! run_startup_command ensure_python_package serial pyserial 1; then

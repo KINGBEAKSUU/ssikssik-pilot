@@ -246,7 +246,7 @@ class JetlinkClient:
     sha256, nbytes, name, age_s, at}; the answer's `pick` is the newer of it
     and the server's (PickStore)."""
     seq = self._next_seq()
-    client = {'nonce': self.nonce, 'name': self.name, 'ssik_n16': 1}
+    client = {'nonce': self.nonce, 'name': self.name, **P.N16_HELLO}
     self.n16 = False
     self._last_map = None
     if pick is not None:
@@ -268,7 +268,7 @@ class JetlinkClient:
     resp = json.loads(bytes(self._expect(P.Msg.HELLO_RESP, seq, timeout).payload))
     self._take_datagrams(resp)
     self.frame_parts = bool(resp.get('frame_parts'))
-    self.n16 = resp.get('ssik_n16') == 1
+    self.n16 = P.supports_n16(resp)
     return resp
 
   def wifi_exchange(self, packet: str) -> dict:
@@ -276,7 +276,7 @@ class JetlinkClient:
     if self.name != 'provision' or len(packet) > 1024:
       raise ValueError("invalid Wi-Fi request")
     seq = self._next_seq()
-    fields = {'name': self.name, 'nonce': self.nonce, 'ssik_n16': 1, 'ssikssik_wifi': packet}
+    fields = {'name': self.name, 'nonce': self.nonce, **P.N16_HELLO, 'ssikssik_wifi': packet}
     self.t.send_json(P.Msg.HELLO_REQ, seq, {'client': fields}, timeout=2.)
     msg = self._expect(P.Msg.HELLO_RESP, seq, 5.)
     return json.loads(bytes(msg.payload)).get('ssikssik_wifi_result', {})

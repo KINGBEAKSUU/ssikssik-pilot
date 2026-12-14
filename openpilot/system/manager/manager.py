@@ -7,7 +7,7 @@ import sys
 import time
 import traceback
 
-from openpilot.jetlink_adapter import DriveModelSelection
+from openpilot.jetlink_adapter import DriveModelSelection, migrate_jetlink_params
 from openpilot.cereal import log
 import openpilot.cereal.messaging as messaging
 import openpilot.system.sentry as sentry
@@ -75,6 +75,7 @@ def manager_init() -> UpdateStatus:
   update_status = UpdateStatus(BASEDIR)
 
   params = Params()
+  migrate_jetlink_params(params)
   params.clear_all(ParamKeyFlag.CLEAR_ON_MANAGER_START)
   params.clear_all(ParamKeyFlag.CLEAR_ON_ONROAD_TRANSITION)
   params.clear_all(ParamKeyFlag.CLEAR_ON_OFFROAD_TRANSITION)

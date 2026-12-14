@@ -39,6 +39,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from jetlink import protocol as P
 from jetlink.comma import gadget
 
 SOCKET = Path('/dev/shm/jetlink-lend.sock')
@@ -55,7 +56,7 @@ POLL = 0.5
 # what a borrower passes on of the server's hello (Loan.note_server): the owner
 # never speaks the protocol, and sleep_after is how it knows whether letting
 # go of the gadget lets the Jetson sleep. The rest is for its status record
-SERVER_FIELDS = ('protocol', 'device', 'backend', 'runtime_version', 'trt_version', 'sleep_after', 'pick', 'fetches', 'ssik_n16')
+SERVER_FIELDS = ('protocol', 'device', 'backend', 'runtime_version', 'trt_version', 'sleep_after', 'pick', 'fetches', P.N16_KEY)
 
 
 def _send(conn: socket.socket, msg: dict) -> None:
@@ -147,6 +148,8 @@ class Loan:
     read as the answer to the next request on it, a renewal's or a bounce's,
     and every one after that would be one behind."""
     fields = {k: hello[k] for k in SERVER_FIELDS if k in hello}
+    if P.supports_n16(hello):
+      fields[P.N16_KEY] = 1
     with self._lock:
       if self._closed:
         return False

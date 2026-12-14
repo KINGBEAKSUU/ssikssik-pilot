@@ -87,6 +87,6 @@ class ParkMonitor:
     if now - self.since >= 500_000_000 and now - self.last >= 150_000_000:
       self.last = now
       _publish(PARK, now)
-      self.disabled = not params.get_bool("SsikJetlinkUSB")
+      self.disabled = not params.get_bool("SsikssikJetlinkUSB")
       self.pause = self.disabled or bool(pending())
     return self.pause

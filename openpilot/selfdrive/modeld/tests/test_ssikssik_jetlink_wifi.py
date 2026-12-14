@@ -146,7 +146,9 @@ class TestWifi(unittest.TestCase):
     response = {"ssikssik_wifi_result": self.offer, "cached_models": []}
     with patch.object(client, "_expect", return_value=SimpleNamespace(payload=json.dumps(response).encode())):
       self.assertEqual(client.wifi_exchange("offer"), self.offer)
-    self.assertEqual(transport.send_json.call_args.args[2]["client"]["ssikssik_wifi"], "offer")
+    fields = transport.send_json.call_args.args[2]["client"]
+    self.assertEqual(fields["ssikssik_wifi"], "offer")
+    self.assertEqual(fields["ssikssik_n16"], 1)
 
   def test_adapter_preserves_upstream_keys(self):
     from dataclasses import fields

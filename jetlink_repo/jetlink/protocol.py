@@ -28,6 +28,18 @@ MAGIC = 0x4B4E4C4A  # b'JLNK'
 # still load.
 VERSION = 3
 
+# A first HELLO must also work on deployed Jetsons without resetting the
+# session with a second handshake. Keep the old spelling at the wire boundary.
+N16_KEY = 'ssikssik_n16'
+_LEGACY_N16_KEY = 'ssik_n16'
+N16_HELLO = {N16_KEY: 1, _LEGACY_N16_KEY: 1}
+
+
+def supports_n16(hello: dict) -> bool:
+  # Also covers cached server records from before the rename.
+  return hello.get(N16_KEY, hello.get(_LEGACY_N16_KEY)) == 1
+
+
 # A bulk transfer ends on a short packet, so a message that is an exact multiple
 # of the packet size never terminates the peer's read and arrives a frame late;
 # the sender appends a pad byte and sets Flag.PADDED. 512 is a high-speed packet
@@ -108,7 +120,7 @@ class Flag(IntEnum):
                           # a caller logging the whole output vector. 64 KB more
                           # on the big models; nothing else needs it.
   FRAME_PRELOADED = 1 << 3  # on INFER_REQ: the frame came as FRAME_PARTs; no image in the payload
-  NAV_MAP = 1 << 4        # ssik_n16 v1: 256x256 uint8 after packed, before any final pieces
+  NAV_MAP = 1 << 4        # ssikssik_n16 v1: 256x256 uint8 after packed, before any final pieces
   REUSE_MAP = 1 << 5      # identical map on a reliable stream only. Neither flag clears it.
   PADDED = 1 << 7         # one pad byte follows the payload; see PACKET_MULTIPLE
 

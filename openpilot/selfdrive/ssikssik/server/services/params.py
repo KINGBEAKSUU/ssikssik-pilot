@@ -10,6 +10,8 @@ import threading
 import zlib
 from typing import Any, Dict, List, Optional
 
+from openpilot.jetlink_adapter import LEGACY_USB_KEY, USB_KEY
+
 try:
   import brotli
 except Exception:
@@ -371,10 +373,19 @@ INTERNAL_SESSION_PARAMS = frozenset({"DriverMonitoringSessionDisabled", "JetsonL
 BACKUP_EXCLUDED_PARAMS = frozenset({"DriverMonitoringEnabled"})
 
 
+def _canonical_backup_values(values: dict) -> dict:
+  # USB is the only renamed key in backups. Model, spec and progress are JSON.
+  if LEGACY_USB_KEY not in values:
+    return values
+  result = values.copy()
+  result.setdefault(USB_KEY, result.pop(LEGACY_USB_KEY))
+  return result
+
+
 def filter_param_backup_values(values: dict[str, Any]) -> dict[str, Any]:
   return {
     str(key): value
-    for key, value in values.items()
+    for key, value in _canonical_backup_values(values).items()
     if str(key) not in INTERNAL_SESSION_PARAMS and str(key) not in BACKUP_EXCLUDED_PARAMS
   }
 
@@ -494,6 +505,12 @@ def _backup_param_names() -> List[str]:
   return names
 
 
+def _qr_decode_names() -> List[str]:
+  # Old QR codes store a hash of the original name. Only include it on read.
+  names = _backup_param_names()
+  return names + [LEGACY_USB_KEY] if USB_KEY in names else names
+
+
 def _backup_param_type_map(names: Optional[List[str]] = None) -> Dict[str, Any]:
   if not HAS_PARAMS or ParamKeyType is None:
     return {}
@@ -522,7 +539,7 @@ def restore_param_values_from_backup(values: Dict[str, Any], source: str = "rest
   fail_cnt = 0
   fails = []
 
-  for key, value in values.items():
+  for key, value in _canonical_backup_values(values).items():
     if key in INTERNAL_SESSION_PARAMS:
       continue
     if source != "reset_defaults" and key in BACKUP_EXCLUDED_PARAMS:
@@ -1059,7 +1076,7 @@ def _parse_params_qr_payload_v2(compressed: bytes, checksum_text: str) -> Dict[s
   if not isinstance(fallback, dict):
     raise ValueError("bad QR backup fallback")
 
-  _, code_to_key = _build_param_code_maps(_backup_param_names())
+  _, code_to_key = _build_param_code_maps(_qr_decode_names())
   values: Dict[str, Any] = {}
   for item in pairs:
     if not isinstance(item, list) or len(item) != 2:
@@ -1086,7 +1103,7 @@ def _parse_params_qr_binary(raw: bytes) -> Dict[str, Any]:
   if code_size < 1 or code_size > 8:
     raise ValueError("bad QR backup code size")
 
-  _, code_to_key = _build_param_code_maps_bytes(_backup_param_names(), code_size)
+  _, code_to_key = _build_param_code_maps_bytes(_qr_decode_names(), code_size)
   values: Dict[str, Any] = {}
   pair_count, pos = _read_varint(raw, pos)
   for _ in range(pair_count):
@@ -1155,6 +1172,10 @@ def _parse_params_qr_payload_v4(payload: str) -> Dict[str, Any]:
 
 
 def parse_params_qr_payload(data: Any) -> Dict[str, Any]:
+  return _canonical_backup_values(_parse_params_qr_payload(data))
+
+
+def _parse_params_qr_payload(data: Any) -> Dict[str, Any]:
   if isinstance(data, dict):
     values = data.get("values") if isinstance(data.get("values"), dict) else data
     if not isinstance(values, dict):
@@ -1167,7 +1188,7 @@ def parse_params_qr_payload(data: Any) -> Dict[str, Any]:
 
   if payload.startswith("{"):
     j = json.loads(payload)
-    return parse_params_qr_payload(j)
+    return _parse_params_qr_payload(j)
 
   if payload.startswith(f"{QR_BACKUP_PREFIX_V3}:"):
     return _parse_params_qr_payload_v3(payload)
@@ -1270,7 +1291,8 @@ def preview_param_restore_values(values: Dict[str, Any], selected_keys: Optional
   if not HAS_PARAMS or ParamKeyType is None:
     raise RuntimeError("Params/ParamKeyType not available")
 
-  selected = set(selected_keys or [])
+  values = _canonical_backup_values(values)
+  selected = {USB_KEY if k == LEGACY_USB_KEY else k for k in (selected_keys or [])}
   params = Params()
   definitions = _catalog_definitions()
   current_values = get_param_values(list(values.keys()), {})

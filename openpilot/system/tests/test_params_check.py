@@ -92,6 +92,8 @@ def test_post_build_check_blocks_manager_if_native_registry_stays_stale(native_r
   guard = guard[guard.index('\n'):]
   script = f'''
 python3() {{ return {native_result}; }}
+run_startup_command() {{ "$@"; }}
+show_startup_failure() {{ exit 1; }}
 launch_test() {{{guard}
 echo manager_started
 }}
@@ -100,3 +102,28 @@ launch_test
   result = subprocess.run([bash, '-c', script], capture_output=True, text=True)
   assert result.returncode == native_result
   assert ('manager_started' in result.stdout) == (native_result == 0)
+
+
+@pytest.mark.parametrize("legacy, current, enabled", [
+  (None, None, False), ("0", None, False), ("1", None, True), ("1", "0", False), ("0", "1", True),
+])
+def test_jetlink_usb_first_boot_uses_current_key_when_present(tmp_path, legacy, current, enabled):
+  bash = shutil.which("bash")
+  if bash is None:
+    pytest.skip("bash is needed to execute the vehicle launcher guard")
+  for key, value in (("SsikJetlinkUSB", legacy), ("SsikssikJetlinkUSB", current)):
+    if value is not None:
+      (tmp_path / key).write_text(value)
+  launcher = (Path(__file__).resolve().parents[3] / "launch_chffrplus.sh").read_text(encoding="utf-8")
+  guard = launcher.split("function start_jetlink_usb {", 1)[1].split("\n}", 1)[0]
+  script = f'''
+grep() {{ return 0; }}
+sudo() {{ echo "${{!#}}"; }}
+start_jetlink_usb() {{{guard}
+}}
+start_jetlink_usb "$PARAM_DIR"
+wait
+'''
+  result = subprocess.run([bash, "-c", script], env={"PARAM_DIR": str(tmp_path)}, check=True, capture_output=True, text=True)
+  key = "SsikssikJetlinkUSB" if current is not None else "SsikJetlinkUSB"
+  assert result.stdout.strip() == (str(tmp_path / key) if enabled else "")

@@ -4,12 +4,28 @@ from pathlib import Path
 
 from openpilot import jetlink_park as park
 
-USB_KEY = "SsikJetlinkUSB"
-MODEL_KEY = "SsikJetlinkModel"
+USB_KEY = "SsikssikJetlinkUSB"
+LEGACY_USB_KEY = "SsikJetlinkUSB"
+MODEL_KEY = "SsikssikJetlinkModel"
 NEXT_MODEL_KEY = "SsikssikJetlinkNextModel"
 WIFI_KEY = "SsikssikJetlinkWifi"
 WIFI_STATUS = "SsikssikJetlinkWifiStatus"
+PROGRESS_KEY = "SsikssikJetlinkProgress"
+SPEC_KEY = "SsikssikJetlinkSpec"
 OWNER = "jetlinkd"
+
+
+def migrate_jetlink_params(params):
+  # clear_all removes unregistered files. Publish persistent values before it
+  # runs, without ever replacing a newer selection. Progress is boot-local.
+  root = Path(params.get_param_path())
+  for legacy, key in ((LEGACY_USB_KEY, USB_KEY), ("SsikJetlinkModel", MODEL_KEY), ("SsikJetlinkSpec", SPEC_KEY)):
+    old = root / legacy
+    if old.is_file() and not old.is_symlink():
+      try:
+        (root / key).hardlink_to(old)
+      except FileExistsError:
+        pass
 
 
 class DriveModelSelection:
@@ -57,8 +73,8 @@ def _adapter_class():
   class Adapter(Stock):
     # This fork exposes USB only. Params BOOL uses the same 0/1 bytes as the link mode.
     ADAPTER_MODULE = "openpilot.jetlink_adapter"
-    KEYS = SsikssikKeys(link=USB_KEY, offroad="IsOffroad", progress="SsikJetlinkProgress",
-                        spec="SsikJetlinkSpec", big_model=MODEL_KEY)
+    KEYS = SsikssikKeys(link=USB_KEY, offroad="IsOffroad", progress=PROGRESS_KEY,
+                        spec=SPEC_KEY, big_model=MODEL_KEY)
 
     def update_server(self, client, hello, stopped, progress):
       from openpilot.jetlink_update import update

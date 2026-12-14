@@ -12,6 +12,7 @@ import numpy as np
 
 from jetlink import protocol as P
 from jetlink.client import JetlinkClient
+from jetlink.comma.lending import Loan
 from jetlink.comma.owner import Owner
 from jetlink.openpilot.link import ModelMissing, open_link
 from jetlink.openpilot.model_state import JetlinkModelState
@@ -22,7 +23,7 @@ from jetlink.registry.lfs import Pointer
 from jetlink.spec import N16_KR5_SHA, N16_KR8_SHA, N16_SHAS, ModelSpec
 from jetlink.transport.base import LinkError, LinkTimeout
 from openpilot import jetlink_adapter as bridge
-from openpilot.common.params import Params
+from openpilot.common.params import ParamKeyFlag, Params
 from openpilot.jetlink_models import (BEHAVIOR, BEHAVIOR_SOURCE, ETCW, FAIRY, MODELS, MODEL_GROUPS, N16_SHA,
                                       _bind_behavior, choose_model, n16_selected, requested_sha, selected_sha)
 
@@ -33,6 +34,35 @@ class TestPicker(unittest.TestCase):
     self.enterContext(patch.dict(os.environ, {"PARAMS_ROOT": root, "OPENPILOT_PREFIX": "d"}))
     self.params = Params()
     self.parts = Parts(bridge.adapter())
+
+  def test_jetlink_upgrade_before_manager_cleanup(self):
+    p = self.params
+    root = Path(p.get_param_path())
+    (root / "SsikJetlinkUSB").write_bytes(b"1")
+    (root / "SsikJetlinkSpec").write_text('{"ready":true}')
+    (root / "SsikJetlinkModel").write_text(json.dumps({"sha256": N16_SHA}))
+    (root / "SsikJetlinkProgress").write_text('{"stage":"load"}')
+    p.put(bridge.NEXT_MODEL_KEY, {"sha256": FAIRY})
+    bridge.migrate_jetlink_params(p)
+    bridge.migrate_jetlink_params(p)
+    p.clear_all(ParamKeyFlag.CLEAR_ON_MANAGER_START)
+    self.assertTrue(p.get_bool("SsikssikJetlinkUSB"))
+    self.assertEqual(p.get("SsikssikJetlinkSpec"), {"ready": True})
+    self.assertEqual(selected_sha(p), N16_SHA)
+    self.assertEqual(p.get(bridge.NEXT_MODEL_KEY), {"sha256": FAIRY})
+    self.assertIsNone(p.get("SsikssikJetlinkProgress"))
+    self.assertFalse(list(root.glob("SsikJetlink*")))
+
+  def test_new_usb_and_model_take_priority_over_legacy(self):
+    p = self.params
+    p.put_bool(bridge.USB_KEY, False)
+    p.put(bridge.MODEL_KEY, {"sha256": FAIRY})
+    root = Path(p.get_param_path())
+    (root / "SsikJetlinkUSB").write_bytes(b"1")
+    (root / "SsikJetlinkModel").write_text(json.dumps({"sha256": N16_SHA}))
+    bridge.migrate_jetlink_params(p)
+    self.assertFalse(p.get_bool(bridge.USB_KEY))
+    self.assertEqual(selected_sha(p), FAIRY)
 
   def test_local_choices(self):
     p = self.params
@@ -253,6 +283,24 @@ class TestFrames(unittest.TestCase):
     self.image = bytes(48)
     self.map = bytes([9]) * 65536
     self.floats = np.zeros(59, np.float32)
+
+  def test_n16_hello_with_old_and_new_servers(self):
+    self.tx.link_info.return_value = {}
+    for reply, supported in [({"ssikssik_n16": 1}, True), ({"ssik_n16": 1}, True),
+                             ({"ssik_n16": 1, "ssikssik_n16": 0}, False), ({}, False)]:
+      with self.subTest(reply=reply), patch.object(self.c, "_expect") as receive:
+        receive.return_value.payload = json.dumps(reply).encode()
+        self.c.hello()
+        sent = self.tx.send_json.call_args.args[2]["client"]
+        self.assertEqual(sent["ssikssik_n16"], 1)
+        self.assertEqual(sent["ssik_n16"], 1)
+        self.assertEqual(self.c.n16, supported)
+
+  def test_legacy_server_record_uses_canonical_name(self):
+    loan = Loan(Mock(), bytearray(), "", "")
+    with patch("jetlink.comma.lending._send") as send, patch("jetlink.comma.lending._recv_line", return_value={"ok": True}):
+      self.assertTrue(loan.note_server({"ssik_n16": 1}))
+    self.assertEqual(send.call_args.args[1], {"op": "server", "ssikssik_n16": 1})
 
   def test_modeld_packs_and_clears_navigation(self):
     self.tx.recv.side_effect = LinkTimeout("no pending replies")

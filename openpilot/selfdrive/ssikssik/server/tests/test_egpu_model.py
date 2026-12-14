@@ -420,7 +420,7 @@ def test_jetlink_web_usb_in_park_and_after_shift(feature, monkeypatch, tmp_path)
   assert feature.jetson_library()['orin_editable']
   assert toggle(True).status == 200
   assert params.get_bool(USB_KEY) and jetlink_park.servicing()
-  params.put('SsikJetlinkProgress', {'stage': 'build', 'frac': .65})
+  params.put('SsikssikJetlinkProgress', {'stage': 'build', 'frac': .65})
   assert feature.jetson_library()['orin_progress'] == 'build 65%'
   assert toggle(False).status == 200
   assert not params.get_bool(USB_KEY)

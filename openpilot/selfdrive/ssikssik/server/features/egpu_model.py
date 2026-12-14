@@ -7,7 +7,7 @@ from typing import Any
 
 from aiohttp import web
 from openpilot import jetlink_park, jetlink_wifi
-from openpilot.jetlink_adapter import USB_KEY, adapter, diagnostics as jetlink_diagnostics
+from openpilot.jetlink_adapter import PROGRESS_KEY, USB_KEY, adapter, diagnostics as jetlink_diagnostics
 from openpilot.common.egpu_recovery_status import read_status as read_egpu_recovery
 
 from openpilot.selfdrive.modeld.big_model import active_manifest, active_model_compiled, active_model_path, model_cache_dir
@@ -122,7 +122,7 @@ def jetson_library():
     active, requested = selected_sha(params), requested_sha(params)
     editable = jetlink_park.editable(params)
     enabled = params.get_bool(USB_KEY)
-    progress = params.get("SsikJetlinkProgress") if editable and enabled else None
+    progress = params.get(PROGRESS_KEY) if editable and enabled else None
     if isinstance(progress, dict) and progress.get("stage") in ("download", "upload", "build", "load"):
       fraction = progress.get("frac")
       if isinstance(fraction, (int, float)) and 0 <= fraction <= 1:

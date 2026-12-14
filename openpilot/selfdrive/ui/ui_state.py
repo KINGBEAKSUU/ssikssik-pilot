@@ -278,8 +278,8 @@ class UIState:
     self.usbgpu_active = self.params.get_bool("UsbGpuActive")
     self.usbgpu_startup_failed = self.params.get_bool("UsbGpuStartupFailed")
     self.usbgpu_recovery_badge = recovery_badge(read_egpu_recovery())
-    from openpilot.jetlink_adapter import badge, hud_badge
-    if self.params.get_bool("SsikJetlinkUSB"):
+    from openpilot.jetlink_adapter import USB_KEY, badge, hud_badge
+    if self.params.get_bool(USB_KEY):
       self.jetlink_badge = badge() if gui_app.big_ui() else hud_badge()
     else:
       self.jetlink_badge = None
