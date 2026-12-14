@@ -99,6 +99,7 @@ class JetlinkClient:
     self._should_stop: StopFn = lambda: False
     self.dead = False
     self.last_timings = (0, 0, 0)  # gpu_us, queue_us, total_us, server-side
+    self.host_sample: tuple[float, dict] | None = None
     self.last_state: dict | None = None  # most recent piggybacked telemetry
     # the newest model output read off the link, whichever call read it: what
     # a frame whose own reply is late publishes again (JetlinkModelState.end)
@@ -247,6 +248,9 @@ class JetlinkClient:
     and the server's (PickStore)."""
     seq = self._next_seq()
     client = {'nonce': self.nonce, 'name': self.name, **P.N16_HELLO}
+    if self.name == 'modeld':
+      client['ssikssik_host_ip'] = 1
+    self.host_sample = self.last_state = None
     self.n16 = False
     self._last_map = None
     if pick is not None:
@@ -664,7 +668,9 @@ class JetlinkClient:
       if state is None:
         self.dead = True
         raise LinkError(f'inference response is {msg.payload.nbytes} bytes, expected {end}')
-      self.last_state = state
+      # Hand the complete sample to the tmpfs writer, but never log LAN addresses.
+      self.host_sample = (time.monotonic(), state)
+      self.last_state = {k: v for k, v in state.items() if k != 'addresses'} if 'addresses' in state else state
     receive = getattr(self.t, 'last_receive', None)
     if receive is not None and total_us > 50_000:
       log.warning('frame %d receive maxima: prepare %.1f read_wait %.1f handoff %.1f ms; '

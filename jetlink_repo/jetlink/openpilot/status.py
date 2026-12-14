@@ -19,6 +19,7 @@ import time
 from typing import NamedTuple
 
 from jetlink.comma import gadget
+from jetlink.openpilot.health import current_health
 from jetlink.openpilot.interface import PORT_MODES, WIFI_DIAL
 
 # -- progress -----------------------------------------------------------------
@@ -245,6 +246,7 @@ class Runtime(NamedTuple):
   active: bool = False            # the big model drives modeld's frames now
   sha256: str | None = None       # and which model it is, while it does
   checkpoint: str | None = None
+  health: dict | None = None
 
 
 def runtime() -> Runtime:
@@ -264,7 +266,7 @@ def runtime() -> Runtime:
     def text(key: str, shown: bool = True) -> str | None:
       value = record.get(key)
       return value if shown and isinstance(value, str) else None
-    return Runtime(text('state'), active, text('sha256', active), text('checkpoint', active))
+    return Runtime(text('state'), active, text('sha256', active), text('checkpoint', active), current_health(record) if active else None)
   except (TypeError, KeyError):
     return Runtime()
 
@@ -294,6 +296,7 @@ class Status(NamedTuple):
   active: bool = False          # the big model drives modeld's frames now, by the same record
   running_sha256: str | None = None      # the model it drives with, while active
   running_checkpoint: str | None = None
+  health: dict | None = None
 
   @property
   def runnable(self) -> bool:
@@ -433,6 +436,7 @@ def read(parts, mode: str) -> Status:
     active=live_model.active,
     running_sha256=live_model.sha256,
     running_checkpoint=live_model.checkpoint,
+    health=live_model.health,
   )
 
 

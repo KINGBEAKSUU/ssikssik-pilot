@@ -49,6 +49,7 @@ import time
 
 from jetlink import protocol as P
 from jetlink.comma import gadget
+from jetlink.openpilot.health import host_health
 from jetlink.openpilot.interface import WIFI_DIAL
 from jetlink.openpilot.model_state import JetlinkModelState
 from jetlink.transport.priority import background_thread
@@ -731,7 +732,7 @@ class JoiningModelState:
             'sha256': sha, 'name': self._name_of(sha, names) if sha else None,
             'checkpoint': getattr(spec, 'checkpoint', None),
             'transport': kinds.get(swapped_at) if big is not None else None, 'drops': self._drops,
-            'lags': self._lags}
+            'lags': self._lags, 'health': host_health(getattr(big, 'client', None)) if big is not None and self._active is big and not stopping else None}
 
   def _name_of(self, sha: str, names: dict) -> str:
     """The index's name, kept once it is one. The sha's stand-in (a model the

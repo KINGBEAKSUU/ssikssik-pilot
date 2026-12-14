@@ -185,10 +185,13 @@ def diagnostics():
   status = api.status() if api else None
   if status is None:
     return None
+  health = status.health if status.active and status.health else {}
   return {"label": "jetSON", "state": "ready" if status.active or status.ready else status.phase,
           "active": status.active, "severity": "error" if status.reason else "ok" if status.active else "unknown",
-          "reason": status.reason or "", "sha256": status.running_sha256, "fresh": status.active,
-          "addresses": [], "temp_c": None}
+          "reason": status.reason or "", "sha256": status.running_sha256, "fresh": bool(health),
+          "addresses": health.get("addresses", []), "reports_ip": "addresses" in health,
+          "temp_c": health.get("temp_c"), "gpu_load_pct": health.get("gpu_load_pct"),
+          "power_w": health.get("power_w"), "fan_rpm": health.get("fan_rpm")}
 
 
 def hud_badge():

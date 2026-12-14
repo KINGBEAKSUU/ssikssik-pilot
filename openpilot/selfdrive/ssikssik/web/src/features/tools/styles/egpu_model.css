@@ -195,6 +195,27 @@
 #pageTools #modelLibraryDialog .egpu-model-card__state { white-space: normal; }
 #pageTools #modelLibraryDialog .egpu-model-card[data-state="compiled"] .egpu-model-card__state { color: var(--tl-ink2); }
 #pageTools #modelLibraryDialog .egpu-model-card__heading strong { color: var(--tl-ink); font-size: 15px; font-weight: 650; }
-#modelLibraryDialog #jetlinkHealth { font-size: 13px; font-weight: 400; color: var(--tl-ink2); }
+#modelLibraryDialog #jetlinkHealth { font-size: 13px; font-weight: 400; color: var(--tl-ink2); overflow-wrap: anywhere; }
+#jetlinkStats:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  gap: 12px 4px;
+  margin: 7px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--tl-line);
+  text-align: center;
+}
+#jetlinkStats dt { color: var(--tl-ink2); font-size: 12px; font-weight: 500; }
+#jetlinkStats dd {
+  color: var(--tl-ink);
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  margin: 5px 0 0;
+  white-space: nowrap;
+}
+@media (max-width: 374px) {
+  #jetlinkStats:not([hidden]) { grid-template-columns: 1fr 1fr; }
+}
 #modelLibraryDialog .egpu-model-card__detail:empty,
 #modelLibraryDialog .egpu-model-card__footer:not(:has(.egpu-model-card__amount:not(:empty), .btn:not([hidden]))) { display: none; }

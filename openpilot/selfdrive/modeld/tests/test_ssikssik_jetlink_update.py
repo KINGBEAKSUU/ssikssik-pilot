@@ -11,7 +11,7 @@ from openpilot import jetlink_update as u
 from jetlink.openpilot.provision import ProvisioningRun
 
 OLD = "0.10.4-ssikssik-n16.4"
-NEW = "0.10.4-ssikssik-0.5"
+NEW = "0.10.4-ssikssik-0.6"
 
 
 @pytest.fixture
@@ -93,6 +93,7 @@ def test_two_automatic_hops_with_separate_hashes(setup, monkeypatch):
     assert download.call_args.args[2:] == (wanted, sha)
     assert transfer.call_args.args[-1] == wanted
     assert not u.update(op, client, {"ssikssik_update_v1": current}, lambda: False, Mock())
+  assert u.next_release(u.PREFIX + "5") == (NEW, u.SHA256)
   assert u.next_release(NEW) is None
   assert u.next_release(u.PREFIX + "10") is None
   monkeypatch.setattr(u, "TARGET", u.PREFIX + "10")

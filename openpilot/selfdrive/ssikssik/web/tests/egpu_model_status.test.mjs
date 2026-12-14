@@ -207,10 +207,23 @@ test("Jetson-only card shows IP and temperature, clears stale values and cannot 
     if (!elements.has(id)) elements.set(id, { dataset: {}, style: {}, classList: { toggle() {}, remove() {} } });
     return elements.get(id);
   } };
-  const jetlink = { label: "jetSON", severity: "ok", addresses: ["192.168.0.199"], temp_c: 64.5 };
+  const jetlink = { label: "jetSON", severity: "ok", addresses: ["192.168.0.199"], temp_c: 64.5, gpu_load_pct: 0, power_w: 12.29, fan_rpm: 2200, fresh: true };
   SsikssikEgpuModel.render({ available: false, jetlink });
   assert.equal(elements.get("egpuModelCard").hidden, false);
-  assert.match(elements.get("jetlinkHealth").textContent, /192\.168\.0\.199.*64\.5/);
+  assert.match(elements.get("jetlinkHealth").textContent, /192\.168\.0\.199/);
+  assert.equal(elements.get("jetlinkTemp").textContent, "64.5 °C");
+  assert.equal(elements.get("jetlinkGpu").textContent, "0%");
+  assert.equal(elements.get("jetlinkPower").textContent, "12.3 W");
+  assert.equal(elements.get("jetlinkFan").textContent, "2200 rpm");
+  for (const [reports_ip, message] of [[true, /No Wi-Fi/], [false, /Update the Jetson/]]) {
+    SsikssikEgpuModel.render({ available: false, jetlink: { ...jetlink, addresses: [], reports_ip } });
+    assert.match(elements.get("jetlinkHealth").textContent, message);
+    assert.equal(elements.get("jetlinkTemp").textContent, "64.5 °C");
+  }
+  SsikssikEgpuModel.render({ available: false, jetlink: { ...jetlink, fresh: false } });
+  assert.equal(elements.get("jetlinkStats").hidden, true);
+  assert.equal(elements.get("jetlinkGpu").textContent, "—");
+  assert.doesNotMatch(elements.get("jetlinkHealth").textContent, /192\.168/);
   assert.equal(elements.get("btnEgpuCompileRestart").hidden, true);
   SsikssikEgpuModel.render({ available: false, jetlink: { ...jetlink, severity: "error", addresses: [], temp_c: null } });
   assert.doesNotMatch(elements.get("jetlinkHealth").textContent, /192\.168|64\.5/);

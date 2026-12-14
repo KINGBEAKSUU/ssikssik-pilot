@@ -88,6 +88,13 @@ const FALLBACK_STRINGS = {
   host_warning: "High temperature",
   host_error: "Host error / connection lost",
   host_unknown: "Waiting for current host health",
+  host_temp: "Temp",
+  host_gpu: "GPU load",
+  host_power: "Power",
+  host_fan: "Fan",
+  host_update_ip: "Update the Jetson server",
+  host_no_lan: "No Wi-Fi or Ethernet address",
+  host_wait: "Waiting for readings",
   host_ip: "Host IP",
   host_no_ip: "Unavailable",
   host_not_connected: "Host not connected",
@@ -193,27 +200,34 @@ function renderStatus(status) {
     diagnostics.textContent = t("diagnostics");
   }
 
-  let hostEl = document.getElementById("jetlinkHealth");
-  if (!hostEl) {
-    hostEl = document.createElement("div");
-    hostEl.id = "jetlinkHealth";
-    hostEl.className = "egpu-model-card__detail";
-    detailEl.after(hostEl);
-  }
+  const hostEl = document.getElementById("jetlinkHealth");
+  const stats = document.getElementById("jetlinkStats");
   const host = status.jetlink;
-  hostEl.hidden = !host;
   const usbBlocked = String(host?.reason || "").includes("[adb-handoff:");
+  const fresh = host && host.fresh !== false && !usbBlocked;
+  hostEl.hidden = !host;
+  stats.hidden = !fresh;
+  for (const [id, key, value, digits, unit] of [
+    ["Temp", "host_temp", host?.temp_c, 1, " °C"],
+    ["Gpu", "host_gpu", host?.gpu_load_pct, 0, "%"],
+    ["Power", "host_power", host?.power_w, 1, " W"],
+    ["Fan", "host_fan", host?.fan_rpm, 0, " rpm"],
+  ]) {
+    document.getElementById("jetlink" + id + "Label").textContent = t(key);
+    document.getElementById("jetlink" + id).textContent = fresh && Number.isFinite(value) ? value.toFixed(digits) + unit : "—";
+  }
   if (host) {
     const severity = ["ok", "warning", "error", "unknown"].includes(host.severity) ? host.severity : "unknown";
     const connection = usbBlocked ? t("host_usb_error") : t(`host_${severity}`);
     const name = host.state === "ready" && severity !== "error" && !usbBlocked
       ? hostModelName(status.library, host) : "";
     const title = name ? `${host.label} ${name}` : host.label;
+    const ip = host.addresses?.join(", ") || t(host.reports_ip === false ? "host_update_ip"
+      : host.reports_ip ? "host_no_lan" : "host_no_ip");
     hostEl.textContent = [
       !status.available ? "" : title,
       !status.available ? "" : connection,
-      `${t("host_ip")}: ${(host.addresses || []).join(", ") || t("host_no_ip")}`,
-      Number.isFinite(host.temp_c) ? `${host.temp_c.toFixed(1)} °C` : "",
+      fresh ? `${t("host_ip")}: ${ip}` : host.active && !host.reason ? t("host_wait") : "",
       host.reason ? hostReason(host.reason) : "",
     ].filter(Boolean).join(" · ");
     if (!status.available) document.getElementById("egpuModelTitle").textContent = title;
@@ -272,7 +286,7 @@ async function refresh() {
     render(await getJson("/api/egpu/model"));
   } catch (_error) {
     if (lastStatus?.jetlink) render({ ...lastStatus, jetlink: {
-      ...lastStatus.jetlink, state: "disconnected", sha256: null, severity: "unknown", addresses: [], temp_c: null, reason: "", fresh: false,
+      ...lastStatus.jetlink, state: "disconnected", active: false, sha256: null, severity: "unknown", addresses: [], temp_c: null, reason: "", fresh: false,
     } });
   } finally {
     window.clearTimeout(pollTimer);
