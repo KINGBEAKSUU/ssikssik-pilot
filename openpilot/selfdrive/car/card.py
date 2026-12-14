@@ -20,6 +20,7 @@ from opendbc.car.carlog import carlog
 from opendbc.car.fw_versions import ObdCallback
 from opendbc.car.car_helpers import get_car
 from opendbc.car.interfaces import CarInterfaceBase
+from opendbc.car.hyundai.ev4_lead_restart import restart_plan
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
 from openpilot.selfdrive.car.alternative_experience import get_alternative_experience
 from openpilot.selfdrive.car.card_diagnostics import invalid_can_messages, should_log_card_diagnostics
@@ -282,6 +283,7 @@ class Car:
     self.sm.update(0)
     sm_done_ns = time.monotonic_ns()
     if self.CP.carFingerprint == "KIA_EV4":
+      self.CI.CS.ev4_departure_plan = restart_plan(self.sm, sm_done_ns * 1e-9) if CS.standstill and self.sm['carControl'].longActive else None
       stamp, request = getattr(self, "_city_signal_sent", (0, 0))
       if CS.canValid and 0 <= sm_done_ns - stamp < 150_000_000 and request == getattr(self.CI.CC, "city_request", 0):
         CS.citySignalSentRequest = request

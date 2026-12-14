@@ -8,6 +8,7 @@ from opendbc.car import Bus, CanData, DT_CTRL, apply_driver_steer_torque_limits,
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.hyundai import hyundaicanfd, hyundaican
 from opendbc.car.hyundai.carstate import CarState
+from opendbc.car.hyundai.ev4_lead_restart import Ev4LeadRestart
 from opendbc.car.hyundai.lane_crossing import LaneCrossing
 from opendbc.car.hyundai.stopping import CanfdStopping
 from opendbc.car.hyundai.palisade_cgw_test import PalisadeCgwTest, cgw_frame
@@ -333,6 +334,7 @@ class CarController(CarControllerBase):
     self.display_lead_lateral = hyundaicanfd.DisplayLeadLateralFilter()
     self.canfd_stopping = (CanfdStopping()
                            if CP.flags & _HF.CANFD and CP.openpilotLongitudinalControl else None)
+    self.ev4_lead_restart = None
     self.apply_torque_last = 0
     self.car_fingerprint = CP.carFingerprint
     pedal_interceptor_params = get_pedal_interceptor_params(CP)
@@ -936,6 +938,11 @@ class CarController(CarControllerBase):
       if self.canfd_stopping is not None:
         self.canfd_stopping.unheld_brake = params.get_int("StopGoLongAssist") >= 1  # stop guard level (stopping.py)
         self.canfd_stopping.final_taper = params.get_bool("SmoothFinalStop")
+        if self.CP.carFingerprint == CAR.KIA_EV4 and self.CP.flags & _HF.CAMERA_SCC:
+          if not self.depart_jerk and params.get_int("LeadAccelResponse") >= 3:
+            self.ev4_lead_restart = self.ev4_lead_restart or Ev4LeadRestart()
+          else:
+            self.ev4_lead_restart = None
       self.city_enabled = (self.CP.carFingerprint == CAR.KIA_EV4 and params.get_int("AutoBlinkerControl") == 2
                            and not params.get_bool("CanfdBlinkerControl"))
       self.blinker_control = params.get_bool("CanfdBlinkerKick")
@@ -1348,6 +1355,12 @@ class CarController(CarControllerBase):
             if CC.enabled:
               CS.stock_adopt_pending = False
             msg = None
+            if self.ev4_lead_restart is not None:
+              if self.hyundai_jerk.ssikssik_cruise or getattr(CS, "stock_adopt_pending", False):
+                self.ev4_lead_restart.reset()
+              else:
+                self.hyundai_jerk.jerk_u = self.ev4_lead_restart.upper_limit(
+                  CS, CC, now_nanos, self.accel_value_last, self.hyundai_jerk.jerk_u)
             # StockCruiseAdopt: send nothing, so panda keeps forwarding the camera's cruising SCC until openpilot engages
             if not getattr(CS, "stock_adopt_pending", False):
               msg, self.accel_value_last = hyundaicanfd.create_acc_control_scc2(
