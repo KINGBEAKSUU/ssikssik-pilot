@@ -1,8 +1,12 @@
 import copy
+import importlib.util
 import json
 import os
 import random
 import string
+from types import SimpleNamespace
+
+import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from openpilot.cereal import log, car
@@ -10,22 +14,28 @@ from openpilot.cereal.messaging import SubMaster
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.params import Params
 import openpilot.selfdrive.selfdrived.events as events_module
-from openpilot.selfdrive.selfdrived.events import Alert, Events, EVENTS, ET
+from openpilot.selfdrive.selfdrived.events import Alert, EVENTS, ET
 from openpilot.selfdrive.selfdrived.alertmanager import set_offroad_alert
 from openpilot.selfdrive.test.process_replay.process_replay import CONFIGS
 from openpilot.selfdrive.ui.translations.potools import extract_strings, parse_po
 from openpilot.selfdrive.ui.update_translations import ALERTS_FILE, ALERT_TRANSLATION_CALL_ARGS
+from openpilot.system import hardware
 from openpilot.system.ui.lib.multilang import TRANSLATIONS_DIR
 
 AlertSize = log.SelfdriveState.AlertSize
 
 OFFROAD_ALERTS_PATH = os.path.join(BASEDIR, "openpilot/selfdrive/selfdrived/alerts_offroad.json")
 
-# TODO: add callback alerts
-ALERTS = []
-for event_types in EVENTS.values():
-  for alert in event_types.values():
-    ALERTS.append(alert)
+
+def device_events(device, monkeypatch):
+  # EVENTS is built at import time. Keep the device and its alert table local to this copy.
+  spec = importlib.util.spec_from_file_location(f"events_{device}", events_module.__file__)
+  assert spec is not None and spec.loader is not None
+  module = importlib.util.module_from_spec(spec)
+  with monkeypatch.context() as patch:
+    patch.setattr(hardware, "HARDWARE", SimpleNamespace(get_device_type=lambda: device))
+    spec.loader.exec_module(module)
+  return module
 
 
 class TestAlerts:
@@ -50,19 +60,27 @@ class TestAlerts:
         fail_msg = f"{name} @{e} not in EVENTS"
         assert e in EVENTS.keys(), fail_msg
 
-  def test_alerts_translated_at_creation(self, monkeypatch):
+  # The bare "tici" test ID is reserved for hardware-only tests in conftest.py.
+  @pytest.mark.parametrize("device", ["tici", "mici"], ids=["standard-screen", "c4-screen"])
+  def test_alerts_translated_at_creation(self, device, monkeypatch):
+    module = device_events(device, monkeypatch)
     event_name = log.OnroadEvent.EventName.startup
-    source_alert = EVENTS[event_name][ET.PERMANENT]
-    monkeypatch.setattr(events_module, "tr", lambda text: f"translated:{text}" if text else text)
+    source_alert = module.EVENTS[event_name][ET.PERMANENT]
+    original = source_alert.alert_text_1, source_alert.alert_text_2
+    # C4 applies its presentation text before translation and has no startup subtitle.
+    expected = ("언제든지 운전대를 잡을 준비를 하세요", "") if device == "mici" else original
+    if device == "tici":
+      assert all(original)
+    monkeypatch.setattr(module, "tr", lambda text: f"translated:{text}" if text else text)
 
-    events = Events()
+    events = module.Events()
     events.add(event_name)
     translated_alert, = events.create_alerts([ET.PERMANENT])
 
     assert translated_alert is not source_alert
-    assert translated_alert.alert_text_1 == f"translated:{source_alert.alert_text_1}"
-    assert translated_alert.alert_text_2 == f"translated:{source_alert.alert_text_2}"
-    assert not source_alert.alert_text_1.startswith("translated:")
+    assert translated_alert.alert_text_1 == f"translated:{expected[0]}"
+    assert translated_alert.alert_text_2 == (f"translated:{expected[1]}" if expected[1] else "")
+    assert (source_alert.alert_text_1, source_alert.alert_text_2) == original
 
   def test_alert_translation_catalogs_complete(self):
     alert_entries = extract_strings([ALERTS_FILE], BASEDIR, ALERT_TRANSLATION_CALL_ARGS)
@@ -96,8 +114,9 @@ class TestAlerts:
       assert filename not in launch_source
       assert not os.path.exists(os.path.join(BASEDIR, "scripts", "add", filename))
 
-  # ensure alert text doesn't exceed allowed width
-  def test_alert_text_length(self):
+  def test_alert_text_length_tici(self, monkeypatch):
+    # C4 wraps the final text in its renderer, covered by TestMiciAlertLayout.
+    module = device_events("tici", monkeypatch)
     font_path = os.path.join(BASEDIR, "openpilot/selfdrive/assets/fonts")
     regular_font_path = os.path.join(font_path, "Inter-SemiBold.ttf")
     bold_font_path = os.path.join(font_path, "Inter-Bold.ttf")
@@ -112,8 +131,8 @@ class TestAlerts:
                       ImageFont.truetype(regular_font_path, 66)],
     }
 
-    for alert in ALERTS:
-      if not isinstance(alert, Alert):
+    for alert in (a for kinds in module.EVENTS.values() for a in kinds.values()):
+      if not isinstance(alert, module.Alert):
         alert = alert(self.CP, self.CS, self.sm, metric=False, soft_disable_time=100, personality=log.LongitudinalPersonality.standard)
 
       # for full size alerts, both text fields wrap the text,

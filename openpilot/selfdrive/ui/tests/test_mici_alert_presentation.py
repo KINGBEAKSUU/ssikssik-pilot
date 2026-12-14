@@ -48,7 +48,7 @@ def measured(_font, text, size, spacing=0):
   return SimpleNamespace(x=sum(font.getlength(c) for c in text) + max(0, len(text) - 1) * spacing, y=size * 1.16)
 
 
-def load_layout():
+def load_layout(width=476):
   rl = SimpleNamespace(Rectangle=Rect, Vector2=lambda x, y: SimpleNamespace(x=x, y=y),
                        Color=lambda *args: args, WHITE=(255, 255, 255, 255))
   font = SimpleNamespace(texture=SimpleNamespace(id=1))
@@ -77,7 +77,7 @@ def load_layout():
       body.append(node)
     exec(compile(ast.fix_missing_locations(ast.Module(body=body, type_ignores=[])), path, "exec"), ns)
   renderer = ns['AlertRenderer'].__new__(ns['AlertRenderer'])
-  renderer._rect = Rect(60, 20, 476, 240)
+  renderer._rect = Rect(536 - width, 20, width, 240)
   renderer._alpha_filter = SimpleNamespace(x=1.)
   renderer._alert_y_filter = SimpleNamespace(x=20.)
   renderer._alert_text1_label = ns['UnifiedLabel']('', elide=False)
@@ -92,9 +92,9 @@ def load_layout():
   return renderer, ns
 
 
-def rendered_alerts():
+def rendered_alerts(width=476):
   m = load_events()
-  renderer, ns = load_layout()
+  renderer, ns = load_layout(width)
   for event, kinds in m.EVENTS.items():
     for kind in kinds:
       ev = m.Events()
@@ -150,9 +150,15 @@ class TestMiciAlertLayout(unittest.TestCase):
     })
 
   def test_all_visible_events_fit_actual_viewport_without_elision(self):
-    count = 0
-    for alert, renderer, layout in rendered_alerts():
+    for width in (476, 536):
+      with self.subTest(width=width):
+        self.check_visible_events(width)
+
+  def check_visible_events(self, width):
+    captions = {}
+    for alert, renderer, layout in rendered_alerts(width):
       with self.subTest(alert=alert.alert_type):
+        captions[alert.alert_type] = (alert.alert_text_1, alert.alert_text_2)
         labels = (renderer._alert_text1_label, renderer._alert_text2_label)
         for text, label in zip((alert.alert_text_1, alert.alert_text_2), labels, strict=True):
           if not text:
@@ -167,8 +173,9 @@ class TestMiciAlertLayout(unittest.TestCase):
           self.assertGreaterEqual(label.font_size, 12)
         if alert.alert_text_1 and alert.alert_text_2:
           self.assertGreaterEqual(labels[1].rect.y, labels[0].rect.y + labels[0].rect.height)
-      count += 1
-    self.assertGreater(count, 150)
+    self.assertGreater(len(captions), 150)
+    self.assertEqual(captions["startup/permanent"], ("언제든지 운전대를 잡을 준비를 하세요", ""))
+    self.assertEqual(captions["cameraFrameRate/noEntry"], ("카메라 프레임 낮음", "기기 재부팅 요구됨"))
 
   def test_icons_do_not_overlap_text(self):
     for _, renderer, layout in rendered_alerts():
