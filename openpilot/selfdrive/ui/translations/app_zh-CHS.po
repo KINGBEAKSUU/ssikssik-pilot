@@ -249,6 +249,22 @@ msgstr "蜂窝计量"
 msgid "Change Language"
 msgstr "更改语言"
 
+#: openpilot/selfdrive/ui/mici/layouts/settings/developer.py
+msgid "Show lane position"
+msgstr "显示当前车道位置"
+
+#: openpilot/selfdrive/ui/mici/onroad/navigation.py
+msgid "Lane unknown"
+msgstr "车道未知"
+
+#: openpilot/selfdrive/ui/mici/onroad/navigation.py
+msgid "Est. lane {lane} / {total}"
+msgstr "估算车道 {lane} / {total}"
+
+#: openpilot/selfdrive/ui/mici/onroad/navigation.py
+msgid "Lane {lane} / {total}"
+msgstr "当前车道 {lane} / {total}"
+
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "Changing Lanes"
 msgstr "正在变道"

@@ -5,7 +5,7 @@ import pytest
 import pyray as rl
 
 from openpilot import jetlink_adapter
-from openpilot.cereal import messaging
+from openpilot.cereal import log, messaging
 from openpilot.selfdrive.ui.mici.layouts.main import MiciMainLayout
 from openpilot.selfdrive.ui.mici.onroad import blind_spot_indicators, hud_renderer, navigation, wayon_hud
 from openpilot.selfdrive.ui.mici.onroad.navigation import current_instruction, distance_text
@@ -164,8 +164,81 @@ def test_guidance_tracks_the_published_maneuver(valid, alive, frame, age, kind, 
     assert result.maneuverPrimaryText == "강남대로·남부순환로"
 
 
+def lane_messages(model):
+  class Messages(dict):
+    pass
+  sm = Messages(carState=NS(canValid=True, rightBlindspot=False), modelV2=model)
+  sm.valid, sm.alive = dict.fromkeys(sm, True), dict.fromkeys(sm, True)
+  sm.recv_frame, sm.logMonoTime = dict.fromkeys(sm, 10), dict.fromkeys(sm, 100_000_000_000)
+  return sm
+
+
+@pytest.mark.parametrize("lane,count,sensor,confidence,text", [
+  (2, 4, False, 100, "Lane 2 / 4"), (2, 0, False, 0, "Lane 2 / ?"),
+  (2, 4, True, 65, "Est. lane 2 / 4"), (2, 4, True, 64, "Lane unknown"),
+  (1, 1, True, 80, "Lane unknown"), (0, 0, False, 0, "Lane unknown"),
+  (4, 3, False, 100, "Lane unknown"), (2, 15, False, 100, "Lane unknown"),
+])
+def test_lane_debug_uses_published_estimate(monkeypatch, lane, count, sensor, confidence, text):
+  monkeypatch.setattr(navigation, "tr", lambda value: value)
+  model = log.ModelDataV2.new_message()
+  pos = model.meta.lanePosition
+  pos.currentLane, pos.laneCount = lane, count
+  pos.sensorEstimate, pos.confidencePercent = sensor, confidence
+  with log.ModelDataV2.from_bytes(model.to_bytes()) as reader:
+    assert navigation.lane_position_text(lane_messages(reader), 10, 100.) == text
+
+
+@pytest.mark.parametrize("name", ["carState", "modelV2"])
+def test_lane_debug_rejects_stale_or_invalid_inputs(monkeypatch, name):
+  monkeypatch.setattr(navigation, "tr", lambda value: value)
+  model = log.ModelDataV2.new_message()
+  model.meta.lanePosition.currentLane = 1
+  model.meta.lanePosition.laneCount = 3
+  for field, value in (("recv_frame", 9), ("logMonoTime", 99_500_000_000), ("alive", False), ("valid", False)):
+    sm = lane_messages(model)
+    getattr(sm, field)[name] = value
+    assert navigation.lane_position_text(sm, 10, 100.) == "Lane unknown"
+  sm = lane_messages(model)
+  sm["carState"].canValid = False
+  assert navigation.lane_position_text(sm, 10, 100.) == "Lane unknown"
+
+
+@pytest.mark.parametrize("gpu", [False, True])
+def test_lane_debug_follows_guidance_and_yields_to_warning(monkeypatch, gpu):
+  sm = lane_messages(log.ModelDataV2.new_message())
+  ui = NS(sm=sm, started_frame=10, is_metric=True, show_lane_position=False, obd_ble_dongle=False,
+          jetlink_badge=("jetSON", "running"), usbgpu_active=gpu, usbgpu_recovery_badge=None)
+  instruction, draw, label = Mock(), Mock(), Mock()
+  monkeypatch.setattr(navigation, "current_instruction", lambda *_: True)
+  monkeypatch.setattr(navigation, "_draw_instruction", instruction)
+  monkeypatch.setattr(navigation, "b1_status", lambda: False)
+  monkeypatch.setattr(navigation, "gui_label", label)
+  monkeypatch.setattr(rl, "draw_rectangle_rounded", draw)
+  rect = rl.Rectangle(0, 0, 536, 240)
+  navigation.draw_navigation(rect, ui)
+  instruction.assert_called_once()
+  label.assert_not_called()
+  ui.show_lane_position = True
+  navigation.draw_navigation(rect, ui)
+  x, y = instruction.call_args.args[:2]
+  bounds = label.call_args.args[0]
+  assert (bounds.x, bounds.y) == (x, y + 96)
+  assert bounds.y + bounds.height <= rect.height
+  if gpu:
+    assert bounds.x + bounds.width < rect.width - 84
+  label.reset_mock()
+  sm["carState"].rightBlindspot = True
+  navigation.draw_navigation(rect, ui)
+  label.assert_not_called()
+  sm["carState"].rightBlindspot = False
+  monkeypatch.setattr(navigation, "current_instruction", lambda *_: None)
+  navigation.draw_navigation(rect, ui)
+  assert label.call_args.args[0].y == y
+
+
 def test_guidance_leaves_room_for_the_obd_column_above_the_badges(monkeypatch):
-  ui = NS(sm=NS(alive={"obdData": True}), started_frame=0, is_metric=True,
+  ui = NS(sm=NS(alive={"obdData": True}), started_frame=0, is_metric=True, show_lane_position=False,
           obd_ble_dongle=True, jetlink_badge=("jetSON", "running"), usbgpu_active=False, usbgpu_recovery_badge=None)
   inst = NS(maneuverType="turn", maneuverModifier="right", maneuverPrimaryText="강남대로", maneuverDistance=350)
   monkeypatch.setattr(navigation, "current_instruction", lambda *_: inst)

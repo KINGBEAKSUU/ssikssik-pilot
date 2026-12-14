@@ -205,7 +205,7 @@ def test_web_driving_and_developer_settings(settings):
     "ClusterLaneTest", "ClusterLaneTestValue", "ClusterLaneTestFrom", "ClusterLaneTestTo", "Ioniq9ClusterTest",
     "SteerAngleTest", "SpasSteerTest", "CanfdBlinkerMenuTest", "CanfdHazardTest", "CanfdAprkDiag",
     "PalisadeBlinkerTest", "BlinkerStalkTest", "CanfdDebug", "VehicleNaviForkShadow", "ClusterHudDebug",
-    "ShowPlotMode", "SoftwareMenu", "ModelWideFov",
+    "ShowLanePosition", "ShowPlotMode", "SoftwareMenu", "ModelWideFov",
   }
   assert "CanfdBlinkerSpas2Only" in groups["VEHICLE", "VEH_INDICATORS"]
   assert "SpasSteerAssist" in groups["VEHICLE", "LAB_TEST"]
@@ -214,7 +214,10 @@ def test_web_driving_and_developer_settings(settings):
 def test_developer_diagnostics_and_experiments(settings):
   _, by_name, _ = group_index(settings)
   menu = build_menu_categories(settings, by_name)
+  assert by_name["ShowLanePosition"]["control"] == "toggle"
+  assert '{"ShowLanePosition", {PERSISTENT, BOOL, "0"}}' in PARAMS_KEYS_PATH.read_text(encoding="utf-8")
   expected = {
+    "ShowLanePosition": ("DEV_DEBUG", "현재 차로 위치 표시", 0),
     "ShowPlotMode": ("DEV_DEBUG", "디버그 그래프", 0),
     "SoftwareMenu": ("DEV_DEBUG", "소프트웨어 메뉴 사용", 1),
     "ModelWideFov": ("DEV_EXPERIMENTS", "모델 광각 시야 (실험)", 0),

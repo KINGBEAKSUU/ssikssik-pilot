@@ -832,6 +832,7 @@
                 "CanfdDebug",
                 "VehicleNaviForkShadow",
                 "ClusterHudDebug",
+                "ShowLanePosition",
                 "ShowPlotMode",
                 "SoftwareMenu"
               ]
@@ -3381,6 +3382,23 @@
       "hidden_devices": [
         "mici"
       ]
+    },
+    {
+      "group": "개발자 설정",
+      "name": "ShowLanePosition",
+      "title": "현재 차로 위치 표시",
+      "descr": "C4 Wayon 화면에서 ATC 안내 아래에 왼쪽부터 센 현재 차로와 전체 차로 수를 표시합니다. 안내가 없을 때도 표시하며 센서 추정값은 ‘추정’으로 구분합니다. 주행 제어에는 영향을 주지 않습니다.",
+      "egroup": "Developer settings",
+      "etitle": "Show lane position",
+      "edescr": "On the C4 Wayon screen, show the current lane counted from the left and the total lane count below ATC guidance, even between maneuvers. Sensor estimates are marked as estimates. Display only.",
+      "cgroup": "开发者设置",
+      "ctitle": "显示当前车道位置",
+      "cdescr": "在 C4 Wayon 界面的 ATC 导航提示下方显示从左侧开始计数的当前车道和车道总数。没有导航提示时也会显示，传感器估算值标为“估算”。不影响驾驶控制。",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "unit": 1,
+      "control": "toggle"
     },
     {
       "group": "개발자 설정",

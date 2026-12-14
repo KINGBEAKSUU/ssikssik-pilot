@@ -62,26 +62,60 @@ def _draw_arrow(x, y, kind, modifier):
     rl.draw_circle_v(point, 3.5, ACCENT)
 
 
+def lane_position_text(sm, started_frame, now):
+  unknown = tr("Lane unknown")
+  for name in ("carState", "modelV2"):
+    if not (sm.valid[name] and sm.alive[name] and sm.recv_frame[name] > 0 and sm.recv_frame[name] >= started_frame
+            and 0 <= now - sm.logMonoTime[name] * 1e-9 < 0.5):
+      return unknown
+  if not sm["carState"].canValid:
+    return unknown
+  pos = sm["modelV2"].meta.lanePosition
+  lane, count = pos.currentLane, pos.laneCount
+  if not 1 <= lane < 15 or (count and not lane <= count < 15):
+    return unknown
+  if pos.sensorEstimate:
+    # The same minimum confidence and lane count as the highway fallback.
+    if not 65 <= pos.confidencePercent <= 100 or count < 2:
+      return unknown
+    return tr("Est. lane {lane} / {total}").format(lane=lane, total=count)
+  # Camera and map may agree on the current lane but disagree on the total.
+  return tr("Lane {lane} / {total}").format(lane=lane, total=count or "?")
+
+
 def draw_navigation(rect, ui):
-  inst = current_instruction(ui.sm, ui.started_frame, time.monotonic())
-  if inst is None:
+  now = time.monotonic()
+  inst = current_instruction(ui.sm, ui.started_frame, now)
+  debug = ui.show_lane_position
+  if inst is None and not debug:
     return
-  kind, modifier = inst.maneuverType, inst.maneuverModifier
-  label = inst.maneuverPrimaryText or inst.maneuverSecondaryText
-  if not label:
-    label = tr("U-turn") if modifier == "uturn" else tr(KIND_LABELS.get(kind, "Turn"))
   gpu = (ui.usbgpu_active or ui.usbgpu_recovery_badge or
          (not ui.jetlink_badge and (ui.usbgpu_present or ui.usbgpu_loading or ui.usbgpu_startup_failed or ui.usbgpu_delivery_badge)))
   y = rect.y + (84 if b1_status() or gpu else 8)
   if y > rect.y + 8 and ui.sm["carState"].rightBlindspot:
     return
   reserved = 0
-  if (ui.obd_ble_dongle and ui.sm.alive["obdData"]) or (y > rect.y + 8 and ui.jetlink_badge):
+  if (ui.obd_ble_dongle and ui.sm.alive["obdData"]) or (y > rect.y + 8 and (ui.jetlink_badge or debug)):
     reserved = 84
   x = rect.x + rect.width - 224 - 8 - reserved
+  if inst is not None:
+    _draw_instruction(x, y, inst, ui.is_metric)
+    y += 96
+  if debug and not ui.sm["carState"].rightBlindspot:
+    bounds = rl.Rectangle(x, y, 224, 34)
+    rl.draw_rectangle_rounded(bounds, 0.35, 8, PANEL_BACKGROUND)
+    gui_label(bounds, lane_position_text(ui.sm, ui.started_frame, now), 22, rl.WHITE,
+              FontWeight.SEMI_BOLD, alignment=TextAlignment.CENTER)
+
+
+def _draw_instruction(x, y, inst, metric):
+  kind, modifier = inst.maneuverType, inst.maneuverModifier
+  label = inst.maneuverPrimaryText or inst.maneuverSecondaryText
+  if not label:
+    label = tr("U-turn") if modifier == "uturn" else tr(KIND_LABELS.get(kind, "Turn"))
   rl.draw_rectangle_rounded(rl.Rectangle(x, y, 224, 92), 0.18, 8, PANEL_BACKGROUND)
   _draw_arrow(x + 30, y + 29, kind, modifier)
-  distance = distance_text(inst.maneuverDistance, ui.is_metric)
+  distance = distance_text(inst.maneuverDistance, metric)
   font = gui_app.font(FontWeight.SEMI_BOLD)
   size = min(42, int(42 * 160 / max(1, measure_text_cached(font, distance, 42).x)))
   gui_label(rl.Rectangle(x + 56, y, 160, 58), distance, max(1, size), rl.WHITE, FontWeight.SEMI_BOLD)

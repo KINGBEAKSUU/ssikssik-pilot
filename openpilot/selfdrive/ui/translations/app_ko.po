@@ -249,6 +249,22 @@ msgstr "종량제 셀룰러"
 msgid "Change Language"
 msgstr "언어 변경"
 
+#: openpilot/selfdrive/ui/mici/layouts/settings/developer.py
+msgid "Show lane position"
+msgstr "현재 차로 위치 표시"
+
+#: openpilot/selfdrive/ui/mici/onroad/navigation.py
+msgid "Lane unknown"
+msgstr "차로 미확인"
+
+#: openpilot/selfdrive/ui/mici/onroad/navigation.py
+msgid "Est. lane {lane} / {total}"
+msgstr "추정 {lane} / {total}차로"
+
+#: openpilot/selfdrive/ui/mici/onroad/navigation.py
+msgid "Lane {lane} / {total}"
+msgstr "현재 {lane} / {total}차로"
+
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "Changing Lanes"
 msgstr "차선을 변경합니다"

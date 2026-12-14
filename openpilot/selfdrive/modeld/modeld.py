@@ -671,6 +671,12 @@ def main(demo=False):
       modelv2_send.modelV2.meta.laneChangeDirection = DH.lane_change_direction
       modelv2_send.modelV2.meta.atcLaneChange = DH.atc_lane_change
       modelv2_send.modelV2.meta.autoOvertakeDirection = DH.auto_overtake_direction
+      position = DH.lane_position
+      lane_debug = modelv2_send.modelV2.meta.lanePosition
+      lane_debug.currentLane = position.current_lane
+      lane_debug.laneCount = position.total_lanes
+      lane_debug.sensorEstimate = position.source == "sensor"
+      lane_debug.confidencePercent = round(position.confidence * 100)
       modelv2_send.modelV2.meta.desireLog = DH.desireLog #carrot
       modelv2_send.modelV2.meta.laneChangeBlinkerHold = DH.blinker_hold_direction
       modelv2_send.modelV2.meta.leverTurn = DH.lever_turn

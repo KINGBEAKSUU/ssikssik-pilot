@@ -91,7 +91,7 @@ class WikiSettingsGeneratorTest(unittest.TestCase):
       catalog_commit=COMMIT,
       generated_at=STAMP,
     )
-    self.assertEqual(len(result.generated_settings), 256)
+    self.assertEqual(len(result.generated_settings), 257)
     self.assertIn("TeslaAutoSpeedLimit", result.index["settings"])
     self.assertIn("TeslaAutoTurnSignals", result.index["settings"])
     self.assertIn("NNFF", result.index["settings"])
@@ -99,6 +99,7 @@ class WikiSettingsGeneratorTest(unittest.TestCase):
     self.assertIn("NewUi", result.index["settings"])
     self.assertIn("NewUiLeadInfo", result.index["settings"])
     self.assertIn("ModelWideFov", result.index["settings"])
+    self.assertIn("ShowLanePosition", result.index["settings"])
     self.assertIn("AutoBlinkerControl", result.index["settings"])
     self.assertIn("ManualLaneChangeIndicator", result.index["settings"])
     self.assertIn("ManualTurnIndicator", result.index["settings"])
@@ -120,15 +121,15 @@ class WikiSettingsGeneratorTest(unittest.TestCase):
     for retired in ("ClusterHudPriority", "ClusterHudCoreMode", "ClusterHudLiveFps", "CanfdStopRetry", "DisableDM",
                     "SsikssikYouTubeLive", "SsikssikYouTubeQuality", "SsikssikYouTubeTimestamp"):
       self.assertNotIn(retired, result.index["settings"])
-    self.assertEqual(result.index["review"], {"current": 0, "needs_review": 256})
+    self.assertEqual(result.index["review"], {"current": 0, "needs_review": 257})
     self.assertEqual(result.index["locales"], ["ko", "en", "zh"])
-    self.assertEqual(len(result.pages), (256 * 3) + 2)
+    self.assertEqual(len(result.pages), (257 * 3) + 2)
     setting_pages = {
       name: text
       for name, text in result.pages.items()
       if GENERATOR.GENERATED_PAGE_RE.fullmatch(name)
     }
-    self.assertEqual(len(setting_pages), 256 * 3)
+    self.assertEqual(len(setting_pages), 257 * 3)
     self.assertTrue(all(text.count("<!-- CARROT:SETTING:BEGIN ") == 1 for text in setting_pages.values()))
     for name, text in result.pages.items():
       if name.endswith(".md"):

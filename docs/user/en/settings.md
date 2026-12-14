@@ -440,6 +440,10 @@ USB external HUD output is fixed at **10 FPS**; while the eGPU is active, render
 
 Onroad, the main UI uses CPU 6 and the external HUD uses CPU 7 with low-priority normal scheduling (nice 19). Offroad, both return to CPUs 0–3 so CPUs 4–7 can enter power save; always-on debug output follows the same rule. FPS selection, CPU selection, and realtime priority settings have been removed, and previously stored values are ignored. Actual refresh rates may fall below the output cap under load.
 
+**System → Developer settings → Diagnostics and debug → Show lane position** (`ShowLanePosition`) is off by default. The C4 developer menu controls the same switch. In Wayon, the lane position appears beneath ATC guidance and remains visible between maneuvers.
+
+`Lane 2 / 4` means the second of four lanes counting from the left. `Est. lane` marks a sensor estimate. A question mark replaces the total when the camera and map disagree. `Lane unknown` indicates missing, stale or insufficient data. The switch affects only the display.
+
 Choose an on-road graph under **System → Developer settings → Diagnostics and debug → Debug graph** (`ShowPlotMode`). Select `0` to turn it off. Modes `4` and `5` both use the primary lead vehicle (`radarState.leadOne`), and the mici device display also updates these graphs when the lead message values change.
 
 | Color | `4`: Lead acceleration/relative speed | `5`: Lead acceleration/jerk |
@@ -510,7 +514,7 @@ System includes 30 settings covering recording, power, cameras, network, maps, s
 | Performance | `CpuClockMode`, `GpuClockMode` | CPU and GPU clock limits |
 | Developer settings | Cluster, steering, lamp and parking ECU connection tests | CAN diagnostics, stock navigation fork logging and external HUD debug |
 | Sound | `SoundLanguageSetting`, `SoundVolumeAdjust`, `SoundVolumeAdjustEngage` | Prompt language and volume |
-| Developer settings → Diagnostics and debug | `ShowPlotMode`, `SoftwareMenu` | Debug graph and software menu visibility |
+| Developer settings → Diagnostics and debug | `ShowLanePosition`, `ShowPlotMode`, `SoftwareMenu` | Lane position, debug graph and software menu visibility |
 | Developer settings → Experimental features | `ModelWideFov` | Model wide field of view |
 
 **Enable software menu** (`SoftwareMenu`) shows the Software menu in the Device tab. It is on by default.
