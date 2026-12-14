@@ -188,6 +188,7 @@ class DesireHelper:
     self.atc_type = ""
     self.atc_active = 0  # 0: 없음, 1: ATC 동작, 2: 충돌
     self.atc_lane_change = False
+    self.auto_overtake_direction = LaneChangeDirection.none
     self.city_lane_signal = CityLaneSignal()
     self.city_lane_signal_enabled = False
     self.atc_unverified_lamp = BLINKER_NONE
@@ -2670,7 +2671,16 @@ class DesireHelper:
     # lever during a manual change must not turn it into an ATC announcement.
     if not changing:
       self.atc_lane_change = False
+      self.auto_overtake_direction = LaneChangeDirection.none
     elif prev_lane_change_state not in (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeFinishing):
+      # A queued pass may be vetoed before steering starts. Only announce
+      # the admitted maneuver, never a manual, merge or keep-right request.
+      self.auto_overtake_direction = LaneChangeDirection.none
+      if not (driver_enabled or physical_stalk_press or remote or self._auto_app_direction):
+        if self.auto_overtake_in_progress and self.lane_change_direction == LaneChangeDirection.left:
+          self.auto_overtake_direction = LaneChangeDirection.left
+        elif self.auto_overtake_return_in_progress and self.lane_change_direction == LaneChangeDirection.right:
+          self.auto_overtake_direction = LaneChangeDirection.right
       self.atc_lane_change = bool(
         not assistant_direction and not self._auto_app_direction and self.ssikssik_lane_change_count == 0 and
         ((atc_enabled and not driver_enabled and (atc_lane_change_only or self.atc_pre_lane_move)) or

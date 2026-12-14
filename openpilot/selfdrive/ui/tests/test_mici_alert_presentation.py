@@ -112,6 +112,18 @@ def rendered_alerts():
 
 
 class TestMiciAlertLayout(unittest.TestCase):
+  def test_overtake_notices_fit_one_line_with_direction_icon(self):
+    notices = {}
+    for alert, renderer, layout in rendered_alerts():
+      if alert.alert_type in ('autoOvertake/warning', 'autoOvertakeReturn/warning'):
+        label = renderer._alert_text1_label
+        self.assertLess(label.get_content_height(layout.text_rect.width), label.font_size * 1.5)
+        notices[alert.alert_type] = (label.text, layout.icon.side)
+    self.assertEqual(notices, {
+      'autoOvertake/warning': ('자동 추월 중', 'left'),
+      'autoOvertakeReturn/warning': ('추월 후 복귀 중', 'right'),
+    })
+
   def test_all_visible_events_fit_actual_viewport_without_elision(self):
     count = 0
     for alert, renderer, layout in rendered_alerts():

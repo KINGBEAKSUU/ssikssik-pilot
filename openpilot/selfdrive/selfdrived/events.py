@@ -119,6 +119,10 @@ class Events:
           # Static alerts are shared objects in EVENTS. Translate a copy so the
           # canonical English text remains available when the language changes.
           alert = copy.copy(alert)
+          # Keep the notice visible throughout the maneuver, but only request
+          # the one-shot chime at the start, never after a later interruption.
+          if e in (EventName.autoOvertake, EventName.autoOvertakeReturn) and self.event_counters[e] * DT_CTRL >= .2:
+            alert.audible_alert = AudibleAlert.none
           if HARDWARE.get_device_type() == 'mici':
             values = alert_presentation.format_values(
               callback_args, display_speed=get_display_speed, min_speed_filter=MIN_SPEED_FILTER,
@@ -724,6 +728,20 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       "",
       AlertStatus.normal, AlertSize.none,
       Priority.LOW, VisualAlert.none, AudibleAlert.none, .1),
+  },
+
+  EventName.autoOvertake: {
+    ET.WARNING: Alert(
+      "Overtaking on the Left", "",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOWER, VisualAlert.none, AudibleAlert.prompt, .1),
+  },
+
+  EventName.autoOvertakeReturn: {
+    ET.WARNING: Alert(
+      "Returning to the Right Lane", "",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOWER, VisualAlert.none, AudibleAlert.prompt, .1),
   },
 
   EventName.steerSaturated: {

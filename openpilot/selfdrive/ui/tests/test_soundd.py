@@ -136,6 +136,35 @@ class TestSoundd:
         assert sound.getframerate() == 48000
         assert abs(sound.getnframes() / sound.getframerate() - duration) < 0.001
 
+  @pytest.mark.parametrize('name', ['autoOvertake', 'autoOvertakeReturn'])
+  def test_overtake_chimes_once_and_yields_to_warnings(self, name):
+    from openpilot.selfdrive.selfdrived.alertmanager import AlertManager
+    from openpilot.selfdrive.selfdrived.events import Events, EventName, ET
+
+    events, manager = Events(), AlertManager()
+    soundd = Soundd.__new__(Soundd)
+    soundd.current_alert = AudibleAlert.none
+    soundd.current_sound_frame = 0
+    soundd.current_volume = 1.
+    soundd.loaded_sounds = {AudibleAlert.prompt: np.ones(4, dtype=np.float32)}
+    chimes = 0
+    for frame in range(160):
+      events.clear()
+      events.add(getattr(EventName, name))
+      if frame == 30:
+        events.add(EventName.laneChangeBlocked)
+      manager.add_many(frame, events.create_alerts([ET.WARNING]))
+      manager.process_alerts(frame, set())
+      alert = manager.current_alert
+      if frame == 30:
+        assert alert.alert_type == 'laneChangeBlocked/warning'
+      if alert.alert_type == f'{name}/warning':
+        soundd.update_alert(alert.audible_alert, alert.alert_type)
+        chimes += int(soundd.get_sound_data(4).any())
+    assert chimes == 1
+    assert alert.alert_type == f'{name}/warning'
+    assert alert.audible_alert == AudibleAlert.none
+
   def test_ready_chime_plays_once_and_warning_interrupts_it(self):
     soundd = Soundd.__new__(Soundd)
     soundd.current_alert = AudibleAlert.none

@@ -231,6 +231,7 @@ class TestAutoOvertakeAndReturn:
     kicked_car = self._car(88.0, 110.0, left_blinker=True)
     self.helper.update(kicked_car, SimpleNamespace(), True, 0.1, far_cm, radar)
     assert self.helper.auto_overtake_in_progress
+    assert self.helper.auto_overtake_direction == log.LaneChangeDirection.left
 
     # 3. Complete the pass after the model observed the lane crossing.
     self.helper.crossing.since = 0.2
@@ -251,6 +252,7 @@ class TestAutoOvertakeAndReturn:
     assert self.helper.lane_change_state == log.LaneChangeState.laneChangeStarting
     assert self.helper.lane_change_direction == log.LaneChangeDirection.right
     assert self.helper.auto_overtake_return_in_progress
+    assert self.helper.auto_overtake_direction == log.LaneChangeDirection.right
 
   @pytest.mark.parametrize(("lane", "distance", "valid", "blocked"), (
     (4, 2035, True, True), (4, 2300, True, False), (3, 2450, True, True), (4, 2035, False, False),
@@ -323,6 +325,7 @@ class TestAutoOvertakeAndReturn:
     assert self.helper.lane_change_state == log.LaneChangeState.off
     assert not self.helper.auto_overtake_return_in_progress
     assert self.helper.auto_overtake_return_pending  # preserved for retry once clear
+    assert self.helper.auto_overtake_direction == log.LaneChangeDirection.none
 
   def test_auto_return_cancels_if_rear_car_approaches_before_steering(self, monkeypatch):
     helper = self.helper
@@ -1069,6 +1072,7 @@ class TestKeepRightFromLane1:
     assert started
     assert self.helper.lane_change_direction == log.LaneChangeDirection.right
     assert self.helper.keep_right_in_progress
+    assert self.helper.auto_overtake_direction == log.LaneChangeDirection.none
     assert self.helper.ssikssik_lane_change_count == 0
 
     # Kicked right blinker lamp echo must NOT cancel executing maneuver.
@@ -1295,6 +1299,7 @@ class TestRearFarLaneChangeGuard:
       md, True, 0.0, cm, rs,
     )
     assert self.helper.lane_change_state == log.LaneChangeState.laneChangeStarting
+    assert self.helper.auto_overtake_direction == log.LaneChangeDirection.none
 
   def test_receding_overtaken_car_249m_does_not_block_right_return(self):
     md = self._model()
@@ -1374,6 +1379,7 @@ def test_curve_limit_allows_queued_and_executing_pass(phase):
     if h.lane_change_state == expected:
       break
   assert h.auto_overtake_in_progress and h.lane_change_state == expected
+  assert h.auto_overtake_direction == (log.LaneChangeDirection.none if phase == "queued" else log.LaneChangeDirection.left)
   nav.desiredSource, nav.desiredSpeed = "route", 87
   h.update(_car(), _model(), True, .1, nav, _radar(), atc_valid=True)
   assert h.auto_overtake_in_progress
@@ -1391,6 +1397,7 @@ def test_return_requires_completed_left_pass(outcome):
     if h.lane_change_state == log.LaneChangeState.laneChangeStarting:
       break
   assert h.lane_change_state == log.LaneChangeState.laneChangeStarting
+  assert h.auto_overtake_direction == log.LaneChangeDirection.left
   car.leftBlinker = True
   if outcome == "countersteer":
     car.steeringPressed, car.steeringTorque = True, -2.
@@ -1405,6 +1412,7 @@ def test_return_requires_completed_left_pass(outcome):
       car.vehicleNaviLaneCount = 3
   h.update(car, _model(), True, 0., nav, radar, atc_valid=True)
   assert h.auto_overtake_return_pending == (outcome == "confirmed")
+  assert h.auto_overtake_direction == log.LaneChangeDirection.none
   car.leftBlinker = car.steeringPressed = radar.leadOne.status = False
   car.steeringTorque = 0.
   for _ in range(150):
@@ -1433,3 +1441,4 @@ def test_curve_allows_confirmed_return(queued_frames):
       break
   assert h.auto_overtake_return_in_progress
   assert h.lane_change_state == log.LaneChangeState.laneChangeStarting
+  assert h.auto_overtake_direction == log.LaneChangeDirection.right

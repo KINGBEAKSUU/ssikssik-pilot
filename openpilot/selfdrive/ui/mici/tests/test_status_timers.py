@@ -438,6 +438,15 @@ def test_clock_ui_still_shows_other_alerts_while_stopped(monkeypatch, alert_type
   assert draws == [] and renderer._alert_text1_label.text == alert.text1
 
 
+@pytest.mark.parametrize('alert_type', ['autoOvertake/warning', 'autoOvertakeReturn/warning'])
+def test_robot_face_shows_overtake_notices(monkeypatch, alert_type):
+  renderer, ns, _, _, _ = make_renderer(monkeypatch)
+  ns['ui_state'].robot_ui = True
+  alert = ns['Alert']('자동 추월 중', size=1, alert_type=alert_type)
+  renderer.get_alert = lambda _: alert
+  assert renderer.will_render()[0] is alert
+
+
 @pytest.mark.parametrize('status,shown', [('normal', False), ('userPrompt', True), ('critical', True)])
 def test_robot_face_preserves_driver_prompts_and_critical_alerts(monkeypatch, status, shown):
   renderer, ns, _, _, draws = make_renderer(monkeypatch)

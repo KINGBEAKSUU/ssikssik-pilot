@@ -423,6 +423,20 @@
       "subtitle": "가속: {accel}%, 조향: {steer}%",
       "titleFontPx": 80
     },
+    "EVENTS.autoOvertake.WARNING": {
+      "eventName": "autoOvertake",
+      "eventType": "WARNING",
+      "source": "EVENTS",
+      "title": "자동 추월 중",
+      "titleFontPx": 44
+    },
+    "EVENTS.autoOvertakeReturn.WARNING": {
+      "eventName": "autoOvertakeReturn",
+      "eventType": "WARNING",
+      "source": "EVENTS",
+      "title": "추월 후 복귀 중",
+      "titleFontPx": 44
+    },
     "EVENTS.laneChange.WARNING": {
       "eventName": "laneChange",
       "eventType": "WARNING",

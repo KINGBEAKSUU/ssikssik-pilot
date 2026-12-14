@@ -170,6 +170,8 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     stockSccFault @133;
     clampSteerActive @134;
     sleepWarning @135;
+    autoOvertake @136;
+    autoOvertakeReturn @137;
 
     soundsUnavailableDEPRECATED @47;
   }
@@ -1132,6 +1134,7 @@ struct ModelDataV2 {
     laneChangeDouble @37 :Bool; # joongyu01: a double one-touch queued a second lane change (until it starts); cluster message
     atcLaneChange @38 :Bool; # Latched at maneuver start for ATC audio only; never steering/lamp admission.
     cityLaneSignalRequestMonoTime @39 :UInt64; # Current stock-navigation pre-signal attempt, zero outside its preparation phase.
+    autoOvertakeDirection @40 :LaneChangeDirection; # Notification only: left for pass, right for its return.
 
 
     deprecated :group {

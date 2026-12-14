@@ -253,6 +253,14 @@ msgstr "언어 변경"
 msgid "Changing Lanes"
 msgstr "차선을 변경합니다"
 
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "Overtaking on the Left"
+msgstr "왼쪽으로 자동 추월 중"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "Returning to the Right Lane"
+msgstr "추월 후 오른쪽 차로로 복귀 중"
+
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Changing this setting will restart openpilot if the car is powered on."
 msgstr "차량 전원이 켜져 있으면 이 설정을 변경할 때 openpilot이 재시작됩니다."

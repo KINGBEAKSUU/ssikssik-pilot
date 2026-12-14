@@ -142,7 +142,8 @@ class AlertRenderer(Widget):
           and ui_state.sm['carState'].gearShifter == car.CarState.GearShifter.park):
       # Keep the Wayon camera visible in Park. A pending vehicle alert still renders normally.
       timer = None
-    if alert is not None and getattr(ui_state, "robot_ui", False) and alert.status == AlertStatus.normal:
+    if (alert is not None and getattr(ui_state, "robot_ui", False) and alert.status == AlertStatus.normal and
+        alert.alert_type not in ('autoOvertake/warning', 'autoOvertakeReturn/warning')):
       # The face conveys routine notices. Driver prompts and critical alerts keep their normal priority.
       alert = None
       self._prev_alert = None
@@ -235,13 +236,13 @@ class AlertRenderer(Widget):
     # alert_type format is "EventName/eventType" (e.g., "preLaneChangeLeft/warning")
     event_name = alert.alert_type.split('/')[0] if alert.alert_type else ''
 
-    if event_name == 'preLaneChangeLeft':
+    if event_name in ('preLaneChangeLeft', 'autoOvertake'):
       icon_side = IconSide.left
       txt_icon = self._txt_turn_signal_left
       icon_margin_x = 2
       icon_margin_y = 5
 
-    elif event_name == 'preLaneChangeRight':
+    elif event_name in ('preLaneChangeRight', 'autoOvertakeReturn'):
       icon_side = IconSide.right
       txt_icon = self._txt_turn_signal_right
       icon_margin_x = 2
@@ -363,13 +364,7 @@ class AlertRenderer(Widget):
     # alert_type format is "EventName/eventType" (e.g., "preLaneChangeLeft/warning")
     event_name = alert.alert_type.split('/')[0] if alert.alert_type else ''
 
-    if event_name == 'preLaneChangeLeft':
-      bg_height = small_alert_height
-    elif event_name == 'preLaneChangeRight':
-      bg_height = small_alert_height
-    elif event_name == 'laneChange':
-      bg_height = small_alert_height
-    elif event_name == 'clampSteerActive':
+    if event_name in ('preLaneChangeLeft', 'preLaneChangeRight', 'laneChange', 'autoOvertake', 'autoOvertakeReturn', 'clampSteerActive'):
       bg_height = small_alert_height
     elif event_name in ('laneChangeBlocked', 'laneChangeFastCar'):
       bg_height = medium_alert_height

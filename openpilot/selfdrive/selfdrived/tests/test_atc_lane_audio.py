@@ -19,7 +19,7 @@ def audio():
   scope = {
     'LaneChangeState': LCS,
     'LaneChangeDirection': LCD,
-    'EventName': NS(audioLaneChange='lane', audioTurn='turn'),
+    'EventName': NS(audioLaneChange='lane', audioTurn='turn', autoOvertake='pass', autoOvertakeReturn='return'),
     'time': NS(monotonic_ns=lambda: 10_000_000_000),
   }
   exec(compile(ast.Module(body=[fn], type_ignores=[]), str(source), 'exec'), scope)
@@ -140,3 +140,35 @@ def test_late_origin_during_existing_change_does_not_announce(audio):
   audio.sm['modelV2'].meta.atcLaneChange = True
   audio.step()
   assert audio.cues == []
+
+
+@pytest.mark.parametrize('direction,event', [('left', 'pass'), ('right', 'return')])
+def test_overtake_notice_only_for_active_maneuver(audio, direction, event):
+  meta = audio.sm['modelV2'].meta
+  meta.laneChangeDirection = meta.autoOvertakeDirection = direction
+  audio.step(LCS.preLaneChange, f'fork {direction}')
+  assert audio.obj.overtake_event is None
+  audio.step(LCS.laneChangeStarting)
+  assert audio.obj.overtake_event == event
+  assert not audio.cues  # no simultaneous ATC voice
+  audio.step(LCS.laneChangeFinishing)
+  assert audio.obj.overtake_event == event
+  audio.step(LCS.off)
+  assert audio.obj.overtake_event is None
+
+
+@pytest.mark.parametrize('reason', ['manual', 'opposite', 'restart', 'invalid', 'dead'])
+def test_no_late_or_unrelated_overtake_notice(audio, reason):
+  meta = audio.sm['modelV2'].meta
+  meta.atcLaneChange = False
+  meta.autoOvertakeDirection = {'manual': 'none', 'opposite': 'left'}.get(reason, 'right')
+  if reason == 'restart':
+    audio.obj.atc_lane_change_state_last = None
+  audio.sm.valid['modelV2'] = reason != 'invalid'
+  audio.sm.alive['modelV2'] = reason != 'dead'
+  audio.step(LCS.laneChangeStarting)
+  assert audio.obj.overtake_event is None
+  audio.sm.valid['modelV2'] = audio.sm.alive['modelV2'] = True
+  meta.autoOvertakeDirection = 'right'
+  audio.step()
+  assert audio.obj.overtake_event is None
