@@ -1,6 +1,7 @@
 """Optional Hyundai CAN-FD observations, with explicit length and freshness."""
 
 import math
+from typing import NamedTuple
 
 
 def fresh_values(parser, name, address, size, now, max_age_ns=150_000_000):
@@ -10,6 +11,28 @@ def fresh_values(parser, name, address, size, now, max_age_ns=150_000_000):
   if stamp <= 0 or not 0 <= now - stamp <= max_age_ns:
     return None
   return parser.vl.get(name)
+
+
+EV4_STOP_MAX_AGE_NS = 60_000_000
+
+
+class Ev4StopMotion(NamedTuple):
+  wheel_stamp: int
+  reversing: bool
+  stationary: bool
+
+
+def ev4_stop_motion(parser, now):
+  # Use accepted ECAN frames only. EV4 wheel speed is unsigned, including in D.
+  wheels = fresh_values(parser, "WHEEL_SPEEDS", 0xA0, 24, now, EV4_STOP_MAX_AGE_NS)
+  tcs = fresh_values(parser, "TCS", 0x175, 24, now, EV4_STOP_MAX_AGE_NS)
+  esp = fresh_values(parser, "ESP_STATUS", 0x60, 32, now, EV4_STOP_MAX_AGE_NS)
+  if wheels is None or tcs is None or esp is None or tcs.get("ESC_StdStillVal") not in (0, 1) or esp.get("AVH_Sta") not in (0, 1):
+    return None
+  # kia_ev4_rx_bus0: WHEEL_DIRECTION_3 and _4 occupy bits 60..61 and 62..63.
+  directions = parser.dat[0xA0][7] >> 4
+  return Ev4StopMotion(max(parser.ts_nanos["WHEEL_SPEEDS"].values()), directions == 0xA,
+                       directions == 0 and tcs["ESC_StdStillVal"] == 1)
 
 
 def ev4_lane_position(camera, now):

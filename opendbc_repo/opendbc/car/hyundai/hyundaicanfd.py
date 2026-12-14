@@ -35,7 +35,7 @@ def apply_accel_jerk_limit(a_raw: float, a_value_last: float, jerk_u: float, jer
 
 
 def apply_canfd_stopping(values, CS, controller, accel, previous_value, jerk_u, jerk_l, smooth_lead_stop=False):
-  """Apply the zero-aReq stopping sequence after the normal SCC interlocks."""
+  """Apply the stopping sequence after the normal SCC interlocks."""
   if controller is None:
     return
 
@@ -56,6 +56,7 @@ def apply_canfd_stopping(values, CS, controller, accel, previous_value, jerk_u, 
     jerk_u=max(0.0, min(jerk_u, 5.0)), jerk_l=max(1.0, min(jerk_l, 5.0)),
     smooth_lead_stop=smooth_lead_stop and not soft_hold and CS.CP.carFingerprint in SMOOTH_LEAD_STOP_CAR,
     a_ego=CS.out.aEgo,
+    ev4_motion=None if soft_hold else getattr(CS, "ev4_stop_motion", None),
   )
   if blocked or values["ACCMode"] != 1:
     values.update(StopReq=0, aReqRaw=0.0, aReqValue=0.0, AccelLimitBandLower=0.0)
@@ -71,7 +72,7 @@ def apply_canfd_stopping(values, CS, controller, accel, previous_value, jerk_u, 
     values["AccelLimitBandLower"] = STOP_LOWER_BAND
 
   # Apply only to the final packet, after approach and interlocks select StopReq.
-  # The first StopReq frame already carries zero Raw/Value; Upper may rise next.
+  # Keep any Upper increase separate from the first StopReq frame.
   values["JerkUpperLimit"] = controller.limit_scc_jerk_upper(values["StopReq"], values["JerkUpperLimit"])
 
   if controller.phase != previous_phase:

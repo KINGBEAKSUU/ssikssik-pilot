@@ -131,11 +131,12 @@ The description above concerns upstream control. The final CANFD request overrid
 
 This experimental sequence applies to Hyundai/Kia CANFD openpilot longitudinal control without a separate setting. Conventional CAN vehicles and stock ACC longitudinal control are unchanged.
 
-- `StoppingAccel` still affects the original stop-entry decision and upstream acceleration calculation. However, both aReqRaw and aReqValue are overridden to zero from the first StopReq frame, including soft hold.
-- Initial entry requires the maximum absolute speed input to be at or below 0.7 m/s. After entry, speed rebound, loss of deceleration, time and distance do not release StopReq or trigger retry.
+- `StoppingAccel` affects stop entry and upstream acceleration. Both aReqRaw and aReqValue normally become zero in the first StopReq frame, including soft hold.
+- On EV4, **Ease off the brake before stopping** (`SmoothFinalStop`) carries gentle braking across StopReq entry. It eases the request as wheel motion subsides and the vehicle signals standstill. Confirmed hold returns the request to zero. Repeated reverse indications from both wheels can increase braking up to −0.5 m/s², bounded by speed and upstream demand. Pedal input or loss of the required signals ends this adjustment. Releasing the remaining braking may slightly delay acceleration when restarting.
+- Initial entry requires the maximum absolute speed input to be at or below 0.10 m/s. After entry, speed rebound, loss of deceleration, time and distance do not release StopReq or trigger retry.
 - An increase in jerkUpper is blocked on the first StopReq frame; the ordinary value is allowed from the next frame. Decreases are immediate. InfoDisplay and byte7 remain zero, and the lower band remains the fixed experimental value 0.20.
 - Existing departure decisions, disengagement, pedal, CAN and gear interlocks remain. The brake-input exception requires an armed soft hold with every speed input at or below 0.10 m/s.
-- Exception, only with [`StopGoLongAssist`](settings.md#stop-go-assist) `1` or higher: if the car moves after a stop the SCC never confirmed as held, StopReq stays on and aReq is −0.5 m/s² until the SCC reports the hold.
+- [`StopGoLongAssist`](settings.md#stop-go-assist) at level 1 or higher adds a separate correction. If the car moves after a stop without a confirmed SCC hold, StopReq stays on and aReq is −0.5 m/s² until the SCC reports the hold.
 
 > [!CAUTION]
 > This trial adopts part of an observed stock sequence; complete stopping and prevention of rolling have not been validated on the vehicle.

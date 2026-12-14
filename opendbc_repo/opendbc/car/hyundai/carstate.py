@@ -16,7 +16,9 @@ from opendbc.car.hyundai.navi_turn import NaviTurn
 from opendbc.car.hyundai.section_average import SectionAverage
 from opendbc.car.hyundai.steering_touch import HyundaiSteeringTouch
 from opendbc.car.hyundai.rear_gap import ev4_rear_targets, tbt_bsd_inputs
-from opendbc.car.hyundai.canfd_signals import SteeringRateSign, ev4_drive_power_estimate, ev4_lane_position, ev4_mainline_lane_count, fresh_values, front_bsd
+from opendbc.car.hyundai.canfd_signals import (
+  SteeringRateSign, ev4_drive_power_estimate, ev4_lane_position, ev4_mainline_lane_count, ev4_stop_motion, fresh_values, front_bsd,
+)
 from opendbc.car.hyundai.lane_line_time import lane_line_time
 from opendbc.car.hyundai.vehicle_gps import VehicleGPS, register_vehicle_gps
 from opendbc.car.hyundai.values import HYUNDAI_FLAG_BITS as _HF, CAR, DBC, Buttons, CarControllerParams, CAMERA_SCC_CAR, \
@@ -369,6 +371,7 @@ class CarState(CarStateBase):
     # for CANFD parsing
     self.scc_control = None
     self.canfdSccHoldActive = False
+    self.ev4_stop_motion = None
     self.lfa = None
     self.lfa_alt = None
     self.lfahda_cluster = None
@@ -3952,6 +3955,8 @@ class CarState(CarStateBase):
 
     avh_state = cp.vl["ESP_STATUS"]["AVH_Sta"]
     self.canfdSccHoldActive = avh_state == 1
+    if self.CP.carFingerprint == CAR.KIA_EV4:
+      self.ev4_stop_motion = ev4_stop_motion(cp, now) if ret.vEgoRaw < 1.0 else None
     avh_lamp = cp.vl["ESP_STATUS"]["AVH_LAMP"]
     ret.brakeHoldActive, self.canfdAvhReleaseGraceFrames = update_canfd_auto_hold_interlock_state(
       avh_state, avh_lamp, self.canfdOemBrakeHoldLatched, self.canfdAvhReleaseGraceFrames,
