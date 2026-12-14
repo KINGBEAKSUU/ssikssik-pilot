@@ -16,6 +16,16 @@
 
 [설치 프로그램](launch_env.sh)이 기기에 맞는 이미지를 선택합니다. C3와 C3X는 OS 버전이 같아도 부팅 이미지가 다릅니다. **C4용 bt2는 C3 계열에 설치하지 마세요.** 3X Lite 사용자는 [기기 하드웨어 설정](docs/user/ko/settings.md)에서 `HardwareC3xLite` 항목도 확인하세요.
 
+### Carrot 버전과 비교
+
+같은 openpilot 버전이라도 브랜치와 시점에 따라 AGNOS가 다릅니다. 아래 표는 Carrot의 각 커밋을 비교한 것입니다. 씩씩파일럿 설치에는 위의 기기별 표를 참고하세요.
+
+| Carrot 브랜치·시점 | openpilot | AGNOS | 대상 기기 |
+| --- | --- | --- | --- |
+| [carrot-ssikssik](https://github.com/ssikssik/openpilot/commit/9fab6f9022b14741d40f4cd580734f966596367c) | 0.11.1 | `19.8-carrot-bt1` | C4 중심, C3·C3X 호환 |
+| [이전 Carrot 버전](https://github.com/ssikssik/openpilot/commit/d1d4ef7ce3b3ddf2cd64f65e3bbaeb703ac1a145) | 0.11.1 | `19.6.3-carrot` | C3·C3X·C4 |
+| [c3-wip](https://github.com/ssikssik/openpilot/commit/f2118063e379fa7f5e0d1c0364910b79864ca553) | 0.9.9 | `12.4` | C3·C3X |
+
 ### 순정 openpilot과 비교
 
 2026년 12월 14일에 확인한 **comma.ai 순정 배포 브랜치** 기준입니다. 기기별 배포 시점에 따라 [씩씩파일럿이 참고한 소스의 AGNOS 버전](https://github.com/commaai/openpilot/blob/825e2ae257c71c006870175b6ad510b2e501dfe2/launch_env.sh)과 다를 수 있습니다.
