@@ -43,9 +43,15 @@ PC 오프라인 핫픽스로 기록한 카드의 실물 첫 부팅 시험은 아
 
 ### 지원 장치
 
-- comma three(C3)
-- comma 3X(C3X)
-- comma four(C4)
+> **`carrot-ssikssik`은 comma four(C4)를 기준으로 개발합니다.** comma three(C3)와 comma 3X(C3X)도 지원 대상이지만, C4에서 정상 동작하는 기능이 C3 계열에서는 제대로 작동하지 않을 수 있습니다.
+
+| 브랜치·시점 | openpilot | AGNOS | 대상 기기 |
+| --- | --- | --- | --- |
+| 현재 `carrot-ssikssik` | 0.11.1 | `19.8-carrot-bt1` | C4 중심, C3·C3X 호환 |
+| [이전 Carrot 버전](https://github.com/ssikssik/openpilot/commit/d1d4ef7ce) | 0.11.1 | `19.6.3-carrot` | C3·C3X·C4 |
+| [기존 c3-wip](https://github.com/ssikssik/openpilot/tree/c3-wip) | 0.9.9 | `12.4` | C3·C3X용 구버전 |
+
+같은 openpilot 버전이라도 브랜치와 시점에 따라 필요한 AGNOS가 달라집니다. 현재 브랜치에서 C3는 [전용 부팅 이미지](openpilot/system/hardware/tici/agnos-tici.json)를 사용하고, C3X와 C4는 [부팅 이미지](openpilot/system/hardware/tici/agnos.json)를 공유합니다. 표의 이전 버전은 비교용입니다.
 
 일부 비정품·클론 장치에도 제한적인 호환성을 제공하지만 하드웨어 구성과 품질이 일정하지 않습니다. 특히 운전자용 카메라가 없거나 정상적으로 지원되지 않는 장치가 있으므로 이러한 구성은 권장하지 않으며, 장치별 호환성과 Driver Monitoring 동작을 보장하지 않습니다.
 
@@ -134,9 +140,15 @@ A prebuilt `carrot` branch is also public, but it is not actively maintained. Th
 
 ### Supported devices
 
-- comma three (C3)
-- comma 3X (C3X)
-- comma four (C4)
+> **Development of `carrot-ssikssik` focuses on comma four (C4).** The comma three (C3) and comma 3X (C3X) are also supported, but features that work on C4 may have issues on C3 or C3X.
+
+| Branch or revision | openpilot | AGNOS | Target devices |
+| --- | --- | --- | --- |
+| Current `carrot-ssikssik` | 0.11.1 | `19.8-carrot-bt1` | C4 primary, C3 and C3X compatible |
+| [Earlier Carrot revision](https://github.com/ssikssik/openpilot/commit/d1d4ef7ce) | 0.11.1 | `19.6.3-carrot` | C3, C3X, C4 |
+| [Legacy c3-wip](https://github.com/ssikssik/openpilot/tree/c3-wip) | 0.9.9 | `12.4` | C3 and C3X |
+
+The required AGNOS version can vary across branches and revisions even when the openpilot version is the same. On this branch, C3 uses a [dedicated boot image](openpilot/system/hardware/tici/agnos-tici.json). C3X and C4 [share a boot image](openpilot/system/hardware/tici/agnos.json). Older versions are listed for comparison only.
 
 Limited compatibility is provided for some non-genuine or clone devices, but their hardware configuration and quality are not consistent. Some do not have a usable driver-facing camera. These configurations are not recommended, and device compatibility or Driver Monitoring operation is not guaranteed.
 
@@ -225,9 +237,15 @@ i.carrotpilot.app/carrot-wip
 
 ### 支持设备
 
-- comma three (C3)
-- comma 3X (C3X)
-- comma four (C4)
+> **`carrot-ssikssik` 主要针对 comma four（C4）开发。** 同时支持 comma three（C3）和 comma 3X（C3X），但在 C4 上正常运行的功能在 C3 系列设备上可能会出现问题。
+
+| 分支或版本 | openpilot | AGNOS | 适用设备 |
+| --- | --- | --- | --- |
+| 当前 `carrot-ssikssik` | 0.11.1 | `19.8-carrot-bt1` | 以 C4 为主，兼容 C3 和 C3X |
+| [早期 Carrot 版本](https://github.com/ssikssik/openpilot/commit/d1d4ef7ce) | 0.11.1 | `19.6.3-carrot` | C3、C3X、C4 |
+| [旧版 c3-wip](https://github.com/ssikssik/openpilot/tree/c3-wip) | 0.9.9 | `12.4` | C3 和 C3X |
+
+即使 openpilot 版本相同，不同分支和修订版本所需的 AGNOS 也可能不同。当前分支中，C3 使用[专用启动镜像](openpilot/system/hardware/tici/agnos-tici.json)，C3X 和 C4 [共用启动镜像](openpilot/system/hardware/tici/agnos.json)。旧版本仅供对照。
 
 部分非原厂或克隆设备也提供有限兼容性，但其硬件配置和质量并不一致。特别是部分设备没有可用的驾驶员正视摄像头，或者其摄像头支持不正常。这些配置不推荐使用，也不保证设备兼容性或 Driver Monitoring 行为。
 
