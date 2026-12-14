@@ -2,13 +2,11 @@
 
 function bindDeviceTabEvents(container) {
   const usb = container.querySelector("#jetlinkUsb");
-  const model = container.querySelector("#jetlinkModel");
-  if (usb && model) {
-    const save = async (action, value) => {
+  if (usb) {
+    usb.onchange = async () => {
       usb.disabled = true;
-      model.disabled = true;
       try {
-        await postJson("/api/egpu/model/library", { action, model: value });
+        await postJson("/api/egpu/model/library", { action: "orin_usb", model: usb.checked });
       } catch (error) {
         showAppToast(error.message, { tone: "error" });
       }
@@ -16,8 +14,6 @@ function bindDeviceTabEvents(container) {
         await renderDeviceItems("Device", false);
       }
     };
-    usb.onchange = () => save("orin_usb", usb.checked);
-    model.onchange = () => save("orin", model.value);
   }
   bindDeviceDisabledControls(container);
   bindDeviceToggleRows(container);
