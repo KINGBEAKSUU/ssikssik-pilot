@@ -56,6 +56,9 @@ def test_check_again_before_activation(setup, monkeypatch, cancel):
   state, op, client = setup
   commands = []
   def send(msg, seq, data, timeout):
+    assert msg == u.P.Msg.HELLO_REQ
+    assert set(data["client"]) == {"name", "nonce", "ssikssik_update"}
+    assert data["client"]["name"] == "provision"
     commands.append(data["client"]["ssikssik_update"])
   def receive(*args):
     if cancel and commands[-1] == "data ":

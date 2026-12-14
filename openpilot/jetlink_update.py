@@ -92,7 +92,9 @@ def update(op, client, hello, stopped, progress):
   def exchange(line):
     check()
     seq = client._next_seq()
-    fields = {"name": client.name, "nonce": client.nonce, "ssik_n16": 1, "ssikssik_update": line}
+    # Update packets never carry inference frames. A normal hello renegotiates
+    # model capabilities after a cancelled transfer or a server restart.
+    fields = {"name": client.name, "nonce": client.nonce, "ssikssik_update": line}
     client.t.send_json(P.Msg.HELLO_REQ, seq, {"client": fields}, timeout=2.)
     msg = client._expect(P.Msg.HELLO_RESP, seq, 6.)
     return json.loads(bytes(msg.payload))["ssikssik_update"]
