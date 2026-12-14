@@ -9,6 +9,40 @@ let carScreenHideTimer = null;
 let carScreenTransitionToken = 0;
 
 
+function isPopupBackdrop(target, point) {
+  if (target?.matches?.("dialog[open]")) {
+    // A native dialog also receives clicks on its ::backdrop and its own padding.
+    if (!point) return false;
+    const rect = target.getBoundingClientRect();
+    return point.clientX < rect.left || point.clientX >= rect.right ||
+      point.clientY < rect.top || point.clientY >= rect.bottom;
+  }
+  return target?.matches?.(".app-dialog__backdrop, .setting-sheet-backdrop, .setting-search-backdrop, .training-guide-modal, .dashcam-player-overlay, .clip-share");
+}
+
+function bindPopupBackdrops() {
+  let pressedBackdrop = null;
+  document.addEventListener("pointerdown", (event) => {
+    pressedBackdrop = event.button === 0 && isPopupBackdrop(event.target, event) ? event.target : null;
+  }, true);
+  document.addEventListener("pointercancel", () => { pressedBackdrop = null; }, true);
+  document.addEventListener("click", (event) => {
+    const pressed = pressedBackdrop;
+    pressedBackdrop = null;
+    const dialog = event.target;
+    if (!event.detail || !isPopupBackdrop(dialog, event)) return;
+    // A drag from the content can produce a click on its parent overlay.
+    if (pressed !== dialog) {
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (!dialog.matches("dialog.tools-sheet[open]")) return;
+    // Respect cancel handlers, including the lock during an update.
+    if (typeof dialog.requestClose === "function") dialog.requestClose();
+    else if (dialog.dispatchEvent(new Event("cancel", { cancelable: true })) && dialog.open) dialog.close();
+  }, true);
+}
+
 function disableViewportZoomGestures() {
   const preventGesture = (e) => {
     if (e.cancelable) e.preventDefault();
@@ -25,11 +59,17 @@ function disableViewportZoomGestures() {
   let lastTouchEnd = 0;
   document.addEventListener("touchend", (e) => {
     const now = Date.now();
+    // A quick tap outside a newly opened popup must still generate a click.
+    if (isPopupBackdrop(e.target, e.changedTouches?.[0])) {
+      lastTouchEnd = now;
+      return;
+    }
     if (e.cancelable && now - lastTouchEnd <= 300) e.preventDefault();
     lastTouchEnd = now;
   }, { passive: false });
 }
 
+bindPopupBackdrops();
 disableViewportZoomGestures();
 
 
