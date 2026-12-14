@@ -15,11 +15,15 @@ COMPACT_WIDTH = 80
 COMPACT_TOP = 142
 
 
+def _warning_pair(width: int, height: int):
+  asset = 'icons_mici/onroad/blind_spot_left.png'
+  return gui_app.texture(asset, width, height), gui_app.texture(asset, width, height, flip_x=True)
+
+
 class BlindSpotIndicators:
   def __init__(self):
-    self._left = gui_app.texture('icons_mici/onroad/blind_spot_left.png', 108, 128)
-    self._right = gui_app.texture('icons_mici/onroad/blind_spot_left.png', 108, 128, flip_x=True)
-    self._right_compact = gui_app.texture('icons_mici/onroad/blind_spot_left.png', COMPACT_WIDTH, 90, flip_x=True)
+    self._icons = _warning_pair(108, 128)
+    self._compact_icons = _warning_pair(COMPACT_WIDTH, 90)
     self._left_alpha = FirstOrderFilter(0, 0.15, 1 / gui_app.target_fps)
     self._right_alpha = FirstOrderFilter(0, 0.15, 1 / gui_app.target_fps)
     self.reset()
@@ -51,10 +55,11 @@ class BlindSpotIndicators:
   def detected(self) -> bool:
     return self.left_visible or self.right_opacity > 0.
 
-  def render(self, rect: rl.Rectangle, *, compact_right: bool = False):
+  def render(self, rect: rl.Rectangle, *, compact: bool = False):
     # Keep the same layout through the entire fade, including after the detection clears.
-    right = self._right_compact if compact_right else self._right
-    for texture, alpha, x, y in ((self._left, self._left_alpha.x, rect.x + SIDE_MARGIN, 100),
-                                 (right, self.right_opacity, rect.x + rect.width - SIDE_MARGIN - right.width, COMPACT_TOP if compact_right else 100)):
+    left, right = self._compact_icons if compact else self._icons
+    y = int(rect.y + (COMPACT_TOP if compact else 100))
+    for texture, alpha, x in ((left, self._left_alpha.x, rect.x + SIDE_MARGIN),
+                              (right, self.right_opacity, rect.x + rect.width - SIDE_MARGIN - right.width)):
       if alpha > 0.01:
-        rl.draw_texture_ex(texture, rl.Vector2(int(x), int(rect.y + y)), 0., 1., rl.Color(255, 255, 255, int(255 * alpha)))
+        rl.draw_texture_ex(texture, rl.Vector2(int(x), y), 0., 1., rl.Color(255, 255, 255, int(255 * alpha)))

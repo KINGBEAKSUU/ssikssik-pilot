@@ -82,7 +82,7 @@ class WayonHud:
     car_state = sm["carState"]
     critical = hud._show_wheel_critical
     if not critical and not hud._status_timer_visible:
-      self._blind_spots.render(rect, compact_right=hud.lane_position_visible)
+      self._blind_spots.render(rect, compact=hud.lane_position_visible)
     # The original Wayon icons replace the ordinary wheel; critical warnings win.
     show_wheel = not bsm_visible and (lateral_active or (fresh and ui_state.status != UIStatus.DISENGAGED))
     self._wheel_alpha.update(255 if critical else 230 if show_wheel else 0)
