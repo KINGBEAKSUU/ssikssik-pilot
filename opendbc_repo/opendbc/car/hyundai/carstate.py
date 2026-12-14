@@ -8,6 +8,7 @@ from opendbc.can import CANDefine, CANParser
 from opendbc.car import Bus, create_button_events, structs, DT_CTRL
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.carlog import carlog
+from opendbc.car.hyundai.ev4_fork_lane import Ev4ForkLane
 from opendbc.car.hyundai.ev4_fork_preview import Ev4ForkPreview
 from opendbc.car.hyundai.hyundaicanfd import CanBus
 from opendbc.car.hyundai.navi_speedcam import SpeedcamPolicy
@@ -383,6 +384,7 @@ class CarState(CarStateBase):
     self.canfd_ev4_navi = CP.carFingerprint == CAR.KIA_EV4
     self.gv80_navi = CP.carFingerprint == CAR.GENESIS_GV80
     self.ev4_fork_preview = Ev4ForkPreview() if self.canfd_ev4_navi else None
+    self.ev4_fork_lane = Ev4ForkLane() if self.canfd_ev4_navi else None
     self.navi_turn = NaviTurn(self.canfd_wrapped_navi or self.canfd_ev4_navi)
     self.canfd_wrapped_navi_full = self.canfd_ev4_navi
     self.hda_info_msg = CANFD_HDA_INFO_MSG if (self.canfd_wrapped_navi or self.canfd_ev4_navi) else "HDA_INFO_4A3"
@@ -3482,6 +3484,10 @@ class CarState(CarStateBase):
     self._update_vehicle_navi_curve_output(ret, link_class, frw_info, hda_fresh, now_ns=now_ns, tbt_pending=tbt_pending)
     self._update_vehicle_navi_junction_output(ret, link_class, frw_info, hda_fresh)
     ret.vehicleNaviIsolatedRightFork = self._isolated_right_fork(ret, link_class, hda_fresh and not tbt_pending)
+    fork_lane = getattr(self, 'ev4_fork_lane', None)
+    if fork_lane is not None:
+      fork_lane.update(cp, self.totalDistance, ret, live=hda_fresh and link_class == 1 and not tbt_pending,
+                       reset_time=self.vehicleNaviRouteResetTimestamp)
     preview = getattr(self, 'ev4_fork_preview', None)
     if preview is not None:
       preview.update(cp, self.totalDistance, ret,

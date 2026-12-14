@@ -2151,9 +2151,13 @@ class DesireHelper:
     highway_distance, city_distance = self._pre_lane_distances()
     pre_lane_enabled = (highway_distance if self._controlled_access_road(carstate) else city_distance) > 0
     position = self.lane_position
+    # Native CAN receipts use the system boot clock, including suspend time.
+    stock_now_ns = (time.clock_gettime_ns(getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC))
+                    if self.ev4_lane_checks and getattr(carstate, 'vehicleNaviForkLaneHold', False) else 0)
     lane_satisfied = (atc_valid and prev_lane_change_state in (LaneChangeState.off, LaneChangeState.preLaneChange) and
                       atc_lane_change_unneeded(carstate, carrotMan, sensor_lane=position.current_lane,
                                                sensor_count=position.total_lanes,
+                                               stock_now_ns=stock_now_ns,
                                                confidence_percent=position.confidence * 100 if position.source == 'sensor' else 0))
     stock_city_side = (city_signal_direction(carstate, carrotMan, city_distance > 0, city_distance)
                        if self.city_lane_signal_enabled else BLINKER_NONE)

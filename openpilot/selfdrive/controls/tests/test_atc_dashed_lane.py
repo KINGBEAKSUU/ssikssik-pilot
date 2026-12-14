@@ -5,6 +5,7 @@ import pytest
 from openpilot.cereal import car, log
 from openpilot.selfdrive.controls.lib.desire_helper import DesireHelper
 from openpilot.selfdrive.controls.lib.desire_lib.fork_cancel import ForkCancel
+from openpilot.selfdrive.controls.lib.desire_lib.lane_estimator import atc_lane_change_unneeded
 
 LCS = log.LaneChangeState
 
@@ -29,11 +30,14 @@ def drive(monkeypatch):
   radar = log.RadarState.new_message()
   nav = NS(atcType='', carrotCmdIndex=0, carrotCmd='', carrotArg='')
   state = NS(h=helper, cs=cs, md=md, radar=radar, nav=nav, now=10.0, valid=True, indicator_valid=False, lateral=True, stale_line=False)
+  state.stock_tbt_age = None
 
   def step(n=1, probability=0.5):
     for _ in range(n):
       state.now += 0.05
       cs.laneLineInfoMonoTime = int((state.now - (1.0 if state.stale_line else 0.01)) * 1e9)
+      if state.stock_tbt_age is not None:
+        cs.vehicleNaviStockTbtMonoTime = int((state.now - state.stock_tbt_age) * 1e9)
       helper.update(cs, md, state.lateral, probability, nav, radar, atc_valid=state.valid, indicator_valid=state.indicator_valid)
     return helper.lane_change_state
 
@@ -1235,3 +1239,141 @@ def test_recommendation_flicker_does_not_clear_cancel_for_same_preparation(drive
   d.nav.atcRecommendedLaneMask = 0
   assert d.step(50) == LCS.off
   assert d.h.atc_active == 2
+
+
+@pytest.fixture
+def stock_fork(drive, monkeypatch):
+  d = drive
+  monkeypatch.setattr('openpilot.selfdrive.controls.lib.desire_helper.time.clock_gettime_ns', lambda clock: int(d.now * 1e9))
+  d.h.ev4_lane_checks = True
+  d.nav.vehicleNaviAtcActive, d.nav.externalRouteActive = True, False
+  d.cs.vehicleNaviMainline = d.cs.vehicleNaviControlledAccessRoad = True
+  d.cs.vehicleNaviTurnSource = 1
+  d.cs.vehicleNaviTurnInfo = d.nav.xTurnInfo = 4
+  d.cs.vehicleNaviTurnDistance = d.nav.xDistToTurn = 180
+  d.cs.vehicleNaviCurrentLane = d.cs.vehicleNaviLaneCount = d.cs.vehicleNaviMappedLaneCount = 2
+  d.cs.vehicleNaviForkLane, d.cs.vehicleNaviForkLaneHold = 3, True
+  d.cs.leftLaneLine = d.cs.rightLaneLine = 15
+  d.stock_tbt_age = .1
+  return d
+
+
+@pytest.mark.parametrize('phase', ['fork left prepare', 'fork left'])
+def test_ev4_stock_fork_stops_at_second_lane_on_left_split(stock_fork, phase):
+  d = stock_fork
+  d.h.atcPreLaneChange = True
+  d.cs.vehicleNaviLaneCount = d.cs.vehicleNaviMappedLaneCount = 4
+  d.cs.vehicleNaviTurnInfo = d.nav.xTurnInfo = 3
+  d.cs.vehicleNaviForkLane = 2
+  d.nav.atcType = phase
+  for _ in range(40):
+    assert d.step() in (LCS.off, LCS.preLaneChange)
+    assert not d.h.atc_pre_lane_move and not d.h.atc_lane_change
+  d.cs.vehicleNaviForkLaneHold = False
+  assert d.step(30) == LCS.laneChangeStarting
+
+
+def test_ev4_stock_fork_waits_for_new_lane_and_stops_only_after_crossing(stock_fork):
+  d = stock_fork
+  assert d.step(35) == LCS.preLaneChange
+  assert d.h.atc_dashed_count == 0
+  # The camera sees the new exit lane while the mainline map still has two.
+  d.cs.vehicleNaviLaneCount, d.cs.vehicleNaviForkLaneHold = 3, False
+  d.cs.tbtRightRearBlocked = True
+  assert d.step(15) == LCS.preLaneChange
+  d.cs.tbtRightRearBlocked = False
+  assert d.step(2) == LCS.preLaneChange
+  assert d.step(8) == LCS.laneChangeStarting and d.h.atc_lane_change
+  d.md.laneLines[2].y[0] = .3
+  d.step()
+  d.cs.vehicleNaviCurrentLane, d.cs.vehicleNaviForkLaneHold = 3, True
+  d.md.laneLines[2].y[0] = 2.1
+  assert d.step() == LCS.laneChangeStarting and d.h.crossing.since >= 0.
+  d.md.laneLines[2].y[0] = 1.8
+  assert d.step(12, probability=0.) == LCS.laneChangeFinishing
+  assert d.step(50, probability=0.) == LCS.preLaneChange
+  assert d.h.atc_repeat_crossed and not d.h.atc_lane_change and d.h.atc_dashed_count == 0
+  # A release must require new dashed-line confirmation.
+  d.cs.vehicleNaviForkLaneHold = False
+  assert d.step(2) == LCS.preLaneChange
+  assert d.step(8) == LCS.laneChangeStarting
+
+
+def test_ev4_stock_fork_preserves_driver_lever(stock_fork):
+  d = stock_fork
+  assert d.step(35) == LCS.preLaneChange
+  d.cs.rightBlinker = d.cs.turnSignalDriverValid = True
+  d.cs.turnSignalDriverDirection = 2
+  assert d.step(5) == LCS.laneChangeStarting
+  assert not d.h.atc_lane_change
+
+
+@pytest.mark.parametrize('changing', [False, True])
+def test_ev4_stock_fork_opening_keeps_countersteer_cancel(stock_fork, changing):
+  d = stock_fork
+  d.h.fork_cancel = ForkCancel()
+  assert d.step(35) == LCS.preLaneChange
+  if changing:
+    d.cs.vehicleNaviLaneCount, d.cs.vehicleNaviForkLaneHold = 3, False
+    assert d.step(10) == LCS.laneChangeStarting
+    d.cs.vehicleNaviCurrentLane, d.cs.vehicleNaviForkLaneHold = 3, True
+  d.cs.steeringPressed, d.cs.steeringTorque = True, 420
+  assert d.step() == LCS.off
+  d.cs.steeringPressed, d.cs.steeringTorque = False, 0.
+  d.cs.vehicleNaviCurrentLane, d.cs.vehicleNaviLaneCount, d.cs.vehicleNaviForkLaneHold = 2, 3, False
+  assert all(d.step() == LCS.off for _ in range(40))
+  if changing:
+    assert d.h.atc_active == 2
+  else:
+    assert d.h.fork_cancel.side == 2
+
+
+@pytest.mark.parametrize('fault', ['stale', 'future', 'carplay', 'external', 'inactive', 'non_ev4'])
+def test_ev4_stock_fork_without_fresh_native_route_keeps_existing_atc(stock_fork, fault):
+  d = stock_fork
+  if fault == 'stale':
+    d.stock_tbt_age = .6
+  elif fault == 'future':
+    d.stock_tbt_age = -.1
+  elif fault == 'carplay':
+    d.stock_tbt_age = None  # Projected guidance has no native TBT receipt.
+  elif fault == 'external':
+    d.nav.externalRouteActive = True
+  elif fault == 'inactive':
+    d.nav.vehicleNaviAtcActive = False
+  else:
+    d.h.ev4_lane_checks = False
+  assert d.step(35) == LCS.laneChangeStarting
+
+
+@pytest.mark.parametrize('field,value', [
+  ('canValid', False), ('vehicleNaviMainline', False), ('vehicleNaviTurnSource', 2),
+  ('vehicleNaviTurnInfo', 3), ('vehicleNaviTurnDistance', 211.), ('vehicleNaviForkLane', 0),
+  ('vehicleNaviTurnDistanceUnconfirmed', True), ('vehicleNaviForkLane', 2), ('vehicleNaviCurrentLane', 1),
+  ('vehicleNaviCurrentLane', 0), ('vehicleNaviLaneCount', 15), ('vehicleNaviMappedLaneCount', 0),
+])
+def test_ev4_stock_fork_invalid_inputs_cannot_hold_atc(stock_fork, field, value):
+  d = stock_fork
+  d.step()
+  now = int(d.now * 1e9)
+  assert atc_lane_change_unneeded(d.cs, d.nav, stock_now_ns=now)
+  setattr(d.cs, field, value)
+  assert not atc_lane_change_unneeded(d.cs, d.nav, stock_now_ns=now)
+
+
+@pytest.mark.parametrize('phase,hold', [
+  ('fork right prepare', True), ('atc right', True), ('fork left', False), ('fork right canceled', False), ('turn right', False),
+])
+def test_ev4_stock_fork_only_holds_matching_lane_change_cue(stock_fork, phase, hold):
+  d = stock_fork
+  d.nav.atcType = phase
+  d.step()
+  assert atc_lane_change_unneeded(d.cs, d.nav, stock_now_ns=int(d.now * 1e9)) == hold
+
+
+@pytest.mark.parametrize('distance', [29, 701])
+def test_ev4_stock_fork_matching_distances_outside_approach_do_not_hold(stock_fork, distance):
+  d = stock_fork
+  d.cs.vehicleNaviTurnDistance = d.nav.xDistToTurn = distance
+  d.step()
+  assert not atc_lane_change_unneeded(d.cs, d.nav, stock_now_ns=int(d.now * 1e9))

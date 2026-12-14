@@ -338,6 +338,8 @@ struct CarState {
   vehicleNaviForkPreview @152 :VehicleNaviForkPreview; # EV4 display only, independent of ATC and exit points
 
   vehicleNaviIsolatedRightFork @153 :Bool; # EV4 IC link: explicit right TBT matches one unambiguous exit stub
+  vehicleNaviForkLane @154 :UInt8; # EV4 inferred mainline fork target from the left (may be a future lane), 0 unknown
+  vehicleNaviForkLaneHold @155 :Bool; # inhibit another automatic lane change only, never authorizes a maneuver
 
   struct VehicleNaviForkPreview {
     distance @0 :Float32; # metres to the nearest corroborated diverge, 0 when absent

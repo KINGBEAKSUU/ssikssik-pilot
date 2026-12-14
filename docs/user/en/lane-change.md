@@ -10,6 +10,10 @@ ATC compares the current lane with ssikssik navigation (7714) recommendations th
 
 ATC prefers the stock camera lane number. When unavailable, a sensor estimate meeting the lane display threshold can also hold an extra move. If lane counts disagree or the recommendation expires or disappears, normal ATC rules apply. Recommendations alone cannot start a change or interrupt one in progress. The lane position display setting is independent.
 
+On the EV4, with native navigation active 30–700 m before a mainline fork, ATC estimates the target lane from the selected route, branch geometry, map and camera lane data. If the two left lanes continue through the fork and the car is in lane 2, ATC can hold a further automatic move to lane 1. For right exits, it waits at the mainline edge until any earlier exit has passed, the selected exit lane has begun and the camera consistently sees the extra lane. Normal lane markings, traffic and driver checks still apply.
+
+The estimate can only inhibit an additional automatic lane change. It can differ from the recommendation on the navigation screen and may arrive late on short exits. Missing lane numbers or inconsistent guidance leave normal ATC rules in effect. This estimate does not apply to CarPlay guidance.
+
 When the driver steers against an ATC lane change, the system cancels both the lane change and the automatic indicator request. The vehicle may finish flashing briefly.
 
 Automatic passes and returns are cancelled the same way. Once the pass or return has been requested, steering against it while it waits to start or while it is under way cancels it, and it is not retried. A cancelled pass schedules no return, and the next automatic pass waits for **Wait before next pass**. EV4 does not start **Wait before next pass** for this cancellation. It keeps its existing 60-second pause of automatic passes and returns instead, and ends that pause early once a change in the surrounding traffic is confirmed. A **Wait before next pass** that was already running still applies.

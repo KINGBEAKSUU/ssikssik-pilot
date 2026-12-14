@@ -28,10 +28,33 @@ class LanePositionEstimate:
   label: str = ""             # e.g. "2/4"
 
 
-def atc_lane_change_unneeded(cs, nav, *, sensor_lane=0, sensor_count=0, confidence_percent=0) -> bool:
+def _stock_fork_hold(cs, nav, now_ns: int) -> bool:
+  if not now_ns or not getattr(cs, 'vehicleNaviForkLaneHold', False) or getattr(nav, 'externalRouteActive', False):
+    return False
+  stamp = cs.vehicleNaviStockTbtMonoTime
+  turn, distance = cs.vehicleNaviTurnInfo, cs.vehicleNaviTurnDistance
+  if not (cs.canValid and cs.vehicleNaviMainline and cs.vehicleNaviTurnSource == 1 and not cs.vehicleNaviTurnDistanceUnconfirmed and
+          stamp > 0 and 0 <= now_ns - stamp <= 550_000_000 and turn in (3, 4) and turn == nav.xTurnInfo and
+          30 <= distance <= 700 and nav.xDistToTurn > 0 and abs(nav.xDistToTurn - distance) <= 30):
+    return False
+  name = 'left' if turn == 3 else 'right'
+  if nav.atcType not in ('fork ' + name, 'fork ' + name + ' prepare', 'atc ' + name):
+    return False
+  lane, count, base = cs.vehicleNaviCurrentLane, cs.vehicleNaviLaneCount, cs.vehicleNaviMappedLaneCount
+  if not (2 <= base <= 5 and count in (base, base + 1) and 1 <= lane <= count):
+    return False
+  if turn == 3:
+    return lane == cs.vehicleNaviForkLane < base
+  # A target outside the current mainline is a forecast, not an open lane.
+  return cs.vehicleNaviForkLane == base + 1 and lane >= base
+
+
+def atc_lane_change_unneeded(cs, nav, *, sensor_lane=0, sensor_count=0, confidence_percent=0, stock_now_ns=0) -> bool:
   """Veto only. Never choose a new direction or grant permission to cross a line."""
+  if getattr(nav, 'vehicleNaviAtcActive', False):
+    return _stock_fork_hold(cs, nav, stock_now_ns)
   mask = getattr(nav, "atcRecommendedLaneMask", 0)
-  if not mask or not getattr(nav, "externalRouteActive", False) or getattr(nav, "vehicleNaviAtcActive", False):
+  if not mask or not getattr(nav, "externalRouteActive", False):
     return False
   count = getattr(nav, "atcLaneCount", 0)
   if not (2 <= count < 15 and 0 < mask < (1 << count) and cs.canValid and
