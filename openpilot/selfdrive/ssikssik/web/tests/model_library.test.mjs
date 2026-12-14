@@ -185,7 +185,7 @@ test('Jetson choices appear first and unlock when offroad with USB enabled', asy
   assert.ok(editor.querySelector('select').disabled);
   const editable = { ...payload, orin_editable: true };
   renderLibrary({ ...editable, orin_can_schedule: true, orin_next_model: orin_models[0][0], orin_progress: "build 65%" });
-  assert.equal(editor.querySelector('button').disabled, false);
+  assert.equal(editor.querySelector('select').disabled, false);
   assert.ok(editor.querySelectorAll('p').some(e => e.textContent === 'build 65%'));
   assert.ok(!editor.querySelectorAll('p').some(e => e.textContent.startsWith('Next drive:')));
   renderLibrary(editable);
@@ -209,7 +209,7 @@ test('Jetson choices appear first and unlock when offroad with USB enabled', asy
   assert.equal(editor.querySelector('select').children.length, 39);
 });
 
-test('onroad requests show the next drive separately and leave the live model and USB toggle alone', async t => {
+test('onroad requests show the next drive separately and keep the current model without offering a USB toggle', async t => {
   const old = { document: globalThis.document, postJson: globalThis.postJson };
   t.after(() => Object.assign(globalThis, old));
   const { editor, root } = setupDocument();
@@ -225,7 +225,7 @@ test('onroad requests show the next drive separately and leave the live model an
   for (const id of [next, current]) {
     const picker = editor.querySelector('select');
     assert.equal(picker.disabled, false);
-    assert.equal(editor.querySelector('button').disabled, true);
+    assert.equal(editor.querySelector('button'), undefined);
     picker.value = id;
     await picker.events.change();
     assert.equal(editor.querySelector('select').value, id);
@@ -236,9 +236,9 @@ test('onroad requests show the next drive separately and leave the live model an
   assert.ok(editor.querySelector('select').disabled);
 });
 
-test('Jetlink USB disables the picker and clears reconnect status without closing the guide', async t => {
-  const old = { document: globalThis.document, postJson: globalThis.postJson };
-  t.after(() => Object.assign(globalThis, old));
+test('the model picker follows USB changes from Device Info without a local switch', t => {
+  const old = globalThis.document;
+  t.after(() => { globalThis.document = old; });
   const { editor } = setupDocument();
   const sha = 'b'.repeat(64);
   const payload = { ...data, orin_models: [[sha, 'N16', sha]], orin_model: sha, orin_editable: true, orin_enabled: true };
@@ -246,20 +246,20 @@ test('Jetlink USB disables the picker and clears reconnect status without closin
   assert.equal(editor.querySelectorAll('jetlink-wifi').length, 0);
   const reconnect = () => editor.querySelectorAll('p').some(p => p.textContent === 'waiting for reconnect');
   assert.ok(reconnect());
-  assert.equal(editor.querySelector('button').attributes['aria-pressed'], 'true');
+  assert.equal(editor.querySelector('button'), undefined);
   editor.querySelector('details').open = true;
   renderLibrary(payload, false, { state: 'ready', severity: 'ok', sha256: sha });
   assert.ok(!reconnect());
   assert.equal(editor.querySelector('details').open, true);
-  const calls = [];
-  globalThis.postJson = async (url, body) => {
-    calls.push(body);
-    return { library: { ...payload, orin_enabled: false } };
-  };
-  await editor.querySelector('button').events.click();
-  assert.deepEqual(calls, [{ action: 'orin_usb', model: false }]);
-  assert.equal(editor.querySelector('button').attributes['aria-pressed'], 'false');
+  renderLibrary({ ...payload, orin_enabled: false });
+  assert.equal(editor.querySelector('button'), undefined);
+  assert.ok(editor.querySelectorAll('p').some(p => p.textContent.includes('Device Info')));
   assert.ok(editor.querySelector('select').disabled);
+  assert.ok(!editor.querySelectorAll('select')[1].disabled);
   assert.ok(!reconnect());
   assert.equal(editor.querySelector('details').open, true);
+  renderLibrary(payload);
+  assert.equal(editor.querySelector('select').disabled, false);
+  assert.equal(editor.querySelector('select').value, sha);
+  assert.ok(reconnect());
 });

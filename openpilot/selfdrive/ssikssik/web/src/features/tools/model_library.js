@@ -2,7 +2,7 @@
 const EN = {
   title: "Driving models", internal: "Internal model",
   pick: "Change", guide: "Model guide", egpu: "eGPU model", boot: "This boot",
-  after_boot: "Next boot", help: "eGPU changes apply after a restart. Select the Jetson model separately with Jetlink USB enabled while parked.",
+  after_boot: "Next boot", help: "eGPU changes apply after a restart. Jetson model selection requires Jetlink USB.",
   internal_saved: "Saved. Park, turn ignition off and reboot comma to apply the internal model.",
   internal_next: "Internal model after restart", internal_help: "Internal model changes apply after reboot. Park, turn ignition off and reboot comma. First use compiles the selected model. External Jetson/eGPU selection is independent.",
   change: "Change model", close: "Close", pending_apply: "Apply after restart",
@@ -10,7 +10,8 @@ const EN = {
   host_running: "Jetlink host running", app_pick: "Sent to Jetlink host",
   noo: "NOO supported", no_noo: "NOO not supported", shared: "N16 supports navigation inputs. Flip Flop, Light speed and Light speed 2 do not.",
   orin_label: "Jetson models", orin_default: "Existing connection",
-  orin_locked: "To change the Jetson model, stop in Park or turn off the ignition, then enable Jetlink USB.",
+  orin_usb_off: "Stop in Park or turn off the ignition, then enable Jetlink USB in Setting → Device → Device Info.",
+  orin_locked: "Stop in Park or turn off the ignition to select a Jetson model.",
   orin_schedule_help: "Your choice is saved for the next drive. Select the current model to cancel.",
   orin_next: "Next drive", orin_queued: "Model saved for the next drive.",
   orin_saved: "Jetson model selection saved.",
@@ -127,7 +128,7 @@ export function renderLibrary(library, force = false, host = null) {
   async function save(kind, model) {
     if (editor.dataset.busy) return;
     editor.dataset.busy = "1";
-    for (const input of editor.querySelectorAll("select, button")) input.disabled = true;
+    for (const input of editor.querySelectorAll("select")) input.disabled = true;
     let nextLibrary = library;
     try {
       const response = await postJson("/api/egpu/model/library", { action: kind, model });
@@ -161,7 +162,7 @@ export function renderLibrary(library, force = false, host = null) {
     if (library.orin_models) orin.disabled = !(library.orin_can_schedule ?? library.orin_editable) || !library.orin_enabled;
     orin.addEventListener("change", () => save("orin", orin.value));
     jetsonCard = modelCard(t("orin_label"), orin, choiceName);
-    if (orin.disabled) note(jetsonCard, t("orin_locked"));
+    if (orin.disabled) note(jetsonCard, t(library.orin_enabled ? "orin_locked" : "orin_usb_off"));
     else if (library.orin_can_schedule && !library.orin_editable) note(jetsonCard, t("orin_schedule_help"));
     if (library.orin_progress) note(jetsonCard, library.orin_progress, "pending");
     else if (nextChoice && !library.orin_editable) note(jetsonCard, `${t("orin_next")}: ${choiceName}`, "pending");
@@ -174,18 +175,6 @@ export function renderLibrary(library, force = false, host = null) {
   }
   jetsonCard ??= part("section", "model-choice");
   if (hostText) note(jetsonCard, hostText, host.severity === "ok" ? "ready" : "");
-  if (library.orin_models) {
-    const usb = part("button", "model-choice__usb", "Jetlink USB");
-    usb.type = "button";
-    usb.setAttribute("aria-pressed", String(!!library.orin_enabled));
-    usb.disabled = !library.orin_editable;
-    usb.addEventListener("click", () => save("orin_usb", !library.orin_enabled));
-    const track = part("span", "c-switch c-switch--sm");
-    track.setAttribute("aria-hidden", "true");
-    track.append(part("span", "c-switch__track"));
-    usb.append(track);
-    jetsonCard.append(usb);
-  }
   if (jetsonCard.children.length) editor.append(jetsonCard);
   const egpuTitle = `${t("next")} (${library.models.length})`;
   const select = document.createElement("select");

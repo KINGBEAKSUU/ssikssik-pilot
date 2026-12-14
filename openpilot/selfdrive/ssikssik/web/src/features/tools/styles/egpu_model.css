@@ -75,7 +75,7 @@
   box-shadow: var(--tl-shadow);
 }
 
-.model-choice__row, .model-choice__usb {
+.model-choice__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -151,7 +151,7 @@
   cursor: pointer;
 }
 .model-choice__change:focus-within { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
-.model-choice__change:has(:disabled), .model-choice__usb:disabled { opacity: .48; cursor: default; }
+.model-choice__change:has(:disabled) { opacity: .48; cursor: default; }
 .model-choice__row:active .model-choice__change { background: var(--tl-fill-press); }
 
 .model-choice__note, .model-guide p {
@@ -172,23 +172,6 @@
   border-radius: 50%;
   margin-right: 7px;
   background: currentColor;
-}
-.model-choice__usb {
-  margin: 14px 0 -4px;
-  padding: 12px 0 4px;
-  width: 100%;
-  border: 0;
-  border-top: 1px solid var(--tl-line);
-  background: none;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--tl-ink);
-}
-.model-choice__usb[aria-pressed="true"] .c-switch__track { background: var(--tl-ink); }
-.model-choice__usb[aria-pressed="true"] .c-switch__track::after {
-  transform: translate(calc(var(--switch-w) - var(--switch-h)), -50%);
-  background: var(--tl-card);
 }
 .model-guide { padding: 0 16px; }
 .model-guide summary {
