@@ -28,7 +28,7 @@ def _settings_catalog_payload(cache_parts: tuple | None = None) -> dict:
   groups, groups_list, categories, _hidden_names = filter_settings_catalog_for_brand(
     groups, groups_list, settings_cache.get("categories"), vehicle.brand, ray_pedal_control=vehicle.ray_pedal_control,
     hda1_ccnc=vehicle.hda1_ccnc, device_type=current_device_type(), fingerprint=vehicle.fingerprint,
-    torque_available=vehicle.torque_available,
+    torque_available=vehicle.torque_available, angle_control=vehicle.angle_control,
   )
   return {
     "path": path,

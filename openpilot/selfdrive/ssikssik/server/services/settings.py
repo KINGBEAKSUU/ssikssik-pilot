@@ -34,6 +34,7 @@ class VehicleSettingsContext:
   hda1_ccnc: bool = False
   fingerprint: str = ""
   torque_available: bool | None = None
+  angle_control: bool = False
 
 
 def current_vehicle_settings_context(params=None) -> VehicleSettingsContext:
@@ -59,7 +60,8 @@ def current_vehicle_settings_context(params=None) -> VehicleSettingsContext:
             switchable = brand == "gm" and fingerprint in ("CHEVROLET_VOLT", "CADILLAC_CT6_ACC")
             torque_available = (cp.steerControlType == car.CarParams.SteerControlType.torque and
                                 (cp.lateralTuning.which() == "torque" or switchable))
-          return VehicleSettingsContext(brand, is_ray_pedal_control(cp), is_hda1_ccnc(cp), fingerprint, torque_available)
+          return VehicleSettingsContext(brand, is_ray_pedal_control(cp), is_hda1_ccnc(cp), fingerprint, torque_available,
+                                        angle_control=cp.steerControlType == car.CarParams.SteerControlType.angle)
   except Exception:
     pass
 
@@ -209,6 +211,7 @@ def filter_settings_catalog_for_brand(
   device_type: str = "",
   fingerprint: str = "",
   torque_available: bool | None = None,
+  angle_control: bool = False,
 ) -> tuple[Dict[str, list], List[Dict[str, Any]], List[Dict[str, Any]] | None, set[str]]:
   """Return a catalog view with brand- and device-restricted settings removed.
 
@@ -240,7 +243,10 @@ def filter_settings_catalog_for_brand(
       hidden_names.update(item["name"] for items in groups.values() for item in items if item["name"].startswith("Tesla"))
     if normalized_brand != "hyundai" or fingerprint != "KIA_EV4":
       hidden_names.add("EV4ShudderDamping")
-    if torque_available is False:
+    if angle_control:
+      # The full group includes NNFF and steering limits as well as the torque coefficients.
+      hidden_names.update(item["name"] for item in groups.get("조향토크", []))
+    elif torque_available is False:
       hidden_names.update(item["name"] for items in groups.values() for item in items if item["name"].startswith("LateralTorque"))
   if not hidden_names:
     return dict(groups), list(groups_list), categories, set()
@@ -249,6 +255,8 @@ def filter_settings_catalog_for_brand(
     group: [item for item in items if item.get("name") not in hidden_names]
     for group, items in groups.items()
   }
+  if not filtered_groups.get("조향토크"):
+    filtered_groups.pop("조향토크", None)
   detail_names = {
     str(item.get("name"))
     for items in filtered_groups.values()
@@ -269,7 +277,7 @@ def filter_settings_catalog_for_brand(
         if not item.get("detail_parent") and not item.get("search_only")
       ),
     }
-    for group in groups_list
+    for group in groups_list if group.get("group") in filtered_groups
   ]
 
   filtered_categories = deepcopy(categories) if categories is not None else None

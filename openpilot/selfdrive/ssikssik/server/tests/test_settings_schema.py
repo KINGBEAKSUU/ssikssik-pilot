@@ -467,17 +467,21 @@ def test_vehicle_settings_visibility(settings, brand, model, steering, tuning, c
   groups, by_name, groups_list = group_index(settings)
   categories = build_menu_categories(settings, by_name)
   filtered, _, menu, hidden = filter_settings_catalog_for_brand(
-    groups, groups_list, categories, vehicle.brand, fingerprint=vehicle.fingerprint, torque_available=vehicle.torque_available)
+    groups, groups_list, categories, vehicle.brand, fingerprint=vehicle.fingerprint, torque_available=vehicle.torque_available,
+    angle_control=vehicle.angle_control)
   names = {item["name"] for items in filtered.values() for item in items}
   menu_names = {k for cat in menu for group in cat["groups"] for section in group["sections"] for k in section["items"]}
   assert names == menu_names == set(by_name) - hidden
   assert tuple(sum(k.startswith(prefix) for k in names) for prefix in ("Tesla", "EV4Shudder", "LateralTorque")) == counts
+  limits_and_nnff = {"NNFF", "CustomSteerMax", "CustomSteerDeltaUp", "CustomSteerDeltaDown",
+                     "CustomSteerDeltaUpLC", "CustomSteerDeltaDownLC"}
+  assert names & limits_and_nnff == (set() if steering == "angle" and model else limits_and_nnff)
   assert {"CruiseButtonTest1", "CruiseButtonTest2", "CruiseButtonTest3", "LaneChangeNeedTorque"} <= names
   assert all(section["items"] for cat in menu for group in cat["groups"] for section in group["sections"])
   assert categories == build_menu_categories(settings, by_name)
 
 
-def test_settings_catalog_and_snapshot_follow_ray_capability_changes(monkeypatch, settings):
+def test_settings_catalog_and_snapshot_follow_vehicle_capability_changes(monkeypatch, settings):
   import importlib.util
   import sys
   import types
@@ -506,11 +510,12 @@ def test_settings_catalog_and_snapshot_follow_ray_capability_changes(monkeypatch
   monkeypatch.setattr(feature, "get_param_values", lambda names, defaults: {
     name: 50 if name == "LongTuningKiV" else defaults[name] for name in names})
   tuning = {"LongTuningKpV", "LongTuningKiV", "LongTuningKf"}
-  monkeypatch.setattr(feature, "read_setting_favorites", lambda: {"favorites": ["LongTuningKiV", "ShowTpms", "ObdBleDongle", "TeslaAutoSpeedLimit", "LateralTorqueCustom"]})
+  favorites = ["LongTuningKiV", "ShowTpms", "ObdBleDongle", "TeslaAutoSpeedLimit", "LateralTorqueCustom", "NNFF", "CustomSteerMax"]
+  monkeypatch.setattr(feature, "read_setting_favorites", lambda: {"favorites": favorites})
   for active, device in ((True, "mici"), (False, "mici"), (True, "tici")):
     monkeypatch.setattr(feature, "current_device_type", lambda device=device: device)
     vehicle = VehicleSettingsContext("hyundai", active, fingerprint="KIA_RAY_EV", torque_available=active)
-    monkeypatch.setattr(feature, "current_vehicle_settings_context", lambda: vehicle)
+    monkeypatch.setattr(feature, "current_vehicle_settings_context", lambda vehicle=vehicle: vehicle)
     catalog = feature._settings_catalog_payload()
     snapshot = feature._settings_snapshot_payload()
     visible = {item["name"] for items in catalog["items_by_group"].values() for item in items}
@@ -520,9 +525,32 @@ def test_settings_catalog_and_snapshot_follow_ray_capability_changes(monkeypatch
     assert "TeslaAutoSpeedLimit" not in visible
     assert ("LateralTorqueCustom" in visible) == active
     assert set(snapshot["values"]) == visible
-    assert snapshot["favorites"] == [name for name in ("LongTuningKiV", "ShowTpms", "ObdBleDongle", "LateralTorqueCustom") if name in visible]
+    assert snapshot["favorites"] == [name for name in favorites if name in visible]
     if active:
       assert snapshot["values"]["LongTuningKiV"] == 50
+
+  from openpilot.cereal import car
+  torque_names = {item["name"] for item in groups["조향토크"]}
+  assert len(torque_names) == 13
+  monkeypatch.setattr(feature, "current_device_type", lambda: "mici")
+  for model, steering in (("KIA_EV4", "angle"), ("GENESIS_GV80", "torque"), ("", "angle")):
+    cp = car.CarParams.new_message(brand="hyundai", carFingerprint=model, steerControlType=steering)
+    cp.lateralTuning.init("torque")
+    params = {"CarParamsPersistent": cp.to_bytes()}
+    monkeypatch.setattr(feature, "current_vehicle_settings_context", lambda params=params: current_vehicle_settings_context(params))
+    snapshot = feature._settings_snapshot_payload()
+    catalog = snapshot["settings"]
+    visible = {item["name"] for items in catalog["items_by_group"].values() for item in items}
+    show = model != "KIA_EV4"
+    assert (visible & torque_names) == (torque_names if show else set())
+    assert any("STEER_TORQUE" in section["id"] for cat in catalog["categories"] for group in cat["groups"]
+               for section in group["sections"]) == show
+    assert any(g["group"] == "조향토크" for g in catalog["groups"]) == show
+    assert set(snapshot["values"]) == visible
+    assert snapshot["favorites"] == [name for name in favorites if name in visible]
+    assert "LaneChangeNeedTorque" in visible
+    if model == "KIA_EV4":
+      assert "EV4ShudderDamping" in visible
 
 
 def test_c3x_lite_hardware_setting_is_exposed(settings, params):
