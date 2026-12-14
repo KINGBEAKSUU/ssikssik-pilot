@@ -142,6 +142,27 @@ def test_segmented_single_road_vertices_do_not_self_reject_match_ego():
   assert synth.last_failure is None
 
 
+@pytest.mark.parametrize('direction', [1, -1])
+def test_nearby_fork_or_merge_is_not_a_single_road(direction):
+  roads = [([(-1.5, -150), (-1.5, 2.8 * direction), (-1.5, 350)], 'primary', 'none', True)]
+  branch = [(-1.5, 2.8 * direction), (5, 350 * direction)]
+  roads.append((branch[::direction], 'primary', 'none', True))
+  synth = VehicleNaviRouteSynthesizer()
+  assert synth.synthesize(_gps(), _inst('continue', 'straight', 300),
+                          MapRenderer(_FakeMapboxArchive(roads)), now=10.) is None
+  assert synth.last_failure == 'match_ego'
+
+
+def test_missing_tiles_distinguished_from_empty_map():
+  synth = VehicleNaviRouteSynthesizer()
+  for complete, expected in [(False, 'tiles'), (True, 'no_roads')]:
+    renderer = NS(view_roads=lambda lon, lat, ready=complete: ([], ready))
+    assert synth.synthesize(_gps(), _inst('continue', 'straight', 300), renderer, now=10.) is None
+    assert synth.last_failure == expected
+  synth.reset()
+  assert synth.last_failure is None
+
+
 def test_equally_plausible_nearby_turns_do_not_choose_arbitrarily():
   roads = [([(0, -150), (0, 350)], 'primary', 'none', True)]
   roads += [([(0, y), (220, y)], 'secondary', 'none', True) for y in (70, 90)]
