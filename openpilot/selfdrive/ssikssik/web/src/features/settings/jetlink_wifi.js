@@ -9,7 +9,7 @@ export function wifiActions(view) {
   return ["find", "stop"];
 }
 
-// Both entry points share the same controls. Poll only while a panel is visible.
+// Only poll while the sharing card is visible on the Network page.
 if (globalThis.customElements) {
   customElements.define("jetlink-wifi", class extends HTMLElement {
     connectedCallback() {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { wifiActions } from "../src/features/tools/jetlink_wifi.js";
+import { wifiActions } from "../src/features/settings/jetlink_wifi.js";
 
 test("Jetson trust requires the USB fingerprint, enabled USB and stationary editing", () => {
   const confirm = { enabled: true, editable: true, state: "confirm", peer: "a".repeat(64) };

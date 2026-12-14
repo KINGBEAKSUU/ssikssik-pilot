@@ -243,6 +243,7 @@ test('Jetlink USB disables the picker and clears reconnect status without closin
   const sha = 'b'.repeat(64);
   const payload = { ...data, orin_models: [[sha, 'N16', sha]], orin_model: sha, orin_editable: true, orin_enabled: true };
   renderLibrary(payload);
+  assert.equal(editor.querySelectorAll('jetlink-wifi').length, 0);
   const reconnect = () => editor.querySelectorAll('p').some(p => p.textContent === 'waiting for reconnect');
   assert.ok(reconnect());
   assert.equal(editor.querySelector('button').attributes['aria-pressed'], 'true');

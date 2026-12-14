@@ -113,7 +113,7 @@ Manage `ONNX Lane and BSD Detection` in **Settings → Driving → Steering → 
 ### Jetson Wi-Fi sharing
 
 1. With the ignition off or the car stationary in Park, connect the Jetson via USB. Connect comma to the WPA2/WPA3 Personal network you want to share.
-2. In **Settings → Device → Device Info** or **Tools → Driving models**, enable **Jetlink USB** and choose **Find Jetson**.
+2. Enable **Jetlink USB** in **Settings → Device → Device Info**. Open **Device → Network** and choose **Find Jetson** under **Jetson Wi-Fi sharing**.
 3. Check the connected Jetson's fingerprint before choosing **Trust and share**. While parked, comma shares its current network with the trusted Jetson over USB. You do not need to enter a password in the browser.
 
 **Sync now** sends the current network again. **Wi-Fi details sent** confirms that the Jetson accepted the request. Check the Jetson for actual network connectivity.

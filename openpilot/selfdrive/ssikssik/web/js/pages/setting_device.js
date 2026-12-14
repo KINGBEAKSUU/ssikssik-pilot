@@ -468,19 +468,26 @@ async function renderDeviceItems(groupId, showItemsScreen = true, options = {}) 
   // (setting-section-block > setting-group-card > setting-group-card__body) so
   // the device submenu looks identical, not the old flat rows.
   const deviceItemsHtml = renderDeviceGroupItems(groupId, values, jetlink);
-  const nextHtml = deviceItemsHtml
-    ? `<div class="setting-section-block"><div class="setting-group-card"><div class="setting-group-card__body">${deviceItemsHtml}</div></div></div>`
-    : `<div class="muted mt-md text-center">-</div>`;
-  if (silentRefresh && itemsContainer.innerHTML === nextHtml) {
+  const card = html => `<div class="setting-section-block"><div class="setting-group-card"><div class="setting-group-card__body">${html}</div></div></div>`;
+  const nextHtml = deviceItemsHtml ? card(deviceItemsHtml) : `<div class="muted mt-md text-center">-</div>`;
+  let target = itemsContainer;
+  if (groupId === "Network") {
+    // Network scans refresh every three seconds. Keep the sharing card and any pending approval mounted.
+    if (!itemsContainer.querySelector("[data-network-rows]")) {
+      itemsContainer.innerHTML = card('<jetlink-wifi class="setting device-setting"></jetlink-wifi>') + '<div data-network-rows></div>';
+    }
+    target = itemsContainer.querySelector("[data-network-rows]");
+  }
+  if (silentRefresh && target.innerHTML === nextHtml) {
     syncDeviceNetworkRefresh();
     syncDeviceSshRefresh();
     return;
   }
-  itemsContainer.innerHTML = nextHtml;
+  target.innerHTML = nextHtml;
   if (!silentRefresh && options.animateItems !== false && !willSlide) {
     applyDeviceItemsStagger(itemsContainer);
   }
-  bindDeviceTabEvents(itemsContainer);
+  bindDeviceTabEvents(target);
   syncDeviceGroupActiveState(groupId);
   syncDeviceGroupChrome(groupId);
   syncDeviceNetworkRefresh();
@@ -536,7 +543,7 @@ function renderDeviceGroupItems(groupId, values, jetlink = null) {
       language: data.LanguageSetting || "main_en",
       languages: DEVICE_LANGUAGES,
     });
-    if (jetlink) html += renderJetlinkSettings(jetlink) + '<jetlink-wifi class="setting device-setting"></jetlink-wifi>';
+    if (jetlink) html += renderJetlinkSettings(jetlink);
     return html;
   }
 

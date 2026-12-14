@@ -7,7 +7,6 @@ import "./web_settings/drive_layout.js";
 import "./web_settings/controller.js";
 import "./notifications.js";
 import "./egpu_model.js";
-import "./jetlink_wifi.js";
 import "./bluetooth.js";
 import "./joystick.js";
 import "./runtime.js";

@@ -447,3 +447,42 @@
     bottom: auto;
   }
 }
+
+#deviceItems jetlink-wifi.setting {
+  display: block;
+  min-height: 32px;
+  color: var(--md-on-surface);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+jetlink-wifi strong, jetlink-wifi > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+jetlink-wifi strong { justify-content: space-between; font-size: 15px; }
+jetlink-wifi [role="status"], jetlink-wifi p {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--md-on-surface-var);
+  line-height: 1.5;
+}
+jetlink-wifi p { margin: 6px 0 0; }
+jetlink-wifi[data-state="confirm"] [role="status"],
+jetlink-wifi[data-state="different"] [role="status"] { color: var(--md-primary); }
+jetlink-wifi > div { margin-top: 12px; }
+jetlink-wifi button {
+  border: none;
+  border-radius: 999px;
+  padding: 10px 16px;
+  min-height: 42px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--md-on-surface);
+  color: var(--md-surface-cont);
+}
+jetlink-wifi button[data-action="stop"] { background: var(--c-fill); color: var(--md-on-surface); }
+jetlink-wifi button:disabled { opacity: .5; }

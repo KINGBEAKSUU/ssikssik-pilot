@@ -41,14 +41,14 @@
       "kind": "bundle",
       "source": "src/entries/settings.js",
       "path": "js/generated/settings.js",
-      "hash": "7c5f8a12d91715bac292921ebd4319cc267d9309ef62b4acd1f561180d7b6571"
+      "hash": "9a0fe77503b6b47aa554750469d2bd188fcad2f645fc2ead420199a86e007baf"
     },
     {
       "id": "tools.runtime",
       "kind": "bundle",
       "source": "src/entries/tools.js",
       "path": "js/generated/tools.js",
-      "hash": "8064dde84601d9398ce4ccf242fd76960a6125c62a2181069cb8dc96ba1bd45c"
+      "hash": "a188ad7e0652d6cf37888c7626580005f25921f45a455544b89611e40f6ad6c2"
     },
     {
       "id": "logs.runtime",
@@ -125,14 +125,14 @@
       "kind": "bundle",
       "source": "src/entries/settings.css",
       "path": "css/generated/settings.css",
-      "hash": "39283638094d0b1e115c1bd4e492de935d7456570a67ea764bff3f60314b45af"
+      "hash": "505692e27a2bc985e68915a62531c11b880f1d8c6813d0a627ae5e3490fd98d1"
     },
     {
       "id": "tools.styles",
       "kind": "bundle",
       "source": "src/entries/tools.css",
       "path": "css/generated/tools.css",
-      "hash": "14c11a1e869ae71e923c605f5a0f4810091526fed07d649adc4b8a14ad42f525"
+      "hash": "f005b31a126aa2e81eca9439712be9cc6f9b579013421a9e2aa592dbc73c50c3"
     },
     {
       "id": "logs.styles",

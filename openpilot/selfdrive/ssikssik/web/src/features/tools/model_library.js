@@ -184,7 +184,7 @@ export function renderLibrary(library, force = false, host = null) {
     track.setAttribute("aria-hidden", "true");
     track.append(part("span", "c-switch__track"));
     usb.append(track);
-    jetsonCard.append(usb, document.createElement("jetlink-wifi"));
+    jetsonCard.append(usb);
   }
   if (jetsonCard.children.length) editor.append(jetsonCard);
   const egpuTitle = `${t("next")} (${library.models.length})`;
