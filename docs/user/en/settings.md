@@ -134,7 +134,7 @@ After identification, Tesla settings and EV4 shudder damping appear only on the 
 | Display | 30 | Information, brightness, driving view and external HUD |
 | System | 30 | Recording, power, camera, navigation, sound and software, clocks and developer settings |
 
-Open **Settings → Device → Device Info** to see Jetlink USB status and the selected Jetson model. USB and model selection are available while parked. On C4, open **Settings → Device → Jetlink**.
+Open **Settings → Device → Device Info** to manage Jetlink USB, the selected Jetson model and [Jetson Wi-Fi sharing](ssikssik-web.md#jetson-wi-fi-sharing). USB and model selection are available while parked. On C4, open **Settings → Device → Jetlink**.
 
 ## ATC · Auto Turn
 

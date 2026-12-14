@@ -347,7 +347,7 @@ def test_jetlink_web_selection_matches_the_device_store(feature, monkeypatch, tm
     response = request('orin', sha)
     assert response.status == 200
     data = json.loads(response.body)['library']
-    assert len(data['orin_models']) == len(MODELS) == 39
+    assert [row[0] for row in data['orin_models']] == list(MODELS)
     assert data['orin_model'] == active
     assert (data['orin_next_model'] or active) == sha
     session.update(params, False)
@@ -428,3 +428,78 @@ def test_jetlink_web_usb_in_park_and_after_shift(feature, monkeypatch, tmp_path)
   assert not feature.jetson_library()['orin_editable']
   assert toggle(True).status == 409
   assert not params.get_bool(USB_KEY)
+
+
+def test_jetlink_wifi_web_pairing(feature, monkeypatch):
+  from aiohttp.test_utils import TestClient, TestServer
+  from openpilot.jetlink_adapter import USB_KEY, WIFI_KEY, WIFI_STATUS
+  from openpilot.selfdrive.ssikssik.server.services.params import filter_param_backup_values, set_param_value
+
+  class Store(dict):
+    def put(self, key, value, block=False):
+      self[key] = value
+
+    def remove(self, key):
+      self.pop(key, None)
+
+  store = Store(IsOffroad=True)
+  peer = "a" * 64
+  monkeypatch.setattr(feature, "HAS_PARAMS", True)
+  monkeypatch.setattr(feature, "adapter", lambda: store)
+  monkeypatch.setattr(feature.jetlink_park, "in_park", lambda: False)
+  monkeypatch.setattr(feature.jetlink_park, "request", lambda: None)
+  monkeypatch.setattr(feature.jetlink_wifi, "active_profile", lambda: pytest.fail("web must not access the Wi-Fi profile"))
+
+  async def run():
+    app = feature.web.Application()
+    feature.register(app)
+    # This test exercises HTTP only, without starting model maintenance.
+    app.cleanup_ctx.clear()
+    path = "/api/jetlink/wifi"
+    async with TestClient(TestServer(app)) as client:
+      origin = str(client.make_url("/").origin())
+
+      async def post(action, fingerprint=None, expected=200, **extra):
+        response = await client.post(path, headers={"Origin": origin}, json={"action": action, "peer": fingerprint, **extra})
+        assert response.status == expected
+        if expected == 200:
+          return await response.json()
+
+      assert (await client.post(path, json={"action": "find", "peer": None})).status == 403
+      assert (await client.post(path, headers={"Origin": "https://example.invalid"}, json={"action": "find", "peer": None})).status == 403
+      await post("find", expected=409)
+      store[USB_KEY] = True
+      await post("trust", peer, 409)
+      await post("find", expected=400, ssid="unexpected")
+      await post("invalid", expected=400)
+      assert WIFI_KEY not in store
+      assert (await post("find"))["state"] == "search"
+      assert store[WIFI_KEY] == {"pair": True}
+      store[WIFI_STATUS] = {"state": "confirm", "peer": peer, "extra": "must not be sent"}
+      response = await client.get(path)
+      assert response.headers["Cache-Control"] == "no-store"
+      assert await response.json() == dict(enabled=True, editable=True, trusted=False, state="confirm", peer=peer)
+      await post("trust", "b" * 64, 409)
+      store["IsOnroad"] = True
+      await post("trust", peer, 409)
+      store["IsOffroad"] = False
+      await post("trust", peer, 409)
+      monkeypatch.setattr(feature.jetlink_park, "in_park", lambda: True)
+      assert (await post("trust", peer))["trusted"]
+      await post("trust", peer, 409)
+      await post("find", expected=409)
+      await post("sync", "b" * 64, 409)
+      assert (await post("sync", peer))["state"] == "search"
+      assert store[WIFI_KEY] == {"peer": peer, "retry": True}
+      store[USB_KEY] = False
+      await post("sync", peer, 409)
+      store[USB_KEY] = True
+      await post("stop", "b" * 64, 409)
+      assert (await post("stop", peer))["state"] == "off"
+      assert WIFI_KEY not in store and WIFI_STATUS not in store
+
+  asyncio.run(run())
+  assert filter_param_backup_values({WIFI_KEY: {}, WIFI_STATUS: {}}) == {}
+  for key in (WIFI_KEY, WIFI_STATUS):
+    with pytest.raises(ValueError, match="controlled internally"):
+      set_param_value(key, {"peer": peer})

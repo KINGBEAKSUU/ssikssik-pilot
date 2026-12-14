@@ -84,7 +84,8 @@ async def api_param_set(request: web.Request) -> web.Response:
   if not name:
     return web.json_response({"ok": False, "error": "missing name"}, status=400)
   if name in INTERNAL_SESSION_PARAMS:
-    return web.json_response({"ok": False, "error": "driver monitoring is controlled by the vehicle CANCEL gesture"}, status=403)
+    error = "driver monitoring is controlled by the vehicle CANCEL gesture" if name == "DriverMonitoringSessionDisabled" else "internal parameter"
+    return web.json_response({"ok": False, "error": error}, status=403)
 
   # clamp using settings if numeric
   p = None

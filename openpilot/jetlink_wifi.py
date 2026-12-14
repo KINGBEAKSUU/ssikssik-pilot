@@ -45,6 +45,16 @@ def select(op, peer=None):
   return True
 
 
+def retry(op, config):
+  """Wake the parked worker for the same trusted Jetson, even if the network hasn't changed."""
+  if not permitted(op) or not config.get("peer") or config != op.get(WIFI_KEY):
+    return False
+  op.put(WIFI_STATUS, {"state": "search"}, block=True)
+  op.put(WIFI_KEY, {"peer": config["peer"], "retry": not config.get("retry")}, block=True)
+  park.request()
+  return True
+
+
 def active_profile():
   # Use D-Bus directly. Never put a PSK in a command line, file, log or Params.
   from jeepney import DBusAddress, new_method_call

@@ -48,8 +48,8 @@ class JetlinkModelPage(NavScroller):
 class JetlinkWifiPage(NavScroller):
   def __init__(self):
     super().__init__()
-    from openpilot.jetlink_adapter import WIFI_KEY, WIFI_STATUS, adapter
-    from openpilot.jetlink_wifi import select, state
+    from openpilot.jetlink_adapter import adapter
+    from openpilot.jetlink_wifi import retry, select, state
 
     params = adapter()
     config, status = state(params)
@@ -63,13 +63,10 @@ class JetlinkWifiPage(NavScroller):
 
     if config.get("peer"):
       action = BigButton("Sync now", "current Wi-Fi")
-      def retry():
-        if editable() and params.get("SsikJetlinkUSB") is True and config == params.get(WIFI_KEY):
-          params.put(WIFI_STATUS, {"state": "search"}, block=True)
-          params.put(WIFI_KEY, {"peer": config["peer"], "retry": not config.get("retry")}, block=True)
-          jetlink_park.request()
+      def sync_now():
+        if editable() and retry(params, config):
           self.dismiss()
-      action.set_click_callback(retry)
+      action.set_click_callback(sync_now)
     elif peer:
       action = BigButton("Trust Jetson", peer[:12])
       action.set_click_callback(lambda: change(peer))

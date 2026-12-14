@@ -536,7 +536,7 @@ function renderDeviceGroupItems(groupId, values, jetlink = null) {
       language: data.LanguageSetting || "main_en",
       languages: DEVICE_LANGUAGES,
     });
-    if (jetlink) html += renderJetlinkSettings(jetlink);
+    if (jetlink) html += renderJetlinkSettings(jetlink) + '<jetlink-wifi class="setting device-setting"></jetlink-wifi>';
     return html;
   }
 

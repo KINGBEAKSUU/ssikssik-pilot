@@ -215,3 +215,47 @@
 #modelLibraryDialog #jetlinkHealth { font-size: 13px; font-weight: 400; color: var(--tl-ink2); }
 #modelLibraryDialog .egpu-model-card__detail:empty,
 #modelLibraryDialog .egpu-model-card__footer:not(:has(.egpu-model-card__amount:not(:empty), .btn:not([hidden]))) { display: none; }
+
+jetlink-wifi, #deviceItems jetlink-wifi.setting {
+  display: block;
+  min-height: 32px;
+  color: var(--md-on-surface);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.model-choice jetlink-wifi {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--c-line);
+}
+jetlink-wifi strong, jetlink-wifi > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+jetlink-wifi strong { justify-content: space-between; font-size: 15px; }
+jetlink-wifi [role="status"], jetlink-wifi p {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--md-on-surface-var);
+  line-height: 1.5;
+}
+jetlink-wifi p { margin: 6px 0 0; }
+jetlink-wifi[data-state="confirm"] [role="status"],
+jetlink-wifi[data-state="different"] [role="status"] { color: var(--md-primary); }
+jetlink-wifi > div { margin-top: 12px; }
+jetlink-wifi button {
+  border: none;
+  border-radius: 999px;
+  padding: 10px 16px;
+  min-height: 42px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--md-on-surface);
+  color: var(--md-surface-cont);
+}
+jetlink-wifi button[data-action="stop"] { background: var(--c-fill); color: var(--md-on-surface); }
+jetlink-wifi button:disabled { opacity: .5; }

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from contextlib import suppress
 from typing import Any
 
 from aiohttp import web
-from openpilot import jetlink_park
-from openpilot.jetlink_adapter import diagnostics as jetlink_diagnostics
+from openpilot import jetlink_park, jetlink_wifi
+from openpilot.jetlink_adapter import USB_KEY, adapter, diagnostics as jetlink_diagnostics
 from openpilot.common.egpu_recovery_status import read_status as read_egpu_recovery
 
 from openpilot.selfdrive.modeld.big_model import active_manifest, active_model_compiled, active_model_path, model_cache_dir
@@ -116,7 +117,7 @@ def jetson_library():
   from openpilot.selfdrive.modeld.model_library import status
   result = status()
   if HAS_PARAMS:
-    from openpilot.jetlink_models import USB_KEY, available_models, requested_sha, selected_sha
+    from openpilot.jetlink_models import available_models, requested_sha, selected_sha
     params = Params()
     active, requested = selected_sha(params), requested_sha(params)
     editable = jetlink_park.editable(params)
@@ -207,7 +208,7 @@ async def api_library(request: web.Request) -> web.Response:
     if action in ('orin', 'orin_usb'):
       if not HAS_PARAMS:
         raise ValueError('Jetlink settings are unavailable')
-      from openpilot.jetlink_models import FAIRY, N16_SHA, N16_KR8_SHA, USB_KEY, choose_model
+      from openpilot.jetlink_models import FAIRY, N16_SHA, N16_KR8_SHA, choose_model
       params = Params()
       if action == 'orin_usb' and isinstance(key, bool):
         if not jetlink_park.editable(params):
@@ -260,8 +261,68 @@ async def library_maintenance(app):
       await task
 
 
+def wifi_view(op):
+  # Only expose the public peer fingerprint and known status codes, never the network profile.
+  config, status = jetlink_wifi.state(op)
+  trusted = bool(config.get("peer"))
+  stage = status.get("state")
+  if not config:
+    stage = "off"
+  elif stage not in jetlink_wifi.LABELS or (trusted and stage == "confirm"):
+    stage = "paired" if trusted else "search"
+  peer = config.get("peer") if trusted else status.get("peer") if stage == "confirm" else None
+  if not isinstance(peer, str) or not re.fullmatch("[0-9a-f]{64}", peer):
+    peer = None
+    if stage == "confirm":
+      stage = "failed"
+  enabled = op.get(USB_KEY) is True
+  editable = enabled and ((op.get("IsOffroad") is True and op.get("IsOnroad") is not True) or jetlink_park.in_park())
+  return {"enabled": enabled, "editable": editable, "state": stage, "trusted": trusted, "peer": peer}
+
+
+async def api_jetlink_wifi(request: web.Request) -> web.Response:
+  if not HAS_PARAMS:
+    raise web.HTTPServiceUnavailable()
+  headers = {"Cache-Control": "no-store"}
+  if request.method != "POST":
+    return web.json_response(wifi_view(adapter()), headers=headers)
+
+  if request.headers.get("Origin") != f"{request.scheme}://{request.host}" or request.headers.get("Sec-Fetch-Site") == "cross-site":
+    raise web.HTTPForbidden()
+  if request.content_type != "application/json":
+    raise web.HTTPUnsupportedMediaType()
+  if request.content_length is None or request.content_length > 1024:
+    raise web.HTTPBadRequest()
+  try:
+    body = await request.json()
+  except ValueError:
+    raise web.HTTPBadRequest()
+  if not isinstance(body, dict) or set(body) != {"action", "peer"} or body["action"] not in ("find", "trust", "sync", "stop"):
+    raise web.HTTPBadRequest()
+
+  op = adapter()
+  view = wifi_view(op)
+  action, peer = body["action"], body["peer"]
+  accepted = False
+  if view["editable"] and peer == view["peer"]:
+    if action == "find" and not view["trusted"] and peer is None:
+      accepted = jetlink_wifi.select(op)
+    elif action == "trust" and view["state"] == "confirm" and peer:
+      accepted = jetlink_wifi.select(op, peer)
+    elif action == "sync" and view["trusted"] and view["state"] != "different" and peer:
+      config, _ = jetlink_wifi.state(op)
+      accepted = config.get("peer") == peer and jetlink_wifi.retry(op, config)
+    elif action == "stop" and view["state"] != "off":
+      accepted = jetlink_wifi.select(op, "")
+  if not accepted:
+    raise web.HTTPConflict()
+  return web.json_response(wifi_view(op), headers=headers)
+
+
 def register(app: web.Application) -> None:
   app.cleanup_ctx.append(library_maintenance)
+  app.router.add_get("/api/jetlink/wifi", api_jetlink_wifi)
+  app.router.add_post("/api/jetlink/wifi", api_jetlink_wifi)
   app.router.add_get("/api/egpu/model", api_status)
   app.router.add_post("/api/egpu/model/library", api_library)
   app.router.add_get("/api/egpu/model/diagnostics", api_diagnostics)
