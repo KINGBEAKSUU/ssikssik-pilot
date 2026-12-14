@@ -1,9 +1,34 @@
 # ssikssik-pilot
 
-`main`은 사용자 [carrot-ssikssik](https://github.com/ssikssik/openpilot/tree/carrot-ssikssik)에서 시작했습니다. EV4 조향, 가감속 플래너, vNAVI는 해당 브랜치를 따릅니다.
+> [!IMPORTANT]
+> **씩씩파일럿은 콤마 4(C4)를 기준으로 개발하고 테스트합니다.**
+> 콤마 3(C3), 3X(C3X), 3X Lite 등 C3 계열에서는 설치나 부팅에 문제가 생길 수 있습니다. 화면 표시, 블루투스, 젯링크 등 일부 기능도 정상적으로 작동하지 않을 수 있습니다.
 
-- 콤마 4 기본 OS는 공식 AGNOS 20.8 기반 [20.8-ssikssik-bt2 시험판](https://github.com/ssikssik/ssikssik-pilot/releases/tag/agnos-20.8-ssikssik-bt2)입니다. 기본 내부 주행 모델은 Springbock이고 운전자 모니터링 모델도 공식 openpilot 0.11.3에서 가져왔습니다. [공식 소스](https://github.com/commaai/openpilot/tree/825e2ae257c71c006870175b6ad510b2e501dfe2)
-- **기존 콤마 4의 공식 20.8과 bt1**은 새 앱 실행 후 주차·시동 OFF 조건이 확인되면 차량 케이블을 연결한 채 bt2를 자동 설치합니다. 비활성 슬롯의 이전 OS가 교체되며 다음 재부팅 때 적용됩니다. 실기 부팅과 페어링은 아직 검증하지 않았습니다. [설치 조건과 복귀 방법](tools/agnos/c4_bluetooth/README.md)
+## 지원 기기와 버전
+
+`main`의 [앱 버전](openpilot/common/version.h)은 **`0.11.3-ssikssik`**입니다. EV4 조향, 가감속 플래너, vNAVI는 [carrot-ssikssik](https://github.com/ssikssik/openpilot/tree/carrot-ssikssik)을 따릅니다. 기본 주행 모델 Springbock, 운전자 모니터링 모델과 C4용 AGNOS 20.8은 [openpilot 0.11.3 소스](https://github.com/commaai/openpilot/tree/825e2ae257c71c006870175b6ad510b2e501dfe2)에서 가져왔습니다.
+
+| 기기 | 씩씩파일럿이 선택하는 AGNOS | 지원 범위 |
+| --- | --- | --- |
+| **콤마 4** (C4, `mici`) | [`20.8-ssikssik-bt2` 시험판](https://github.com/ssikssik/ssikssik-pilot/releases/tag/agnos-20.8-ssikssik-bt2) | **권장 기기** · C4 한 대에서 bt1 → bt2 자동 설치, 부팅, 블루투스 검색을 확인했습니다. |
+| 콤마 3X (C3X, `tizi`) | [`19.8-carrot-bt1`](openpilot/system/hardware/tici/agnos-carrot.json) | 기존 설치 경로 유지 · 현재 버전의 실기 호환성 미확인 |
+| 콤마 3 (C3, `tici`) | [`19.8-carrot-bt1`](openpilot/system/hardware/tici/agnos-tici.json) | C3 전용 부팅 이미지 사용 · 현재 버전의 실기 호환성 미확인 |
+
+[설치 프로그램](launch_env.sh)이 기기에 맞는 이미지를 선택합니다. C3와 C3X는 OS 버전이 같아도 부팅 이미지가 다릅니다. **C4용 bt2는 C3 계열에 설치하지 마세요.** 3X Lite 사용자는 [기기 하드웨어 설정](docs/user/ko/settings.md)에서 `HardwareC3xLite` 항목도 확인하세요.
+
+### 순정 openpilot과 비교
+
+2026년 12월 14일에 확인한 **comma.ai 순정 배포 브랜치** 기준입니다. 기기별 배포 시점에 따라 [씩씩파일럿이 참고한 소스의 AGNOS 버전](https://github.com/commaai/openpilot/blob/825e2ae257c71c006870175b6ad510b2e501dfe2/launch_env.sh)과 다를 수 있습니다.
+
+| 기기 | 순정 배포 브랜치 | openpilot | AGNOS |
+| --- | --- | --- | --- |
+| 콤마 4 | `release-mici` | [0.11.2](https://github.com/commaai/openpilot/blob/f7db927c728bab57bb1263e05465766a8f28fc9d/openpilot/common/version.h) | [19.9](https://github.com/commaai/openpilot/blob/f7db927c728bab57bb1263e05465766a8f28fc9d/launch_env.sh) |
+| 콤마 3X | `release-tizi` | [0.11.3](https://github.com/commaai/openpilot/blob/52b2b626541536a0743d4a0dfc9144d703070eba/openpilot/common/version.h) | [20.6](https://github.com/commaai/openpilot/blob/52b2b626541536a0743d4a0dfc9144d703070eba/launch_env.sh) |
+| 콤마 3 | `release-tici` ([장기 지원](https://blog.comma.ai/010release/)) | [0.10.0](https://github.com/commaai/openpilot/blob/551d088497144425feb14299c6d725b63f1b942e/common/version.h) | [12.8](https://github.com/commaai/openpilot/blob/551d088497144425feb14299c6d725b63f1b942e/launch_env.sh) |
+
+## 업데이트와 모델 선택
+
+- **공식 AGNOS 20.8 또는 씩씩파일럿 bt1을 쓰는 콤마 4**에서는 새 앱 실행 후 주차·시동 OFF 조건이 확인되면 차량 케이블을 연결한 채 bt2가 자동으로 설치됩니다. 비활성 슬롯의 이전 OS가 교체되며 다음 재부팅 때 적용됩니다. 리모컨 페어링과 버튼 입력은 아직 실기로 검증하지 않았습니다. [설치 조건과 복귀 방법](tools/agnos/c4_bluetooth/README.md)
 - 콤마 내부 모델은 웹 설정의 **도구 → 모델 변경 → 다음 부팅 내부 모델**에서 Springbock, CD210, Cheddar, DTR6 중 하나를 선택합니다. 주차 후 시동을 끄고 콤마를 재부팅하면 적용됩니다. [DTR6 원본과 빌드 방법](openpilot/selfdrive/modeld/models/README.md)
 - 젯슨에는 기존 씩씩파일럿의 USB 젯링크를 사용합니다. 콤마 4 개발자 설정 또는 웹 모델 설정에서 USB를 켜고 주행 전에 모델을 선택합니다. 기본 39개에 N16 3종이 포함됩니다. [젯슨 서버 설치와 신규 모델 등록](https://github.com/ssikssik/ssikssik-jetson#콤마에서-신규-모델-받기)을 참고하세요. [이전 저장소](https://github.com/ssikssik/ssikssik-pilot-old)
 
