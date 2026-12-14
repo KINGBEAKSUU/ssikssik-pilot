@@ -141,7 +141,8 @@ def test_signed_runtime_still_migrates_once_without_reboot(tmp_path, monkeypatch
 def test_retired_hold_cannot_strand_updated_comma():
   root = Path(__file__).resolve().parents[2]
   params = (root / 'openpilot/common/params_keys.h').read_text(encoding='utf-8')
-  assert '{"JetsonLegacyUpdatePending", {CLEAR_ON_MANAGER_START, BOOL}}' in params
+  assert '"JetsonLegacyUpdatePending"' not in params
+  assert '"Offroad_JetsonLegacyUpdate"' not in params
   for name in ('openpilot/system/hardware/hardwared.py', 'openpilot/selfdrive/modeld/jetlink/daemon.py'):
     text = (root / name).read_text(encoding='utf-8')
     assert 'JETSON_UPDATE_PENDING' not in text and 'wait_for_legacy_update' not in text

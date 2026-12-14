@@ -94,12 +94,12 @@ boot-gate behavior still require actual parked-device validation.
 
 The Web card, elapsed timer, translations, poller and API are removed. The old
 manual offroad gate and provisioning-only maintenance loop are removed too.
-`JetsonLegacyUpdatePending` remains registered only as CLEAR_ON_MANAGER_START,
-so saved holds are cleared when the updated manager starts; the old alert was
-already cleared at manager start. The pending flag stays excluded from ordinary
-settings and backup restoration. Normal USB boot-update status and host telemetry
-continue through their existing paths. Removing the old card does not itself
-upgrade an unpatched Jetson.
+The parameter registry no longer contains `JetsonLegacyUpdatePending` or
+`Offroad_JetsonLegacyUpdate`. At startup, the manager removes any old copies
+when it clears unregistered keys. The web server still rejects the old wait
+flag in parameter writes and backup restores. Normal USB boot-update status
+and host telemetry continue through their existing paths. Removing the old
+card does not itself upgrade an unpatched Jetson.
 
 ## Validation
 
