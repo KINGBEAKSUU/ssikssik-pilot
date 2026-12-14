@@ -248,3 +248,214 @@ def test_countersteering_a_lamp_only_right_change_also_prevents_automatic_retry(
   for _ in range(500):
     _step(h, car, radar)
     assert not h.keep_right_in_progress
+
+
+def _measured(track_id, distance, relative, *, left=False):
+  obj = _track(distance, relative, left=left)
+  obj.radar, obj.radarTrackId = True, track_id
+  return obj
+
+
+def _observe(h, car, radar, frame, *, valid=True):
+  radar.mdMonoTime = 1_000_000_000 + frame * 50_000_000
+  h.ev4_traffic.update(car, radar, valid)
+
+
+def _pulling_away():
+  h, car, radar = _helper(), _car(v_kph=96.), _radar()
+  for frame in range(161):
+    t = (frame - 160) * .05
+    # The same vehicle is leaving the blind spot and pulling further ahead.
+    radar.leadsLeft = [_measured(2126, 34. + 6.2*t + .3*t*t, 6.2 + .6*t, left=True)]
+    _observe(h, car, radar, frame)
+  return h, car, radar
+
+
+@pytest.mark.parametrize("change", ["new_id", "jump", "stale", "drop", "fault", "blind", "cut_in", "rear", "slow"])
+def test_left_gap_credit_requires_continuous_opening_and_clear_side(change):
+  h, car, radar = _pulling_away()
+  assert h._auto_overtake_left_safe(car, _model(), radar)
+  lead = radar.leadsLeft[0]
+  if change == "new_id":
+    lead.radarTrackId += 1
+  elif change == "jump":
+    lead.dRel += 3.
+  elif change == "drop":
+    radar.leadsLeft = []
+    _observe(h, car, radar, 161)
+    radar.leadsLeft = [lead]
+  elif change == "fault":
+    radar.radarErrors.radarFault = True
+    _observe(h, car, radar, 161)
+    radar.radarErrors.radarFault = False
+  elif change == "blind":
+    car.leftBlindspot = True
+    _observe(h, car, radar, 161)
+    car.leftBlindspot = False
+  elif change == "cut_in":
+    radar.leadsCutIn = [_measured(83, 40., 4., left=True)]
+  elif change == "rear":
+    radar.leadsLeft2 = [_measured(19, -31., 8., left=True)]
+  elif change == "slow":
+    lead.vRel = 1.
+  _observe(h, car, radar, 170 if change == "stale" else 162)
+  assert not h._auto_overtake_left_safe(car, _model(), radar)
+
+
+def test_current_gap_floor_still_applies_to_fast_departing_left_car():
+  h, car, radar = _pulling_away()
+  car.vEgo = 105. / 3.6
+  assert not h._auto_overtake_left_safe(car, _model(), radar)
+
+
+def test_replayed_frame_cannot_build_a_new_opening():
+  h, car, radar = _helper(), _car(), _radar()
+  for j in range(180):
+    radar.leadsLeft = [_measured(51, 12. + .12*j, 3. + .02*j, left=True)]
+    _observe(h, car, radar, 0)
+  assert not h._auto_overtake_left_safe(car, _model(), radar)
+
+
+@pytest.mark.parametrize("change", ["replacement", "missing", "closing", "invalid", "cut_in"])
+def test_opening_right_track_does_not_lend_clearance_to_new_traffic(change):
+  h, car, radar = _helper(), _car(v_kph=90.), _radar()
+  for frame in range(41):
+    radar.leadsRight = [_measured(42, 59. + frame * .15, 3.)]
+    _observe(h, car, radar, frame)
+  assert h._auto_overtake_return_right_safe(car, _model(), radar)
+  if change == "replacement":
+    radar.leadsRight[0].radarTrackId += 1
+  elif change == "missing":
+    radar.leadsRight = []
+  elif change == "closing":
+    radar.leadsRight[0].vRel = -1.
+  elif change == "cut_in":
+    radar.leadsCutIn = [_measured(81, 65., -1.)]
+  _observe(h, car, radar, 41, valid=change != "invalid")
+  assert not h._auto_overtake_return_right_safe(car, _model(), radar)
+
+
+def test_receding_doppler_does_not_override_observed_closure():
+  h, car, radar = _helper(), _car(v_kph=90.), _radar()
+  for frame in range(41):
+    radar.leadsRight = [_measured(42, 79. - frame * .1, 1.)]
+    _observe(h, car, radar, frame)
+  assert not h._auto_overtake_return_right_safe(car, _model(), radar)
+
+
+@pytest.mark.parametrize("change", ["right_lane", "short_line", "weak_line", "near", "no_radar", "different_lead", "side_radar"])
+def test_curved_lane_exclusion_requires_matching_ego_lead_and_preserves_vetoes(change):
+  h, car, radar, model = _helper(), _car(v_kph=105.), _radar(d_rel=61.), _model()
+  radar.leadOne.dPath = .2
+  for line in model.laneLines:
+    line.x = [0., 60., 120.]
+    line.y.extend([line.y[0] + .55, line.y[0] + 1.1])
+  lead = SimpleNamespace(prob=.99, x=[60.], y=[1.6], v=[26.5])
+  model.leadsV3 = [lead]
+  assert h._auto_overtake_return_right_safe(car, model, radar)
+  if change == "right_lane":
+    lead.y = [3.5]
+  elif change == "short_line":
+    model.laneLines[2].x = [0., 20., 40.]
+  elif change == "weak_line":
+    model.laneLineProbs[2] = .6
+  elif change == "near":
+    radar.leadOne.dRel = lead.x[0] = 30.
+    lead.y[0] = 1.35
+  elif change == "no_radar":
+    radar.leadOne.radar = False
+  elif change == "different_lead":
+    radar.leadOne.dRel = 90.
+  else:
+    radar.leadsRight = [_measured(45, 61., -1.)]
+  assert not h._auto_overtake_return_right_safe(car, model, radar)
+
+
+@pytest.mark.parametrize("scenario", ["same", "renumbered", "changed", "reacquired", "same_after_dropout", "stale", "pedal"])
+def test_countersteer_requires_a_new_closing_lead_before_early_rearm(scenario):
+  h, car, radar = _queue("pass")
+  radar.leadOne.dRel = 32.
+  radar.leadOne.vRel = -1.
+  radar.mdMonoTime = 1_000_000_000
+  car.steeringPressed, car.steeringTorque = True, -2.
+  _step(h, car, radar)
+  assert h.ev4_auto_lane_hold == 60.
+  car.steeringPressed = False
+  car.steeringTorque = 0.
+  for frame in range(1, 240):
+    radar.mdMonoTime += 50_000_000
+    if scenario in ("changed", "renumbered", "stale", "pedal"):
+      radar.leadOne.radarTrackId = 38
+    radar.leadOne.status = scenario not in ("reacquired", "same_after_dropout") or frame >= 60
+    radar.leadOne.dRel = (32. if scenario in ("same", "renumbered", "same_after_dropout") else 54.) - frame * .05
+    car.gasPressed = scenario == "pedal"
+    _step(h, car, radar, valid=not (scenario == "stale" and frame == 150))
+    if frame < 200:
+      assert not h.auto_overtake_in_progress
+  assert h.auto_overtake_in_progress == (scenario in ("changed", "reacquired"))
+  if scenario == "same_after_dropout":
+    assert h.ev4_auto_lane_hold > 40.
+
+
+@pytest.mark.parametrize("evidence", ["passed", "drop_only", "no_bsd", "missing_bsd_input"])
+def test_driver_cancelled_right_retry_needs_passage_and_new_wait(evidence):
+  h, car, radar = _queue("return")
+  car.tbtRearInputsAvailable = evidence != "missing_bsd_input"
+  car.steeringPressed, car.steeringTorque = True, 2.
+  radar.mdMonoTime = 1_000_000_000
+  _step(h, car, radar)
+  car.steeringPressed, car.steeringTorque = False, 0.
+  for frame in range(1, 621):
+    radar.mdMonoTime += 50_000_000
+    radar.leadsRight = [_measured(91, 20. - frame * .2, -4.)] if frame < 95 and evidence != "drop_only" else []
+    car.rightBlindspot = car.rightBlindspotOem = evidence != "no_bsd" and 90 <= frame < 130
+    _step(h, car, radar)
+    if frame < 550:
+      assert not h.keep_right_in_progress and not h.auto_overtake_return_in_progress
+    if h.keep_right_in_progress:
+      break
+  assert h.keep_right_in_progress == (evidence == "passed")
+
+
+def test_left_closing_projection_preserves_full_ev4_buffer():
+  h, car, radar = _helper(), _car(v_kph=90.), _radar()
+  radar.leadsLeft = [_measured(73, 46., -2., left=True)]
+  # The projected 40 m clears 1.2 s, but not the EV4 1.7 s buffer.
+  assert not h._auto_overtake_left_safe(car, _model(), radar)
+
+
+def test_only_sustained_right_separation_can_shorten_the_return_headway():
+  h, car, radar = _helper(), _car(v_kph=99.), _radar()
+  for frame in range(41):
+    radar.leadsRight = [_measured(2846, 39. + frame * .2, 4.)]
+    _observe(h, car, radar, frame)
+  assert h._auto_overtake_return_right_safe(car, _model(), radar)
+  radar.leadsCutIn = radar.leadsRight
+  assert not h._auto_overtake_return_right_safe(car, _model(), radar)
+  radar.leadsCutIn = []
+  radar.leadsRight[0].vRel = 1.8
+  _observe(h, car, radar, 41)
+  assert not h._auto_overtake_return_right_safe(car, _model(), radar)
+
+
+@pytest.mark.parametrize("replacement", [True, False])
+def test_lost_rapidly_closing_right_target_delays_new_clear_interval(replacement):
+  h, car, radar = _helper(), _car(v_kph=105.), _radar()
+  radar.leadsRight = [_measured(3101, 96., -12.8)]
+  _observe(h, car, radar, 0)
+  radar.leadsRight = [_measured(3102, 120., 1.)] if replacement else []
+  for frame in range(1, 43):
+    _observe(h, car, radar, frame)
+    assert h._auto_overtake_return_right_safe(car, _model(), radar) == (frame >= 41)
+
+
+def test_curved_road_vision_distance_is_relative_to_the_camera():
+  h, car, radar, model = _helper(), _car(v_kph=105.), _radar(d_rel=46.), _model()
+  radar.leadOne.dPath = .2
+  for line in model.laneLines:
+    line.x = [0., 60.]
+    line.y.append(line.y[0] + 1.)
+  model.leadsV3 = [SimpleNamespace(prob=.99, x=[49.3], y=[1.7], v=[31.])]
+  assert h._auto_overtake_return_right_safe(car, model, radar)
+  model.leadsV3[0].x[0] = 42.7
+  assert not h._auto_overtake_return_right_safe(car, model, radar)

@@ -17,6 +17,7 @@ from openpilot.selfdrive.controls.lib.desire_lib.boundary_lane import MANUAL_IND
 from openpilot.selfdrive.controls.lib.desire_lib.indicator_observer import ModelIndicator
 from openpilot.selfdrive.controls.lib.desire_lib.assistant_lane import AssistantLane
 from openpilot.selfdrive.controls.lib.desire_lib.fork_cancel import ForkCancel
+from openpilot.selfdrive.controls.lib.desire_lib.ev4_overtake import EV4OvertakeTraffic, vision_matches_current_lead
 from openpilot.selfdrive.controls.lib.desire_lib.tesla_turn import TeslaTurnJourney
 
 from openpilot.selfdrive.controls.lib.desire_lib.constants import (
@@ -128,7 +129,10 @@ EV4_PASS_LOOKAHEAD_S = 8.0
 EV4_PASS_LEFT_GAP_S = 1.7
 EV4_PASS_SPEED_TOLERANCE_MS = 0.5
 EV4_RETURN_HEADWAY_S = 2.75
+EV4_RETURN_OPENING_HEADWAY_S = 2.0
+EV4_RETURN_OPENING_MS = 2.0
 EV4_RETURN_LOOKAHEAD_S = 10.0
+EV4_MIN_CANCEL_HOLD_S = 10.0
 KEEP_RIGHT_MIN_SPEED_KPH = 60.0
 KEEP_RIGHT_CLEAR_S = 3.0
 KEEP_RIGHT_LEFT_MAX_PROB = 0.3
@@ -226,6 +230,7 @@ class DesireHelper:
     self.auto_overtake_rear_block_until = {"left": 0.0, "right": 0.0}
     self.auto_overtake_near_junction = False
     self.ev4_auto_lane_hold = 0.0
+    self.ev4_traffic = EV4OvertakeTraffic()
     self.overtake_start_lane = (0, 0)
     self.auto_overtake_fast_track_id = -1
     self.auto_overtake_fast_triggered = False
@@ -597,12 +602,20 @@ class DesireHelper:
       return False
     return self._ev4_pass_in_range(lead, v_ego)
 
-  @staticmethod
-  def _ev4_return_would_catch_up(distance, relative, v_ego):
+  def _ev4_return_would_catch_up(self, distance, relative, v_ego, obj=None):
     # A return needs more room than a pass so the same traffic cannot immediately
     # request another pass. Track IDs can change when the lead moves to the side list.
-    gap = max(AUTO_OVERTAKE_RETURN_FRONT_MIN_GAP_M, v_ego * EV4_RETURN_HEADWAY_S)
-    return relative <= EV4_PASS_SPEED_TOLERANCE_MS and distance + relative * EV4_RETURN_LOOKAHEAD_S < gap
+    # Require measured separation as well as Doppler before treating a right
+    # vehicle as pulling away. Respect the faster closing estimate immediately.
+    motion = self.ev4_traffic.right
+    if motion.matches(obj) and motion.trend is not None:
+      relative = min(relative, motion.trend, motion.opening(obj))
+    else:
+      relative = min(relative, 0.)
+    headway = EV4_RETURN_OPENING_HEADWAY_S if relative >= EV4_RETURN_OPENING_MS else EV4_RETURN_HEADWAY_S
+    gap = max(AUTO_OVERTAKE_RETURN_FRONT_MIN_GAP_M, v_ego * headway)
+    horizon = AUTO_OVERTAKE_RETURN_FRONT_PROJECT_S if relative > 0. else EV4_RETURN_LOOKAHEAD_S
+    return distance + relative * horizon < gap
 
   def _auto_lane_rear_blocked(self, distance, relative):
     if -AUTO_OVERTAKE_RETURN_REAR_BLOCK_M <= distance <= 5.0:
@@ -617,7 +630,7 @@ class DesireHelper:
     """Confirm the right adjacent lane is clear using both vision and radar before auto-return."""
     if not self.right.lane_change_available or not self.right.lane_available:
       return False
-    if self.ev4_lane_checks and self._navi_confirms_last_lane(carstate, self.right):
+    if self.ev4_lane_checks and (self.ev4_traffic.right_changed or self._navi_confirms_last_lane(carstate, self.right)):
       return False
     if self.right.lane_line_info_mod not in (0, 5):
       return False
@@ -686,7 +699,8 @@ class DesireHelper:
               return False
             if vx + v_rel_vis * AUTO_OVERTAKE_RETURN_FRONT_PROJECT_S < min_front_gap:
               return False
-            if self.ev4_lane_checks and self._ev4_return_would_catch_up(vx, v_rel_vis, v_ego):
+            if (self.ev4_lane_checks and self._ev4_return_would_catch_up(vx, v_rel_vis, v_ego) and
+                not vision_matches_current_lead(modeldata, radarState, vx, vy)):
               return False
             if v_rel_vis < -0.5 and vx < AUTO_OVERTAKE_RETURN_FRONT_TTC_MAX_DIST_M and \
                (vx / (-v_rel_vis)) < AUTO_OVERTAKE_RETURN_FRONT_TTC_S:
@@ -738,7 +752,7 @@ class DesireHelper:
           return False
         # Front vehicles in the right lane: require safe headway, 3 s projected gap, and 5 s TTC.
         if d_rel > 5.0:
-          if self.ev4_lane_checks and self._ev4_return_would_catch_up(d_rel, v_rel, v_ego):
+          if self.ev4_lane_checks and self._ev4_return_would_catch_up(d_rel, v_rel, v_ego, None if require_right_side else obj):
             return False
           if d_rel < min_front_gap:
             return False
@@ -827,10 +841,6 @@ class DesireHelper:
 
     # Radar confirmation: healthy radar and all left-lane tracks clear.
     if radarState is not None:
-      if self.ev4_lane_checks:
-        # A passing car can clear 1.2 s before the next appears in BSD. Use path-relative
-        # radar tracks here, since a curved road can put the current vision lead to the left.
-        min_front_gap = max(min_front_gap, v_ego * EV4_PASS_LEFT_GAP_S)
       errors = getattr(radarState, "radarErrors", None)
       if errors is not None and any(
         bool(getattr(errors, name, False))
@@ -873,6 +883,10 @@ class DesireHelper:
         if self._auto_lane_rear_blocked(d_rel, v_rel):
           return False
         if d_rel > 5.0:
+          if self.ev4_lane_checks:
+            margin = 0. if require_left_side else self.ev4_traffic.left_opening_margin(obj)
+            if d_rel + min(margin, v_rel * AUTO_OVERTAKE_RETURN_FRONT_PROJECT_S) < v_ego * EV4_PASS_LEFT_GAP_S:
+              return False
           if d_rel < min_front_gap:
             return False
           if d_rel + v_rel * AUTO_OVERTAKE_RETURN_FRONT_PROJECT_S < min_front_gap:
@@ -1048,6 +1062,8 @@ class DesireHelper:
   def _guard_ev4_auto_lane(self, cs, radar, inputs_valid, driver_request):
     """Inhibit only autonomous passing and keep-right, without interrupting an executing lateral move."""
     self.ev4_auto_lane_hold = max(0., self.ev4_auto_lane_hold - DT_MDL)
+    traffic = self.ev4_traffic
+    traffic.update(cs, radar, inputs_valid and cs.canValid and (self.autoOvertakeEnabled or self.keepRightLaneTime > 0))
     executing = self.lane_change_state in (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeFinishing)
     left = self.auto_overtake_in_progress
     right = self.auto_overtake_return_in_progress or self.keep_right_in_progress
@@ -1061,14 +1077,25 @@ class DesireHelper:
     opposed = cs.steeringPressed and ((moving_left and cs.steeringTorque < 0) or (moving_right and cs.steeringTorque > 0))
     if opposed or (driver_request and (left or right or waiting_right)):
       self.ev4_auto_lane_hold = KEEP_RIGHT_CANCEL_COOLDOWN_S
+      side = BLINKER_LEFT if moving_left else BLINKER_RIGHT
+      traffic.record_cancellation(side if opposed and not driver_request and traffic.stamp is not None else BLINKER_NONE)
       self.auto_overtake_return_pending = False
       self.auto_overtake_return_wait_timer = 0.
+    if traffic.cancel_side and (driver_request or self.ev4_auto_lane_hold == 0.):
+      traffic.record_cancellation(BLINKER_NONE)
     if executing:
       return
 
-    if (not inputs_valid or not cs.canValid or radar is None or not getattr(getattr(cs, "cruiseState", None), "enabled", False) or
-        cs.steeringPressed or driver_request or
-        getattr(cs, "brakePressed", False) or getattr(cs, "gasPressed", False)):
+    driver_active = cs.steeringPressed or driver_request or getattr(cs, "brakePressed", False) or getattr(cs, "gasPressed", False)
+    if (0. < self.ev4_auto_lane_hold <= KEEP_RIGHT_CANCEL_COOLDOWN_S - EV4_MIN_CANCEL_HOLD_S and
+        not driver_active and traffic.changed_since_cancel(cs)):
+      # Re-arm from zero, never resume the cancelled pulse. Keep-right must
+      # still wait for the configured lane-1 interval and fresh clearance.
+      if traffic.cancel_side == BLINKER_RIGHT:
+        self.keep_right_cooldown = 0.
+      self.ev4_auto_lane_hold = 0.
+      traffic.record_cancellation(BLINKER_NONE)
+    if not inputs_valid or not cs.canValid or radar is None or not getattr(getattr(cs, "cruiseState", None), "enabled", False) or driver_active:
       self.ev4_auto_lane_hold = max(self.ev4_auto_lane_hold, DT_MDL)
     if self.ev4_auto_lane_hold > 0. and (left or right):
       # A queued pulse must not survive as an unowned lane request or re-arm a cancelled return.
