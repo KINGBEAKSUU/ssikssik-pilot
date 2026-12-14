@@ -49,6 +49,8 @@ class ProvisioningRun:
     self._stop = False
     self.allowed = None
     self.fetch_failed = False
+    self.restarting = False
+    self.update_only = False
 
   # -- lifecycle ------------------------------------------------------------
 
@@ -156,6 +158,20 @@ class ProvisioningRun:
     parts = self.parts
     parts.progress.report('connect', 0.0, 'connecting', code='connecting')
     hello = self.hello()
+    update = getattr(type(getattr(parts, 'op', None)), 'update_server', None)
+    if update and self.loan is not None and not self.loan.cable and parts.settings.mode() == 'usb' and parts.settings.offroad():
+      try:
+        if update(parts.op, self.client, hello, lambda: self.stop, parts.progress):
+          self.restarting = True
+          return False
+      except Exception:
+        self.log.exception("jetlink: USB server upgrade deferred")
+        if self.stop:
+          return False
+        hello = self.hello()
+    if self.update_only:
+      parts.progress.clear()
+      return True
     sync = getattr(type(getattr(parts, 'op', None)), 'sync_wifi', None)
     if sync and self.loan is not None and not self.loan.cable and parts.settings.mode() == 'usb':
       try:
@@ -306,8 +322,12 @@ class ProvisioningRun:
     # without a warp for this camera the engine would never run; the offroad
     # alert says so, and waking the Jetson to build one would not change it
     if not self.parts.warps.built():
-      self.log.warning("jetlink: no warp built for this camera, nothing to provision for")
-      return True
+      settings = self.parts.settings
+      if not (getattr(settings.keys, 'usb_updates', False) and settings.offroad()
+              and settings.mode() == 'usb' and gadget.host_attached()):
+        self.log.warning("jetlink: no warp built for this camera, nothing to provision for")
+        return True
+      self.update_only = True
 
     # Nothing to build, unless a model was picked on the server since: a
     # Jetson awake on the bus is asked, which costs a hello and no wake. Not
@@ -315,7 +335,7 @@ class ProvisioningRun:
     settings = self.parts.settings
     wifi_key = getattr(getattr(settings, 'keys', None), 'wifi_sync', None)
     wifi = wifi_key and settings.mode() == 'usb' and self.parts.op.get(wifi_key)
-    if not wifi and not self.has_work() and not (gadget.host_attached() and gadget.link_kind(settings.mode()) == 'usb'):
+    if not self.update_only and not wifi and not self.has_work() and not (gadget.host_attached() and gadget.link_kind(settings.mode()) == 'usb'):
       self.log.warning("jetlink: nothing to provision")
       return True
 
@@ -326,7 +346,8 @@ class ProvisioningRun:
       if not self.wait_for_jetson():
         self.log.warning("jetlink: no jetson within %.0f s, leaving it for the next run", WAKE_TIMEOUT)
         self.close_link()
-        self.without_jetson()
+        if not self.update_only:
+          self.without_jetson()
         return False
       finished = self.provision()
     except Exception:
@@ -364,7 +385,7 @@ def main(argv: list[str] | None = None) -> None:
   success = not d.stop and d.run() and not d.stop
   if success and token:
     settings.keys.park_done(token)
-  raise SystemExit(0 if success else 1)
+  raise SystemExit(2 if d.restarting else (0 if success else 1))
 
 
 if __name__ == "__main__":

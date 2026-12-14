@@ -469,6 +469,8 @@ class Owner:
     # 0 is a run with nothing left to do; anything else, a crash included, is
     # tried again once WORKER_BACKOFF has passed
     self.unfinished = self.worker.returncode != 0
+    if self.worker.returncode == 2 and getattr(getattr(self.settings, 'keys', None), 'usb_updates', False):
+      self.next_worker = time.monotonic() + 20
     self.worker = None
     self.shutting_down = False
     # the far end may still be waking; give it the hold before letting go
@@ -761,6 +763,8 @@ class Owner:
     if offroad and not self.was_offroad:
       # Time spent onroad without a USB borrower must not shorten the hold.
       self.idle_since = time.monotonic()
+      if getattr(getattr(self.settings, 'keys', None), 'usb_updates', False):
+        self.had_host = False  # recheck an attached server even without a model change
     self.was_offroad = offroad
     if self.switch_mode(offroad, ios):
       return

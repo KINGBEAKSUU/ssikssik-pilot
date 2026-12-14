@@ -49,6 +49,7 @@ def _adapter_class():
   # Keep Jetlink's public Keys dataclass and protocol compatible with upstream.
   class SsikssikKeys(Keys):
     wifi_sync = WIFI_KEY
+    usb_updates = True
     park_service = staticmethod(park.servicing)
     park_request = staticmethod(park.pending)
     park_done = staticmethod(park.complete)
@@ -58,6 +59,10 @@ def _adapter_class():
     ADAPTER_MODULE = "openpilot.jetlink_adapter"
     KEYS = SsikssikKeys(link=USB_KEY, offroad="IsOffroad", progress="SsikJetlinkProgress",
                         spec="SsikJetlinkSpec", big_model=MODEL_KEY)
+
+    def update_server(self, client, hello, stopped, progress):
+      from openpilot.jetlink_update import update
+      return update(self, client, hello, stopped, progress)
 
     def sync_wifi(self, client, hello, stopped):
       if self.get(WIFI_KEY):
