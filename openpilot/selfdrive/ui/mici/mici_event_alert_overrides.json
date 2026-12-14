@@ -437,6 +437,13 @@
       "title": "추월 후 복귀 중",
       "titleFontPx": 44
     },
+    "EVENTS.keepRightLane.WARNING": {
+      "eventName": "keepRightLane",
+      "eventType": "WARNING",
+      "source": "EVENTS",
+      "title": "2차로 복귀 중",
+      "titleFontPx": 44
+    },
     "EVENTS.laneChange.WARNING": {
       "eventName": "laneChange",
       "eventType": "WARNING",

@@ -274,6 +274,10 @@ msgid "Overtaking on the Left"
 msgstr "正在从左侧自动超车"
 
 #: openpilot/selfdrive/selfdrived/events.py
+msgid "Returning to Lane 2"
+msgstr "正在返回第 2 车道"
+
+#: openpilot/selfdrive/selfdrived/events.py
 msgid "Returning to the Right Lane"
 msgstr "超车后正在返回右侧车道"
 

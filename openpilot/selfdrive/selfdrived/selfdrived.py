@@ -167,7 +167,8 @@ class SelfdriveD:
 
     self.atc_type_last = ""
     self.atc_lane_change_state_last = None
-    self.overtake_event = None
+    self.lane_notice = None
+    self.lane_notice_chime = False
     self.atc_turn_start = 0
     self.atc_turn_direction = LaneChangeDirection.none
 
@@ -403,7 +404,7 @@ class SelfdriveD:
           self.events.add(EventName.preLaneChangeRight)
     elif self.sm['modelV2'].meta.laneChangeState in (LaneChangeState.laneChangeStarting,
                                                     LaneChangeState.laneChangeFinishing):
-      self.events.add(self.overtake_event or EventName.laneChange)
+      self.events.add_lane_change(self.lane_notice, chime=self.lane_notice_chime)
 
     if self.vehicle_fault_monitor.update_pandas(
         self.sm['pandaStates'], self.sm.logMonoTime['pandaStates'] * 1e-9,
@@ -762,19 +763,28 @@ class SelfdriveD:
     # requests and subsequent lanes. A navigation phase change is not a start.
     if not self.sm.alive['modelV2'] or not self.sm.valid['modelV2']:
       self.atc_lane_change_state_last = None
-      self.overtake_event = None
+      self.lane_notice = None
+      self.lane_notice_chime = False
     elif self.sm.updated['modelV2']:
       meta = self.sm['modelV2'].meta
       starting = (meta.laneChangeState == LaneChangeState.laneChangeStarting and
                   self.atc_lane_change_state_last in (LaneChangeState.off, LaneChangeState.preLaneChange))
-      # Never replay a cue on startup or when recovering mid-maneuver.
-      if (meta.laneChangeState not in (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeFinishing) or
-          meta.autoOvertakeDirection == LaneChangeDirection.none or meta.autoOvertakeDirection != meta.laneChangeDirection):
-        self.overtake_event = None
-      elif starting:
-        self.overtake_event = (EventName.autoOvertake if meta.laneChangeDirection == LaneChangeDirection.left
-                               else EventName.autoOvertakeReturn)
-      if starting and not self.overtake_event and meta.atcLaneChange and self.sm.alive['carrotMan'] and self.sm.valid['carrotMan']:
+      # The model latches the actual initiator. Recover the banner from that
+      # snapshot after a lost start frame, but never replay the start sound.
+      notice = None
+      if meta.laneChangeState in (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeFinishing):
+        if meta.keepRightLaneChange and meta.laneChangeDirection == LaneChangeDirection.right:
+          notice = EventName.keepRightLane
+        elif meta.autoOvertakeDirection != LaneChangeDirection.none and meta.autoOvertakeDirection == meta.laneChangeDirection:
+          notice = EventName.autoOvertake if meta.laneChangeDirection == LaneChangeDirection.left else EventName.autoOvertakeReturn
+      if self.atc_lane_change_state_last in (None, LaneChangeState.off, LaneChangeState.preLaneChange):
+        self.lane_notice = notice
+        self.lane_notice_chime = starting and notice is not None
+      elif notice != self.lane_notice:
+        # A late or contradictory origin must not relabel a manual change.
+        self.lane_notice = None
+        self.lane_notice_chime = False
+      if starting and self.lane_notice is None and meta.atcLaneChange and self.sm.alive['carrotMan'] and self.sm.valid['carrotMan']:
         # Cereal enum readers compare equal to integer constants but hash by
         # their string name, so integer-key dictionary lookup drops real cues.
         direction = str(meta.laneChangeDirection)

@@ -124,7 +124,7 @@ class TurnIntent(Widget):
       self._turn_intent_direction = -1 if left else 1
       self._turn_intent_alpha_filter.update(1)
       self._turn_intent_rotation_filter.update(0)
-    elif any(e.name in (EventName.laneChange, EventName.autoOvertake, EventName.autoOvertakeReturn) for e in sm['onroadEvents']):
+    elif any(e.name in (EventName.laneChange, EventName.autoOvertake, EventName.autoOvertakeReturn, EventName.keepRightLane) for e in sm['onroadEvents']):
       # fade out and rotate away
       self._pre = False
       self._turn_intent_alpha_filter.update(0)

@@ -671,6 +671,7 @@ def main(demo=False):
       modelv2_send.modelV2.meta.laneChangeDirection = DH.lane_change_direction
       modelv2_send.modelV2.meta.atcLaneChange = DH.atc_lane_change
       modelv2_send.modelV2.meta.autoOvertakeDirection = DH.auto_overtake_direction
+      modelv2_send.modelV2.meta.keepRightLaneChange = DH.keep_right_lane_change
       position = DH.lane_position
       lane_debug = modelv2_send.modelV2.meta.lanePosition
       lane_debug.currentLane = position.current_lane

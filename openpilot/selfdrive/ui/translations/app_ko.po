@@ -274,6 +274,10 @@ msgid "Overtaking on the Left"
 msgstr "왼쪽으로 자동 추월 중"
 
 #: openpilot/selfdrive/selfdrived/events.py
+msgid "Returning to Lane 2"
+msgstr "2차로 복귀 중"
+
+#: openpilot/selfdrive/selfdrived/events.py
 msgid "Returning to the Right Lane"
 msgstr "추월 후 오른쪽 차로로 복귀 중"
 

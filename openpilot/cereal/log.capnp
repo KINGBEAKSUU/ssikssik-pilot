@@ -172,6 +172,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     sleepWarning @135;
     autoOvertake @136;
     autoOvertakeReturn @137;
+    keepRightLane @138;
 
     soundsUnavailableDEPRECATED @47;
   }
@@ -1141,6 +1142,7 @@ struct ModelDataV2 {
       sensorEstimate @43 :Bool;
       confidencePercent @44 :UInt8;
     }
+    keepRightLaneChange @45 :Bool; # Display only: timed lane 1 to lane 2 return, latched at steering start.
 
 
     deprecated :group {

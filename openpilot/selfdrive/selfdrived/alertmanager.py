@@ -42,6 +42,13 @@ class AlertManager:
 
   def add_many(self, frame: int, alerts: list[Alert]) -> None:
     for alert in alerts:
+      if alert.alert_type in ('autoOvertake/warning', 'autoOvertakeReturn/warning', 'keepRightLane/warning'):
+        # A previous confirmation prompt can outlive the start of steering.
+        # Supersede only that old phase, never a blind-spot or driver warning.
+        for name in ('preLaneChangeLeft/warning', 'preLaneChangeRight/warning', 'laneChange/warning'):
+          previous = self.alerts.get(name)
+          if previous is not None and previous.added_frame < frame:
+            previous.end_frame = -1
       entry = self.alerts[alert.alert_type]
       entry.alert = alert
       if not entry.just_added(frame):

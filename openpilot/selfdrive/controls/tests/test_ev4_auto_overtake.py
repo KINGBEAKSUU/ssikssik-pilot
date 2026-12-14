@@ -158,6 +158,16 @@ def test_pedal_or_input_gap_does_not_abort_ongoing_lateral_move():
   assert h.lane_change_state == State.laneChangeStarting and h.auto_overtake_in_progress
 
 
+@pytest.mark.parametrize("mode,direction", [("pass", "left"), ("return", "right"), ("keep", "none")])
+def test_only_executing_auto_change_has_an_announcement_origin(mode, direction):
+  h, car, radar = _queue(mode)
+  assert not h.keep_right_lane_change and h.auto_overtake_direction == log.LaneChangeDirection.none
+  _step(h, car, radar)
+  assert h.lane_change_state == State.laneChangeStarting
+  assert h.keep_right_lane_change == (mode == "keep")
+  assert h.auto_overtake_direction == getattr(log.LaneChangeDirection, direction)
+
+
 def test_keep_right_completion_observes_configured_pass_cooldown():
   h, car, radar = _queue("keep")
   _step(h, car, radar)
@@ -165,6 +175,7 @@ def test_keep_right_completion_observes_configured_pass_cooldown():
   h.lane_change_ll_prob = .995
   car.vehicleNaviCurrentLane = 2
   _step(h, car, radar)
+  assert not h.keep_right_lane_change
   assert h.auto_overtake_cooldown == h.autoOvertakeCooldown
   for _ in range(80):
     _step(h, car, radar)

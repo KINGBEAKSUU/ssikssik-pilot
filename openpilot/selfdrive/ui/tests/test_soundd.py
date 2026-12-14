@@ -136,7 +136,7 @@ class TestSoundd:
         assert sound.getframerate() == 48000
         assert abs(sound.getnframes() / sound.getframerate() - duration) < 0.001
 
-  @pytest.mark.parametrize('name', ['autoOvertake', 'autoOvertakeReturn'])
+  @pytest.mark.parametrize('name', ['autoOvertake', 'autoOvertakeReturn', 'keepRightLane'])
   def test_overtake_chimes_once_and_yields_to_warnings(self, name):
     from openpilot.selfdrive.selfdrived.alertmanager import AlertManager
     from openpilot.selfdrive.selfdrived.events import Events, EventName, ET
@@ -148,14 +148,19 @@ class TestSoundd:
     soundd.current_volume = 1.
     soundd.loaded_sounds = {AudibleAlert.prompt: np.ones(4, dtype=np.float32)}
     chimes = 0
-    for frame in range(160):
+    events.add(EventName.preLaneChangeLeft if name == 'autoOvertake' else EventName.preLaneChangeRight)
+    manager.add_many(0, events.create_alerts([ET.WARNING]))
+    for frame in range(1, 161):
       events.clear()
-      events.add(getattr(EventName, name))
+      events.add_lane_change(getattr(EventName, name), chime=True)
       if frame == 30:
         events.add(EventName.laneChangeBlocked)
       manager.add_many(frame, events.create_alerts([ET.WARNING]))
       manager.process_alerts(frame, set())
       alert = manager.current_alert
+      if frame == 1:
+        assert alert.alert_type == f'{name}/warning'
+        assert alert.audible_alert == AudibleAlert.prompt
       if frame == 30:
         assert alert.alert_type == 'laneChangeBlocked/warning'
       if alert.alert_type == f'{name}/warning':
@@ -164,6 +169,22 @@ class TestSoundd:
     assert chimes == 1
     assert alert.alert_type == f'{name}/warning'
     assert alert.audible_alert == AudibleAlert.none
+
+  @pytest.mark.parametrize('name', ['autoOvertake', 'autoOvertakeReturn', 'keepRightLane'])
+  def test_recovered_lane_notice_replaces_generic_lane_change_without_sound(self, name):
+    from openpilot.selfdrive.selfdrived.alertmanager import AlertManager
+    from openpilot.selfdrive.selfdrived.events import Events, EventName, ET, AlertSize
+
+    events, manager = Events(), AlertManager()
+    events.add_lane_change(None, chime=False)
+    manager.add_many(0, events.create_alerts([ET.WARNING]))
+    events.clear()
+    events.add_lane_change(getattr(EventName, name), chime=False)
+    manager.add_many(1, events.create_alerts([ET.WARNING]))
+    manager.process_alerts(1, set())
+    assert manager.current_alert.alert_type == f'{name}/warning'
+    assert manager.current_alert.alert_size == AlertSize.small
+    assert manager.current_alert.audible_alert == AudibleAlert.none
 
   def test_ready_chime_plays_once_and_warning_interrupts_it(self):
     soundd = Soundd.__new__(Soundd)

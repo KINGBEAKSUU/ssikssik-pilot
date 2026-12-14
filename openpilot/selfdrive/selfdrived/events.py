@@ -55,6 +55,7 @@ class ET:
 # get event name from enum
 EVENT_NAME = {v: k for k, v in EventName.schema.enumerants.items()}
 
+LANE_NOTICES = (EventName.autoOvertake, EventName.autoOvertakeReturn, EventName.keepRightLane)
 TEMP_STEER_EVENTS = (EventName.steerTempUnavailable, EventName.steerTempUnavailableSilent)
 TEMP_STEER_WARNING_DELAY_FRAMES = round(0.12 / DT_CTRL)
 TEMP_STEER_WARNING_RESET_FRAMES = round(1.0 / DT_CTRL)
@@ -64,6 +65,7 @@ class Events:
   def __init__(self):
     self.events: list[int] = []
     self.static_events: list[int] = []
+    self._silent_lane_notice = False
     self.event_counters = dict.fromkeys(EVENTS.keys(), 0)
     self._steer_warning_fault_frames = 0
     self._steer_warning_clear_frames = 0
@@ -80,7 +82,12 @@ class Events:
       bisect.insort(self.static_events, event_name)
     bisect.insort(self.events, event_name)
 
+  def add_lane_change(self, notice: int | None, *, chime: bool) -> None:
+    self._silent_lane_notice = not chime
+    self.add(notice if notice is not None else EventName.laneChange)
+
   def clear(self) -> None:
+    self._silent_lane_notice = False
     # Count completed cycles, sharing history across audible/silent variants.
     # Short healthy gaps must not hide repeated interruptions indefinitely.
     if any(e in self.events for e in TEMP_STEER_EVENTS):
@@ -121,7 +128,7 @@ class Events:
           alert = copy.copy(alert)
           # Keep the notice visible throughout the maneuver, but only request
           # the one-shot chime at the start, never after a later interruption.
-          if e in (EventName.autoOvertake, EventName.autoOvertakeReturn) and self.event_counters[e] * DT_CTRL >= .2:
+          if e in LANE_NOTICES and (self._silent_lane_notice or self.event_counters[e] * DT_CTRL >= .2):
             alert.audible_alert = AudibleAlert.none
           if HARDWARE.get_device_type() == 'mici':
             values = alert_presentation.format_values(
@@ -740,6 +747,13 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   EventName.autoOvertakeReturn: {
     ET.WARNING: Alert(
       "Returning to the Right Lane", "",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOWER, VisualAlert.none, AudibleAlert.prompt, .1),
+  },
+
+  EventName.keepRightLane: {
+    ET.WARNING: Alert(
+      "Returning to Lane 2", "",
       AlertStatus.normal, AlertSize.small,
       Priority.LOWER, VisualAlert.none, AudibleAlert.prompt, .1),
   },

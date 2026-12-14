@@ -19,7 +19,7 @@ def audio():
   scope = {
     'LaneChangeState': LCS,
     'LaneChangeDirection': LCD,
-    'EventName': NS(audioLaneChange='lane', audioTurn='turn', autoOvertake='pass', autoOvertakeReturn='return'),
+    'EventName': NS(audioLaneChange='lane', audioTurn='turn', autoOvertake='pass', autoOvertakeReturn='return', keepRightLane='keep'),
     'time': NS(monotonic_ns=lambda: 10_000_000_000),
   }
   exec(compile(ast.Module(body=[fn], type_ignores=[]), str(source), 'exec'), scope)
@@ -36,7 +36,7 @@ def audio():
   sm = SM(carrotMan=NS(atcType='fork right prepare'), modelV2=model)
   sm.alive, sm.valid, sm.updated = (dict.fromkeys(sm, True) for _ in range(3))
   cues = []
-  obj = NS(sm=sm, atc_type_last='', atc_lane_change_state_last=None, atc_turn_start=0, atc_turn_direction=LCD.none, events=NS(add=cues.append))
+  obj = NS(sm=sm, lane_notice=None, lane_notice_chime=False, atc_type_last='', atc_lane_change_state_last=None, atc_turn_start=0, atc_turn_direction=LCD.none, events=NS(add=cues.append))
 
   def step(state=None, nav=None):
     if state is not None:
@@ -142,33 +142,75 @@ def test_late_origin_during_existing_change_does_not_announce(audio):
   assert audio.cues == []
 
 
-@pytest.mark.parametrize('direction,event', [('left', 'pass'), ('right', 'return')])
+@pytest.mark.parametrize('direction,event', [('left', 'pass'), ('right', 'return'), ('right', 'keep')])
 def test_overtake_notice_only_for_active_maneuver(audio, direction, event):
   meta = audio.sm['modelV2'].meta
-  meta.laneChangeDirection = meta.autoOvertakeDirection = direction
+  meta.laneChangeDirection = direction
+  meta.autoOvertakeDirection = direction if event != 'keep' else 'none'
+  meta.keepRightLaneChange = event == 'keep'
   audio.step(LCS.preLaneChange, f'fork {direction}')
-  assert audio.obj.overtake_event is None
+  assert audio.obj.lane_notice is None
   audio.step(LCS.laneChangeStarting)
-  assert audio.obj.overtake_event == event
+  assert audio.obj.lane_notice == event
+  assert audio.obj.lane_notice_chime
   assert not audio.cues  # no simultaneous ATC voice
   audio.step(LCS.laneChangeFinishing)
-  assert audio.obj.overtake_event == event
+  assert audio.obj.lane_notice == event
   audio.step(LCS.off)
-  assert audio.obj.overtake_event is None
+  assert audio.obj.lane_notice is None
 
 
-@pytest.mark.parametrize('reason', ['manual', 'opposite', 'restart', 'invalid', 'dead'])
+@pytest.mark.parametrize('reason', ['manual', 'opposite'])
 def test_no_late_or_unrelated_overtake_notice(audio, reason):
   meta = audio.sm['modelV2'].meta
   meta.atcLaneChange = False
-  meta.autoOvertakeDirection = {'manual': 'none', 'opposite': 'left'}.get(reason, 'right')
-  if reason == 'restart':
-    audio.obj.atc_lane_change_state_last = None
-  audio.sm.valid['modelV2'] = reason != 'invalid'
-  audio.sm.alive['modelV2'] = reason != 'dead'
+  meta.autoOvertakeDirection = 'none' if reason == 'manual' else 'left'
   audio.step(LCS.laneChangeStarting)
-  assert audio.obj.overtake_event is None
-  audio.sm.valid['modelV2'] = audio.sm.alive['modelV2'] = True
+  assert audio.obj.lane_notice is None
   meta.autoOvertakeDirection = 'right'
   audio.step()
-  assert audio.obj.overtake_event is None
+  assert audio.obj.lane_notice is None
+
+
+@pytest.mark.parametrize('reason', ['restart', 'invalid', 'dead'])
+@pytest.mark.parametrize('direction,event', [('left', 'pass'), ('right', 'return'), ('right', 'keep')])
+def test_active_notice_recovers_silently(audio, reason, direction, event):
+  meta = audio.sm['modelV2'].meta
+  meta.laneChangeDirection = direction
+  meta.autoOvertakeDirection = direction if event != 'keep' else 'none'
+  meta.keepRightLaneChange = event == 'keep'
+  if reason == 'restart':
+    audio.obj.atc_lane_change_state_last = None
+  else:
+    audio.sm.valid['modelV2'] = reason != 'invalid'
+    audio.sm.alive['modelV2'] = reason != 'dead'
+    audio.step(LCS.laneChangeStarting)
+    assert audio.obj.lane_notice is None
+    audio.sm.valid['modelV2'] = audio.sm.alive['modelV2'] = True
+  for state in (LCS.laneChangeStarting, LCS.laneChangeFinishing):
+    audio.step(state)
+    assert audio.obj.lane_notice == event
+    assert not audio.obj.lane_notice_chime
+  assert not audio.cues
+  audio.step(LCS.off)
+  assert audio.obj.lane_notice is None
+
+
+def test_keep_right_cannot_announce_for_a_left_move(audio):
+  meta = audio.sm['modelV2'].meta
+  meta.keepRightLaneChange = True
+  meta.laneChangeDirection = 'left'
+  meta.atcLaneChange = False
+  audio.step(LCS.laneChangeStarting)
+  assert audio.obj.lane_notice is None
+  assert not audio.cues
+
+
+def test_skipping_straight_to_finishing_restores_text_without_chime(audio):
+  meta = audio.sm['modelV2'].meta
+  meta.laneChangeDirection = 'right'
+  meta.keepRightLaneChange = True
+  audio.step(LCS.preLaneChange)
+  audio.step(LCS.laneChangeFinishing)
+  assert audio.obj.lane_notice == 'keep'
+  assert not audio.obj.lane_notice_chime
