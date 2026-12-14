@@ -30,7 +30,9 @@ jobs:
           cd "$RUNNER_TEMP/jetlink/dist"
           tar -xzf jetlink-server-*-linux-aarch64.tar.gz
           test -s ./jetlink-server-*-linux-aarch64/bin/ssikssik_wifi.py
-          ./jetlink-server-*-linux-aarch64/bin/jetlink-server --version | grep -Fx '0.10.4-ssikssik-n16.3'
+          test -s ./jetlink-server-*-linux-aarch64/bin/ssikssik_update.py
+          test -s ./jetlink-server-*-linux-aarch64/bin/usb-install.sh
+          ./jetlink-server-*-linux-aarch64/bin/jetlink-server --version | grep -Fx '0.10.4-ssikssik-n16.4'
       - uses: actions/upload-artifact@v4
         with:
           name: ssikssik-jetlink-n16-aarch64

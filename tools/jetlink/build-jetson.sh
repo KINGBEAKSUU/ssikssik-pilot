@@ -9,15 +9,17 @@ mkdir -p "$src"
 git -C "$src" init -q
 git -C "$src" fetch --depth 1 https://github.com/zoompilot/jetlink.git "$rev"
 git -C "$src" checkout -q --detach "$rev"
-for patch in n16 wifi trt-cache; do
+for patch in n16 wifi trt-cache update; do
   git -C "$src" apply --check "$here/$patch.patch"
   git -C "$src" apply "$here/$patch.patch"
 done
-cp "$here/TrtSpace.swift" "$src/JetlinkKit/Sources/JetlinkServer/"
+cp "$here/USBUpdate.swift" "$here/TrtSpace.swift" "$src/JetlinkKit/Sources/JetlinkServer/"
 cp "$here/TrtSpaceTests.swift" "$src/JetlinkKit/Tests/JetlinkServerTests/"
-cp "$here/ssikssik_wifi.py" "$src/"
+cp "$here/ssikssik_update.py" "$here/ssikssik_wifi.py" "$src/"
 cd "$src"
-export JETLINK_VERSION=0.10.4-ssikssik-n16.3
+export JETLINK_VERSION=0.10.4-ssikssik-n16.4
 if [[ ${2:-} == --source-only ]]; then exit 0; fi
+curl -fsSL --retry 3 https://raw.githubusercontent.com/ssikssik/ssikssik-jetson/2bfc8edc0db6379c7fb0c9f65b3dc57773bf9e78/install-n16.sh -o usb-install.sh
+echo '4e11e96962b51222c3004da32fe05959bc021e71c2782e708d15d6f63b38220d  usb-install.sh' | sha256sum -c -
 scripts/build-linux.sh linux-aarch64 server
 (cd dist && sha256sum -c "jetlink-server-$JETLINK_VERSION-linux-aarch64.tar.gz.sha256")

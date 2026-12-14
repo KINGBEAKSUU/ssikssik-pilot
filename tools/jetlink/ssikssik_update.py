@@ -1,0 +1,150 @@
+"""Jetson side of a parked USB update. No network interface or listening socket."""
+import base64
+import hashlib
+import http.client
+import io
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import sys
+import ssl
+import subprocess
+import tempfile
+
+ROOT = Path("/opt/jetlink")
+HOST = "raw.githubusercontent.com"
+PATH = "/ssikssik/ssikssik-jetson/main/install-n16.sh"
+PREFIX = "0.10.4-ssikssik-n16."
+MAX_BYTES = 64 << 20
+
+
+def revision(version):
+  if not re.fullmatch(re.escape(PREFIX) + r"[1-9][0-9]{0,5}", version):
+    raise ValueError("unsupported release")
+  return int(version[len(PREFIX):])
+
+
+def receive(prefix):
+  line = input()
+  if not line.startswith(prefix):
+    raise ValueError("unexpected update step")
+  return line[len(prefix):]
+
+
+def send(line):
+  print(line, flush=True)
+
+
+def trusted_release():
+  # Only the TLS ciphertext crosses USB. The Jetson authenticates GitHub and
+  # chooses the repository/path. Neither a peer-supplied hash nor a URL is trusted.
+  incoming, outgoing = ssl.MemoryBIO(), ssl.MemoryBIO()
+  tls = ssl.create_default_context().wrap_bio(incoming, outgoing, server_hostname=HOST)
+  def read_more():
+    send("tls " + base64.b64encode(outgoing.read()).decode())
+    block = base64.b64decode(receive("tls "), validate=True)
+    if block:
+      incoming.write(block)
+    else:
+      incoming.write_eof()
+
+  while True:
+    try:
+      tls.do_handshake()
+      break
+    except ssl.SSLWantReadError:
+      read_more()
+  tls.write(f"GET {PATH} HTTP/1.1\r\nHost: {HOST}\r\nConnection: close\r\n\r\n".encode())
+  data = bytearray()
+  while len(data) <= 65536:
+    try:
+      block = tls.read(16384)
+      if not block:
+        break
+      data.extend(block)
+    except ssl.SSLWantReadError:
+      read_more()
+    except ssl.SSLEOFError:
+      break
+  else:
+    raise ValueError("oversized release metadata")
+
+  class Response:
+    def makefile(self, mode):
+      return io.BytesIO(data)
+  response = http.client.HTTPResponse(Response())
+  response.begin()
+  if response.status != 200 or (response.length is None and not response.chunked):
+    raise ValueError("missing release metadata")
+  text = response.read().decode()
+  version, = re.findall(r"^version=(\S+)$", text, re.M)
+  digest, = re.findall(r"^sha256=([0-9a-f]{64})$", text, re.M)
+  return version, digest
+
+
+def stage(folder, version, digest):
+  archive = f"jetlink-server-{version}-linux-aarch64.tar.gz"
+  sha = hashlib.sha256()
+  with (folder / archive).open("xb") as out:
+    while True:
+      send("next")
+      chunk = receive("data ")
+      if not chunk:
+        break
+      block = base64.b64decode(chunk, validate=True)
+      if not block or out.tell() + len(block) > MAX_BYTES:
+        raise ValueError("bad release size")
+      out.write(block)
+      sha.update(block)
+  if sha.hexdigest() != digest:
+    raise ValueError("release checksum mismatch")
+  (folder / (archive + ".sha256")).write_text(f"{digest}  {archive}\n")
+  # Only run our locally installed installer. Substitute two validated literals.
+  script = (ROOT / "current/bin/usb-install.sh").read_text()
+  script, n = re.subn(r"^version=\S+$", "version=" + version, script, flags=re.M)
+  script, m = re.subn(r"^sha256=[a-f0-9]{64}$", "sha256=" + digest, script, flags=re.M)
+  if n != 1 or m != 1:
+    raise ValueError("invalid local installer")
+  (folder / "install.sh").write_text(script)
+
+
+def queue(folder):
+  # Independent of jetlink-server.service so its restart cannot kill rollback.
+  if folder.parent != ROOT or not folder.name.startswith(".usb-update-"):
+    raise ValueError("unexpected staging path")
+  subprocess.run(["/usr/bin/systemd-run", "--quiet", "--collect", "--unit=ssikssik-jetlink-update",
+                  "--property=RuntimeMaxSec=180", "--property=UMask=0077",
+                  "--working-directory=" + str(folder), "/bin/bash", "-c",
+                  'trap \'rm -rf -- "$1"\' EXIT; bash ./install.sh --parked --offline .', "usb-update", str(folder)],
+                 check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=5)
+
+
+def main():
+  os.umask(0o077)
+  signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+  current = (ROOT / "current/VERSION").read_text().strip()
+  wanted = receive("start ")
+  if revision(wanted) <= revision(current):
+    raise ValueError("not an upgrade")
+  version, digest = trusted_release()
+  if wanted != version or shutil.disk_usage(ROOT).free < 512 << 20:
+    raise ValueError("release or storage unavailable")
+  folder = Path(tempfile.mkdtemp(prefix=".usb-update-", dir=ROOT))
+  queued = False
+  try:
+    stage(folder, version, digest)
+    send("verified")
+    if receive("apply ") != version or (ROOT / "current/VERSION").read_text().strip() != current:
+      raise ValueError("stale update")
+    queue(folder)
+    queued = True
+    send("queued")
+  finally:
+    if not queued:
+      shutil.rmtree(folder, ignore_errors=True)
+
+
+if __name__ == "__main__":
+  main()

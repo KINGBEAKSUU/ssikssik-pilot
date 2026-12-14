@@ -1,0 +1,40 @@
+--- a/JetlinkKit/Sources/JetlinkServer/Session.swift
++++ b/JetlinkKit/Sources/JetlinkServer/Session.swift
+@@ -30,4 +30,7 @@
+   private var helloName: String?
+   private var acceptsN16 = false
++  #if os(Linux) || os(macOS)
++  private var updater: USBUpdate?
++  #endif
+   private var wifiChallenge: (hex: String, at: TimeInterval)?
+   /// Hears the link event when the session announces it (`first`), and
+@@ -339,4 +342,21 @@
+
+   private func onHello(_ message: Message, client hello: [String: Any]?) throws {
++    #if os(Linux) || os(macOS)
++    let usbProvision = transport is USBTransport && helloName == "provision" && host.backend.name == "trt"
++    if usbProvision, let line = hello?["ssikssik_update"] as? String {
++      host.lock.lock()
++      let busy = host.job?.state == .building || host.benchmarking
++      host.lock.unlock()
++      var result = "busy"
++      if !busy {
++        if line.hasPrefix("start ") { updater = try? USBUpdate() }
++        result = (try? updater?.exchange(line)) ?? "failed"
++      }
++      if ["failed", "busy", "queued"].contains(result) { updater = nil }
++      try sendJSON(.helloResp, seq: message.seq, ["ssikssik_update": result])
++      return
++    }
++    updater = nil
++    #endif
+     let (sha, skip) = wanted()
+     var response: [String: Any] = [
+@@ -368,4 +388,7 @@
+     // Check the actual transport, never the link type claimed by the caller.
+     #if os(Linux) || os(macOS)
++    if usbProvision, let version = USBUpdate.version {
++      response["ssikssik_update_v1"] = version
++    }
+     let previous = wifiChallenge
+     wifiChallenge = nil
