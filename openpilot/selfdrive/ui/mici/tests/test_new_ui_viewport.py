@@ -23,7 +23,7 @@ def view():
       self._calc_frame_matrix(rect)
   class SM(dict):
     recv_frame = {'liveCalibration': 100}
-  ui = NS(started=True, show_model_view=0, sm=SM(carState=NS(vEgo=20)))
+  ui = NS(started=True, show_lane_position=True, show_model_view=0, sm=SM(carState=NS(vEgo=20)))
   namespace = dict(rl=rl, ui_state=ui, np=np, time=time, CameraView=Camera,
                    WIDE_CAM='wide', CAM_Y_OFFSET=20, DEFAULT_DEVICE_CAMERA=None,
                    car=NS(CarControl=NS(HUDControl=NS(VisualAlert=NS(steerRequired='critical')))),
@@ -96,6 +96,7 @@ def test_full_width_composition(view, mode, suppress):
     assert next(c[1] for c in v.calls if c[0] == name) == expected
   assert ('corner_badges', v.obj.rect) in v.calls
   assert ('guidance' in names) == (not suppress and mode in (0, 1))
+  assert v.obj._hud_renderer.lane_position_visible == ('guidance' in names)
   assert ('overlay', (suppress, mode, False)) in v.calls
   assert {'wayon_dm', 'bookmark', 'uiDebug'} <= set(names)
   assert next(c[2] for c in v.calls if c[0] == 'wayon_dm') is False
@@ -114,6 +115,7 @@ def test_wayon_dm_yields_to_alert_timer_and_max(view, blocked_by):
     view.obj._hud_renderer.drawing_top_icons = lambda: True
   view.obj._render(None)
   assert next(c[2] for c in view.calls if c[0] == 'wayon_dm') is True
+  assert view.obj._hud_renderer.lane_position_visible == (blocked_by == 'max')
 
 
 @pytest.mark.parametrize('mode', [0, 2])

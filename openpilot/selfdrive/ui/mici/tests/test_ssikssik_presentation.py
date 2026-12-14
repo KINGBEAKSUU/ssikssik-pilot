@@ -205,7 +205,7 @@ def test_lane_debug_rejects_stale_or_invalid_inputs(monkeypatch, name):
 
 
 @pytest.mark.parametrize("gpu", [False, True])
-def test_lane_debug_follows_guidance_and_yields_to_warning(monkeypatch, gpu):
+def test_lane_debug_stays_clear_of_compact_warning(monkeypatch, gpu):
   sm = lane_messages(log.ModelDataV2.new_message())
   ui = NS(sm=sm, started_frame=10, is_metric=True, show_lane_position=False, obd_ble_dongle=False,
           jetlink_badge=("jetSON", "running"), usbgpu_active=gpu, usbgpu_recovery_badge=None)
@@ -225,16 +225,37 @@ def test_lane_debug_follows_guidance_and_yields_to_warning(monkeypatch, gpu):
   bounds = label.call_args.args[0]
   assert (bounds.x, bounds.y) == (x, y + 96)
   assert bounds.y + bounds.height <= rect.height
+  assert (bounds.width, bounds.height) == (224, 34)
   if gpu:
-    assert bounds.x + bounds.width < rect.width - 84
+    assert bounds.x + bounds.width <= 436 - 4
+  else:
+    assert bounds.y + bounds.height <= 142 - 4
   label.reset_mock()
+  instruction.reset_mock()
   sm["carState"].rightBlindspot = True
   navigation.draw_navigation(rect, ui)
-  label.assert_not_called()
-  sm["carState"].rightBlindspot = False
+  instruction.assert_called_once()
+  label.assert_called_once()
+  assert (label.call_args.args[0].x, label.call_args.args[0].y) == (x, y + 96)
   monkeypatch.setattr(navigation, "current_instruction", lambda *_: None)
   navigation.draw_navigation(rect, ui)
   assert label.call_args.args[0].y == y
+
+
+@pytest.mark.parametrize("opacity", [0., .5, .99, 1.])
+def test_obd_readings_clear_the_compact_warning_throughout_fade(monkeypatch, opacity):
+  obd = NS(profile="other", tires=[], tiresMonoTime=0)
+  monkeypatch.setattr(hud_renderer, "ui_state", NS(sm={"obdData": obd}, started=True, obd_ble_dongle=True))
+  monkeypatch.setattr(hud_renderer, "obd_side_rows", lambda *_: [("40", "psi", "", "psi", None)] * 6)
+  monkeypatch.setattr(hud_renderer, "measure_text_cached", lambda _, text, size: NS(x=10, y=size))
+  draw = Mock()
+  monkeypatch.setattr(hud_renderer, "draw_text_ui_style", draw)
+  hud = NS(lane_position_visible=True, _wayon_hud=NS(corner_badge_opacity=lambda: opacity),
+           _font_display=None, _side_labels_until=0)
+  hud_renderer.HudRenderer.draw_obd_tires_side(hud, rl.Rectangle(0, 0, 536, 240), 0)
+  last = draw.call_args_list[-2].args
+  bottom = last[2] + last[3]
+  assert bottom <= 138 if opacity < 1 else bottom > 138
 
 
 def test_guidance_leaves_room_for_the_obd_column_above_the_badges(monkeypatch):

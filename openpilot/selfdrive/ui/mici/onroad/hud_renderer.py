@@ -3,6 +3,7 @@ import math
 import time
 import pyray as rl
 from openpilot.selfdrive.ssikssik.deceleration_source import external_navigation_connected, navigation_status_presentation
+from openpilot.selfdrive.ui.mici.onroad.blind_spot_indicators import COMPACT_TOP
 from openpilot.selfdrive.ui.mici.onroad.wayon_hud import WayonHud
 from openpilot.selfdrive.ui.onroad.jetlink_badge import JETLINK_COLORS, draw_jetlink_badge
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -175,6 +176,7 @@ class HudRenderer(Widget):
     self._engaged: bool = False
 
     self._can_draw_top_icons = True
+    self.lane_position_visible = False
     self._status_timer_visible = False
     self._show_wheel_critical = False
     self._side_labels_until = 0.0  # monotonic s until the side column names show (show_side_labels)
@@ -332,6 +334,9 @@ class HudRenderer(Widget):
       return
     red = rl.Color(255, 70, 70, 255)
     tire_colors = {"psi": rl.WHITE, "low": red, "tire_temp": rl.WHITE}
+    # OBD readings are drawn last. Keep them above the compact icon throughout its fade.
+    if self.lane_position_visible and self._wayon_hud.corner_badge_opacity() < 1.:
+      badge_height = max(badge_height, int(rect.height) - COMPACT_TOP + 4)
     first, pitch, font_size = obd_side_layout(rect.height, badge_height, len(rows))
     first += rect.y
     font, right = self._font_display, rect.x + rect.width - 2

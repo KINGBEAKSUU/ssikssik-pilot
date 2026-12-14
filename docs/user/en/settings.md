@@ -440,7 +440,7 @@ USB external HUD output is fixed at **10 FPS**; while the eGPU is active, render
 
 Onroad, the main UI uses CPU 6 and the external HUD uses CPU 7 with low-priority normal scheduling (nice 19). Offroad, both return to CPUs 0–3 so CPUs 4–7 can enter power save; always-on debug output follows the same rule. FPS selection, CPU selection, and realtime priority settings have been removed, and previously stored values are ignored. Actual refresh rates may fall below the output cap under load.
 
-**System → Developer settings → Diagnostics and debug → Show lane position** (`ShowLanePosition`) is off by default. The C4 developer menu controls the same switch. In Wayon, the lane position appears beneath ATC guidance and remains visible between maneuvers.
+**System → Developer settings → Diagnostics and debug → Show lane position** (`ShowLanePosition`) is off by default. The C4 developer menu controls the same switch. In Wayon, the lane position appears beneath ATC guidance and remains visible between maneuvers. While the lane position is visible, the right blind spot warning icon is smaller and sits lower so both remain visible. The left warning keeps its usual size and position.
 
 `Lane 2 / 4` means the second of four lanes counting from the left. `Est. lane` marks a sensor estimate. A question mark replaces the total when the camera and map disagree. `Lane unknown` indicates missing, stale or insufficient data. The switch affects only the display.
 

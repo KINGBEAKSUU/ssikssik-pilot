@@ -308,10 +308,12 @@ class AugmentedRoadView(CameraView):
                                                alert_to_render.visual_alert == car.CarControl.HUDControl.VisualAlert.steerRequired)
     # TODO: have alert renderer draw offroad mici label below
     _t = time.monotonic()
+    show_navigation = (not clock_ui and ui_state.started and not self._suppress_camera_for_cluster and road_view_mode in (0, 1)
+                       and alert_to_render is None and not self._alert_renderer.timer_visible)
+    self._hud_renderer.lane_position_visible = show_navigation and ui_state.show_lane_position
     if not clock_ui:
       self._hud_renderer.render(self._content_rect)
-      if (ui_state.started and not self._suppress_camera_for_cluster and road_view_mode in (0, 1)
-          and alert_to_render is None and not self._alert_renderer.timer_visible):
+      if show_navigation:
         draw_navigation(self._content_rect, ui_state)
     hud_ms = (time.monotonic() - _t) * 1000.0
     if ui_state.started:

@@ -65,7 +65,7 @@ def scene(monkeypatch):
   spec = importlib.util.spec_from_file_location('_new_ui_test', ONROAD / 'wayon_hud.py')
   module = importlib.util.module_from_spec(spec)
   spec.loader.exec_module(module)
-  hud = NS(_can_draw_top_icons=True, _status_timer_visible=False, _show_wheel_critical=False,
+  hud = NS(lane_position_visible=False, _can_draw_top_icons=True, _status_timer_visible=False, _show_wheel_critical=False,
            is_cruise_set=True, _engaged=True, set_speed=100, _set_speed_changed_time=10,
            _font_display='display', _font_semi_bold='semi', _turn_intent=NS(render=lambda rect: calls.append(('turn', rect))))
   return NS(renderer=module.WayonHud(), module=module, ui=ui, sm=sm, cs=cs, hud=hud, calls=calls, now=now,
@@ -497,6 +497,19 @@ def test_wayon_bsm_original_asset_position_and_side(scene, left, right):
   assert ('MAX' in texts(s)) == (not left)
 
 
+def test_lane_position_only_compacts_right_warning(scene):
+  s = scene
+  s.cs.leftBlindspot = s.cs.rightBlindspot = True
+  s.rect = s.module.rl.Rectangle(17, 9, 536, 240)
+  for visible, width, x, y in [(True, 80, 436, 142), (False, 108, 408, 100)]:
+    s.hud.lane_position_visible = visible
+    s.calls.clear()
+    s.renderer.draw(s.rect, s.hud)
+    left, right = bsm_icons(s)
+    assert (left[1].width, left[2].x, left[2].y) == (108, 37, 109)
+    assert right[1].flip_x
+    assert (right[1].width, right[2].x, right[2].y) == (width, s.rect.x + x, s.rect.y + y)
+    assert y + right[1].height <= s.rect.height - 8
 
 
 @pytest.mark.parametrize('condition', ['offroad', 'invalid', 'dead', 'unseen', 'old_session'])
@@ -569,6 +582,16 @@ def test_bsm_uses_original_fade_in_and_out(scene, monkeypatch):
   scene.cs.leftBlindspot = False
   bsm.update()
   assert .7 < bsm._left_alpha.x < .75 and bsm.detected
+  scene.cs.rightBlindspot = True
+  bsm.update()
+  bsm.render(scene.rect, compact_right=True)
+  scene.cs.rightBlindspot = False
+  bsm.update()
+  bsm.render(scene.rect, compact_right=True)
+  incoming, outgoing = [icon for icon in bsm_icons(scene) if icon[1].flip_x]
+  assert incoming[1] is outgoing[1] and incoming[1].width == 80
+  assert incoming[2] == outgoing[2] and outgoing[2].y == 142
+  assert 0 < outgoing[-1].a < incoming[-1].a
   for _ in range(19):
     bsm.update()
   assert not bsm.detected

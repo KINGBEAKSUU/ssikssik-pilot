@@ -6,6 +6,7 @@ import time
 import pyray as rl
 
 from openpilot.selfdrive.ui.b1_badge import current_status as b1_status
+from openpilot.selfdrive.ui.mici.onroad.blind_spot_indicators import COMPACT_WIDTH, SIDE_MARGIN
 from openpilot.system.ui.lib.application import FontWeight, TextAlignment, gui_app
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -91,17 +92,21 @@ def draw_navigation(rect, ui):
     return
   gpu = (ui.usbgpu_active or ui.usbgpu_recovery_badge or
          (not ui.jetlink_badge and (ui.usbgpu_present or ui.usbgpu_loading or ui.usbgpu_startup_failed or ui.usbgpu_delivery_badge)))
-  y = rect.y + (84 if b1_status() or gpu else 8)
-  if y > rect.y + 8 and ui.sm["carState"].rightBlindspot:
+  lowered = b1_status() or gpu
+  y = rect.y + (84 if lowered else 8)
+  if lowered and not debug and ui.sm["carState"].rightBlindspot:
     return
-  reserved = 0
-  if (ui.obd_ble_dongle and ui.sm.alive["obdData"]) or (y > rect.y + 8 and (ui.jetlink_badge or debug)):
-    reserved = 84
-  x = rect.x + rect.width - 224 - 8 - reserved
+  right_margin = 8
+  if lowered and debug:
+    # Below B1/eGPU, the guidance and lane label sit beside the warning instead of above it.
+    right_margin = SIDE_MARGIN + COMPACT_WIDTH + 4
+  elif (ui.obd_ble_dongle and ui.sm.alive["obdData"]) or (lowered and ui.jetlink_badge):
+    right_margin += 84
+  x = rect.x + rect.width - 224 - right_margin
   if inst is not None:
     _draw_instruction(x, y, inst, ui.is_metric)
     y += 96
-  if debug and not ui.sm["carState"].rightBlindspot:
+  if debug:
     bounds = rl.Rectangle(x, y, 224, 34)
     rl.draw_rectangle_rounded(bounds, 0.35, 8, PANEL_BACKGROUND)
     gui_label(bounds, lane_position_text(ui.sm, ui.started_frame, now), 22, rl.WHITE,
