@@ -1004,6 +1004,7 @@ let settingSheetState = null;
 let settingSheetPopstateBound = false;
 
 function closeSettingSheet(options = {}) {
+  stopSettingSoundSample();
   const state = settingSheetState;
   if (!state) return;
   settingSheetState = null;
@@ -1797,17 +1798,132 @@ function getSoundAssetDirForLanguage(value) {
   return "sounds_eng";
 }
 
+let settingSoundSampleToken = 0;
+let settingSoundSampleTimer = null;
+let settingSoundSampleLifecycleBound = false;
+
+const SOUND_TTS_PACK_DIRS = { 0: "sounds", 1: "sounds_tts_clova", 2: "sounds_tts_gemini" };
+const SOUND_CHIME_PACK_DIRS = {
+  0: "sounds",
+  1: "sounds_chime_v1",
+  2: "sounds_chime_v2",
+  3: "sounds_chime_tesla",
+  4: "sounds_chime_cadillac",
+  5: "sounds_chime_apple",
+};
+const SOUND_TTS_PREVIEW_FILES = [
+  "audio_engage.wav",
+  "audio_lane_change.wav",
+  "audio_turn.wav",
+  "audio_speed_down.wav",
+  "traffic_sign_green.wav",
+  "audio_stopping.wav",
+];
+const SOUND_CHIME_PREVIEW_FILES = [
+  "engage.wav",
+  "disengage.wav",
+  "prompt.wav",
+  "prompt_distracted.wav",
+  "warning_soft.wav",
+  "warning_immediate.wav",
+];
+
+function stopSettingSoundSample() {
+  settingSoundSampleToken += 1;
+  if (settingSoundSampleTimer) {
+    clearTimeout(settingSoundSampleTimer);
+    settingSoundSampleTimer = null;
+  }
+  if (settingSoundSampleAudio) {
+    try {
+      settingSoundSampleAudio.onended = null;
+      settingSoundSampleAudio.onerror = null;
+      settingSoundSampleAudio.pause();
+      settingSoundSampleAudio.removeAttribute("src");
+      settingSoundSampleAudio.load();
+    } catch (_) {}
+    settingSoundSampleAudio = null;
+  }
+}
+
+function bindSettingSoundSampleLifecycle() {
+  if (settingSoundSampleLifecycleBound) return;
+  settingSoundSampleLifecycleBound = true;
+  window.addEventListener("carrot:pagechange", stopSettingSoundSample);
+  window.addEventListener("popstate", stopSettingSoundSample);
+  window.addEventListener("hashchange", stopSettingSoundSample);
+  window.addEventListener("pagehide", stopSettingSoundSample);
+  window.addEventListener("beforeunload", stopSettingSoundSample);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopSettingSoundSample();
+  });
+}
+
+function getSoundPackPreviewConfig(paramName, value) {
+  const idx = Number.parseInt(String(value ?? "0"), 10);
+  const safeIdx = Number.isFinite(idx) ? idx : 0;
+  if (paramName === "SoundTtsPack") {
+    return { dir: SOUND_TTS_PACK_DIRS[safeIdx] || "sounds", files: SOUND_TTS_PREVIEW_FILES };
+  }
+  if (paramName === "SoundChimePack") {
+    return { dir: SOUND_CHIME_PACK_DIRS[safeIdx] || "sounds", files: SOUND_CHIME_PREVIEW_FILES };
+  }
+  return null;
+}
+
+function playSoundPackSampleSequence(paramName, value) {
+  const config = getSoundPackPreviewConfig(paramName, value);
+  if (!config || !config.files.length) return Promise.resolve();
+  bindSettingSoundSampleLifecycle();
+  stopSettingSoundSample();
+  const token = settingSoundSampleToken;
+  const audio = new Audio();
+  settingSoundSampleAudio = audio;
+
+  const playAt = (index) => {
+    if (token !== settingSoundSampleToken) return Promise.resolve();
+    if (index >= config.files.length) {
+      if (settingSoundSampleAudio === audio) settingSoundSampleAudio = null;
+      return Promise.resolve();
+    }
+    const file = config.files[index];
+    const url = `/sound-assets/${encodeURIComponent(config.dir)}/${encodeURIComponent(file)}`;
+    const scheduleNext = () => {
+      if (token !== settingSoundSampleToken) return;
+      settingSoundSampleTimer = setTimeout(() => {
+        settingSoundSampleTimer = null;
+        if (token === settingSoundSampleToken) void playAt(index + 1);
+      }, 350);
+    };
+    audio.onended = scheduleNext;
+    audio.onerror = scheduleNext;
+    audio.src = url;
+    try {
+      audio.currentTime = 0;
+    } catch (_) {}
+    return audio.play().catch((err) => {
+      if (token === settingSoundSampleToken && settingSoundSampleAudio === audio) {
+        settingSoundSampleAudio = null;
+      }
+      throw err;
+    });
+  };
+
+  return playAt(0);
+}
+
 async function playSoundLanguageSample(value) {
   const dir = getSoundAssetDirForLanguage(value);
   const url = `/sound-assets/${encodeURIComponent(dir)}/audio_speed_down.wav`;
-  if (settingSoundSampleAudio) {
-    settingSoundSampleAudio.pause();
-    settingSoundSampleAudio = null;
-  }
+  bindSettingSoundSampleLifecycle();
+  stopSettingSoundSample();
+  const token = settingSoundSampleToken;
   const audio = new Audio(url);
   settingSoundSampleAudio = audio;
   audio.addEventListener("ended", () => {
-    if (settingSoundSampleAudio === audio) settingSoundSampleAudio = null;
+    if (token === settingSoundSampleToken && settingSoundSampleAudio === audio) {
+      settingSoundSampleAudio = null;
+    }
   }, { once: true });
   await audio.play();
 }
@@ -2671,6 +2787,7 @@ function isSettingValueControlHit(event, row = null) {
 }
 
 async function selectSettingDetail(group, name, pushHistory = true) {
+  stopSettingSoundSample();
   const targetGroup = group || CURRENT_GROUP;
   const targetName = String(name || "").trim();
   if (!targetGroup || !targetName) return;
@@ -3589,7 +3706,7 @@ async function renderItems(group, options = {}) {
       el.classList.add("setting--has-unit-cycle");
       actions.appendChild(unitBtn);
     }
-    if (name === "SoundLanguageSetting") {
+    if (name === "SoundLanguageSetting" || name === "SoundTtsPack" || name === "SoundChimePack") {
       const sampleBtn = document.createElement("button");
       sampleBtn.type = "button";
       sampleBtn.className = "setting-default-reset";
@@ -3598,7 +3715,12 @@ async function renderItems(group, options = {}) {
       sampleBtn.onclick = async (event) => {
         event.stopPropagation();
         try {
-          await playSoundLanguageSample(val.dataset.rawValue ?? p.default);
+          const curVal = val.dataset.rawValue ?? p.default;
+          if (name === "SoundLanguageSetting") {
+            await playSoundLanguageSample(curVal);
+          } else {
+            await playSoundPackSampleSequence(name, curVal);
+          }
         } catch (e) {
           showAppToast(e?.message || getUIText("failed", "Failed"), { tone: "error" });
         }
@@ -3727,6 +3849,9 @@ async function renderItems(group, options = {}) {
     }
 
     async function commitSettingValue(next, commitOptions = {}) {
+      if (name === "SoundTtsPack" || name === "SoundChimePack") {
+        void playSoundPackSampleSequence(name, next).catch(() => {});
+      }
       try {
         if (profile) {
           const nextValues = { ...(profile.values || {}), [name]: next };
