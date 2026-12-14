@@ -173,6 +173,10 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     autoOvertake @136;
     autoOvertakeReturn @137;
     keepRightLane @138;
+    jetlinkFallback @139;
+    jetlinkSwitching @140;
+    checkExitLane @141;
+    checkRouteGuidance @142;
 
     soundsUnavailableDEPRECATED @47;
   }

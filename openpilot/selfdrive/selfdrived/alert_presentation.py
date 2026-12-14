@@ -158,6 +158,11 @@ def font_sizes(event_name: str, event_type: str, title: str, subtitle: str, has_
 
 MICI_ALERT_TEXT_TRANSLATIONS = {
   # Text-only counterparts of the reference's Mici EVENTS.update block.
+  "JetLink Disconnected": "JetLink 연결 끊김",
+  "Using Onboard Model": "내장 모델로 전환했습니다",
+  "Switching to JetLink Model": "JetLink 모델로 전환 중입니다",
+  "Check Exit Lane": "진출 차로를 미리 확인하세요",
+  "Check Route Guidance": "경로 안내를 확인하세요",
   "Pay Attention": "운전에 집중하세요",
   "Press Resume": "Resume 버튼을 누르세요",
   "Steer Left": "왼쪽 조향",

@@ -1524,3 +1524,43 @@ def test_short_exit_loss_cannot_credit_held_dashes_to_recent_solid(stock_fork, c
   # Five model frames, only three separate camera receipts after the release.
   for i in range(5):
     assert d.step(repeat_line=bool(i % 2)) == LCS.preLaneChange
+
+
+@pytest.mark.parametrize("case, blocked", [
+  ("unknown", True), ("passed", True), ("different_exit", True), ("matched", False), ("enough_time", False),
+  ("known_lane", False), ("external", False), ("selected", False), ("other_car", False),
+])
+def test_ev4_close_right_fork_needs_corroboration(drive, case, blocked):
+  cs, nav = drive.cs, drive.nav
+  drive.h.ev4_lane_checks = case != "other_car"
+  nav.vehicleNaviAtcActive = True
+  nav.externalRouteActive = case == "external"
+  nav.xTurnInfo = cs.vehicleNaviTurnInfo = 4
+  cs.vehicleNaviTurnSource = 1
+  cs.vehicleNaviTurnDisplayType = 0x93
+  nav.xDistToTurn = cs.vehicleNaviTurnDistance = 150 if case == "enough_time" else 46
+  cs.vehicleNaviMainline = True
+  cs.vehicleNaviCurveRouteState = int(case == "selected")
+  if case == "known_lane":
+    cs.vehicleNaviCurrentLane, cs.vehicleNaviLaneCount = 3, 5
+  if case in ("matched", "passed", "different_exit"):
+    cs.vehicleNaviJunctionType, cs.vehicleNaviJunctionSide = 1, 2
+    cs.vehicleNaviJunctionDistance = {"passed": 0, "matched": 45, "different_exit": 500}[case]
+  cs.rightLaneLine = 15
+  nav.nRoadLimitSpeed = 80
+  assert drive.step(26) == (LCS.preLaneChange if blocked else LCS.laneChangeStarting)
+  if blocked:
+    cs.steeringPressed, cs.steeringTorque = True, -600
+    assert drive.step(2) == LCS.laneChangeStarting
+
+
+@pytest.mark.parametrize('repeat, distance, known, blocked', [
+  (False, 60, False, False), (True, 60, False, True), (True, 100, False, False), (True, 60, True, False),
+])
+def test_ev4_city_second_move_requires_time_or_lane(repeat, distance, known, blocked):
+  from openpilot.selfdrive.controls.lib.desire_lib.lane_estimator import ev4_late_atc_move
+  cs = car.CarState.new_message(canValid=True, vEgo=13., vehicleNaviTurnSource=1, vehicleNaviTurnInfo=2,
+                                vehicleNaviTurnDistance=distance, vehicleNaviCurrentLane=2 if known else 0,
+                                vehicleNaviLaneCount=3 if known else 0)
+  nav = NS(vehicleNaviAtcActive=True, atcType='atc right', xTurnInfo=2, xDistToTurn=distance)
+  assert ev4_late_atc_move(cs, nav, repeat=repeat) == blocked

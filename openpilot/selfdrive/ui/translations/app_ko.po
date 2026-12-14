@@ -1635,3 +1635,23 @@ msgstr "직진"
 #: openpilot/selfdrive/ui/mici/onroad/navigation.py
 msgid "U-turn"
 msgstr "유턴"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "JetLink Disconnected"
+msgstr "JetLink 연결 끊김"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "Using Onboard Model"
+msgstr "내장 모델로 전환했습니다"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "Switching to JetLink Model"
+msgstr "JetLink 모델로 전환 중입니다"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "Check Exit Lane"
+msgstr "진출 차로를 미리 확인하세요"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "Check Route Guidance"
+msgstr "경로 안내를 확인하세요"

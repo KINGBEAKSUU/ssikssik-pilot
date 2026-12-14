@@ -22,6 +22,7 @@ STOPPING_ACCEL_DEFAULT = -50  # Params use hundredths of m/s^2
 STOPPING_ACCEL_MIN = -100
 STOPPING_ACCEL_MAX = -50
 
+EV4_RESPONSE_CLEAR_FRAMES = round(.25 / DT_CTRL)
 GAS_RELEASE_ARM_FRAMES = round(0.5 / DT_CTRL)
 GAS_RELEASE_CLEAR_FRAMES = round(0.25 / DT_CTRL)
 GAS_RELEASE_MIN_SPEED = 8.3  # m/s
@@ -146,6 +147,49 @@ class QueueApproachGuard:
     return math.inf
 
 
+def ev4_transition_inputs_fresh(plan, plan_ns, radar_ns, now_ns):
+  # A newly received plan can itself be based on old sensor inputs.
+  return (0 <= now_ns - plan_ns <= 100_000_000 and 0 <= now_ns - radar_ns <= 100_000_000 and
+          0 < plan.modelMonoTime <= plan_ns and now_ns - plan.modelMonoTime <= 150_000_000 and
+          0 < plan.deprecated.radarStateMonoTime <= plan_ns and now_ns - plan.deprecated.radarStateMonoTime <= 150_000_000)
+
+
+def ev4_transition_error(error, cs, plan, radar, curve_kph, accel_ready):
+  """Reduce only the part of speed feedback opposing a developing acceleration target."""
+  target, jerk = plan.aTarget, plan.jTargetNow
+  errors = radar.radarErrors
+  if errors.radarFault or errors.canError or errors.radarUnavailableTemporary or errors.wrongConfig:
+    return error
+  if not (all(math.isfinite(v) for v in (error, target, jerk, cs.vEgo, cs.aEgo)) and
+          cs.vEgo >= 5.0 and target * error < 0.0 and target * jerk > 0.0 and target * (target - cs.aEgo) > 0.0 and
+          cs.canValid and cs.gearShifter == 'drive' and not (cs.standstill or cs.cruiseState.standstill or cs.brakeHoldActive or
+          cs.parkingBrake or cs.paddlePause or cs.gasPressed or cs.brakePressed or cs.carrotCruise or
+          plan.shouldStop or plan.fcw or plan.smoothLeadStop or plan.cruiseCoastingTarget > 0)):
+    return error
+
+  # The EV4 uses unit speed feedback and acceleration feedforward. Bound
+  # the correction by 150 ms of the current ramp, never beyond the plan.
+  delta = min(.12, .15 * abs(jerk), .75 * abs(error), abs(target), abs(target - cs.aEgo))
+  if target < 0:
+    return error - delta
+
+  # Never unwind an existing brake command or accelerate into a falling cap,
+  # a stop/turn intervention, or uncertain, close or approaching traffic.
+  if not (accel_ready and target + error > 0 and plan.allowThrottle and plan.longitudinalPlanSource == 'cruise' and
+          plan.xState in (0, 1, 2) and plan.trafficState in (0, 2) and plan.signalAssistAction == 0 and
+          0 < plan.cruiseTarget <= cs.vCruise < 250 and curve_kph >= plan.cruiseTarget and
+          .5 < cs.vCluRatio <= 1.05 and plan.cruiseTarget * CV.KPH_TO_MS * min(1., cs.vCluRatio) > cs.vEgo + 1.0 and
+          not radar.closingMerge and not radar.leadCutInRisk.status and
+          not radar.leadTwo.status and plan.hasLead == radar.leadOne.status):
+    return error
+  lead = radar.leadOne
+  if lead.status and not (lead.radar and lead.radarTrackId >= 0 and math.isfinite(lead.dRel) and
+                          lead.dRel >= max(12., 1.5 * cs.vEgo, plan.desiredDistance) and
+                          1.0 <= lead.vRel <= 30. and cs.vEgo + .5 <= lead.vLead < 80. and 0.0 <= lead.aLeadK <= 4.0):
+    return error
+  return error + min(delta, target + error)
+
+
 class LongControl:
   def __init__(self, CP):
     self.CP = CP
@@ -163,6 +207,9 @@ class LongControl:
 
     self.params = Params()
     self._curve_hold_frames = 0
+    self._response_clear_frames = 0
+    self._response_cap = math.inf
+    self._response_lead = None
     self.readParamCount = 0
     self._refresh_stopping_accel()
     self.j_lead = 0.0
@@ -221,9 +268,10 @@ class LongControl:
   def reset(self):
     self.pid.reset()
     self.coasting.reset()
+    self._response_clear_frames = 0
 
   def update(self, active, CS, long_plan, accel_limits, t_since_plan, radarState, radar_valid=True, radar_age=0.0,
-             *, lane_changing=False, curve_kph=math.inf):
+             *, lane_changing=False, curve_kph=math.inf, plan_valid=False):
 
     soft_hold_active = CS.softHoldActive > 0
     a_target_ff = long_plan.aTarget
@@ -284,6 +332,21 @@ class LongControl:
     if active and soft_hold_active:
       self.long_control_state = LongCtrlState.stopping
     self.smooth_lead_stop = smooth_lead_stop and self.long_control_state in (LongCtrlState.pid, LongCtrlState.stopping)
+    response_ready = (self.gas_release_lead_guard is not None and plan_valid and 0. <= t_since_plan <= .1 and
+                      fresh_radar and radar_age <= .1 and not lane_changing and not self._curve_hold_frames and
+                      not self.gas_release_lead_guard.arm_frames and math.isinf(propulsion_limit))
+    if response_ready:
+      cap = min(long_plan.cruiseTarget, curve_kph)
+      lead_id = radarState.leadOne.radarTrackId if radarState.leadOne.status else None
+      # Require continuous control through a fresh planning cycle and a stable
+      # or rising speed cap. A disappearing lead must not cause a surge.
+      clear = (cap >= self._response_cap and lead_id == self._response_lead and
+               not (CS.brakePressed or CS.gasPressed or CS.paddlePause or CS.standstill or should_stop))
+      self._response_clear_frames = min(EV4_RESPONSE_CLEAR_FRAMES, self._response_clear_frames + 1) if clear else 0
+      self._response_cap, self._response_lead = cap, lead_id
+    else:
+      self._response_clear_frames = 0
+
     if self.long_control_state == LongCtrlState.off:
       self.reset()
       output_accel = 0.
@@ -329,6 +392,8 @@ class LongControl:
         error = a_target_ff - CS.aEgo
       else:
         error = v_target_now - CS.vEgo
+        if response_ready:
+          error = ev4_transition_error(error, CS, long_plan, radarState, curve_kph, self._response_clear_frames >= EV4_RESPONSE_CLEAR_FRAMES)
       previous_integral = self.pid.i
       output_accel = self.pid.update(error, speed=CS.vEgo, feedforward=a_target_ff)
       if output_accel > propulsion_limit:

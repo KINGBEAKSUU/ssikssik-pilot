@@ -481,6 +481,7 @@ class LongitudinalMpc:
     lead_1_obstacle = lead_xv_1[:,0] + get_stopped_equivalence_factor(lead_xv_1[:,1])
 
     lane_change_credit_active = False
+    restore_follow = getattr(ssikssik, 'lane_change_restore_follow', False)
     self.params[:,0] = ACCEL_MIN if not reset_state else a_ego
     # negative accel constraint causes problems because negative speed is not allowed
     self.params[:,1] = max(0.0, self.max_a if not reset_state else a_ego)
@@ -509,7 +510,7 @@ class LongitudinalMpc:
       lane_change = getattr(ssikssik, 'lane_change_gap', LaneChangeGapPlan())
       lane_change_ignore_lead = bool(getattr(ssikssik, 'lane_change_ignore_lead_active', False))
       lead_0_follow_obstacle = lead_0_obstacle
-      if cutout_relief_enabled and not reset_state:
+      if cutout_relief_enabled and not reset_state and not restore_follow:
         if lane_change_ignore_lead:
           lead_0_follow_obstacle = np.maximum(lead_0_obstacle, cruise_obstacle + 1.0)
           lane_change_credit_active = True
@@ -596,7 +597,7 @@ class LongitudinalMpc:
     )
     response_request = self.lead_response_state.update(response_request, self.dt, response_lead.radarTrackId)
     self.lane_change_boost = bool(
-      mode == 'acc' and cutout_relief_enabled and not reset_state
+      mode == 'acc' and cutout_relief_enabled and not reset_state and not restore_follow
       and getattr(ssikssik, 'lane_change_accel_boost', False)
       and v_cruise - v_ego > LC_BOOST_SPEED_ERROR
       and (self.source == 'cruise' or lane_change_credit_active)  # never traffic-stop or lead1 braking

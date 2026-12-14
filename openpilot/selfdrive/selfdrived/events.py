@@ -998,6 +998,27 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
     ET.SOFT_DISABLE: soft_disable_alert("Communication Issue Between Processes"),
     ET.NO_ENTRY: comm_issue_alert,
   },
+  EventName.jetlinkFallback: {
+    ET.WARNING: Alert(
+      "JetLink Disconnected", "Using Onboard Model",
+      AlertStatus.userPrompt, AlertSize.mid,
+      Priority.MID, VisualAlert.none, AudibleAlert.prompt, .1),
+  },
+  EventName.jetlinkSwitching: {
+    ET.NO_ENTRY: NoEntryAlert("Switching to JetLink Model"),
+  },
+  EventName.checkExitLane: {
+    ET.WARNING: Alert(
+      "Check Exit Lane", "",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOWER, VisualAlert.none, AudibleAlert.none, 3.),
+  },
+  EventName.checkRouteGuidance: {
+    ET.WARNING: Alert(
+      "Check Route Guidance", "",
+      AlertStatus.userPrompt, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlert.prompt, 2.),
+  },
   EventName.teslaTrafficStopWarning: {
     ET.WARNING: Alert(
       "BRAKE! Tesla CAN Red Light",

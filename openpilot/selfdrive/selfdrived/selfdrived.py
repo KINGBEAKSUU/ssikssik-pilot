@@ -21,6 +21,8 @@ from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 from openpilot.selfdrive.selfdrived.camera_config import get_camera_packets
 from openpilot.selfdrive.selfdrived.events import Events, ET, EmptyAlert
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
+from openpilot.selfdrive.selfdrived.jetlink_events import jetlink_event
+from openpilot.selfdrive.selfdrived.ev4_route_notice import EV4RouteNotice
 from openpilot.selfdrive.selfdrived.state import StateMachine
 from openpilot.selfdrive.selfdrived.impact_detector import ImpactDetector
 from openpilot.selfdrive.selfdrived.vehicle_faults import VehicleFaultMonitor
@@ -161,6 +163,8 @@ class SelfdriveD:
     from openpilot import jetlink_adapter
     link = jetlink_adapter.hooks() if self.params.get_bool(jetlink_adapter.USB_KEY) else None
     self.jetlink_swaps = link.swap_events(DT_CTRL) if link is not None else None
+    self.route_notice = EV4RouteNotice() if self.CP.carFingerprint == "KIA_EV4" else None
+    self.route_notice_distance = None
     self.model_startup_complete = False
     self.state_machine = StateMachine()
     self.rk = Ratekeeper(100, print_delay_threshold=None)
@@ -213,13 +217,9 @@ class SelfdriveD:
 
     self.events.clear()
     if self.jetlink_swaps is not None:
-      valid = self.sm.alive["modelV2"] and self.sm.valid["modelV2"]
-      model = self.sm["modelV2"]
-      cc = self.sm["carControl"]
-      flags = self.jetlink_swaps.update(valid, valid and model.jetlinkBig,
-                                        self.enabled or cc.enabled or cc.latActive or cc.longActive, model.jetlinkState)
-      if flags.link_lost or flags.no_entry:
-        self.events.add(EventName.commIssue)
+      event = jetlink_event(self.jetlink_swaps, self.sm, self.enabled, time.monotonic_ns(), self.CP.carFingerprint)
+      if event is not None:
+        self.events.add(event)
 
     if self.sm['controlsState'].lateralControlState.which() == 'debugState':
       self.events.add(EventName.joystickDebug)
@@ -390,6 +390,14 @@ class SelfdriveD:
     # ******************************************************************************************
 
     self.update_atc_events()
+    if self.route_notice is not None:
+      distance = self.route_notice_distance
+      now = time.monotonic()
+      valid = (distance is not None and self.enabled and self.sm.all_checks(['carrotMan']) and
+               0 <= now - self.sm.recv_time['carrotMan'] <= .25)
+      notice = self.route_notice.update(CS, self.sm['carrotMan'], valid, distance, now)
+      if notice is not None:
+        self.events.add(notice)
 
     # Handle lane change
     if self.sm['modelV2'].meta.laneChangeState == LaneChangeState.preLaneChange:
@@ -871,6 +879,10 @@ class SelfdriveD:
       self.is_metric = self.params.get_bool("IsMetric")
       self.experimental_mode = self.params.get_bool("ExperimentalMode") and self.CP.openpilotLongitudinalControl
       self.personality = self.read_personality_param()
+      if self.route_notice is not None:
+        self.route_notice_distance = (None if not self.params.get_bool("VehicleNaviRouteDrive") else
+                                      0 if self.params.get_bool("AtcPreLaneChange") else
+                                      max(0, min(3500, self.params.get_int("AtcPreLaneChangeDistance"))))
       time.sleep(0.1)
 
   def run(self):

@@ -15,6 +15,8 @@ from openpilot.selfdrive.ssikssik.t_follow import (
 from openpilot.selfdrive.ssikssik.radar_motion.lane_change_gap import LaneChangeGapPlan, LaneChangeGapTracker
 from openpilot.selfdrive.ssikssik.driving_mode import DrivingMode, DrivingModeDetector, get_mode_lead_response
 from openpilot.selfdrive.ssikssik.traffic_stop import TrafficStopModelLeadMatcher, is_traffic_stop_entry_allowed
+from openpilot.selfdrive.controls.lib.desire_lib.ev4_overtake import radar_fault
+from openpilot.selfdrive.controls.lib.longitudinal_fast_radar import FAST_RADAR_MAX_SELECTION_AGE_S
 from openpilot.selfdrive.controls.radar_constants import RADAR_TO_CAMERA
 from openpilot.selfdrive.selfdrived.events import Events
 
@@ -197,6 +199,9 @@ class SsikssikPlanner:
     self._lc_ignore_last_drel = None
     self._lc_ignore_departed = False
     self.lane_change_accel_boost = False
+    self.lane_change_restore_follow = False
+    self.lane_change_closing = False
+    self._lane_change_closing_track = None
     self._lane_change_boost_hold = 0.0
     self._lane_change_accel_scale = 1.0
 
@@ -406,6 +411,59 @@ class SsikssikPlanner:
 
     self._update_lane_change_gap(sm)
     self._update_lane_change_ignore_lead(sm)
+
+  def protect_lane_change_follow(self, sm, enabled):
+    """Recheck the selected lead during the manoeuvre and its acceleration tail."""
+    previous = getattr(self, '_lane_change_closing_track', None)
+    self._lane_change_closing_track = None
+    self.lane_change_restore_follow = False
+    self.lane_change_closing = False
+    in_window = self.lane_change_accel_boost or self.lane_change_ignore_lead_active
+    if not enabled or (not in_window and previous is None):
+      return
+
+    keys = ('carState', 'modelV2', 'radarState')
+    valid = all(sm.valid[key] and sm.alive[key] for key in keys) and not radar_fault(sm['radarState'])
+    # Model and radar can lag together while a new liveTracks frame triggers
+    # planning. An expired selection can still be present in the fallback view.
+    if valid:
+      stamps = tuple(sm.logMonoTime[key] for key in keys)
+      live_age = sm.logMonoTime.get('liveTracks', 0) - sm.logMonoTime['radarState']
+      valid = (min(stamps) > 0 and max(stamps) - min(stamps) <= 200_000_000
+               and live_age <= FAST_RADAR_MAX_SELECTION_AGE_S * 1e9)
+    lead = sm['radarState'].leadOne
+    v_ego = float(sm['carState'].vEgo)
+    if valid and not lead.status:
+      return
+    # An early cancellation can expire the boost while still closing on the
+    # same vehicle. Only carry protection across continuous radar updates.
+    if not in_window and (not valid or previous[0] != lead.radarTrackId
+                          or not 0 <= sm.logMonoTime['radarState'] - previous[1] <= 200_000_000):
+      return
+    if valid and np.isfinite((v_ego, lead.dRel, lead.vRel, lead.vLead, lead.aLeadK)).all() and lead.dRel > 0.0:
+      # A gap that disappears within the boost hold is already too small to
+      # drop leadOne. Do not assume a turn signal means ego has moved aside.
+      closing = max(-lead.vRel, v_ego - lead.vLead)
+      horizon = LANE_CHANGE_BOOST_HOLD_S
+      gap = lead.dRel - max(0.0, closing) * horizon + 0.5 * min(0.0, lead.aLeadK) * horizon**2
+      minimum = max(LANE_CHANGE_IGNORE_LEAD_MIN_DREL_M, LANE_CHANGE_IGNORE_LEAD_MIN_HEADWAY_S * v_ego)
+      if gap > minimum:
+        return
+      # Only fresh, selected radar data can request additional deceleration.
+      self.lane_change_closing = bool(lead.radar and lead.radarTrackId >= 0 and closing > 0.2
+                                      and v_ego >= LANE_CHANGE_IGNORE_LEAD_MIN_VEGO_MPS)
+
+    if self.lane_change_closing:
+      self._lane_change_closing_track = (lead.radarTrackId, sm.logMonoTime['radarState'])
+    elif not in_window:
+      return
+
+    # Stale or malformed data vetoes relief but cannot create a brake request.
+    # Keep tracking the original entry ID so a handoff never restarts ignore.
+    self.lane_change_restore_follow = True
+    self.lane_change_ignore_lead_active = False
+    self.lane_change_accel_boost = False
+    self._lane_change_accel_scale = 1.0
 
   def _reset_lane_change_ignore_lead(self):
     self.lane_change_ignore_lead_active = False

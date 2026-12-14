@@ -237,6 +237,12 @@ class LongitudinalPlanner:
     # No change cost when user is controlling the speed, or when standstill
     prev_accel_constraint = not (reset_state or sm['carState'].standstill)
 
+    if getattr(self.CP, 'carFingerprint', '') == 'KIA_EV4':
+      ssikssik.protect_lane_change_follow(
+        sm, enabled=(self.CP.openpilotLongitudinalControl and self.mpc.mode == 'acc' and not reset_state and
+                     sm['carControl'].longActive and not sm['carState'].gasPressed and not sm['carState'].brakePressed),
+      )
+
     if self.mpc.mode == 'acc':
       #accel_limits = [A_CRUISE_MIN, get_max_accel(v_ego)]
       accel_limits = [A_CRUISE_MIN, ssikssik.get_ssikssik_accel(v_ego)]
@@ -542,6 +548,18 @@ class LongitudinalPlanner:
     if (self.CP.carFingerprint != 'KIA_EV4' or not self.CP.openpilotLongitudinalControl or self.mpc.mode != 'acc'
         or reset_state or cs.gasPressed or cs.brakePressed or self.output_should_stop or self.fcw):
       self._lane_change_accel_releasing = False
+      return
+    if getattr(ssikssik, 'lane_change_closing', False):
+      # Cancel residual propulsion immediately. Ease into the same limited
+      # deceleration as closing-merge coast while the full lead plan recovers.
+      ceiling = min(0.0, max(-0.25, previous_a_target - 0.75 * self.dt))
+      if self.output_a_target > ceiling:
+        self.output_a_target = ceiling
+        self.a_desired = min(self.a_desired, ceiling)
+        self.output_v_target_now = min(self.output_v_target_now, max(0.0, cs.vEgo + ceiling * self.dt))
+        self.output_j_target_now = min(self.output_j_target_now, (ceiling - previous_a_target) / self.dt)
+        self.coasting_target = 0.0
+      self._lane_change_accel_releasing = True
       return
     if not (ssikssik.lane_change_accel_boost or self._lane_change_accel_releasing):
       return

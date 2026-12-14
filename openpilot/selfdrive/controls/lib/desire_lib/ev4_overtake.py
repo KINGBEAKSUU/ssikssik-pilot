@@ -43,11 +43,20 @@ def vision_matches_current_lead(model, radar, x, y):
     return False
 
 
-def _adjacent(radar, side):
+def radar_fault(radar):
+  errors = getattr(radar, "radarErrors", None)
+  return any(getattr(errors, k, False) for k in ("canError", "radarFault", "wrongConfig", "radarUnavailableTemporary"))
+
+
+def adjacent_tracks(radar, side):
   tracks = chain(getattr(radar, "leads" + side, None) or (), getattr(radar, "leads" + side + "2", None) or (),
                  (getattr(radar, "lead" + side, None),))
-  return min((obj for obj in tracks if getattr(obj, "status", False) and 0. < getattr(obj, "dRel", 0.) and
-              abs(getattr(obj, "dPath", 3.5)) <= 5.2), key=lambda obj: obj.dRel, default=None)
+  return (obj for obj in tracks if getattr(obj, "status", False) and abs(getattr(obj, "dPath", 3.5)) <= 5.2)
+
+
+def _adjacent(radar, side):
+  return min((obj for obj in adjacent_tracks(radar, side) if 0. < getattr(obj, "dRel", 0.)),
+             key=lambda obj: obj.dRel, default=None)
 
 
 class RadarMotion:
@@ -117,9 +126,7 @@ class EV4OvertakeTraffic:
 
   def update(self, cs, radar, valid):
     stamp = getattr(radar, "mdMonoTime", 0) * 1e-9
-    errors = getattr(radar, "radarErrors", None)
-    fault = any(getattr(errors, k, False) for k in ("canError", "radarFault", "wrongConfig", "radarUnavailableTemporary"))
-    if not valid or not math.isfinite(stamp) or stamp <= 0. or fault:
+    if not valid or not math.isfinite(stamp) or stamp <= 0. or radar_fault(radar):
       if self.stamp is not None or self.cancel_side:
         self.reset()
       return

@@ -6,7 +6,10 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
+from openpilot.selfdrive.controls.lib.desire_lib.ev4_overtake import radar_fault
+from openpilot.selfdrive.controls.lib.longitudinal_fast_radar import FAST_RADAR_MAX_SELECTION_AGE_S, FastRadarOverlay, RadarStateOverride
 from openpilot.selfdrive.ssikssik.radar_motion.lane_change_gap import LaneChangeGapTracker, CHECK_TIMES
+from openpilot.selfdrive.ssikssik.ssikssik_man_input import LANE_CHANGE_BOOST_HOLD_S
 
 V_EGO = 25.0
 T_FOLLOW = 0.7
@@ -178,16 +181,169 @@ def _ignore_lead_helpers():
             and any(isinstance(t, ast.Name) and t.id.startswith('LANE_CHANGE_IGNORE_LEAD_') for t in n.targets)]
   cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'SsikssikPlanner')
   methods = [n for n in cls.body if isinstance(n, ast.FunctionDef)
-             and n.name in ('_reset_lane_change_ignore_lead', '_update_lane_change_ignore_lead')]
+             and n.name in ('_reset_lane_change_ignore_lead', '_update_lane_change_ignore_lead', 'protect_lane_change_follow')]
   lc_state = NS(off='off', preLaneChange='preLaneChange', laneChangeStarting='laneChangeStarting', laneChangeFinishing='laneChangeFinishing')
   lc_dir = NS(none='none', left='left', right='right')
-  ns = {'np': np, 'LaneChangeState': lc_state, 'LaneChangeDirection': lc_dir}
+  ns = {'np': np, 'LaneChangeState': lc_state, 'LaneChangeDirection': lc_dir, 'LANE_CHANGE_BOOST_HOLD_S': LANE_CHANGE_BOOST_HOLD_S,
+        'FAST_RADAR_MAX_SELECTION_AGE_S': FAST_RADAR_MAX_SELECTION_AGE_S, 'radar_fault': radar_fault}
   exec(compile(ast.Module(body=consts + methods, type_ignores=[]), str(path), 'exec'), ns)
   return ns, lc_state, lc_dir
 
 
+@pytest.mark.parametrize('distance,closing,accel,restore,coast', [
+  (15.94, 1.82, 0., True, True),  # EV4 442/27, repeated right change
+  (12.55, 1.54, 0., True, True),  # after cancellation, before driver braking
+  (16., .5, -1.5, True, True),
+  (16., .5, 0., False, False),
+  (12., -2., 0., True, False),
+  (19., .5, 0., False, False),
+  (65., 8.4, 0., False, False),
+])
+def test_projected_gap_restores_follow_and_rechecks_each_selected_lead(distance, closing, accel, restore, coast):
+  protect = _ignore_lead_helpers()[0]['protect_lane_change_follow']
+  planner = NS(lane_change_accel_boost=True, lane_change_ignore_lead_active=True, _lane_change_accel_scale=1.5)
+  lead = radar_lead(distance, V_EGO - closing, accel=accel)
+
+  class SM(dict):
+    valid = alive = {'carState': True, 'modelV2': True, 'radarState': True}
+    logMonoTime = {'carState': 10**9, 'modelV2': 10**9, 'radarState': 10**9}
+
+  sm = SM(carState=NS(vEgo=V_EGO), radarState=NS(leadOne=lead))
+  protect(planner, sm, enabled=True)
+  assert planner.lane_change_restore_follow is restore
+  assert planner.lane_change_closing is coast
+  assert planner.lane_change_ignore_lead_active is not restore
+  assert planner.lane_change_accel_boost is not restore
+  assert planner._lane_change_accel_scale == (1.0 if restore else 1.5)
+
+  # No retained obstacle on track handoff or disappearance.
+  for replacement in (radar_lead(60., 24., track=3), radar_lead(0., 0., status=False)):
+    sm['radarState'].leadOne = replacement
+    planner.lane_change_accel_boost = True
+    protect(planner, sm, enabled=True)
+    assert not planner.lane_change_closing and not planner.lane_change_restore_follow
+
+
+@pytest.mark.parametrize('reason', ['invalid', 'stale', 'nan', 'vision', 'disabled', 'expired',
+                                    'radarFault', 'canError', 'wrongConfig', 'radarUnavailableTemporary'])
+def test_no_extra_braking_for_unconfirmed_lead_or_after_boost_window(reason):
+  protect = _ignore_lead_helpers()[0]['protect_lane_change_follow']
+  planner = NS(lane_change_accel_boost=reason != 'expired', lane_change_ignore_lead_active=False,
+               _lane_change_accel_scale=1.5, lane_change_restore_follow=True, lane_change_closing=True)
+
+  class SM(dict):
+    valid = alive = {'carState': True, 'modelV2': True, 'radarState': reason != 'invalid'}
+    logMonoTime = {'carState': 10**9, 'modelV2': 10**9, 'radarState': 0 if reason == 'stale' else 10**9}
+
+  lead = radar_lead(12., 23.)
+  lead.radar = reason != 'vision'
+  if reason == 'nan':
+    lead.vRel = math.nan
+  sm = SM(carState=NS(vEgo=V_EGO), radarState=NS(leadOne=lead))
+  sm['radarState'].radarErrors = NS(**{reason: True})
+  protect(planner, sm, enabled=reason != 'disabled')
+  assert not planner.lane_change_closing
+  assert planner.lane_change_restore_follow == (reason not in ('disabled', 'expired'))
+
+
+@pytest.mark.parametrize('car_ns,live_ns', [
+  (1_300_000_000, 1_300_000_000),  # both selections 300 ms behind the car
+  (1_000_000_000, 1_160_000_000),  # live trigger already rejected the old selection
+  (1_300_000_000, 1_050_000_000),  # car is newer even with a timely overlay
+])
+def test_jointly_old_model_and_radar_cannot_add_deceleration(car_ns, live_ns):
+  from openpilot.cereal import car, log
+
+  protect = _ignore_lead_helpers()[0]['protect_lane_change_follow']
+  planner = NS(lane_change_accel_boost=True, lane_change_ignore_lead_active=True, _lane_change_accel_scale=1.5)
+  radar = log.RadarState.new_message()
+  radar.leadOne = {'status': True, 'radar': True, 'radarTrackId': 32, 'dRel': 12., 'vRel': -2., 'vLead': V_EGO - 2.}
+  data = car.RadarData.new_message()
+  data.points = [{'trackId': 32, 'measured': True, 'dRel': 12., 'vRel': -2.}]
+  overlay = FastRadarOverlay(0.)
+  overlay.observe_radar_state(radar, 950_000_000, True)
+  overlay.observe_radar_state(radar, 1_000_000_000, True)
+  result = overlay.build(radar, data, V_EGO, 1_000_000_000, live_ns, radar_state_valid=True, live_tracks_valid=True)
+  assert result.lead_one_reason == ('active' if live_ns == 1_050_000_000 else 'selectionStale')
+
+  class SM(dict):
+    valid = alive = {'carState': True, 'modelV2': True, 'radarState': True, 'liveTracks': True}
+    logMonoTime = {'carState': car_ns, 'modelV2': 10**9, 'radarState': 10**9, 'liveTracks': live_ns}
+
+  sm = SM(carState=NS(vEgo=V_EGO), radarState=radar)
+  protect(planner, RadarStateOverride(sm, result.radar_state), enabled=True)
+  assert planner.lane_change_restore_follow
+  assert not planner.lane_change_closing
+  assert not planner.lane_change_ignore_lead_active and not planner.lane_change_accel_boost
+
+
+def test_independent_ignore_is_guarded_even_without_acceleration_boost():
+  protect = _ignore_lead_helpers()[0]['protect_lane_change_follow']
+  planner = NS(lane_change_accel_boost=False, lane_change_ignore_lead_active=True, _lane_change_accel_scale=1.0)
+
+  class SM(dict):
+    valid = alive = {'carState': True, 'modelV2': True, 'radarState': True}
+    logMonoTime = {'carState': 10**9, 'modelV2': 10**9, 'radarState': 10**9}
+
+  sm = SM(carState=NS(vEgo=V_EGO), radarState=NS(leadOne=radar_lead(15.94, V_EGO - 1.82)))
+  protect(planner, sm, enabled=True)
+  assert planner.lane_change_restore_follow and planner.lane_change_closing
+  assert not planner.lane_change_ignore_lead_active and not planner.lane_change_accel_boost
+
+
+@pytest.mark.parametrize('release', ['lost', 'handoff', 'stale', 'invalid', 'pause', 'rewind', 'override', 'slow', 'opening', 'clear'])
+def test_closing_protection_outlasts_boost_only_during_continuous_same_lead_closure(release):
+  protect = _ignore_lead_helpers()[0]['protect_lane_change_follow']
+  planner = NS(lane_change_accel_boost=True, lane_change_ignore_lead_active=False, _lane_change_accel_scale=1.0,
+               _lane_change_boost_hold=.05)
+  lead = radar_lead(13.2, V_EGO - 1.44, track=32)
+
+  class SM(dict):
+    valid = {'carState': True, 'modelV2': True, 'radarState': True}
+    alive = valid.copy()
+
+  sm = SM(carState=NS(vEgo=V_EGO), radarState=NS(leadOne=lead))
+
+  def step(i, enabled=True):
+    sm.logMonoTime = dict.fromkeys(sm.valid, 10**9 + i * 50_000_000)
+    if release == 'stale' and i == 10:
+      sm.logMonoTime['radarState'] -= 300_000_000
+    protect(planner, sm, enabled)
+
+  step(0)
+  assert planner.lane_change_closing
+  planner._lane_change_boost_hold = 0.
+  for i in range(1, 10):
+    lead.dRel -= .07
+    step(i)
+    assert planner.lane_change_closing and planner.lane_change_restore_follow
+    assert not planner.lane_change_accel_boost and not planner.lane_change_ignore_lead_active
+    assert planner._lane_change_boost_hold == 0.
+
+  if release == 'lost':
+    lead.status = False
+  elif release == 'handoff':
+    lead.radarTrackId = 33
+  elif release == 'invalid':
+    sm.valid['radarState'] = False
+  elif release == 'slow':
+    sm['carState'].vEgo = 7.
+  elif release == 'opening':
+    lead.vLead, lead.vRel = V_EGO + 1., 1.
+  elif release == 'clear':
+    lead.dRel = 30.
+  step(14 if release == 'pause' else 7 if release == 'rewind' else 10, enabled=release != 'override')
+  assert not planner.lane_change_closing and not planner.lane_change_restore_follow
+
+  # A reused ID cannot re-arm the expired lane-change guard.
+  sm['carState'].vEgo = V_EGO
+  sm.valid['radarState'] = True
+  sm['radarState'].leadOne = radar_lead(12., V_EGO - 2., track=32)
+  step(15 if release == 'pause' else 11)
+  assert not planner.lane_change_closing and not planner.lane_change_restore_follow
+
+
 def test_lane_change_ignore_lead_activates_immediately_and_enforces_safety_guards():
-  from openpilot.selfdrive.controls.lib.longitudinal_fast_radar import RadarStateOverride
 
   ns, lc_state, lc_dir = _ignore_lead_helpers()
 

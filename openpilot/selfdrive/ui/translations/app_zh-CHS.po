@@ -1575,3 +1575,23 @@ msgstr "请重启设备以应用更新"
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "Park safely before rebooting your device"
 msgstr "请安全停车后再重启设备"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "JetLink Disconnected"
+msgstr "JetLink 已断开"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "Using Onboard Model"
+msgstr "已切换至内置模型"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "Switching to JetLink Model"
+msgstr "正在切换至 JetLink 模型"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "Check Exit Lane"
+msgstr "请提前确认出口车道"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "Check Route Guidance"
+msgstr "请确认路线引导"

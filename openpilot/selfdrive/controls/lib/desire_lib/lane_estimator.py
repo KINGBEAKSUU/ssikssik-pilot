@@ -50,6 +50,34 @@ def stock_fork_matches(cs, nav, now_ns: int) -> bool:
   return cs.vehicleNaviForkLane == base + 1 and lane >= base
 
 
+def ev4_late_atc_move(cs, nav, *, repeat: bool) -> bool:
+  """Keep unconfirmed, short native instructions available for navigation and driver confirmation only."""
+  if (not getattr(nav, 'vehicleNaviAtcActive', False) or getattr(nav, 'externalRouteActive', False) or
+      getattr(cs, 'vehicleNaviTurnSource', 0) != 1 or not cs.canValid):
+    return False
+  turn = cs.vehicleNaviTurnInfo
+  distance = cs.vehicleNaviTurnDistance
+  if not (turn == nav.xTurnInfo and 0 < nav.xDistToTurn and 0 < distance and abs(distance - nav.xDistToTurn) <= 30):
+    return False
+  lane, count = cs.vehicleNaviCurrentLane, cs.vehicleNaviLaneCount
+  if 1 <= lane <= count < 15:
+    return False
+
+  # After the first crossing, a city turn alone does not locate another
+  # through lane. Do not initiate a second move with less than one move left.
+  if repeat and turn in (1, 2) and nav.atcType == ('atc left' if turn == 1 else 'atc right'):
+    return not cs.vehicleNaviMainline and distance <= 5.0 * cs.vEgo
+
+  # A projected right exit can replace a much farther straight-ahead cue.
+  # A dashed line alone cannot prove which side of the gore is on route.
+  if not (turn == 4 and nav.atcType == 'fork right' and cs.vehicleNaviTurnDisplayType == 0x93 and
+          cs.vehicleNaviMainline and cs.vehicleNaviCurveRouteState != 1 and distance <= 4.0 * cs.vEgo):
+    return False
+  matched = (cs.vehicleNaviJunctionType == 1 and cs.vehicleNaviJunctionSide == 2 and
+             cs.vehicleNaviJunctionDistance > 0 and abs(cs.vehicleNaviJunctionDistance - distance) <= 15)
+  return not matched
+
+
 def atc_lane_change_unneeded(cs, nav, *, sensor_lane=0, sensor_count=0, confidence_percent=0, stock_now_ns=0) -> bool:
   """Veto only. Never choose a new direction or grant permission to cross a line."""
   if getattr(nav, 'vehicleNaviAtcActive', False):

@@ -62,8 +62,26 @@ class TestLaneChangeAcceleration:
     self.planner.output_a_target = .95
     assert self.step(1.2) == .95
 
+  def test_closing_lead_cancels_positive_target_after_lane_change_and_preserves_braking(self):
+    self.ssikssik.lane_change_accel_boost = self.ssikssik.lane_change_ignore_lead_active = False
+    self.ssikssik.lane_change_closing = True
+    self.planner.mpc.source = 'lead0'
+    self.planner.output_a_target = .171
+    assert self.step(.111) == 0.
+    assert self.planner.a_desired == 0.
+    assert self.planner.output_v_target_now == self.cs.vEgo
+    assert self.planner.output_j_target_now < 0.
+    assert self.step(.08) == pytest.approx(-.0375)
+    for _ in range(10):
+      a = self.step(.08)
+    assert a == pytest.approx(-.25)
+    assert self.step(-1.8) == -1.8
+    self.ssikssik.lane_change_closing = False
+    assert self.step(.9) == pytest.approx(.045)
+
   @pytest.mark.parametrize('reason', ['reset', 'gas', 'brake', 'stop', 'fcw', 'other_car', 'inactive'])
   def test_bypasses_acceleration_limiter(self, reason):
+    self.ssikssik.lane_change_closing = reason != 'inactive'
     self.planner._lane_change_accel_releasing = True
     self.cs.gasPressed = reason == 'gas'
     self.cs.brakePressed = reason == 'brake'

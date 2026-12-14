@@ -28,7 +28,7 @@ from openpilot.selfdrive.controls.lib.latcontrol import LatControl, MIN_LATERAL_
 from openpilot.selfdrive.controls.lib.latcontrol_pid import LatControlPID
 from openpilot.selfdrive.controls.lib.latcontrol_angle import LatControlAngle, STEER_ANGLE_SATURATION_THRESHOLD
 from openpilot.selfdrive.controls.lib.latcontrol_torque import LatControlTorque
-from openpilot.selfdrive.controls.lib.longcontrol import LongControl
+from openpilot.selfdrive.controls.lib.longcontrol import LongControl, ev4_transition_inputs_fresh
 from openpilot.selfdrive.controls.lib.steer_ratio import resolve_vehicle_model_steer_ratio
 from openpilot.selfdrive.controls.lib.lateral_readiness import LateralStartupGate, lateral_vehicle_parameters
 
@@ -139,6 +139,11 @@ class Controls:
       device_pose = Pose.from_live_pose(self.sm['livePose'])
       self.calibrated_pose = self.pose_calibrator.build_calibrated_pose(device_pose)
 
+  def force_decel(self):
+    dm = self.sm['driverMonitoringState']
+    return bool((not dm.dm2Disabled and dm.alertLevel == log.DriverMonitoringState.AlertLevel.three) or
+                self.sm['selfdriveState'].state == State.softDisabling)
+
   def state_control(self):
     CS = self.sm['carState']
     lateral_ready = self.lateral_startup.update(self.sm, CS, 'carState')
@@ -222,10 +227,15 @@ class Controls:
     # accel PID loop
     pid_accel_limits = self.CI.get_pid_accel_limits(self.CP, CS.vEgo, CS.vCruise * CV.KPH_TO_MS)
     t_since_plan = (self.sm.frame - self.sm.recv_frame['longitudinalPlan']) * DT_CTRL
+    response_valid = (long_active and self.CP.carFingerprint == "KIA_EV4" and not self.force_decel() and
+                      self.sm.all_checks(['longitudinalPlan', 'modelV2', 'carState', 'selfdriveState']) and
+                      ev4_transition_inputs_fresh(long_plan, self.sm.logMonoTime['longitudinalPlan'],
+                                                  self.sm.logMonoTime['radarState'], time.monotonic_ns()))
     accel, aTarget, jerk = self.LoC.update(
       long_active, CS, long_plan, pid_accel_limits, t_since_plan, self.sm['radarState'],
       lane_changing=model_v2.meta.laneChangeState != log.LaneChangeState.off,
       curve_kph=curve_speed_kph(get_ssikssik_man(self.sm)),
+      plan_valid=response_valid,
       radar_valid=self.sm.all_checks(['radarState']),
       radar_age=(self.sm.frame - self.sm.recv_frame['radarState']) * DT_CTRL,
     )
@@ -553,9 +563,7 @@ class Controls:
     cs.upAccelCmd = float(self.LoC.pid.p)
     cs.uiAccelCmd = float(self.LoC.pid.i)
     cs.ufAccelCmd = float(self.LoC.pid.f)
-    cs.forceDecel = bool((not self.sm['driverMonitoringState'].dm2Disabled and
-                          self.sm['driverMonitoringState'].alertLevel == log.DriverMonitoringState.AlertLevel.three) or
-                         (self.sm['selfdriveState'].state == State.softDisabling))
+    cs.forceDecel = self.force_decel()
 
 
     lat_tuning = self.CP.lateralTuning.which()

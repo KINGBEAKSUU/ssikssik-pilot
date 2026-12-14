@@ -123,6 +123,12 @@ ATC_POST_EXIT_HOLD_SEC = 7.5
 ATC_POST_EXIT_SPEED_MARGIN_KPH = 10.0
 ATC_POST_EXIT_CANCEL_DISPLAY_TYPES = (0x00, 0x02, 0x03, 0x08, 0x09)
 ATC_EXIT_TAPER_TBT_MAX_GAP_M = 200.0  # Match the vehicle navigation ramp-arm tolerance.
+# The road class trails a taken exit. Bound the initial overlap with the mainline,
+# then cover the short connector until its own curve can take over.
+RAMP_CONNECTOR_CONFIRM_SEC = 4.0
+RAMP_CONNECTOR_HOLD_SEC = 11.0
+RAMP_CONNECTOR_HOLD_M = 230.0
+RAMP_CONNECTOR_NEXT_MAX_M = 1000.0
 # A freeway "fork left" whose diverging road stock navi places on the right keeps the route on the mainline:
 # 000003c7 2026-12-04 17:42 slowed 105 -> 85 km/h there and the driver had to press the accelerator.
 # City turns follow the real junction angle mapsd measures on the Mapbox road graph (stock navi only):
@@ -305,6 +311,7 @@ class SsikssikServ:
     self.atc_ramp_fork = None  # [x_turn_info, x_dist_to_turn, fork speed from the ramp curve]
     self.atc_post_exit_arm = None
     self.atc_post_exit_hold = None
+    self.ramp_connector = None
     self.atc_keep_mainline = None  # [x_turn_info, x_dist_to_turn, latched]: fork left that stays on the mainline
     self.map_ramp_odo = 0.
     self.map_ramp_time = None
@@ -1904,6 +1911,59 @@ class SsikssikServ:
 
     return hold["speed"]
 
+  def _ramp_connector_speed(self, CS, v_ego_kph, delta_dist, controlled_access, now):
+    """Keep the last near ramp limit when a right fork advances to another right fork."""
+    # 0x42 also means an ordinary mainline fork. Require the actual branch curve
+    # at the first gore. A selected route already supplies the next path-8 curve.
+    prev = self.ramp_connector
+    self.ramp_connector = None
+    if (CS is None or not controlled_access or not CS.canValid or not CS.vehicleNaviCurveRoadAllowed or
+        not self.vehicle_navi_tbt_active or self.external_navigation_active or self.mapbox_nav_active or
+        self.autoTurnControl not in (2, 3) or self.atc_paused or self.vehicle_navi_tbt_distance_unconfirmed or
+        not self.vehicleNaviCurveMppControl or not self.vehicleNaviRampCurveControl or
+        CS.vehicleNaviCurveRouteActive or CS.vehicleNaviCurveRouteState not in (0, 2) or
+        self.xTurnInfo != 4 or CS.vehicleNaviTurnDisplayType != 0x42 or CS.vehicleNaviTurnSource != 1 or
+        CS.vehicleNaviIsolatedRightFork or
+        CS.gasPressed or CS.brakePressed or CS.cruiseCancelState or (CS.steeringPressed and CS.steeringTorque > 0) or
+        not (ATC_ADAPTIVE_MIN_KPH <= v_ego_kph < 250.0 and 0 <= CS.vEgoCluster * 3.6 < 250.0 and
+             0 <= delta_dist < RAMP_CONNECTOR_HOLD_M and
+             0 <= self.xDistToTurn <= RAMP_CONNECTOR_NEXT_MAX_M)):
+      return 250.0
+
+    dist = self.xDistToTurn
+    if (0 < dist <= ATC_POST_EXIT_ARM_DIST_M and CS.vehicleNaviJunctionType == 1 and CS.vehicleNaviJunctionSide in (0, 2) and
+        CS.vehicleNaviCurveRouteState == 0 and CS.vehicleNaviCurveIsRamp and
+        0 <= CS.vehicleNaviCurveDistance <= ATC_POST_EXIT_ARM_DIST_M and self._vehicle_navi_curve_enabled(CS) and
+        0.0 < self.atcSpeed < 250.0):
+      self.ramp_connector = {"speed": max(v_ego_kph, self.atcSpeed), "dist": dist, "mono": now, "start": None}
+      return 250.0
+
+    if prev is None or not 0.0 <= now - prev["mono"] <= ATC_POST_EXIT_ARM_MAX_AGE_S:
+      return 250.0
+    if prev["start"] is None:
+      if dist <= ATC_POST_EXIT_ARM_DIST_M:
+        self.ramp_connector = prev  # A 0 m sample must not renew the arm.
+        return 250.0
+      if dist - prev["dist"] < ATC_EXIT_TAPER_TBT_MAX_GAP_M or CS.vehicleNaviCurveRouteState != 0:
+        return 250.0
+      # The planner compares integer cluster speeds. A distance reset must not
+      # ask for braking if the car was already above the outgoing limit.
+      floor = round(max(v_ego_kph, CS.vEgoCluster * 3.6))
+      prev.update(speed=max(prev["speed"], floor), start=now, remaining=RAMP_CONNECTOR_HOLD_M)
+    elif dist <= ATC_POST_EXIT_ARM_DIST_M or dist > prev["dist"] + ATC_POST_EXIT_ARM_DIST_M:
+      return 250.0
+
+    elapsed = now - prev["start"]
+    prev["remaining"] -= delta_dist
+    if elapsed >= RAMP_CONNECTOR_HOLD_SEC or prev["remaining"] <= 0:
+      return 250.0
+    if elapsed >= RAMP_CONNECTOR_CONFIRM_SEC and (CS.vehicleNaviMainline or CS.vehicleNaviCurveRouteState != 0 or
+                                                (CS.vehicleNaviControlledAccessRoad and CS.vehicleNaviJunctionType != 2)):
+      return 250.0
+    prev.update(dist=dist, mono=now)
+    self.ramp_connector = prev
+    return prev["speed"]
+
   def _apply_vehicle_navi_tbt(self, CS, delta_dist=0.0):
     self.vehicle_navi_tbt_distance_unconfirmed = False
     self.vehicle_navi_guidance = None
@@ -2239,6 +2299,12 @@ class SsikssikServ:
     if post_exit_active:
       atc_desired = post_exit_speed
 
+    connector_speed = self._ramp_connector_speed(CS, v_ego * 3.6, delta_dist, atc_controlled_access, now)
+    if connector_speed < vehicle_curve_speed:
+      vehicle_curve_speed = connector_speed
+      vehicle_curve_is_ramp = True
+      if self.active_ssikssik == 0:
+        self.active_ssikssik = 6
 
     bump_target = (sdi_speed, "bump") if legacy_sdi_active and self.xSpdType == 22 else (vehicle_bump_speed, "hda_bump")
     rear_camera_holding = rear_camera_speed < 250 and rear_camera_speed <= sdi_speed

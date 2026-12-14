@@ -1,6 +1,7 @@
 """Execute the production MPC update with a recording solver on Windows too."""
 
 import ast
+import math
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -17,7 +18,7 @@ from openpilot.selfdrive.ssikssik.traffic_stop import get_traffic_stop_distance_
 
 def run_update(*, confidence=0., mode="acc", reset=False, enabled=True, second_distance=100., stop_x=1000., lane_change=None, selected_status=True,
                lead_tau=None, jerk_factor=1., comfort_brake=2.5, t_follow=1.45, lc_boost=False, lc_ignore_lead=False,
-               v_cruise=20., navi_decel=False):
+               v_cruise=20., navi_decel=False, restore_follow=False):
   path = Path(__file__).resolve().parents[2] / "controls/lib/longitudinal_mpc_lib/long_mpc.py"
   tree = ast.parse(path.read_text(encoding="utf-8"))
   mpc = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "LongitudinalMpc")
@@ -26,7 +27,7 @@ def run_update(*, confidence=0., mode="acc", reset=False, enabled=True, second_d
   helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef)
              and node.name in ("get_stopped_equivalence_factor", "get_safe_obstacle_distance", "desired_follow_distance", "get_a_change_cost")]
   times = np.array([10.*(i/12)**2 for i in range(13)])
-  namespace = {"np": np, "log": NS(LongitudinalPersonality=NS(standard=1)),
+  namespace = {"np": np, "math": math, "log": NS(LongitudinalPersonality=NS(standard=1)),
                    "COMFORT_BRAKE": 2.5, "STOP_DISTANCE": 6., "ACCEL_MIN": -3.5, "N": 12,
                    "T_IDXS": times, "T_DIFFS": np.diff(times, prepend=0.),
                    "FCW_IDXS": times<5., "PRED_DANGER_IDXS": (times>.2)&(times<3.),
@@ -55,7 +56,7 @@ def run_update(*, confidence=0., mode="acc", reset=False, enabled=True, second_d
   ssikssik = NS(comfort_brake=comfort_brake, stop_distance=6., v_cruise=v_cruise, stop_dist=stop_x, mode=mode, myDrivingMode=3,
               trafficStopDistanceAdjust=0., trafficStopModelLeadOffset=0., leadAccelResponse=0,
               get_T_FOLLOW=lambda *a, **kw:t_follow, jerk_factor=jerk_factor, lane_change_accel_boost=lc_boost,
-              lane_change_ignore_lead_active=lc_ignore_lead, navi_decel_active=navi_decel)
+              lane_change_ignore_lead_active=lc_ignore_lead, navi_decel_active=navi_decel, lane_change_restore_follow=restore_follow)
   if lane_change is not None:
     ssikssik.lane_change_gap = lane_change
     ssikssik.dynamicTFollowLC = .9
@@ -113,6 +114,17 @@ def test_lane_change_never_stacks_old_cutout_relief():
   baseline, _ = run_update(lane_change=LaneChangeGapPlan(active=True))
   changed, _ = run_update(confidence=1., lane_change=LaneChangeGapPlan(active=True))
   np.testing.assert_array_equal(changed.params, baseline.params)
+
+
+@pytest.mark.parametrize('kwargs', [{}, {'second_distance': 10.}, {'stop_x': 5.}, {'selected_status': False}])
+def test_restore_follow_keeps_both_leads_and_stop_and_disables_boost(kwargs):
+  baseline, _ = run_update(**kwargs)
+  for ignore in (True, False):
+    guarded, _ = run_update(**kwargs, confidence=1., lc_boost=True, lc_ignore_lead=ignore, restore_follow=True)
+    np.testing.assert_array_equal(guarded.params, baseline.params)
+    assert guarded.source == baseline.source
+    assert not guarded.lane_change_boost
+    assert guarded.a_change_cost == baseline.a_change_cost
 
 
 def test_acc_changes_only_post_clearance_obstacle_and_keeps_collision_diagnostics():

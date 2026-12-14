@@ -73,7 +73,7 @@ def test_controlsd_publishes_new_longitudinal_state_in_same_cycle():
   model = SimpleNamespace(meta=SimpleNamespace(laneChangeState=log.LaneChangeState.laneChangeStarting))
   ns = {'self': SimpleNamespace(LoC=control, sm=Inputs(radarState=None)), 'long_active': True,
         'log': log, 'model_v2': model, 'DT_CTRL': .01, 'curve_speed_kph': curve_speed_kph, 'get_ssikssik_man': lambda sm: nav,
-        'CS': None, 'long_plan': None, 'pid_accel_limits': None, 't_since_plan': 0., 'actuators': actuators}
+        'CS': None, 'long_plan': None, 'pid_accel_limits': None, 't_since_plan': 0., 'response_valid': False, 'actuators': actuators}
   exec(compile(ast.Module(body=method.body[start:end+1], type_ignores=[]), str(path), 'exec'), ns)
   assert actuators.longControlState == 'stopping'
   assert actuators.accel == -.5

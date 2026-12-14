@@ -22,7 +22,12 @@ def make_event(event_types):
 
 
 class TestStateMachine:
+  def teardown_method(self):
+    # make_event temporarily replaces canError in the process-wide alert table.
+    EVENTS[0] = self.original_event
+
   def setup_method(self):
+    self.original_event = EVENTS[0]
     self.events = Events()
     self.state_machine = StateMachine()
     self.state_machine.soft_disable_timer = int(SOFT_DISABLE_TIME / DT_CTRL)
