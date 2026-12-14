@@ -7,6 +7,8 @@
 - 콤마 내부 모델은 웹 설정의 **도구 → 모델 변경 → 다음 부팅 내부 모델**에서 Springbock, CD210, Cheddar, DTR6 중 하나를 선택합니다. 주차 후 시동을 끄고 콤마를 재부팅하면 적용됩니다. [DTR6 원본과 빌드 방법](openpilot/selfdrive/modeld/models/README.md)
 - 젯슨에는 기존 씩씩파일럿의 USB 젯링크를 사용합니다. 콤마 4 개발자 설정 또는 웹 모델 설정에서 USB를 켜고 주행 전에 모델을 선택합니다. 기본 39개에 N16 3종이 포함됩니다. [젯슨 서버 설치와 신규 모델 등록](https://github.com/ssikssik/ssikssik-jetson#콤마에서-신규-모델-받기)을 참고하세요. [이전 저장소](https://github.com/ssikssik/ssikssik-pilot-old)
 
+**젯슨 기존 사용자**는 [서버 버전 확인과 업데이트 방법](https://github.com/ssikssik/ssikssik-jetson/blob/main/upgrade.md)을 먼저 확인하세요. `n16.3` 이하는 서버만 한 번 설치하고, `n16.4`와 `n16.5`는 시동을 끈 뒤 콤마에서 자동으로 업데이트합니다.
+
 ## 젯링크 신규 모델
 
 1. 젯슨에 호환 서버를 설치하고 콤마에 인터넷을 연결한 뒤 **Jetlink USB**를 켭니다. 시동을 끄거나 시동이 켜진 상태에서 P단으로 정차하면 처음 목록을 확인하고 이후 6시간마다 갱신합니다. 실패하면 기존 목록을 유지하고 5분 뒤 다시 시도합니다.
