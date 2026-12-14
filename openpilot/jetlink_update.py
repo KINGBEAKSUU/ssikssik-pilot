@@ -13,8 +13,13 @@ from jetlink import protocol as P
 from jetlink.comma import gadget
 from openpilot.jetlink_adapter import USB_KEY
 
-TARGET = "0.10.4-ssikssik-n16.4"
-SHA256 = "dab503864450b237198c8773520edc72146e225ec75f91659cb827d789a1e957"
+# n16.4 authenticates only n16.* releases. Keep its bridge immutable.
+LEGACY = "0.10.4-ssikssik-n16.4"
+BRIDGE = "0.10.4-ssikssik-n16.5"
+BRIDGE_SHA256 = "ea72ded63bacb266cb8d4880cdb390f7c7017b919280c0af7d4bc55cadcdc220"
+PREFIX = "0.10.4-ssikssik-0."
+TARGET = PREFIX + "5"
+SHA256 = "446072fe84eb3384a6c264711d5f1963c9b60dc2c8c176b49e403176d7e10e63"
 HOST = "raw.githubusercontent.com"
 ATTEMPT = Path("/dev/shm/ssikssik-jetlink-upgrade")
 BLOCK = 64 << 10
@@ -25,8 +30,19 @@ def permitted(op, stopped):
           and op.get("IsOnroad") is False and gadget.pending_shutdown() is None)
 
 
-def download(dest, check):
-  url = f"https://github.com/ssikssik/ssikssik-jetson/releases/download/v{TARGET}/jetlink-server-{TARGET}-linux-aarch64.tar.gz"
+def next_release(current):
+  if current == LEGACY:
+    return BRIDGE, BRIDGE_SHA256
+  if current == BRIDGE:
+    return TARGET, SHA256
+  if isinstance(current, str) and re.fullmatch(re.escape(PREFIX) + r"[1-9][0-9]{0,5}", current):
+    if 5 <= int(current[len(PREFIX):]) < int(TARGET[len(PREFIX):]):
+      return TARGET, SHA256
+  return None
+
+
+def download(dest, check, version, digest):
+  url = f"https://github.com/ssikssik/ssikssik-jetson/releases/download/v{version}/jetlink-server-{version}-linux-aarch64.tar.gz"
   sha = hashlib.sha256()
   with urllib.request.urlopen(url, timeout=4) as response:
     if not response.geturl().startswith("https://"):
@@ -40,14 +56,14 @@ def download(dest, check):
         raise ValueError("oversized server release")
       sha.update(chunk)
       dest.write(chunk)
-  if sha.hexdigest() != SHA256:
+  if sha.hexdigest() != digest:
     raise ValueError("incorrect Jetlink release digest")
   dest.seek(0)
 
 
-def transfer(source, exchange, progress):
+def transfer(source, exchange, progress, version):
   # The Jetson does TLS itself. Relay only to the fixed GitHub endpoint.
-  reply = exchange("start " + TARGET)
+  reply = exchange("start " + version)
   if not reply.startswith("tls "):
     raise ValueError("receiver unavailable")
   with socket.create_connection((HOST, 443), timeout=3) as relay:
@@ -70,19 +86,18 @@ def transfer(source, exchange, progress):
     progress.report("upload", source.tell() / size, "젯링크 서버 전송 중")
   if exchange("data ") != "verified":
     raise ValueError("Jetson verification failed")
-  if exchange("apply " + TARGET) != "queued":
+  if exchange("apply " + version) != "queued":
     raise ValueError("server restart not confirmed")
 
 
 def update(op, client, hello, stopped, progress):
-  version = hello.get("ssikssik_update_v1")
-  if not isinstance(version, str) or not re.fullmatch(r"0\.10\.4-ssikssik-n16\.[1-9][0-9]{0,5}", version):
+  release = next_release(hello.get("ssikssik_update_v1"))
+  if release is None or not permitted(op, stopped):
     return False
-  if int(version.rsplit(".", 1)[1]) >= int(TARGET.rsplit(".", 1)[1]) or not permitted(op, stopped):
-    return False
+  version, digest = release
   if hello.get("engine_state") in ("building", "loading") or client.name != "provision":
     return False
-  if ATTEMPT.exists() and ATTEMPT.read_text() == TARGET and 0 <= time.time() - ATTEMPT.stat().st_mtime < 1800:
+  if ATTEMPT.exists() and ATTEMPT.read_text() == version and 0 <= time.time() - ATTEMPT.stat().st_mtime < 1800:
     return False
 
   def check():
@@ -103,11 +118,11 @@ def update(op, client, hello, stopped, progress):
   root = Path(op.model_root()) / "jetlink"
   root.mkdir(parents=True, exist_ok=True)
   with tempfile.TemporaryFile(dir=root) as source:
-    download(source, check)
+    download(source, check, version, digest)
     check()
     with tempfile.NamedTemporaryFile(dir=ATTEMPT.parent, delete=False) as mark:
-      mark.write(TARGET.encode())
+      mark.write(version.encode())
     Path(mark.name).replace(ATTEMPT)
-    transfer(source, exchange, progress)
+    transfer(source, exchange, progress, version)
   progress.report("waiting", 1., "젯링크 서버 재시작 중")
   return True

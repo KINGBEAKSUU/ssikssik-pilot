@@ -11,7 +11,7 @@ from openpilot import jetlink_update as u
 from jetlink.openpilot.provision import ProvisioningRun
 
 OLD = "0.10.4-ssikssik-n16.4"
-NEW = "0.10.4-ssikssik-n16.5"
+NEW = "0.10.4-ssikssik-0.5"
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def setup(tmp_path, monkeypatch):
   monkeypatch.setattr(u, "TARGET", NEW)
   monkeypatch.setattr(u, "ATTEMPT", tmp_path / "attempt")
   monkeypatch.setattr(u.gadget, "pending_shutdown", lambda: None)
-  monkeypatch.setattr(u, "download", lambda f, check: f.write(b"x" * 70000))
+  monkeypatch.setattr(u, "download", lambda f, check, version, digest: f.write(b"x" * 70000))
   return state, op, client
 
 
@@ -48,7 +48,7 @@ def test_digest_fails_closed(monkeypatch):
   monkeypatch.setattr(u.urllib.request, "urlopen", lambda *a, **kw: response)
   monkeypatch.setattr(u, "SHA256", hashlib.sha256(b"valid").hexdigest())
   with pytest.raises(ValueError):
-    u.download(io.BytesIO(), lambda: None)
+    u.download(io.BytesIO(), lambda: None, NEW, u.SHA256)
 
 
 @pytest.mark.parametrize("cancel", [True, False])
@@ -78,9 +78,26 @@ def test_check_again_before_activation(setup, monkeypatch, cancel):
     assert commands[-1] == "data "
   else:
     assert u.update(*args)
-    assert commands[-1] == "apply " + NEW
+    assert commands[-1] == "apply " + u.BRIDGE
     assert not u.update(*args)
   assert b"".join(base64.b64decode(s[5:]) for s in commands[2:4]) == b"x" * 70000
+
+
+def test_two_automatic_hops_with_separate_hashes(setup, monkeypatch):
+  _, op, client = setup
+  download, transfer = Mock(), Mock()
+  monkeypatch.setattr(u, "download", download)
+  monkeypatch.setattr(u, "transfer", transfer)
+  for current, wanted, sha in [(OLD, u.BRIDGE, u.BRIDGE_SHA256), (u.BRIDGE, NEW, u.SHA256)]:
+    assert u.update(op, client, {"ssikssik_update_v1": current}, lambda: False, Mock())
+    assert download.call_args.args[2:] == (wanted, sha)
+    assert transfer.call_args.args[-1] == wanted
+    assert not u.update(op, client, {"ssikssik_update_v1": current}, lambda: False, Mock())
+  assert u.next_release(NEW) is None
+  assert u.next_release(u.PREFIX + "10") is None
+  monkeypatch.setattr(u, "TARGET", u.PREFIX + "10")
+  assert u.next_release(u.PREFIX + "9") == (u.TARGET, u.SHA256)
+  assert u.next_release(OLD) == (u.BRIDGE, u.BRIDGE_SHA256)
 
 
 def test_restart_skips_engine_request():
