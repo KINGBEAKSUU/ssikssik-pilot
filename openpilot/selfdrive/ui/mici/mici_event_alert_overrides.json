@@ -444,13 +444,6 @@
       "title": "2차로 복귀 중",
       "titleFontPx": 44
     },
-    "EVENTS.laneChange.WARNING": {
-      "eventName": "laneChange",
-      "eventType": "WARNING",
-      "source": "EVENTS",
-      "title": "차선 변경 중",
-      "subtitle": "주변 상황에 유의하세요"
-    },
     "EVENTS.laneChangeBlocked.WARNING": {
       "eventName": "laneChangeBlocked",
       "eventType": "WARNING",

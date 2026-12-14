@@ -112,6 +112,30 @@ def rendered_alerts():
 
 
 class TestMiciAlertLayout(unittest.TestCase):
+  def test_lane_and_reverse_alerts_keep_device_specific_visibility_and_sound(self):
+    for device in ('mici', 'tici'):
+      m = load_events(device)
+      c4 = device == 'mici'
+      for event, size, sound in (
+        (m.EventName.preLaneChangeLeft, 'mid' if c4 else 'none', 'none'),
+        (m.EventName.preLaneChangeRight, 'mid' if c4 else 'none', 'none'),
+        (m.EventName.laneChangeBlocked, 'small' if c4 else 'none', 'prompt' if c4 else 'bsdWarning'),
+        (m.EventName.laneChange, 'none', 'none'),
+        (m.EventName.reverseGear, 'full' if c4 else 'none', 'none' if c4 else 'reverseGear'),
+      ):
+        with self.subTest(device=device, event=m.EVENT_NAME[event]):
+          events = m.Events()
+          events.add(event)
+          events.event_counters[event] = 100
+          kind = m.ET.PERMANENT if event == m.EventName.reverseGear else m.ET.WARNING
+          alert, = events.create_alerts([kind], callback_args())
+          self.assertEqual(alert.alert_size, getattr(m.AlertSize, size))
+          self.assertEqual(alert.audible_alert, getattr(m.AudibleAlert, sound))
+          if size == 'none':
+            self.assertEqual((alert.alert_text_1, alert.alert_text_2), ('', ''))
+          else:
+            self.assertTrue(alert.alert_text_1)
+
   def test_overtake_notices_fit_one_line_with_direction_icon(self):
     notices = {}
     for alert, renderer, layout in rendered_alerts():

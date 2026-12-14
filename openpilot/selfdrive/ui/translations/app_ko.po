@@ -1546,6 +1546,30 @@ msgid "Touch anywhere to cancel"
 msgstr "화면 어디든 터치하면 취소"
 
 #: openpilot/selfdrive/selfdrived/events.py
+msgid "Auto Hold Active"
+msgstr "오토홀드 작동 중"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "PAY ATTENTION"
+msgstr "도로를 주시하세요"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "Sleep Detected"
+msgstr "졸음 감지됨"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "전방 물체 주의"
+msgstr "전방 물체 주의"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "전방을 확인하고 감속을 준비하세요"
+msgstr "전방을 확인하고 감속을 준비하세요"
+
+#: openpilot/selfdrive/selfdrived/events.py
+msgid "클램프 조향 보정 작동"
+msgstr "클램프 조향 보정 작동"
+
+#: openpilot/selfdrive/selfdrived/events.py
 msgid "Rebooting into Dashcam Mode"
 msgstr "Dashcam 모드로 재부팅 중"
 

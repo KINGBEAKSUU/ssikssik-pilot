@@ -128,6 +128,16 @@ def test_empty_model_name_keeps_existing_unavailable_notice(session):
   assert state.AM.current_alert.alert_text_1 == 'NNFF Torque Controller not available'
 
 
+def test_model_name_cleared_between_scheduling_and_rendering(session):
+  state, cs = session
+  state.events.add(EventName.torqueNNLoad)
+  state.params.clear()
+  state.update_alerts(cs)
+  alert = state.AM.current_alert
+  assert alert.alert_text_1 == 'NNFF Torque Controller not available'
+  assert isinstance(alert.alert_text_2, str) and alert.alert_text_2
+
+
 def test_actual_step_schedules_ready_chime_before_nnff(session):
   state, cs = session
   state.system_ready_since = 850
