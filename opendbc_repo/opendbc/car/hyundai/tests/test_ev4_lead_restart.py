@@ -184,3 +184,147 @@ def test_no_rate_increase_for_a_falling_request_or_a_lead_that_closed_the_gap():
     r.step(i)
   r.act.longControlState = "pid"
   assert r.step(650) == 1.
+
+
+def late_opening():
+  # EV4 uphill-like trace. Range lags the already moving lead at PID entry.
+  r = Restart()
+  r.lead.dRel = 3.44
+  for ms in range(0, 251, 50):
+    r.step(ms)
+  r.act.longControlState = "pid"
+  r.lead.aLeadK = 1.1
+  for ms, gap, speed, prev in [(300, 3.56, .78, 0.), (360, 3.61, .86, .06), (400, 3.71, .93, .10)]:
+    r.lead.dRel = gap
+    r.lead.vLead = r.lead.vRel = speed
+    assert r.step(ms, prev) == 1.
+  r.lead.dRel = 3.80
+  r.lead.vLead = r.lead.vRel = 1.02
+  r.act.accel = .30
+  return r
+
+
+def test_delayed_range_confirmation_follows_the_authorized_ramp_only_while_held():
+  r = late_opening()
+  assert r.step(440, .14, sample=400) == 1.
+  previous = .16
+  controller = CanfdStopping()
+  for ms, target, expected in [(460, .30, .20), (480, .30, .24), (500, .34, .28), (520, .34, .32),
+                               (540, .38, .36), (560, .38, .38), (580, .43, .40), (600, .43, .42)]:
+    r.act.accel = target
+    r.lead.dRel += .02
+    upper = r.step(ms, previous)
+    packet = send(True, controller, r.state, previous_value=previous, stopping=False, accel=target, jerk_upper=upper)
+    assert packet["aReqRaw"] == pytest.approx(target)
+    assert packet["aReqValue"] == pytest.approx(expected)
+    assert packet["ACCMode"] == 1 and packet["StopReq"] == 0 and packet["JerkLowerLimit"] == pytest.approx(1.)
+    assert upper <= 2.
+    previous = packet["aReqValue"]
+
+
+@pytest.mark.parametrize('case', ['timeout', 'prior_accel', 'range_drop', 'radar_change', 'brake', 'override', 'red', 'hold_loss',
+                                  'stop', 'stale', 'low_speed', 'low_accel', 'soft_target', 'zero_jerk', 'no_hold_history'])
+def test_delayed_confirmation_cannot_bypass_interlocks(case):
+  r = late_opening()
+  if case == 'range_drop':
+    r.lead.dRel = 3.68
+  elif case == 'radar_change':
+    r.lead.radarTrackId += 1
+  elif case == 'brake':
+    r.cs.brakePressed = True
+  elif case == 'override':
+    r.cc.cruiseControl.override = True
+  elif case == 'red':
+    r.pl.trafficState = 1
+  elif case == 'hold_loss':
+    r.state.canfdSccHoldActive = False
+  elif case == 'stop':
+    r.act.longControlState = "stopping"
+  elif case == 'low_speed':
+    r.lead.vRel = .7
+  elif case == 'low_accel':
+    r.lead.aLeadK = .4
+  elif case == 'soft_target':
+    r.pl.aTarget = .15
+  elif case == 'zero_jerk':
+    r.act.jerk = 0.
+  elif case == 'no_hold_history':
+    r.gate.reset()
+  assert r.step(500 if case == 'timeout' else 460, .2 if case == 'prior_accel' else .16, stationary=case != 'stale') == 1.
+  r.lead.dRel = 3.94
+  r.cs.brakePressed = r.cc.cruiseControl.override = False
+  r.state.canfdSccHoldActive = True
+  r.pl.trafficState = 2
+  r.act.longControlState = "pid"
+  assert r.step(520, .18) == 1.
+
+
+@pytest.mark.parametrize('case', ['expired', 'hold_loss', 'closing', 'lead_brakes', 'no_pull', 'cut_in', 'reset'])
+def test_extended_ramp_ends_on_first_conflict(case):
+  r = late_opening()
+  assert r.step(460, .16) == 2.
+  if case == 'hold_loss':
+    r.state.canfdSccHoldActive = False
+  elif case == 'closing':
+    r.lead.dRel -= .03
+  elif case == 'lead_brakes':
+    r.lead.aLeadK = -.1
+  elif case == 'no_pull':
+    r.lead.vRel = .6
+  elif case == 'cut_in':
+    r.radar.leadCutInRisk.status = True
+  elif case == 'reset':
+    r.act.longControlState = "stopping"
+  now = 600 if case == 'expired' else 480
+  assert r.step(now, .20) == 1.
+  r.state.canfdSccHoldActive = True
+  r.lead.dRel = 4.
+  r.lead.aLeadK = r.lead.vRel = 1.
+  r.radar.leadCutInRisk.status = False
+  r.act.longControlState = "pid"
+  assert r.step(now + 20, .22) == 1.
+
+
+def test_request_drop_above_last_scc_value_cancels_the_extension():
+  r = late_opening()
+  assert r.step(460, .16) == 2.
+  r.act.accel = .27  # still higher than .20 on the bus, but down from .30
+  assert r.step(480, .20) == 1.
+  r.act.accel = .36
+  assert r.step(500, .22) == 1.
+
+
+def test_confirmed_opening_at_pid_entry_tolerates_one_small_range_fluctuation():
+  r = Restart()
+  r.follow()
+  r.lead.dRel = 4.24
+  assert r.step(420) == 2.
+  r.lead.vRel = r.lead.vLead = 1.
+  r.act.accel = .35
+  r.lead.dRel = 4.32
+  assert r.step(460, .08) == 2.
+  assert r.step(520, .20) == 2.
+  r.state.canfdSccHoldActive = False
+  assert r.step(540, .24) == 1.
+
+
+def test_range_below_minimum_does_not_count_toward_confirmation():
+  r = Restart()
+  r.lead.dRel = 3.20
+  for ms in range(0, 251, 50):
+    r.step(ms)
+  r.act.longControlState = "pid"
+  r.lead.vLead = r.lead.vRel = 1.
+  r.lead.aLeadK = 1.
+  r.lead.dRel = 3.47
+  assert r.step(300) == 1.
+  assert r.step(360, .06) == 1.
+  r.lead.dRel = 3.56
+  assert r.step(380, .08) == 1.
+  assert r.step(420, .12) == 1.
+  r.lead.dRel = 3.73
+  assert r.step(460, .16) == 2.
+  r.lead.dRel = 3.49
+  assert r.step(480, .20) == 1.
+  r.lead.dRel = 3.74
+  assert r.step(500, .22) == 1.

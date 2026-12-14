@@ -262,7 +262,9 @@ Use `LeadAccelResponse` to adjust response to a lead starting, accelerating or b
 
 The same response applies at every gap level. Levels 1–3 soften small changes and response near the target gap; level 4 is quick and level 5 retains the immediate maximum response. The selected TF remains the reference; a separate lead-jerk adjustment no longer expands or shrinks TF.
 
-On EV4 with camera SCC, effective levels 3–5 let the initial request rise faster after an authorized restart. The same radar lead must have stopped, be accelerating 3.5–12 m ahead and have opened the gap by at least 20 cm. The adjustment lasts up to 0.15 s and ends at a request of 0.20 m/s². It preserves the restart decision and target acceleration. A red light indication, cut-in risk, driver input or release of the brake hold ends the adjustment. `StopGoLongAssist` levels 2–3 retain their existing restart behavior.
+On EV4 with camera SCC, effective response levels 3–5 can increase the rate of the initial acceleration request after an authorized restart. The same radar lead must have stopped, be accelerating 3.5–12 m ahead and have opened the gap by at least 20 cm. If the measured range lags, the controller checks for confirmation for up to 0.20 s from the first positive request while keeping the normal ramp.
+
+The usual adjustment ends at 0.15 s or 0.20 m/s². If the vehicle is still held and the lead keeps accelerating and opening the gap, the adjustment may continue up to 0.30 s or 0.40 m/s². Both time limits start at the first positive request. The restart decision and target acceleration stay unchanged. A red light indication, cut-in risk, pedal or paddle input, the start of hold release or a decrease in requested acceleration ends the adjustment. `StopGoLongAssist` levels 2–3 retain their existing restart behavior.
 
 The table below describes the **effective response level after the mode cap**, not necessarily the stored choice.
 
