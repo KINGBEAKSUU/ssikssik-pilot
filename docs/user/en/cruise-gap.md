@@ -184,14 +184,16 @@ On vehicles with adjustable gains, tune delay first only if acceleration and bra
 <a id="following-gap"></a>
 ## 5. Following gap
 
-The gap button and voice commands use the vehicle’s three or four supported levels. Fixed base times replace stored cycle lengths and time values. When the car reports a stock gap selection, the physical button follows that selection.
+The gap button and voice commands use the vehicle’s three or four supported levels. When the car reports a stock gap selection, the physical button follows that selection. **Following time scale** (`TFollowPreset`) changes all base times together from the next drive. Previous per-level settings are ignored.
 
-| Level | Base time |
-|---|---:|
-| 1 | 1.10 s |
-| 2 | 1.20 s |
-| 3 | 1.40 s |
-| 4 | 1.60 s |
+| Scale | Gap 1 | Gap 2 | Gap 3 | Gap 4 |
+|---|---:|---:|---:|---:|
+| 50% Wild | 0.55 s | 0.60 s | 0.70 s | 0.80 s |
+| 70% Crazy | 0.77 s | 0.84 s | 0.98 s | 1.12 s |
+| 100% Normal (default) | 1.10 s | 1.20 s | 1.40 s | 1.60 s |
+| 120% Grandpa | 1.32 s | 1.44 s | 1.68 s | 1.92 s |
+
+These times precede speed, drive mode and deceleration adjustments. The two shorter settings leave less time to respond to sudden braking.
 
 Hyundai/Kia configurations can expose all four personalities. Other vehicles can be limited to three. A time gap is not a fixed distance: at 100 km/h, 1.20 seconds is about 33 m before braking-distance and fixed-distance terms are included.
 

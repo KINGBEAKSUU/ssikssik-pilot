@@ -157,6 +157,45 @@ def _speed_tf_planner(lead_accel_response: int, applied_t_follow: float) -> Ssik
   return planner
 
 
+@pytest.mark.parametrize("preset, expected", [
+  (-2, (0.55, 0.60, 0.70, 0.80)),
+  (-1, (0.77, 0.84, 0.98, 1.12)),
+  (0, (1.10, 1.20, 1.40, 1.60)),
+  (1, (1.32, 1.44, 1.68, 1.92)),
+])
+def test_gap_preset_applies_once_at_planner_start(monkeypatch, preset, expected):
+  from openpilot.selfdrive.ssikssik import ssikssik_functions
+
+  values = {"TFollowPreset": preset, "MyDrivingMode": DrivingMode.Normal.value, "TFollowGap1": 42}
+
+  class Params:
+    def get(self, key, return_default=False):
+      return values.get(key)
+
+    def get_int(self, key):
+      return values.get(key, 0)
+
+  monkeypatch.setattr(ssikssik_functions, "Params", Params)
+  planner = SsikssikPlanner(signal_assist=object(), start_guard=object(), stop_prepare=object())
+  values["TFollowPreset"] = -2 if preset != -2 else 1
+  for level, seconds in enumerate(expected):
+    state = log.Event.new_message().init("selfdriveState")
+    state.personality = level
+    assert planner._get_base_t_follow(state.personality, 20.) == pytest.approx(seconds)
+    assert planner.jerk_factor == (0.5, 0.7, 1., 1.)[level]
+    planner._tf_base_last = 4.0
+    planner.speedTFFactor = 15
+    assert planner.get_T_FOLLOW(state.personality, v_ego=100 / 3.6) == pytest.approx(seconds * 1.5)
+
+
+@pytest.mark.parametrize("preset", [None, -3, 2, 50, True, "invalid"])
+def test_invalid_gap_preset_keeps_original_times(preset):
+  from openpilot.selfdrive.ssikssik.t_follow import read_gap_times_cs
+  from types import SimpleNamespace
+  params = SimpleNamespace(get=lambda *args, **kwargs: preset)
+  assert read_gap_times_cs(params) == (110, 120, 140, 160)
+
+
 @pytest.mark.parametrize("setting,speed,expected", [
   (10, 0., 1.), (10, 200., 1.), (20, 0., 1.), (20, 50., 1.5),
   (20, 100., 2.), (20, 150., 2.5), (20, 200., 3.), (15, 100., 1.5),

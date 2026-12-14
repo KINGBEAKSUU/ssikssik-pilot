@@ -10,7 +10,7 @@ from openpilot.common.filter_simple import MyMovingAverage
 from openpilot.selfdrive.ssikssik.ssikssik_man_input import LANE_CHANGE_BOOST_HOLD_S, get_ssikssik_man
 from openpilot.selfdrive.ssikssik.t_follow import (
   get_t_follow_mode_factor, get_t_follow_mode_max, get_speed_t_follow_factor, ramp_t_follow,
-  ramp_mode_t_follow_factor,
+  BASE_GAPS_CS, ramp_mode_t_follow_factor, read_gap_times_cs,
 )
 from openpilot.selfdrive.ssikssik.radar_motion.lane_change_gap import LaneChangeGapPlan, LaneChangeGapTracker
 from openpilot.selfdrive.ssikssik.driving_mode import DrivingMode, DrivingModeDetector, get_mode_lead_response
@@ -118,6 +118,7 @@ A_CRUISE_MAX_BP_SSIKSSIK = [0., 10 * CV.KPH_TO_MS, 40 * CV.KPH_TO_MS, 60 * CV.KP
 A_CRUISE_MAX_V_SSIKSSIK = (1.60, 1.60, 1.20, 1.00, 0.80, 0.70, 0.60)  # m/s² before driving-mode adjustments
 
 class SsikssikPlanner:
+  gap_times_cs = BASE_GAPS_CS
   PADDLE_HINT_DECEL = 0.6  # m/s^2, the model-planned light stops after a paddle ran -0.4..-0.6 (§47)
   PADDLE_HINT_MIN_SPEED = 30. * CV.KPH_TO_MS  # the light is picked up within ~105-120 m at this speed
 
@@ -150,6 +151,8 @@ class SsikssikPlanner:
     self.paddleSignalPriority = True
     self._paddle_hint_v = 1e3
     self.params = Params()
+    # Take one snapshot per planner start so a web edit cannot shorten a live gap.
+    self.gap_times_cs = read_gap_times_cs(self.params)
     self.params_count = 0
     self.frame = 0
 
@@ -325,19 +328,19 @@ class SsikssikPlanner:
   def _get_base_t_follow(self, personality, v_ego):
     if personality == log.LongitudinalPersonality.moreRelaxed:
       self.jerk_factor = 1.0
-      tf_base = 1.60
+      gap = 3
     elif personality == log.LongitudinalPersonality.relaxed:
       self.jerk_factor = 1.0
-      tf_base = 1.40
+      gap = 2
     elif personality == log.LongitudinalPersonality.standard:
       self.jerk_factor = 0.7
-      tf_base = 1.20
+      gap = 1
     elif personality == log.LongitudinalPersonality.aggressive:
       self.jerk_factor = 0.5
-      tf_base = 1.10
+      gap = 0
     else:
       raise NotImplementedError("Longitudinal personality not supported")
-    return float(tf_base)
+    return self.gap_times_cs[gap] / 100.0
 
   def _apply_speed_t_follow_scale(self, tf_base, v_ego):
     return float(tf_base * get_speed_t_follow_factor(self.speedTFFactor, v_ego * CV.MS_TO_KPH))

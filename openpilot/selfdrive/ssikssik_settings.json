@@ -358,6 +358,7 @@
               "en": "Follow Gap",
               "zh": "车距",
               "params": [
+                "TFollowPreset",
                 "Lead2PreDecelEnable",
                 "LeadAccelResponse",
                 "DynamicTFollowLC",
@@ -4129,6 +4130,29 @@
       "default": 10,
       "unit": 5,
       "display_unit": "percent"
+    },
+    {
+      "group": "차량간격",
+      "name": "TFollowPreset",
+      "title": "차간거리 배율",
+      "descr": "다음 주행부터 모든 단계에 적용됩니다. 표시 시간은 속도·주행 모드·감속 보정 전 기준입니다.\n50%와 70%는 앞차와의 시간 간격을 줄여 급제동에 대응할 여유가 줄어듭니다.",
+      "egroup": "FDIST",
+      "etitle": "Following time scale",
+      "edescr": "Applies to all levels on the next drive. Times are shown before speed, drive mode and braking adjustments.\n50% and 70% shorten the gap and leave less time to react to sudden braking.",
+      "cgroup": "跟车距离",
+      "ctitle": "跟车时距倍率",
+      "cdescr": "下次行驶时对所有档位生效。显示的是车速、驾驶模式和减速修正前的基准时间。\n50% 和 70% 会缩短跟车时距，减少应对前车急刹的时间。",
+      "min": -2,
+      "max": 1,
+      "default": 0,
+      "unit": 1,
+      "risk": "high",
+      "control": "segmented",
+      "options": {
+        "ko": ["50% 또라이", "70% 미친놈", "100% 정상", "120% 할배"],
+        "en": ["50% Wild", "70% Crazy", "100% Normal", "120% Grandpa"],
+        "zh": ["50% 疯狂", "70% 狂热", "100% 正常", "120% 老爷爷"]
+      }
     },
     {
       "group": "차량간격",

@@ -943,6 +943,39 @@
   color: var(--md-on-primary);
 }
 
+.setting-sheet__control--gaps .setting-segments {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.setting-sheet__control--gaps .setting-segment {
+  padding: 0 4px;
+  font-size: clamp(14px, 4vw, 16px);
+}
+
+.setting-sheet__gaps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 16px 0 0;
+  padding: 14px 0;
+  border: 1px solid var(--set-line);
+  border-radius: 16px;
+  text-align: center;
+  color: var(--set-ink2);
+  font-size: 13px;
+}
+
+.setting-sheet__gaps > div + div {
+  border-left: 1px solid var(--set-line);
+}
+
+.setting-sheet__gaps dd {
+  margin: 4px 0 0;
+  color: var(--set-ink);
+  font-size: clamp(14px, 4.2vw, 18px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .setting-sheet__control--list .setting-segments {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;

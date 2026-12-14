@@ -124,6 +124,9 @@ def read_settings_file(path: str) -> Dict[str, Any]:
   # Older or device-local catalogs may still declare 5% as the minimum.
   # Use the same corrected bounds for the UI and parameter writes.
   for setting in data.get("params", []):
+    if setting.get("name") == "TFollowPreset":
+      from openpilot.selfdrive.ssikssik.t_follow import GAP_PRESETS_CS
+      setting["gap_times_cs"] = GAP_PRESETS_CS
     if setting.get("name") in ("SoundVolumeAdjust", "SoundVolumeAdjustEngage") and setting.get("min") == 5:
       setting["min"] = 0
   return data

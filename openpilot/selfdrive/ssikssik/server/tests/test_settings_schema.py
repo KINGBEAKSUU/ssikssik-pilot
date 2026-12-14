@@ -173,6 +173,44 @@ def test_general_buttons_and_single_following_response(settings):
   assert '{"ShowPathEnd", {PERSISTENT, INT, "1"}}' in keys
 
 
+def test_gap_preset_catalog_shows_all_four_times():
+  from openpilot.selfdrive.ssikssik.server.services.settings import read_settings_file
+  catalog = read_settings_file(str(SETTINGS_PATH))
+  _, by_name, _ = group_index(catalog)
+  item = by_name["TFollowPreset"]
+  assert (item["min"], item["max"], item["default"], item["control"]) == (-2, 1, 0, "segmented")
+  assert item["options"]["ko"] == ["50% 또라이", "70% 미친놈", "100% 정상", "120% 할배"]
+  assert item["risk"] == "high"
+  for i, percent in enumerate((50, 70, 100, 120)):
+    for lang in ("ko", "en", "zh"):
+      assert item["options"][lang][i].startswith(f"{percent}%")
+    assert item["gap_times_cs"][item["min"] + i] == tuple(base * percent // 100 for base in (110, 120, 140, 160))
+
+
+@pytest.mark.asyncio
+async def test_gap_preset_save_rejects_invalid_choice(monkeypatch, settings):
+  from openpilot.selfdrive.ssikssik.server.features import params as api
+  from openpilot.selfdrive.ssikssik.server.services import params as service
+
+  monkeypatch.setattr(api, "get_settings_cached", lambda: (settings, *group_index(settings)))
+  monkeypatch.setattr(service, "HAS_PARAMS", False)
+  monkeypatch.setattr(service, "_mem_store", {})
+  monkeypatch.setattr(api, "append_param_change", lambda *args, **kwargs: None)
+  monkeypatch.setattr(api, "is_drive_engaged", lambda request: False)
+  key = "TFollowPreset"
+
+  class Request:
+    async def json(self):
+      return {"name": key, "value": value}
+
+  for value in (-2, "-1", 1, 0):
+    assert (await api.api_param_set(Request())).status == 200
+    assert service._mem_store == {key: str(value)}
+  for value in (-3, -1.8, 70, True, None):
+    assert (await api.api_param_set(Request())).status == 400
+    assert service._mem_store == {key: "0"}
+
+
 def test_previous_profile_keeps_shared_settings_only(settings, monkeypatch):
   from openpilot.selfdrive.ssikssik.server.services import setting_profiles
   monkeypatch.setattr(setting_profiles, "get_settings_cached", lambda: (settings, *group_index(settings)))

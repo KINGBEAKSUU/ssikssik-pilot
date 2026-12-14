@@ -2,6 +2,22 @@ T_FOLLOW_RISE_RATE = 0.30  # seconds of time gap per second
 T_FOLLOW_DECEL_RISE_RATE = 0.60
 T_FOLLOW_DECEL_EXTRA_THRESHOLD = 0.02
 
+# One preset for all gap-button positions. Zero (also the missing-param value)
+# keeps the original times. The web preview uses the same integer centiseconds.
+BASE_GAPS_CS = (110, 120, 140, 160)
+GAP_PRESETS_CS = {
+  key: tuple(base * percent // 100 for base in BASE_GAPS_CS)
+  for key, percent in ((-2, 50), (-1, 70), (0, 100), (1, 120))
+}
+
+
+def read_gap_times_cs(params):
+  try:
+    preset = params.get("TFollowPreset", return_default=True)
+  except Exception:  # Older Params builds do not register the preset.
+    return BASE_GAPS_CS
+  return GAP_PRESETS_CS.get(preset, BASE_GAPS_CS) if type(preset) is int else BASE_GAPS_CS
+
 
 def get_t_follow_mode_factor(accel_comfort_factor: float) -> float:
   """Invert a comfort-mode reduction into the intended following-time increase."""

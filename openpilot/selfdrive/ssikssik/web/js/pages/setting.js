@@ -1095,6 +1095,13 @@ function syncSettingSheet(row, value) {
   const changed = row.classList.contains("is-changed");
   state.sheet.classList.toggle("is-changed", changed);
   if (state.reset) state.reset.hidden = !changed;
+  if (state.gapPreview) {
+    const times = state.item.gap_times_cs[value] ?? state.item.gap_times_cs[state.item.default];
+    const unit = LANG === "ko" ? "초" : LANG === "zh" ? "秒" : " s";
+    state.gapPreview.querySelectorAll("dd").forEach((cell, i) => {
+      cell.textContent = (times[i] / 100).toFixed(2) + unit;
+    });
+  }
   renderSettingSheetRuler(state, value);
 }
 
@@ -1175,7 +1182,24 @@ function openSettingSheet(options) {
   const control = sheet.querySelector(".setting-sheet__control");
   control.classList.add(`setting-sheet__control--${controlKind}`);
   const labels = [...ctrl.querySelectorAll(".setting-segment")].map((button) => button.textContent.trim());
-  if (labels.length > 4 || labels.some((label) => label.length > 3)) control.classList.add("setting-sheet__control--list");
+  let gapPreview = null;
+  if (item.gap_times_cs) {
+    control.classList.add("setting-sheet__control--gaps");
+    gapPreview = document.createElement("dl");
+    gapPreview.className = "setting-sheet__gaps";
+    gapPreview.setAttribute("aria-live", "polite");
+    gapPreview.setAttribute("aria-atomic", "true");
+    for (const level of [1, 2, 3, 4]) {
+      const column = document.createElement("div");
+      const label = document.createElement("dt");
+      label.textContent = LANG === "ko" ? level + "단계" : LANG === "zh" ? level + "档" : "Gap " + level;
+      column.append(label, document.createElement("dd"));
+      gapPreview.append(column);
+    }
+    control.after(gapPreview);
+  } else if (labels.length > 4 || labels.some((label) => label.length > 3)) {
+    control.classList.add("setting-sheet__control--list");
+  }
   const home = ctrl.parentNode;
   const homeNext = ctrl.nextSibling;
   control.appendChild(ctrl);
@@ -1281,6 +1305,7 @@ function openSettingSheet(options) {
     sheet,
     backdrop,
     reset,
+    gapPreview,
     onKey,
     ruler: ruler.hidden ? null : ruler,
     getStep,

@@ -83,6 +83,11 @@ async def api_param_set(request: web.Request) -> web.Response:
 
   if not name:
     return web.json_response({"ok": False, "error": "missing name"}, status=400)
+  # Never round or clamp an invalid choice into a shorter following time.
+  if name == "TFollowPreset":
+    from openpilot.selfdrive.ssikssik.t_follow import GAP_PRESETS_CS
+    if str(value) not in {str(key) for key in GAP_PRESETS_CS}:
+      return web.json_response({"ok": False, "error": "invalid following time preset"}, status=400)
   if name in INTERNAL_SESSION_PARAMS:
     error = "driver monitoring is controlled by the vehicle CANCEL gesture" if name == "DriverMonitoringSessionDisabled" else "internal parameter"
     return web.json_response({"ok": False, "error": error}, status=403)
