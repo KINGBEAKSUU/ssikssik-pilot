@@ -1,4 +1,5 @@
 from collections import deque
+from dataclasses import dataclass
 from datetime import datetime
 import math
 import time
@@ -54,7 +55,7 @@ DOUBLE_TAP_S = 0.3
 # An accepted App action may wait for interlocks, but must not start unexpectedly much later.
 AUTO_APP_WAIT_S = 10.0
 ATC_DASHED_CONFIRM_S = 0.2
-ATC_SOLID_HOLD_S = 1.0  # a solid reading keeps automatic ATC from crossing this long (one-frame dashed flicker)
+ATC_SOLID_HOLD_S = 1.0  # default hold outside a confirmed mainline exit
 ATC_OEM_BSD_CLEAR_S = 0.3
 
 
@@ -140,6 +141,53 @@ KEEP_RIGHT_LEFT_MAX_EDGE_M = 3.2
 KEEP_RIGHT_COOLDOWN_S = 30.0
 KEEP_RIGHT_CANCEL_COOLDOWN_S = 60.0
 
+
+@dataclass
+class MainlineExit:
+  left: bool
+  lanes: int
+  distance: float
+  stamp: float
+  edge_since: float
+  armed: bool = False
+  expanded: bool = False
+  dashed_since: float | None = None
+  dashed_samples: int = 0
+
+  def observe(self, cs, side, lane, count, distance, stamp, clear):
+    # Left-side expansion renumbers the original first lane to 2. On the
+    # right, the old last lane keeps its index. Never follow a second move.
+    at_edge = count == self.lanes and lane == (1 if self.left else count)
+    expanded = count == self.lanes + 1 and lane == (2 if self.left else self.lanes)
+    conflicting_fork = (cs.vehicleNaviJunctionType == 1 and cs.vehicleNaviJunctionSide == (2 if self.left else 1) and
+                        0 < cs.vehicleNaviJunctionDistance <= distance + 15)
+    if (conflicting_fork or stamp - self.edge_since > 25 or
+        not 0 <= stamp - self.stamp <= .15 or distance > self.distance + 15 or
+        not (at_edge or expanded) or (self.expanded and not expanded) or
+        (not self.armed and (not at_edge or side.lane_line_info_raw != 11))):
+      return False
+    self.distance = min(self.distance, distance)
+    new_sample = stamp > self.stamp
+    self.stamp = stamp
+    self.expanded = expanded
+    self.armed |= stamp - self.edge_since >= ATC_DASHED_CONFIRM_S
+    # If the lane count lags, require a matching stock diverge and both
+    # visual lane and road-edge clearance. A wide shoulder alone is insufficient.
+    junction = (cs.vehicleNaviJunctionType == 1 and cs.vehicleNaviJunctionSide == (1 if self.left else 2) and
+                0 < cs.vehicleNaviJunctionDistance and abs(cs.vehicleNaviJunctionDistance - distance) <= 15)
+    if not (self.armed and clear and (expanded or (junction and side.lane_available and side.edge_available))):
+      self.dashed_since = None
+      self.dashed_samples = 0
+    elif new_sample:
+      if self.dashed_since is None:
+        self.dashed_since = stamp
+      self.dashed_samples += 1
+    return True
+
+  def ready(self):
+    return self.dashed_samples >= 5 and self.dashed_since is not None and self.stamp - self.dashed_since >= ATC_DASHED_CONFIRM_S
+
+
 class DesireHelper:
   def __init__(self, tesla_auto_signals=False, boundary_indicator_supported=False, *, fingerprint='', native_voice_signal=False,
                kick_supported=False):
@@ -210,6 +258,7 @@ class DesireHelper:
     self.next_lane_change = False
     self.atc_dashed_count = 0
     self.atc_dashed_time = 0.0
+    self.mainline_exit: MainlineExit | None = None
     self.ramp_open_count = 0
     self.lane_change_busy_time = 0.0       # last time the FSM was out of off
     self.atc_pre_lane_cancel_time = -1e9   # last driver torque cancel of a pre-lane move
@@ -2308,6 +2357,33 @@ class DesireHelper:
     self.atc_dashed_time = atc_now
     self.atc_dashed_count = self.atc_dashed_count + 1 if atc_dashed_clear else 0
     atc_dashed_ready = self.atc_dashed_count > round(ATC_DASHED_CONFIRM_S / DT_MDL)
+    # Remember the mainline edge before the exit lane gets its own lane number.
+    # This only qualifies the recent-solid timer, never requests a maneuver.
+    exit_distance = getattr(carrotMan, 'xDistToTurn', 0.)
+    exit_tracking = (
+      self.ev4_lane_checks and atc_controlled and getattr(carstate, 'vehicleNaviMainline', False) and
+      atc_lane_change_only and not atc_lane_change_manual_only and not earlier_exit and
+      self.atc_type == ('fork left' if target_left else 'fork right') and
+      getattr(carrotMan, 'vehicleNaviAtcActive', False) and carrotMan.xTurnInfo == (3 if target_left else 4) and
+      0 < exit_distance <= 500 and atc_nav_count >= 2 and atc_valid and lateral_active and
+      not trailer_maneuver_blocked and not self.next_lane_change and not self.desire_disable_count and
+      self.lane_change_state == LaneChangeState.preLaneChange and side is not None and
+      line_fresh and atc_now - line_stamp <= .15 and
+      not (carstate.steeringPressed and (carstate.steeringTorque <= 0 if target_left else carstate.steeringTorque >= 0))
+    )
+    if not exit_tracking or (self.mainline_exit and self.mainline_exit.left != target_left):
+      self.mainline_exit = None
+    if exit_tracking:
+      if self.mainline_exit is None and atc_nav_lane == (1 if target_left else atc_nav_count) and side.lane_line_info_raw == 11:
+        self.mainline_exit = MainlineExit(target_left, atc_nav_count, exit_distance, line_stamp, line_stamp)
+      exit_clear = (atc_dashed_clear and side.lane_line_info_raw in (10, 15) and
+                    not atc_bsd_blocked and atc_side_bsd_clear and freeway_pre_ready and self.lane_change_delay == 0 and
+                    not side.rear_far_blocked and not side.rear_ttc_blocked and
+                    not (carstate.leftBlindspotOem if target_left else carstate.rightBlindspotOem))
+      if self.mainline_exit and not self.mainline_exit.observe(
+          carstate, side, atc_nav_lane, atc_nav_count, exit_distance, line_stamp, exit_clear):
+        self.mainline_exit = None
+    exit_ready = atc_dashed_ready and self.mainline_exit is not None and self.mainline_exit.ready()
     # Do not treat a blocked->available retry as permission to cross solid/unknown lines.
     # Geometry-based ATC at the last lane still works when the lane/road edge opens up.
     atc_lane_change_retry_line_blocked = (
@@ -2582,7 +2658,7 @@ class DesireHelper:
               if can_start and (atc_lane_change_only or self.atc_pre_lane_move) and not driver_enabled and not torque_applied:
                 oem_bsd = getattr(carstate, "leftBlindspotOem" if target_left else "rightBlindspotOem", False)
                 can_start = (not earlier_exit and not oem_bsd and
-                             now - self.atc_solid_time.get(blinker_state, -1e9) >= ATC_SOLID_HOLD_S)
+                             (exit_ready or now - self.atc_solid_time.get(blinker_state, -1e9) >= ATC_SOLID_HOLD_S))
               if can_start and assistant_direction and not self.tesla_auto_signals and self.assistant_lane.signal_route != 'ordinary':
                 # Reserve our lamp before publishing its intent. A delayed blink must never become driver input.
                 self.boundary_indicator.own(time.monotonic(), blinker_state)

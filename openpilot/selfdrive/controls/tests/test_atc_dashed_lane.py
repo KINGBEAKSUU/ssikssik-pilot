@@ -998,3 +998,99 @@ def test_ev4_ic_opening_requires_current_clear_inputs(drive, fault):
   elif fault == 'gap':
     drive.now += .3
   assert drive.step() != LCS.laneChangeStarting
+
+
+def arm_mainline_exit(d, left, *, expand=True):
+  d.h.atcPreLaneChange = left  # Left ATC requires opt-in. Exercise right with the logged setting off.
+  d.nav.atcType = ''
+  d.step(4)
+  d.h.ev4_lane_checks = True
+  d.cs.vehicleNaviMainline = d.cs.vehicleNaviControlledAccessRoad = True
+  d.cs.vehicleNaviLaneCount = 4
+  d.cs.vehicleNaviCurrentLane = 1 if left else 4
+  d.cs.leftLaneLine = d.cs.rightLaneLine = 11
+  d.nav.atcType = 'fork left' if left else 'fork right'
+  d.nav.vehicleNaviAtcActive = True
+  d.nav.xTurnInfo, d.nav.xDistToTurn = (3 if left else 4), 180
+  assert d.step(25) == LCS.preLaneChange
+  if expand:
+    d.cs.vehicleNaviLaneCount = 5
+    d.cs.vehicleNaviCurrentLane = 2 if left else 4
+  else:
+    d.cs.vehicleNaviJunctionType = 1
+    d.cs.vehicleNaviJunctionSide = 1 if left else 2
+    d.cs.vehicleNaviJunctionDistance = 177
+  assert d.step(6) == LCS.preLaneChange
+
+
+@pytest.mark.parametrize('left', [False, True])
+@pytest.mark.parametrize('expand', [False, True])
+@pytest.mark.parametrize('line', [10, 15])
+def test_mainline_exit_after_confirmed_dashes(drive, left, expand, line):
+  arm_mainline_exit(drive, left, expand=expand)
+  setattr(drive.cs, 'leftLaneLine' if left else 'rightLaneLine', line)
+  assert drive.step(4) == LCS.preLaneChange
+  assert drive.step(2) == LCS.laneChangeStarting
+
+
+@pytest.mark.parametrize('block', ['bsd', 'rear', 'front', 'stale', 'earlier', 'position', 'route', 'mainline',
+                                   'torque', 'yellow', 'unknown', 'flicker', 'gap', 'no_junction', 'other_side', 'conflict'])
+def test_mainline_exit_keeps_guards(drive, block):
+  d = drive
+  arm_mainline_exit(d, False, expand=block not in ('no_junction', 'other_side'))
+  d.cs.rightLaneLine = 15
+  if block == 'bsd':
+    d.cs.rightBlindspotOem = True
+  elif block == 'rear':
+    d.cs.tbtRightRearBlocked = True
+  elif block == 'front':
+    d.radar.leadsRight = [{'status': True, 'dRel': 3.0, 'vRel': -1.0, 'vLead': 19.0, 'dPath': 2.0, 'radarTrackId': 1}]
+  elif block == 'stale':
+    d.stale_line = True
+  elif block == 'earlier':
+    d.cs.vehicleNaviJunctionType, d.cs.vehicleNaviJunctionDistance = 1, 50
+  elif block == 'position':
+    d.cs.vehicleNaviCurrentLane = 3
+  elif block == 'route':
+    d.nav.xDistToTurn = 330
+  elif block == 'mainline':
+    d.cs.vehicleNaviMainline = False
+  elif block == 'torque':
+    d.h.laneChangeNeedTorque = 1
+  elif block == 'yellow':
+    d.cs.rightLaneLine = 25
+  elif block == 'unknown':
+    d.cs.rightLaneLine = 12
+  elif block == 'flicker':
+    d.step(3)
+    d.cs.rightLaneLine = 11
+    d.step()
+    d.cs.rightLaneLine = 15
+    assert d.step(4) == LCS.preLaneChange
+    return
+  elif block == 'gap':
+    d.now += .3
+  elif block == 'no_junction':
+    d.cs.vehicleNaviJunctionType = 0
+  else:
+    d.cs.vehicleNaviJunctionType, d.cs.vehicleNaviJunctionDistance = 1, 175
+    d.cs.vehicleNaviJunctionSide = 1
+  assert all(d.step() != LCS.laneChangeStarting for _ in range(8))
+
+
+def test_mainline_exit_left_still_requires_opt_in(drive):
+  arm_mainline_exit(drive, True)
+  drive.h.atcPreLaneChange = False
+  drive.cs.leftLaneLine = 15
+  assert all(drive.step() != LCS.laneChangeStarting for _ in range(30))
+
+
+def test_mainline_exit_rechecks_after_brief_block(drive):
+  arm_mainline_exit(drive, False)
+  drive.cs.rightLaneLine = 15
+  drive.step(3)
+  drive.cs.tbtRightRearBlocked = True
+  assert drive.step() == LCS.preLaneChange
+  drive.cs.tbtRightRearBlocked = False
+  assert drive.step(4) == LCS.preLaneChange
+  assert drive.step(2) == LCS.laneChangeStarting
