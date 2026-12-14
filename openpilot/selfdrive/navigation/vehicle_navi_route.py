@@ -315,26 +315,23 @@ class _LocalRoadGraph:
   def _same_road_edges(self, start: _Edge, max_dist: float = MAX_MATCH_DIST_M) -> set[int]:
     """Directed edges on the same road continuation through start (not distinct parallel roads)."""
     same = {start.idx}
-    if start.reverse_idx >= 0:
-      same.add(start.reverse_idx)
-    cur, dist = start, 0.0
-    while dist < max_dist:
-      nxt = self._straightest_next(cur, visited=same)
-      if nxt is None:
-        break
-      same.add(nxt.idx)
-      dist += nxt.length
-      cur = nxt
-    cur, dist = start, 0.0
-    while dist < max_dist:
-      prev = self._straightest_prev(cur, visited=same)
-      if prev is None:
-        break
-      same.add(prev.idx)
-      dist += prev.length
-      cur = prev
-    for eid in (*self.outgoing[start.v], *self.incoming[start.u]):
-      same.add(eid)
+    for forward in (True, False):
+      cur, dist = start, 0.0
+      while dist < max_dist:
+        node = cur.v if forward else cur.u
+        # Only collapse unbranched vertices. A straight-looking exit or merge
+        # is still a competing match, even when it shares the nearest node.
+        neighbors = {self.edges[i].v for i in self.outgoing[node]}
+        neighbors.update(self.edges[i].u for i in self.incoming[node])
+        if len(neighbors) != 2:
+          break
+        step = self._straightest_next if forward else self._straightest_prev
+        nxt = step(cur, visited=same)
+        if nxt is None or nxt.rank != start.rank or nxt.is_link != start.is_link or nxt.is_minor != start.is_minor:
+          break
+        same.add(nxt.idx)
+        dist += nxt.length
+        cur = nxt
     return same
 
   def match_ego(self, bearing_deg: float) -> tuple[_Edge, float, np.ndarray] | None:
@@ -817,6 +814,7 @@ class VehicleNaviRouteSynthesizer:
   def synthesize(self, gps, nav_instruction, renderer: MapRenderer,
                  now: float | None = None) -> tuple[np.ndarray, tuple[float, float, float]] | None:
     self.missing_branch = 0
+    self.last_failure = None
     if gps is None or renderer is None:
       self.reset()
       return None
