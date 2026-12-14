@@ -528,6 +528,8 @@ class CarState(CarStateBase):
     self.vehicleNaviSchoolZoneControl = self.op_params.get_bool("VehicleNaviSchoolZoneControl")
     self.roundabout_hold_enabled = self.op_params.get_bool("RoundaboutLaneChangeHold")
     self.tunnel_hold_enabled = self.op_params.get_bool("TunnelLaneChangeHold")
+    # Read with the other settings once a second instead of on every corner-radar frame.
+    self.enable_corner_radar = self.op_params.get_int("EnableCornerRadar")
     self.vehicleSpeedCameraParamsCounter = 0
     self.vehicleNaviEvents = []
     self.ev4DeferredBumps = []
@@ -1138,6 +1140,7 @@ class CarState(CarStateBase):
         self._clear_vehicle_navi_school_zone()
     self.roundabout_hold_enabled = self.op_params.get_bool("RoundaboutLaneChangeHold")
     self.tunnel_hold_enabled = self.op_params.get_bool("TunnelLaneChangeHold")
+    self.enable_corner_radar = self.op_params.get_int("EnableCornerRadar")
     self._read_vehicle_navi_curve_params()
     self._read_speedcam_params()
     return changed
@@ -3995,7 +3998,7 @@ class CarState(CarStateBase):
       corner = True
     if corner:
       raw_corner_radar_enabled = (
-        self.op_params.get_int("EnableCornerRadar") > 0 and
+        self.enable_corner_radar > 0 and
         bool(self.CP.extFlags & (_HEF.CORNER_RADAR_OBJECTS_235 |
                                  _HEF.CORNER_RADAR_OBJECTS_180))
       )

@@ -2,6 +2,7 @@
 from collections import deque
 import importlib
 import math
+from pathlib import Path
 import random
 import struct
 import sys
@@ -19,7 +20,7 @@ except ModuleNotFoundError as exc:
   sys.modules['openpilot.common.params'] = SimpleNamespace(Params=type('UnusedParams', (), {}))
 
 from opendbc.can import native as can_backend
-from opendbc.can._can_native import raw_values, set_value as native_set_value
+from opendbc.can._can_native import compile_layout, raw_values, raw_values_layout, set_value as native_set_value
 from opendbc.can.dbc import DBC, Signal
 from opendbc.can.packer import CANPacker, set_value
 from opendbc.can.parser import MessageState, get_raw_value
@@ -53,6 +54,7 @@ def test_explicit_python_comparison_mode(monkeypatch):
       assert radar_backend.BACKEND == can_backend.BACKEND == 'python'
       assert radar_backend.motion is radar_backend.nearest_segment is None
       assert can_backend.pack is can_backend.raw_values is None
+      assert can_backend.compile_layout is can_backend.raw_values_layout is None
   finally:
     importlib.reload(radar_backend)
     importlib.reload(can_backend)
@@ -94,8 +96,42 @@ def test_projection_exact(seed):
     exact(nearest_segment(segments, x, y), _nearest_segment_python(segments, x, y))
 
 
+def assert_layout_matches(dat, signals):
+  """The compiled layout path returns raw_values()'s exact integers, or declines with None."""
+  layout = compile_layout(signals)
+  if any(not 0 < sig.size <= 62 for sig in signals):
+    assert layout is None
+    return
+  for data in (bytes(dat), bytearray(dat)):
+    actual = raw_values_layout(data, layout)
+    expected = raw_values(data, signals)
+    assert actual == expected
+    assert all(type(value) is int for value in actual)
+  assert raw_values_layout(memoryview(bytes(dat)), layout) is None
+
+
+def test_layout_rejects_unsafe_inputs():
+  sig = Signal('A', 0, 7, 0, 8, False, 1.0, 0.0, True)
+  layout = compile_layout([sig])
+
+  class Overridden(bytes):
+    def __getitem__(self, index):
+      return 42
+
+  data = Overridden(b'\xff')
+  # A subclass can override __getitem__, which raw_values honours, so the buffer is not read directly.
+  assert raw_values(data, [sig]) == [42]
+  assert raw_values_layout(data, layout) is None
+  with pytest.raises(TypeError):
+    raw_values_layout(b'\xff', None)
+  # Hand-built layouts with a size outside 1..62 decline instead of shifting out of range.
+  for size in (0, -1, 63, 200):
+    bad = struct.pack('=5i', 0, 7, size, 1, 0)
+    assert raw_values_layout(b'\xff' * 8, bad) is None
+
+
 @pytest.mark.parametrize('little', (False, True))
-@pytest.mark.parametrize('bits', (1, 7, 8, 9, 16, 32, 63, 64, 65, 128))
+@pytest.mark.parametrize('bits', (1, 7, 8, 9, 16, 32, 62, 63, 64, 65, 128))
 def test_can_bits(little, bits):
   rng = random.Random(bits)
   for shift in range(8):
@@ -116,9 +152,11 @@ def test_can_bits(little, bits):
         native_set_value(b, sig, value)
         assert a == b
         assert raw_values(bytes(a), [sig]) == [get_raw_value(a, sig)]
+        assert_layout_matches(a, [sig])
         sig.is_signed = True
         raw = get_raw_value(a, sig)
         assert raw_values(a, [sig]) == [raw - ((raw >> (bits - 1)) & 1) * (1 << bits)]
+        assert_layout_matches(a, [sig])
         sig.is_signed = False
 
 
@@ -147,6 +185,46 @@ def test_packing_and_decode_dbc(name):
           value -= ((value >> (sig.size - 1)) & 1) * (1 << sig.size)
         expected.append(value)
       assert raw_values(a, list(msg.sigs.values())) == expected
+      assert_layout_matches(a, list(msg.sigs.values()))
+
+
+@pytest.mark.parametrize('seed', range(4))
+def test_layout_decode_every_dbc(seed):
+  rng = random.Random(seed)
+  root = Path(can_backend.__file__).resolve().parents[1] / 'dbc'
+  paths = sorted(root.rglob('*.dbc'))
+  assert paths
+  loaded = 0
+  for path in paths:
+    try:
+      dbc = DBC(str(path))
+    except Exception:
+      continue  # Generator inputs/includes that are not standalone DBCs.
+    loaded += 1
+    for msg in dbc.addr_to_msg.values():
+      signals = list(msg.sigs.values())
+      for length in (msg.size, msg.size, 0, 1, max(0, msg.size - 1), msg.size + 3):
+        data = rng.randbytes(length) if rng.random() < 0.8 else bytes([0xff]) * length
+        assert_layout_matches(data, signals)
+  assert loaded >= len(paths) // 2
+
+
+def test_parse_uses_layout_with_identical_state(monkeypatch):
+  dbc = DBC('hyundai_canfd_generated')
+  packer = CANPacker('hyundai_canfd_generated')
+  for msg in dbc.addr_to_msg.values():
+    states = [MessageState(msg.address, msg.name, msg.size, list(msg.sigs.values())) for _ in range(2)]
+    for n in range(12):
+      data = packer.pack(msg.address, {})
+      if n % 5 == 4:
+        data = data[:max(0, len(data) - 2)]
+      nanos = 1_000_000_000 + n * 10_000_000
+      with monkeypatch.context() as patch:
+        patch.setattr(can_backend, 'raw_values_layout', None)
+        expected = states[0].parse(nanos, bytes(data))
+      actual = states[1].parse(nanos, bytes(data))
+      assert actual == expected
+      assert vars(states[0]) == vars(states[1])
 
 
 def test_counter_checksum_rejection_state(monkeypatch):

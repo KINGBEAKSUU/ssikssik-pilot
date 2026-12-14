@@ -39,6 +39,8 @@ class FakeParams:
       return 107
     if key == "CruiseButtonLongDelay":
       return 40
+    if key == "EnableCornerRadar":
+      return 0
     if key in ("AutoNaviSpeedBumpSpeed", "AutoNaviSpeedBumpTime", "AutoNaviSpeedBumpEndDistance", "AutoNaviSpeedDecelRate"):
       return {"AutoNaviSpeedBumpSpeed": 35, "AutoNaviSpeedBumpTime": 1,
               "AutoNaviSpeedBumpEndDistance": 200, "AutoNaviSpeedDecelRate": 120}[key]

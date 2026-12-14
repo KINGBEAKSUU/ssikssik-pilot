@@ -2,8 +2,19 @@
 # distutils: language=c++
 """CAN integer loops. Keep Python arbitrary-width integers and rounding semantics."""
 import math
+from array import array
+from cpython.bytes cimport PyBytes_CheckExact, PyBytes_AS_STRING, PyBytes_GET_SIZE
+from cpython.bytearray cimport PyByteArray_CheckExact, PyByteArray_AS_STRING, PyByteArray_GET_SIZE
+from libc.stdint cimport uint64_t, int64_t, int32_t
+from libc.string cimport memcpy
 from opendbc.car.carlog import carlog
 from opendbc.can.dbc import SignalType
+
+cdef enum:
+  # Fields per signal in a compiled layout: lsb, msb, size, little endian, signed.
+  LAYOUT_FIELDS = 5
+  # Widest signal decoded with C integers; the sign step needs 1 << size to fit in int64.
+  LAYOUT_MAX_SIZE = 62
 
 cdef object raw_value(object dat, object sig):
   cdef int i, bits, lsb, msb, size
@@ -22,6 +33,74 @@ cdef object raw_value(object dat, object sig):
     bits -= size
     i = i - 1 if little else i + 1
   return ret
+
+
+def compile_layout(signals):
+  """Pack each signal's bit layout for raw_values_layout, or None if any signal needs Python integers.
+
+  Signals wider than LAYOUT_MAX_SIZE bits, or with negative bit positions, stay on raw_values.
+  """
+  cdef list fields = []
+  for sig in signals:
+    size = sig.size
+    if not 0 < size <= LAYOUT_MAX_SIZE or sig.lsb < 0 or sig.msb < 0:
+      return None
+    fields.extend((sig.lsb, sig.msb, size, 1 if sig.is_little_endian else 0, 1 if sig.is_signed else 0))
+  return array('i', fields).tobytes()
+
+
+def raw_values_layout(dat, bytes layout not None):
+  """raw_values() for a compile_layout() layout, with the same results.
+
+  Returns None, so the caller uses raw_values(), when dat is not exactly bytes/bytearray (a subclass
+  may override __getitem__), a signal size is outside 1..62, or a signal's bit walk leaves the
+  0..8 bits-per-byte range where raw_value would raise or need Python integers.
+  """
+  cdef const unsigned char* buf
+  cdef Py_ssize_t n, k, count, i
+  cdef int lsb, msb, size, bits, lo, hi, width
+  cdef bint little
+  cdef uint64_t ret, d
+  cdef int64_t value
+  cdef list result = []
+  cdef const char* fields = PyBytes_AS_STRING(layout)
+  cdef int32_t f[LAYOUT_FIELDS]
+  if PyBytes_CheckExact(dat):
+    buf = <const unsigned char*>PyBytes_AS_STRING(dat)
+    n = PyBytes_GET_SIZE(dat)
+  elif PyByteArray_CheckExact(dat):
+    buf = <const unsigned char*>PyByteArray_AS_STRING(dat)
+    n = PyByteArray_GET_SIZE(dat)
+  else:
+    return None
+  count = PyBytes_GET_SIZE(layout) // (LAYOUT_FIELDS * sizeof(int32_t))
+  for k in range(count):
+    memcpy(f, fields + k * LAYOUT_FIELDS * sizeof(int32_t), LAYOUT_FIELDS * sizeof(int32_t))
+    lsb = f[0]
+    msb = f[1]
+    size = f[2]
+    little = f[3] != 0
+    if size <= 0 or size > LAYOUT_MAX_SIZE:
+      return None
+    ret = 0
+    i = msb // 8
+    bits = size
+    while 0 <= i < n and bits > 0:
+      lo = lsb if (lsb // 8) == i else i * 8
+      hi = msb if (msb // 8) == i else (i + 1) * 8 - 1
+      width = hi - lo + 1
+      if width < 0 or width > 8 or width > bits or lo - i * 8 < 0:
+        return None
+      d = (buf[i] >> (lo - i * 8)) & ((1 << width) - 1)
+      ret |= d << (bits - width)
+      bits -= width
+      i = i - 1 if little else i + 1
+    if f[4] and (ret >> (size - 1)) & 1:
+      value = <int64_t>ret - ((<int64_t>1) << size)
+      result.append(value)
+    else:
+      result.append(ret)
+  return result
 
 
 def raw_values(dat, signals):

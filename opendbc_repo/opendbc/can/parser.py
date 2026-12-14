@@ -47,6 +47,18 @@ class MessageState:
   counter_fail: int = 0
   first_seen_nanos: int = 0
   last_warning_log_nanos: int = 0
+  # (signals, count, layout) cache for native.raw_values_layout; layout is None when it cannot be used.
+  # Signals are treated as immutable once registered; a replaced or resized list is recompiled.
+  _native_layout: tuple | None = field(default=None, repr=False, compare=False)
+
+  def native_layout(self):
+    cache = self._native_layout
+    signals = self.signals
+    if cache is None or cache[0] is not signals or cache[1] != len(signals):
+      layout = native.compile_layout(signals) if native.compile_layout is not None else None
+      cache = (signals, len(signals), layout)
+      self._native_layout = cache
+    return cache[2]
 
   def rate_limited_log(self, last_update_nanos: int, msg: str) -> None:
     if (last_update_nanos - self.last_warning_log_nanos) >= 1_000_000_000:
@@ -63,7 +75,13 @@ class MessageState:
     if self.first_seen_nanos == 0:
       self.first_seen_nanos = nanos
 
-    decoded = native.raw_values(dat, self.signals) if native.raw_values is not None else None
+    decoded = None
+    layout = self.native_layout()  # cached; filled the same way whichever decoder runs
+    if native.raw_values is not None:
+      if layout is not None and native.raw_values_layout is not None:
+        decoded = native.raw_values_layout(dat, layout)
+      if decoded is None:
+        decoded = native.raw_values(dat, self.signals)
     for i, sig in enumerate(self.signals):
       if decoded is not None:
         tmp = decoded[i]
