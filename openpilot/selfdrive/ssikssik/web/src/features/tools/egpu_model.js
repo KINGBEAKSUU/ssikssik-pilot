@@ -88,6 +88,16 @@ const FALLBACK_STRINGS = {
   host_warning: "High temperature",
   host_error: "Host error / connection lost",
   host_unknown: "Waiting for current host health",
+  version_server: "Jetson server",
+  version_updated: "Auto-update confirmed",
+  version_installed: "Installed",
+  version_pending: "Auto-update pending",
+  version_confirming: "Awaiting confirmation",
+  version_unknown: "Version unknown",
+  version_newer: "Newer version installed",
+  version_unsupported: "Manual update needed",
+  version_checked: "Last checked",
+  version_hint: "Keep Jetson connected by USB with the ignition off.",
   host_temp: "Temp",
   host_gpu: "GPU load",
   host_power: "Power",
@@ -160,6 +170,26 @@ function render(status = lastStatus) {
   renderLibrary(status?.library, false, status?.jetlink || null);
 }
 
+function renderServerVersion(server) {
+  const row = document.getElementById("jetlinkVersion");
+  row.hidden = !server;
+  if (!server) return;
+  const { state, version, target, checked } = server;
+  const short = value => value.split("-ssikssik-").pop();
+  const current = version ? short(version) : "—";
+  const pending = state === "pending" || state === "confirming";
+  const name = document.getElementById("jetlinkVersionName");
+  name.textContent = `${t("version_server")} ${current}` + (pending ? ` → ${short(target)}` : "");
+  name.title = version || "";
+  row.dataset.state = state;
+  document.getElementById("jetlinkVersionState").textContent = t(`version_${state}`);
+  const date = new Date(checked * 1000);
+  const pad = n => String(n).padStart(2, "0");
+  document.getElementById("jetlinkVersionDetail").textContent = checked
+    ? `${t("version_checked")} ${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+    : t("version_hint");
+}
+
 function renderStatus(status) {
   const card = document.getElementById("egpuModelCard");
   if (!card) return;
@@ -203,6 +233,7 @@ function renderStatus(status) {
   const hostEl = document.getElementById("jetlinkHealth");
   const stats = document.getElementById("jetlinkStats");
   const host = status.jetlink;
+  renderServerVersion(host && status.library?.orin_server);
   const usbBlocked = String(host?.reason || "").includes("[adb-handoff:");
   const fresh = host && host.fresh !== false && !usbBlocked;
   hostEl.hidden = !host;

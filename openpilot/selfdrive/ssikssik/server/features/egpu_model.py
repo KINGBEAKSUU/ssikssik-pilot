@@ -118,10 +118,13 @@ def jetson_library():
   result = status()
   if HAS_PARAMS:
     from openpilot.jetlink_models import available_models, requested_sha, selected_sha
+    from openpilot.jetlink_update import server_status
     params = Params()
     active, requested = selected_sha(params), requested_sha(params)
     editable = jetlink_park.editable(params)
     enabled = params.get_bool(USB_KEY)
+    if enabled:
+      result["orin_server"] = server_status(adapter())
     progress = params.get(PROGRESS_KEY) if editable and enabled else None
     if isinstance(progress, dict) and progress.get("stage") in ("download", "upload", "build", "load"):
       fraction = progress.get("frac")

@@ -115,3 +115,59 @@ def test_restart_skips_engine_request():
   assert not worker.provision()
   assert worker.restarting
   parts.models.adopt.assert_not_called()
+
+
+def test_only_a_new_usb_hello_confirms_installation(setup, monkeypatch):
+  _, op, client = setup
+  monkeypatch.setattr(u, "transfer", Mock())
+  previous = u.PREFIX + "5"
+  assert u.server_status(op) == {"state": "unknown", "target": NEW}
+  u.observe_version(op, previous)
+  assert u.server_status(op)["state"] == "pending"
+  assert u.update(op, client, {"ssikssik_update_v1": previous}, lambda: False, Mock())
+  pending = u.server_status(op)
+  assert pending["version"] == previous and pending["state"] == "confirming"
+  # A new provisioning process after the host restart reads the same record.
+  fresh = SimpleNamespace(model_root=op.model_root)
+  for _ in range(2):
+    u.observe_version(fresh, NEW)
+    result = u.server_status(fresh)
+    assert result["version"] == NEW and result["state"] == "updated" and result["checked"] > 0
+  u.observe_version(fresh, previous)
+  assert u.server_status(fresh)["state"] == "pending"
+
+
+@pytest.mark.parametrize("version, state", [(None, "unknown"), ([], "unknown"), ("10.6", "unknown"), (NEW, "installed"),
+                                           (OLD, "pending"), (u.BRIDGE, "pending"), (u.PREFIX + "10", "newer"),
+                                           ("0.10.4-ssikssik-n16.3", "unsupported")])
+def test_version_from_usb_provisioning_only(setup, version, state):
+  from openpilot.jetlink_adapter import _adapter_class
+
+  _, op, client = setup
+  adapter = _adapter_class()()
+  adapter.model_root = op.model_root
+  worker = ProvisioningRun(Mock(op=adapter))
+  worker.client = client
+  worker.loan = Mock(cable=True)
+  worker.parts.models.heard.side_effect = lambda hello, sent: hello
+  client.hello.return_value = {"runtime_version": NEW, "ssikssik_update_v1": version}
+  worker.hello()
+  assert u.server_status(op)["state"] == "unknown"
+  worker.loan.cable = False
+  worker.hello()
+  assert u.server_status(op)["state"] == state
+  assert worker.loan.note_server.call_count == 2
+
+
+def test_transfer_failure_is_not_installation(setup, monkeypatch):
+  _, op, client = setup
+  previous = u.PREFIX + "5"
+  u.observe_version(op, previous)
+  monkeypatch.setattr(u, "transfer", Mock(side_effect=ValueError("host refused")))
+  with pytest.raises(ValueError, match="host refused"):
+    u.update(op, client, {"ssikssik_update_v1": previous}, lambda: False, Mock())
+  assert u.server_status(op)["state"] == "pending"
+  u.observe_version(op, NEW)
+  assert u.server_status(op)["state"] == "installed"
+  u._version_path(op).write_bytes(b"\xff")
+  assert u.server_status(op)["state"] == "unknown"

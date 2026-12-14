@@ -236,6 +236,12 @@ class ProvisioningRun:
     hello = models.heard(self.client.hello(timeout=10.0, pick=sent), sent)
     if self.loan is not None:
       self.loan.note_server(hello)
+      observe = getattr(type(getattr(self.parts, 'op', None)), 'observe_server', None)
+      if observe and not self.loan.cable:
+        try:
+          observe(self.parts.op, hello)
+        except Exception:
+          self.log.exception("jetlink: could not record server version")
     return hello
 
   # -- the parked car -------------------------------------------------------

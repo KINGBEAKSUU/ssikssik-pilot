@@ -1,4 +1,4 @@
-"""Runs only inside the offroad USB provisioning process, never in modeld."""
+"""Parked USB updates and their read-only status for the web model selector."""
 import base64
 import hashlib
 import json
@@ -39,6 +39,56 @@ def next_release(current):
     if 5 <= int(current[len(PREFIX):]) < int(TARGET[len(PREFIX):]):
       return TARGET, SHA256
   return None
+
+
+def _version_path(op):
+  return Path(op.model_root()) / "jetlink" / "server-version.json"
+
+
+def _read_version(op):
+  try:
+    return gadget.read_record(_version_path(op)) or {}
+  except ValueError:
+    return {}
+
+
+def _save_version(op, record):
+  try:
+    gadget.write_record(_version_path(op), record)
+  except OSError:
+    # Display-only bookkeeping must never interrupt a transfer or its restart.
+    gadget.log.warning("jetlink: could not save the server version")
+
+
+def _known_version(value):
+  return isinstance(value, str) and re.fullmatch(r"0\.10\.4-ssikssik-(?:n16\.|0\.)[1-9][0-9]{0,5}", value) is not None
+
+
+def observe_version(op, version):
+  """Only a real provisioning HELLO can confirm an installation, including after a reboot."""
+  old = _read_version(op)
+  version = version if _known_version(version) else None
+  automatic = bool(version and (old.get("queued") == version or
+                                (old.get("version") == version and old.get("automatic") is True)))
+  _save_version(op, {"version": version, "checked": int(time.time()), "automatic": automatic})
+
+
+def server_status(op):
+  """Read the last USB report even while modeld owns the link. Never probe the host."""
+  record = _read_version(op)
+  version = record.get("version")
+  checked = record.get("checked")
+  if not _known_version(version) or type(checked) is not int or not 0 < checked < 10**11:
+    return {"state": "unknown", "target": TARGET}
+  if version == TARGET:
+    state = "updated" if record.get("automatic") is True else "installed"
+  elif release := next_release(version):
+    state = "confirming" if record.get("queued") == release[0] else "pending"
+  elif version.startswith(PREFIX) and int(version[len(PREFIX):]) > int(TARGET[len(PREFIX):]):
+    state = "newer"
+  else:
+    state = "unsupported"
+  return {"version": version, "checked": checked, "target": TARGET, "state": state}
 
 
 def download(dest, check, version, digest):
@@ -124,5 +174,8 @@ def update(op, client, hello, stopped, progress):
       mark.write(version.encode())
     Path(mark.name).replace(ATTEMPT)
     transfer(source, exchange, progress, version)
+  # "queued" only means the receiver accepted the package. Keep the previous
+  # version until the restarted server identifies itself on the next hello.
+  _save_version(op, {**_read_version(op), "queued": version})
   progress.report("waiting", 1., "젯링크 서버 재시작 중")
   return True

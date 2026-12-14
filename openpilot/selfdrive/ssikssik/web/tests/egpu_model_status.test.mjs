@@ -258,3 +258,34 @@ test("host reasons use Korean translations while preserving unknown diagnostics"
     assert.ok(elements.get("jetlinkHealth").textContent.endsWith(expected));
   }
 });
+
+test("Jetson version shows the last reported release and keeps queued installs unconfirmed", (t) => {
+  const saved = globalThis.document;
+  t.after(() => { globalThis.document = saved; });
+  const elements = new Map();
+  globalThis.document = { getElementById(id) {
+    if (!elements.has(id)) elements.set(id, { dataset: {}, style: {}, classList: { toggle() {}, remove() {} } });
+    return elements.get(id);
+  } };
+  const target = "0.10.4-ssikssik-0.6";
+  const previous = "0.10.4-ssikssik-0.5";
+  const checked = new Date(2026, 11, 14, 17, 2).getTime() / 1000;
+  const render = (state, version) => SsikssikEgpuModel.render({
+    available: false, jetlink: { label: "jetSON", fresh: false, severity: "unknown" },
+    library: { orin_server: { state, version, target, checked: version && checked } },
+  });
+  render("confirming", previous);
+  assert.equal(elements.get("jetlinkVersionName").textContent, "Jetson server 0.5 → 0.6");
+  assert.equal(elements.get("jetlinkVersionState").textContent, "Awaiting confirmation");
+  assert.match(elements.get("jetlinkVersionDetail").textContent, /2026\.12\.14 17:02/);
+  render("installed", target);
+  assert.equal(elements.get("jetlinkVersionName").textContent, "Jetson server 0.6");
+  assert.equal(elements.get("jetlinkVersionState").textContent, "Installed");
+  render("updated", target);
+  assert.equal(elements.get("jetlinkVersionState").textContent, "Auto-update confirmed");
+  render("unknown");
+  assert.equal(elements.get("jetlinkVersionName").textContent, "Jetson server —");
+  assert.match(elements.get("jetlinkVersionDetail").textContent, /USB/);
+  SsikssikEgpuModel.render({ available: true });
+  assert.equal(elements.get("jetlinkVersion").hidden, true);
+});

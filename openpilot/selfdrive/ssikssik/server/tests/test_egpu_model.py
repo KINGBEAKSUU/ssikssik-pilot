@@ -503,3 +503,22 @@ def test_jetlink_wifi_web_pairing(feature, monkeypatch):
   for key in (WIFI_KEY, WIFI_STATUS):
     with pytest.raises(ValueError, match="controlled internally"):
       set_param_value(key, {"peer": peer})
+
+
+def test_model_popup_returns_last_usb_version_without_a_live_probe(feature, monkeypatch, tmp_path):
+  from openpilot import jetlink_update as update
+  from openpilot.jetlink_adapter import USB_KEY
+  from openpilot.common.params import Params
+  params = Params(str(tmp_path))
+  params.put_bool(USB_KEY, True)
+  op = SimpleNamespace(model_root=lambda: tmp_path)
+  update.observe_version(op, update.TARGET)
+  monkeypatch.setattr(feature, "adapter", lambda: op)
+  monkeypatch.setattr(feature, "Params", lambda: params)
+  monkeypatch.setattr(feature, "HAS_PARAMS", True)
+  monkeypatch.setattr(feature, "jetlink_diagnostics", lambda: {"label": "jetSON"})
+  result = json.loads(asyncio.run(feature.api_status(None)).text)
+  assert result["library"]["orin_server"]["version"] == update.TARGET
+  assert result["library"]["orin_server"]["state"] == "installed"
+  params.put_bool(USB_KEY, False)
+  assert "orin_server" not in feature.jetson_library()
