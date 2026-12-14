@@ -4,8 +4,8 @@
      layout = CacheLayout(root: root)
      self.backend = backend
 -    self.keep = keep
-+    // The ssikssik catalog includes 39 models. A single new build must not
++    // The ssikssik catalog includes 40 models. A single new build must not
 +    // evict the rest of a prebuilt Jetson catalog.
-+    self.keep = backend.name == "trt" && keep == CacheLayout.keepArtifacts ? max(keep, 39) : keep
++    self.keep = backend.name == "trt" && keep == CacheLayout.keepArtifacts ? max(keep, 40) : keep
      for directory in [layout.engines, layout.models] {
        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

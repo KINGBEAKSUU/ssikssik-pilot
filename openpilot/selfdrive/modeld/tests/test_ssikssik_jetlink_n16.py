@@ -23,7 +23,7 @@ from jetlink.spec import N16_KR5_SHA, N16_KR8_SHA, N16_SHAS, ModelSpec
 from jetlink.transport.base import LinkError, LinkTimeout
 from openpilot import jetlink_adapter as bridge
 from openpilot.common.params import Params
-from openpilot.jetlink_models import (BEHAVIOR, BEHAVIOR_SOURCE, FAIRY, MODELS, MODEL_GROUPS, N16_SHA,
+from openpilot.jetlink_models import (BEHAVIOR, BEHAVIOR_SOURCE, ETCW, FAIRY, MODELS, MODEL_GROUPS, N16_SHA,
                                       _bind_behavior, choose_model, n16_selected, requested_sha, selected_sha)
 
 
@@ -105,7 +105,7 @@ class TestPicker(unittest.TestCase):
 
   def test_catalog_has_distinct_choices_and_cache_files(self):
     keys = [sha for group in MODEL_GROUPS.values() for sha in group]
-    self.assertEqual(len(keys), 39)
+    self.assertEqual(len(keys), 40)
     self.assertEqual(list(MODELS), keys)
     self.assertEqual(len({sha[:16] for sha in keys}), len(keys))
     self.assertEqual(len({name for name, _, _ in MODELS.values()}), len(keys))
@@ -116,6 +116,17 @@ class TestPicker(unittest.TestCase):
     for sha in keys:
       self.assertRegex(sha, r"^[0-9a-f]{64}$")
       self.assertGreater(MODELS[sha][1], 0)
+
+  def test_etcw_downloads_on_comma_for_usb_transfer(self):
+    self.params.put(bridge.MODEL_KEY, {"sha256": ETCW})
+    models = self.parts.models
+    self.assertFalse(models.selected_model()["server_fetch"])
+    pointer = Pointer(ETCW, 768748828)
+    with patch("openpilot.jetlink_models.lfs_download") as download:
+      models._fetch_once(pointer, "cached", None, None)
+      url = MODELS[ETCW][2]
+      self.assertTrue(url.startswith("https://huggingface.co/datasets/sunnypilot/"))
+      download.assert_called_once_with(url, pointer, "cached", progress=None, should_stop=None)
 
   def test_lfs_only_and_replaced_exports_keep_the_requested_hash(self):
     models = self.parts.models

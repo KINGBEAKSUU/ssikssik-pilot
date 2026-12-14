@@ -7,6 +7,9 @@ from openpilot.jetlink_catalog import additions
 from openpilot.jetlink_adapter import MODEL_KEY, NEXT_MODEL_KEY, USB_KEY, park
 
 FAIRY = "be6030a8b0c6a5a0d8b77675c6f1bd652ccfc32c818fbb914b2bc4a8799345b7"
+ETCW = "613f7910e59f3053c98a8656da8fe65b0a82d203f744e9926f2033b31c662d4a"
+ETCW_URL = ("https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/onnx/"
+            "ETCW%20Driving%20%28November%2021%2C%202026%29/big_driving_supercombo.onnx")
 BEHAVIOR_SOURCE = "ef60867c007aae2da342f84fb5689e2801a1ff9affacecb32acd9f0a89614332"
 _BEHAVIOR_OFFSET = 767_063_594
 BEHAVIOR = "8850f52401a6a70d0e4666dc0f2040d25fb1c331c87971bd7d659569406b9061"
@@ -27,6 +30,7 @@ MODEL_GROUPS: dict[str, dict[str, tuple[str, int, str | None]]] = {
     "4372a461bf5f28e4b85d9e9c9606f7c4d20430e195e4bba87b3db7d76c1f776d": ("Impala", 766137036, "c5a2b4de-7dd6-407d-bb01-051c67e1716e/24576"),
     "833d8f965c5db6dcfdf4ef6a5ac29e1470283b3e10bb6c0fd9094c3cca5b6432": ("Springbock", 766137036, "96459b27-133d-440c-9c50-3eb0f95bcb58/32768"),
     "4eca9a8288968bf0a7d2e0d783b2d4cf02438ed189b06d25380872f06ec7c772": ("Warthog", 766224136, "f835f455-7196-4230-b07e-b2108db6ffb5/24576"),
+    ETCW: ("ETCW Driving", 768748828, ETCW_URL),
     BEHAVIOR: ("Behavior Conditioning", 767337190, "2830994e-d7c2-4b46-83df-48d01d2efcd3/24576"),
     "909a140019050a9d7f00db22dd4f4085928d2af9474a82244672ddab964f95a8": ("Light Speed 2", 768749892, "ea2f516f-f758-42be-a245-913bb818a64f/32768"),
   },
@@ -155,7 +159,7 @@ class DrivingModels(Models):
     sha = selected_sha(self.op)
     name, size, _ = lookup(sha)
     # The comma supplies new exports by USB even if the Jetson has internet but lacks their catalog.
-    return {"oid": sha, "name": name, "size": size, "ref": None, "server_fetch": sha in MODELS and sha != BEHAVIOR}
+    return {"oid": sha, "name": name, "size": size, "ref": None, "server_fetch": sha in MODELS and sha not in (BEHAVIOR, ETCW)}
 
   def adopt(self):
     pass
