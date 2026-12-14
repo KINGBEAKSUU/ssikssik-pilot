@@ -60,7 +60,20 @@
   let volume = 1;
   let engageVolume = 1;
   let tizi = false;
+  const STOCK_WARNING_FILES = new Set(["prompt_distracted.wav", "warning_soft.wav", "warning_immediate.wav"]);
+  const CHIME_FILES = new Set([
+    "engage.wav", "disengage.wav", "engage_tizi.wav", "disengage_tizi.wav",
+    "refuse.wav", "prompt.wav",
+    "tici_engaged.wav", "tici_disengaged.wav", "reverse_gear.wav",
+  ]);
+  const TTS_DIRS = ["sounds_tts_clova", "sounds_tts_gemini"];
+  const CHIME_DIRS = [
+    "sounds_chime_v1", "sounds_chime_v2",
+    "sounds_chime_tesla", "sounds_chime_cadillac", "sounds_chime_apple",
+  ];
   let activeSoundDirectory = bootstrapSoundDirectory();
+  let activeTtsDirectory = activeSoundDirectory;
+  let activeChimeDirectory = activeSoundDirectory;
   const bufferCache = new Map();
   // Decoded buffers keyed by "dir/file", populated as loadBuffer resolves. Lets
   // playAlert take a synchronous fast path (play in the same tick as the WS
@@ -128,6 +141,12 @@
     return activeSoundDirectory;
   }
 
+  function soundDirectoryForFile(file) {
+    if (STOCK_WARNING_FILES.has(file)) return activeSoundDirectory;
+    if (CHIME_FILES.has(file)) return activeChimeDirectory;
+    return activeTtsDirectory;
+  }
+
   function setButtonState() {
     if (!button) return;
     button.classList.toggle("is-active", enabled);
@@ -164,10 +183,21 @@
   async function loadBuffer(file) {
     const audioContext = ensureContext();
     if (!audioContext) throw new Error("AudioContext unavailable");
-    const key = `${soundDirectory()}/${file}`;
+    const directory = soundDirectoryForFile(file);
+    const fallback = activeSoundDirectory;
+    try {
+      return await loadFromDirectory(audioContext, directory, file);
+    } catch (error) {
+      if (directory === fallback) throw error;
+      return loadFromDirectory(audioContext, fallback, file);
+    }
+  }
+
+  function loadFromDirectory(audioContext, directory, file) {
+    const key = `${directory}/${file}`;
     if (!bufferCache.has(key)) {
       bufferCache.set(key, (async () => {
-        const response = await fetch(`/sound-assets/${encodeURIComponent(soundDirectory())}/${encodeURIComponent(file)}`, { cache: "force-cache" });
+        const response = await fetch(`/sound-assets/${encodeURIComponent(directory)}/${encodeURIComponent(file)}`, { cache: "force-cache" });
         if (!response.ok) throw new Error(`sound asset HTTP ${response.status}`);
         const decoded = await audioContext.decodeAudioData(await response.arrayBuffer());
         readyBuffers.set(key, decoded);
@@ -249,7 +279,7 @@
     // with no await hops, so the alert fires the moment the WS message lands
     // (the extra ~50ms server poll was the real lag; this keeps the client tight).
     if (context?.state === "running") {
-      const readyBuffer = readyBuffers.get(`${soundDirectory()}/${file}`);
+      const readyBuffer = readyBuffers.get(`${soundDirectoryForFile(file)}/${file}`);
       if (readyBuffer) {
         try {
           const playback = startBuffer(alertNum, readyBuffer, oneShot);
@@ -305,10 +335,19 @@
     engageVolume = Number.isFinite(Number(state.engageVolume)) ? Number(state.engageVolume) : 1;
     tizi = Boolean(state.tizi);
     const previousSoundDirectory = activeSoundDirectory;
+    const previousTtsDirectory = activeTtsDirectory;
+    const previousChimeDirectory = activeChimeDirectory;
     if (["sounds", "sounds_eng", "sounds_chs"].includes(state.soundDirectory)) {
       activeSoundDirectory = state.soundDirectory;
     }
-    const directoryChanged = previousSoundDirectory !== activeSoundDirectory;
+    activeTtsDirectory = activeSoundDirectory === "sounds" && TTS_DIRS.includes(state.ttsDirectory)
+      ? state.ttsDirectory : activeSoundDirectory;
+    activeChimeDirectory = CHIME_DIRS.includes(state.chimeDirectory) ? state.chimeDirectory : activeSoundDirectory;
+    const directoryChanged = (
+      previousSoundDirectory !== activeSoundDirectory ||
+      previousTtsDirectory !== activeTtsDirectory ||
+      previousChimeDirectory !== activeChimeDirectory
+    );
 
     const alert = Number(state.alert) || 0;
     const countdown = Number.isFinite(Number(state.countdown)) ? Number(state.countdown) : 100;
@@ -332,9 +371,6 @@
     }
     if (directoryChanged && context?.state === "running") {
       void preloadSounds();
-      if (!alertChanged && current?.alert > 0) {
-        void playAlert(current.alert, { oneShot: !current.loop });
-      }
     }
   }
 
@@ -510,7 +546,8 @@
         }, { once: true });
       });
     }
-    return { alert: value, file: SOUND_MAP[value].file, soundDirectory: soundDirectory() };
+    const file = resolveSoundFile(value, SOUND_MAP[value]);
+    return { alert: value, file, soundDirectory: soundDirectoryForFile(file) };
   }
 
   async function testCountdown(countdown = 5) {

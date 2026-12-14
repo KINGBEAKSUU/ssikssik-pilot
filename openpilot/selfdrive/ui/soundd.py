@@ -13,6 +13,7 @@ from openpilot.common.realtime import Ratekeeper
 from openpilot.common.utils import retry
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.car.openpilot_toggle import CruiseMainOpenpilotToggle
+from openpilot.selfdrive.ui.sound_packs import read_sound_pack_settings, resolve_sound_pack_override
 
 from openpilot.system import micd
 from openpilot.system.hardware import HARDWARE
@@ -147,29 +148,34 @@ def dm_warning_volume(alert, alert_type, volume):
   return volume
 
 def linear_resample(samples, original_rate, new_rate):
-    if original_rate == new_rate:
-        return samples
+  if original_rate == new_rate:
+    return samples
 
-    # Calculate the resampling factor and the number of samples in the resampled signal
-    resampling_factor = float(new_rate) / original_rate
-    num_resampled_samples = int(len(samples) * resampling_factor)
+  # Keep the 20 Hz alert loop responsive when switching back to the original recordings.
+  ratio = new_rate / original_rate
+  positions = np.arange(int(len(samples) * ratio)) / ratio
+  resampled = np.interp(positions, np.arange(len(samples)), samples)
+  # Match the original interpolator's zero tail when no upper neighbour exists.
+  resampled[positions >= len(samples) - 1] = 0.
+  return resampled.astype(np.float32)
 
-    # Create the resampled signal array
-    resampled = np.zeros(num_resampled_samples, dtype=np.float32)
 
-    for i in range(num_resampled_samples):
-        # Calculate the original sample index
-        orig_index = i / resampling_factor
+def read_sound_file(path: str, volume: float) -> np.ndarray:
+  with wave.open(path, "rb") as wav:
+    channels, width, rate, length = wav.getparams()[:4]
+    if channels not in (1, 2) or width != 2 or rate < 8000 or length == 0:
+      raise ValueError("unsupported or empty WAV")
+    frames = wav.readframes(length)
+    if len(frames) != length * channels * width:
+      raise ValueError("truncated WAV")
 
-        # Find the two nearest original samples
-        lower_index = int(orig_index)
-        upper_index = min(lower_index + 1, len(samples) - 1)
-
-        # Perform linear interpolation
-        resampled[i] = (samples[lower_index] * (upper_index - orig_index) +
-                        samples[upper_index] * (orig_index - lower_index))
-
-    return resampled
+  samples = np.frombuffer(frames, dtype="<i2")
+  if channels == 2:
+    samples = samples.reshape(-1, 2).mean(axis=1, dtype=np.float32)
+  samples = linear_resample(samples, rate, SAMPLE_RATE)
+  if not samples.any():
+    raise ValueError("silent WAV")
+  return (samples * volume).astype(np.float32) / 32768.
 
 
 class Soundd:
@@ -179,6 +185,7 @@ class Soundd:
     self.ssikssik_count_down = 0
 
     self.lang = read_sound_language_setting(self.params)
+    self.tts_pack, self.chime_pack = read_sound_pack_settings(self.params)
     self.next_language_check_time = 0.0
     self.load_sounds()
 
@@ -192,51 +199,43 @@ class Soundd:
     self.spl_filter_weighted = FirstOrderFilter(0, 2.5, FILTER_DT, initialized=False)
 
   def load_sounds(self):
-    self.loaded_sounds: dict[int, np.ndarray] = {}
-    sound_dir = os.path.join(BASEDIR, "openpilot", "selfdrive", "assets", sound_asset_dir_for_language(self.lang))
-    fallback_dir = os.path.join(BASEDIR, "openpilot", "selfdrive", "assets", "sounds_eng")
+    loaded: dict[int, np.ndarray] = {}
+    assets_root = os.path.join(BASEDIR, "openpilot", "selfdrive", "assets")
+    lang_dir_name = sound_asset_dir_for_language(self.lang)
+    sound_dir = os.path.join(assets_root, lang_dir_name)
+    fallback_dir = os.path.join(assets_root, "sounds_eng")
 
-    # Load all sounds
-    for sound in sound_list:
-      filename, play_count, volume = sound_list[sound]
-      path = resolve_sound_path(sound_dir, fallback_dir, filename)
-      wavefile = wave.open(path, 'r')
+    for sound, (filename, _, volume) in sound_list.items():
+      override = resolve_sound_pack_override(assets_root, lang_dir_name, filename, self.tts_pack, self.chime_pack)
+      if override:
+        try:
+          loaded[sound] = read_sound_file(override, volume)
+          continue
+        except (OSError, EOFError, ValueError, wave.Error) as exc:
+          cloudlog.warning(f"soundd invalid pack asset {override}, using original: {exc}")
+      loaded[sound] = read_sound_file(resolve_sound_path(sound_dir, fallback_dir, filename), volume)
 
-      #assert wavefile.getnchannels() == 1
-      assert wavefile.getsampwidth() == 2
-      #assert wavefile.getframerate() == SAMPLE_RATE
-
-      actual_sample_rate = wavefile.getframerate()
-
-      nchannels = wavefile.getnchannels()
-      #print("nchannels=", nchannels, ",sound=", sound_list[sound])
-      assert nchannels in [1,2]
-      #print("loading...")
-
-      length = wavefile.getnframes()
-      frames = wavefile.readframes(length)
-      samples = np.frombuffer(frames, dtype=np.int16)
-
-      if nchannels == 2:
-        samples = samples[0::2] / 2 + samples[1::2] / 2
-
-      resampled_samples = linear_resample(samples, actual_sample_rate, SAMPLE_RATE) * volume
-
-      self.loaded_sounds[sound] = resampled_samples.astype(np.float32) / (2**16/2)
+    # The audio callback must never see a partially populated table.
+    self.loaded_sounds = loaded
 
   def update_language(self) -> None:
     now = time.monotonic()
-    if now < self.next_language_check_time:
+    if now < self.next_language_check_time or self.current_alert != AudibleAlert.none:
       return
     self.next_language_check_time = now + 1.0
 
     lang = read_sound_language_setting(self.params)
-    if lang == self.lang:
+    tts_pack, chime_pack = read_sound_pack_settings(self.params)
+    if lang == self.lang and tts_pack == self.tts_pack and chime_pack == self.chime_pack:
       return
     self.lang = lang
+    self.tts_pack = tts_pack
+    self.chime_pack = chime_pack
     self.load_sounds()
-    self.current_sound_frame = 0
-    cloudlog.info(f"soundd language changed: {self.lang} ({sound_asset_dir_for_language(self.lang)})")
+    cloudlog.info(
+      f"soundd audio changed: lang={self.lang} ({sound_asset_dir_for_language(self.lang)}), "
+      f"tts_pack={self.tts_pack}, chime_pack={self.chime_pack}"
+    )
 
   def get_sound_data(self, frames): # get "frames" worth of data from the current alert sound, looping when required
 
@@ -257,6 +256,8 @@ class Soundd:
         ret[written_frames:written_frames+frames_to_write] = sound_data[current_sound_frame:current_sound_frame+frames_to_write]
         written_frames += frames_to_write
         self.current_sound_frame += frames_to_write
+        current_sound_frame = 0
+        loops += 1
 
     return ret * dm_warning_volume(alert, alert_type, volume)
 

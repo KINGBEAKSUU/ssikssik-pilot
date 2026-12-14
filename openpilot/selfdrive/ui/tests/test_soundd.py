@@ -5,6 +5,7 @@ from openpilot.selfdrive.ui.soundd import (
   SELFDRIVE_STATE_TIMEOUT,
   Soundd,
   check_selfdrive_timeout_alert,
+  linear_resample,
   resolve_sound_path,
   sound_list,
   dm_warning_volume,
@@ -283,3 +284,78 @@ class TestSoundd:
 
   # TODO: add test with micd for checking that soundd actually outputs sounds
 
+
+@pytest.mark.parametrize("rate", [16000, 24000, 44100, 48000])
+def test_original_sample_rate_conversion(rate):
+  samples = np.array([500, -300, 400, -20, 130], dtype=np.int16)
+  ratio = 48000 / rate
+  expected = []
+  for i in range(int(len(samples) * ratio)):
+    pos = i / ratio
+    lo = int(pos)
+    hi = min(lo + 1, len(samples) - 1)
+    expected.append(samples[lo] * (hi - pos) + samples[hi] * (pos - lo))
+  np.testing.assert_array_equal(linear_resample(samples, rate, 48000), samples if rate == 48000 else np.float32(expected))
+
+
+def test_sound_pack_switch_waits_for_active_warning(monkeypatch):
+  from openpilot.selfdrive.ui import soundd
+
+  monkeypatch.setattr(soundd, "cloudlog", logging.getLogger("test.soundd"))
+  monkeypatch.setattr(soundd, "read_sound_language_setting", lambda params: "ko")
+  monkeypatch.setattr(soundd, "read_sound_pack_settings", lambda params: (1, 1))
+  player = Soundd()
+  player.update_alert(AudibleAlert.warningImmediate, "driverDistracted3/permanent")
+  player.get_sound_data(256)
+  old = player.loaded_sounds
+  monkeypatch.setattr(soundd, "read_sound_pack_settings", lambda params: (2, 5))
+  player.update_language()
+  assert player.loaded_sounds is old
+  assert player.current_sound_frame == 256
+  np.testing.assert_array_equal(player.get_sound_data(512), old[AudibleAlert.warningImmediate][256:768])
+
+  player.get_sound_data(len(old[AudibleAlert.warningImmediate]) - 768)
+  player.update_alert(AudibleAlert.none)
+  player.next_language_check_time = 0.
+  player.update_language()
+  assert (player.tts_pack, player.chime_pack) == (2, 5)
+  assert set(player.loaded_sounds) == set(sound_list)
+  assert not np.array_equal(old[AudibleAlert.laneChange], player.loaded_sounds[AudibleAlert.laneChange])
+  assert not np.array_equal(old[AudibleAlert.prompt], player.loaded_sounds[AudibleAlert.prompt])
+  for alert in (AudibleAlert.warningImmediate, AudibleAlert.warningSoft, AudibleAlert.promptDistracted):
+    np.testing.assert_array_equal(player.loaded_sounds[alert], old[alert])
+
+
+@pytest.mark.parametrize("damage", ["missing", "header", "truncated", "silent"])
+def test_unusable_pack_asset_falls_back_to_original(tmp_path, monkeypatch, damage):
+  from openpilot.selfdrive.ui import soundd
+
+  monkeypatch.setattr(soundd, "cloudlog", logging.getLogger("test.soundd"))
+  monkeypatch.setattr(soundd, "BASEDIR", str(tmp_path))
+  monkeypatch.setattr(soundd, "sound_list", {AudibleAlert.prompt: ("prompt.wav", 1, 1.)})
+  root = tmp_path / "openpilot/selfdrive/assets"
+  base, pack = root / "sounds/prompt.wav", root / "sounds_chime_v1/prompt.wav"
+  for path in (base, pack):
+    path.parent.mkdir(parents=True)
+    with wave.open(str(path), "wb") as out:
+      out.setparams((1, 2, 48000, 0, "NONE", ""))
+      out.writeframes(np.full(16, 8192 if path == base else 0, dtype="<i2").tobytes())
+  if damage == "missing":
+    pack.unlink()
+  elif damage == "header":
+    pack.write_bytes(b"bad header")
+  elif damage == "truncated":
+    pack.write_bytes(base.read_bytes()[:-4])
+  player = Soundd.__new__(Soundd)
+  player.lang, player.tts_pack, player.chime_pack = "ko", 0, 1
+  player.load_sounds()
+  np.testing.assert_array_equal(player.loaded_sounds[AudibleAlert.prompt], np.full(16, 0.25))
+
+
+@pytest.mark.parametrize("alert,tail", [(AudibleAlert.prompt, [0, 0, 0]), (AudibleAlert.warningImmediate, [1, 2, 3])])
+def test_callback_respects_sound_boundary(alert, tail):
+  player = Soundd.__new__(Soundd)
+  player.loaded_sounds = {alert: np.arange(1, 6, dtype=np.float32)}
+  player.current_alert, player.current_alert_type = alert, ""
+  player.current_volume, player.current_sound_frame = 1., 3
+  np.testing.assert_array_equal(player.get_sound_data(5), [4, 5, *tail])

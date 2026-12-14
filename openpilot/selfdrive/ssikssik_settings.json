@@ -767,6 +767,8 @@
           "zh": "声音",
           "params": [
             "SoundLanguageSetting",
+            "SoundTtsPack",
+            "SoundChimePack",
             "SoundVolumeAdjust",
             "SoundVolumeAdjustEngage",
             "AutoNaviCountDownMode"
@@ -4096,6 +4098,83 @@
       "cdescr": "选择提示音使用的语言。自动会跟随设备语言设置。",
       "default": "auto",
       "control": "select"
+    },
+    {
+      "group": "시작",
+      "name": "SoundTtsPack",
+      "title": "TTS 음성 선택",
+      "descr": "안내 언어가 한국어일 때 사용할 음성을 선택합니다. 재부팅은 필요 없습니다.",
+      "egroup": "START",
+      "etitle": "TTS Voice Pack",
+      "edescr": "Choose a voice for Korean announcements. No restart is needed.",
+      "cgroup": "启动设置",
+      "ctitle": "TTS 语音包",
+      "cdescr": "选择韩语提示语音包，仅在提示语言为韩语时生效，无需重启。",
+      "control": "select",
+      "min": 0,
+      "max": 2,
+      "default": 0,
+      "unit": 1,
+      "options": {
+        "ko": [
+          "원본",
+          "네이버 클로바",
+          "구글 TTS"
+        ],
+        "en": [
+          "Original",
+          "Naver Clova",
+          "Google TTS"
+        ],
+        "zh": [
+          "原版",
+          "Naver Clova",
+          "Google TTS"
+        ]
+      }
+    },
+    {
+      "group": "시작",
+      "name": "SoundChimePack",
+      "title": "알림음 선택",
+      "descr": "활성화·해제 등 일반 알림음을 선택합니다. 운전자 주의·충돌·긴급 경고음은 원본을 유지합니다.",
+      "egroup": "START",
+      "etitle": "Alert Chime Pack",
+      "edescr": "Choose chimes for engagement, disengagement and other notifications. Driver attention, collision and urgent warnings keep their original sounds.",
+      "cgroup": "启动设置",
+      "ctitle": "提示音包",
+      "cdescr": "选择启用、解除等常规提示音。驾驶员注意力、碰撞和紧急警告保留原声。",
+      "control": "select",
+      "min": 0,
+      "max": 5,
+      "default": 0,
+      "unit": 1,
+      "options": {
+        "ko": [
+          "원본",
+          "알림음 1",
+          "알림음 2",
+          "테슬라st",
+          "캐딜락st",
+          "애플st"
+        ],
+        "en": [
+          "Original",
+          "Chime 1",
+          "Chime 2",
+          "Tesla st",
+          "Cadillac st",
+          "Apple st"
+        ],
+        "zh": [
+          "原版",
+          "提示音 1",
+          "提示音 2",
+          "特斯拉st",
+          "凯迪拉克st",
+          "苹果st"
+        ]
+      }
     },
     {
       "group": "시작",

@@ -123,7 +123,7 @@ Ignoring `x0.01`, `x0.001`, `cm`, `km/h`, or `%` can make a value appear one hun
 
 ## Settings map
 
-ssikssik Web lists 256 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
+ssikssik Web lists 260 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
 
 After identification, Tesla settings and EV4 shudder damping appear only on the corresponding vehicles. Vehicles with angle control hide the entire **Advanced Torque** menu and its entries in search results and favorites. Custom torque coefficients appear on vehicles that use or can switch to torque control. These settings stay visible while identification is pending. Hiding them preserves saved values.
 
@@ -131,10 +131,10 @@ On an angle-controlled EV4, the web settings hide the minimum steering speed ove
 
 | Category | Settings | Contents |
 |---|---:|---|
-| Driving | 156 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
+| Driving | 157 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
 | Vehicle & Hardware | 40 | Vehicle, CAN FD, indicators, radar, driver monitoring and device hardware |
 | Display | 30 | Information, brightness, driving view and external HUD |
-| System | 30 | Recording, power, camera, navigation, sound and software, clocks and developer settings |
+| System | 33 | Recording, power, camera, navigation, sound and software, clocks and developer settings |
 
 Open **Settings → Device → Device Info** to manage Jetlink USB and the selected Jetson model. Open **Settings → Device → Network** for [Jetson Wi-Fi sharing](ssikssik-web.md#jetson-wi-fi-sharing). USB and model selection are available while parked. On C4, open **Settings → Device → Jetlink**.
 
@@ -154,7 +154,7 @@ ssikssik and stock navigation share the existing general ATC values. Previous vN
 
 ## Driving control
 
-The Driving category contains 156 settings. Change one item at a time.
+The Driving category contains 157 settings. Change one item at a time.
 
 <a id="start-auto"></a>
 ### Startup and auto — 9 settings; Tesla — 6 settings
@@ -507,7 +507,7 @@ The Replay event timeline also identifies ssikssik Navi connection and route-ses
 <a id="system"></a>
 ## System
 
-System includes 30 settings covering recording, power, cameras, network, maps, sound, software, clock limits and developer settings.
+System includes 33 settings covering recording, power, cameras, network, maps, sound, software, clock limits and developer settings.
 
 | Group | Parameters | Purpose |
 |---|---|---|
@@ -515,7 +515,7 @@ System includes 30 settings covering recording, power, cameras, network, maps, s
 | Network and map | `HotspotOnBoot`, `MapboxStyle` | Boot hotspot and map background style |
 | Performance | `CpuClockMode`, `GpuClockMode` | CPU and GPU clock limits |
 | Developer settings | Cluster, steering, lamp and parking ECU connection tests | CAN diagnostics, stock navigation fork logging and external HUD debug |
-| Sound | `SoundLanguageSetting`, `SoundVolumeAdjust`, `SoundVolumeAdjustEngage` | Prompt language and volume |
+| Sound | `SoundLanguageSetting`, `SoundTtsPack`, `SoundChimePack`, `SoundVolumeAdjust`, `SoundVolumeAdjustEngage` | Prompt language, voice, chimes and volume |
 | Developer settings → Diagnostics and debug | `ShowLanePosition`, `ShowPlotMode`, `SoftwareMenu` | Lane position, debug graph and software menu visibility |
 | Developer settings → Experimental features | `ModelWideFov` | Model wide field of view |
 
@@ -524,6 +524,13 @@ System includes 30 settings covering recording, power, cameras, network, maps, s
 In **Settings → System → Developer settings → Experimental features**, choose **Wide model FOV (trial)** (`ModelWideFov`). The available angles are stock (about 59°), 65°, 70°, 75°, and 80°. The setting changes only the calibrated wide camera input in about 0.25 seconds. Stock restores the original projection. The narrow input and camera display stay the same. Vehicle steering and braking behavior are unvalidated.
 
 Check storage use for recording and network use, heat, and privacy before enabling live streaming.
+
+In **ssikssik Web → Settings → System → Sound**, choose the voice and chimes independently.
+
+- **TTS Voice Pack** (`SoundTtsPack`) applies to Korean announcements. Choose Original, Naver Clova or Google TTS. English and Chinese keep their original voices.
+- **Alert Chime Pack** (`SoundChimePack`) offers six choices for engagement, disengagement and other routine sounds in any language. Driver attention, collision and urgent warnings keep their original sounds.
+
+Use the preview while parked. Changing a pack or tapping the sample button plays six examples in the browser. Close the settings panel to stop playback. The device finishes any active alert before applying the change. No restart is needed. Both settings default to **Original** (`0`).
 
 `SoundVolumeAdjust` and `SoundVolumeAdjustEngage` accept 0–200%; 0% mutes general sounds or engage/disengage sounds respectively. DM's first audible warning has a 70% minimum output gain; its final warning always uses 100%, regardless of volume settings or ambient-noise attenuation. The preceding visual-only notice remains silent. See [driver monitoring](driver-monitoring.md) for details.
 
