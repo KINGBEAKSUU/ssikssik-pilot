@@ -342,6 +342,7 @@ struct CarState {
   vehicleNaviForkLaneHold @155 :Bool; # inhibit another automatic lane change only, never authorizes a maneuver
   vehicleNaviForkLaneOpeningMonoTime @156 :UInt64; # start of continuous EV4 short exit observation, 0 when absent. Hold still applies.
   stockSccNoLeadRecovery @157 :Bool; # Casper EV: fresh SCC no-target -> unavailable -> no-target, original FCA flag preserved
+  stockSccNoLeadInterruption @158 :Bool; # Casper EV: paired FCA/SCC interruption still in progress on an empty track
 
   struct VehicleNaviForkPreview {
     distance @0 :Float32; # metres to the nearest corroborated diverge, 0 when absent
