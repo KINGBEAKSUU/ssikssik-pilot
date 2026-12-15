@@ -341,6 +341,7 @@ struct CarState {
     guidanceMatches @2 :Bool; # explicit TBT agrees in both distance and direction
   }
   stockSccNoLeadRecovery @151 :Bool; # Casper EV: fresh SCC no-target -> unavailable -> no-target, original FCA flag preserved
+  stockSccNoLeadInterruption @152 :Bool; # Casper EV: paired FCA/SCC interruption still in progress on an empty track
 
   struct VehicleNaviExitPoint {
     source @0 :UInt8; # 1 stub (0x09A/0x4B5 branch point), 2 taper (0x094 ptype 16 lane zone start)
