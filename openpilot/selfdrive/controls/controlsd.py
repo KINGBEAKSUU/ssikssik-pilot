@@ -89,6 +89,7 @@ class Controls:
     self.steer_limited_by_safety = False
     self.curvature = 0.0
     self.desired_curvature = 0.0
+    self.desired_curvature_target = 0.0
     self.lateral_startup = LateralStartupGate()
     self.lateral_started = False
 
@@ -255,6 +256,7 @@ class Controls:
     entry_weight = 0.
     model_curvature = model_v2.action.desiredCurvature
     now, fresh = 0., False
+    self.path_clamp_ns = 0
     if self.early_route_turn is not None or self.narrow_curve is not None or self.high_speed_curve is not None:
       now = time.monotonic()
       fresh = all(self.sm.valid[k] and 0 <= now - self.sm.recv_time[k] < 0.25
@@ -284,6 +286,11 @@ class Controls:
                        or CS.leftBlinker or CS.rightBlinker
                        or getattr(self.sm['carrotMan'], 'atc_active', False))
       clamp_kappa = self.clamp_steer_corrector.update(model_v2, CS.vEgo, lane_changing)
+      # Snapshot only this cycle's slew clock. A bypass must not reuse the previous correction.
+      if self.CP.carFingerprint == "KIA_EV4":
+        clamp_time = self.clamp_steer_corrector._prev_time
+        if clamp_time is not None and clamp_time >= now:
+          self.path_clamp_ns = round(clamp_time * 1e9)
       avoidance = None
       lane_avoidance = lat_plan.laneAvoidance
       if (lane_avoidance.applyEnabled and self.sm.valid['lateralPlan'] and not lane_changing
@@ -309,6 +316,9 @@ class Controls:
         entry_weight = weight if growing else 0.
         laneless_tau += .12 * self.narrow_curve.smoothing_weight(growing, DT_CTRL)
       new_desired_curvature = smooth_value(target_curvature, self.desired_curvature, laneless_tau)
+
+    # Rust lagd measures from the unsmoothed request. Keep the actual controller output unchanged.
+    self.desired_curvature_target = float(target_curvature if CC.latActive and not self.is_vw_meb else new_desired_curvature)
 
     # 횡가속/저크 한도는 ej 탭 파라미터에서 매 사이클 읽는다 (실시간 조절 가능).
     # 파일이 없으면 등록 기본값, 구 빌드에서는 상수 기본값으로 동작한다.
@@ -380,6 +390,7 @@ class Controls:
         cloudlog.error(f"actuators.{p} not finite {actuators.to_dict()}")
         setattr(actuators, p, 0.0)
 
+    self.path_evaluation_ns = round(now * 1e9)
     return CC, lac_log
 
   def lat_hud_state(self, lat_active, lac_log):
@@ -558,7 +569,15 @@ class Controls:
     cs.curvature = self.curvature
     cs.longitudinalPlanMonoTime = self.sm.logMonoTime['longitudinalPlan']
     cs.lateralPlanMonoTime = self.sm.logMonoTime['modelV2']
+    if self.CP.carFingerprint == "KIA_EV4":
+      inputs = cs.init('ev4Inputs')
+      for name in ('carState', 'liveParameters', 'carrotMan', 'radarState', 'lateralPlan', 'selfdriveState', 'onroadEvents'):
+        setattr(inputs, name, self.sm.logMonoTime[name])
+      inputs.evaluation = self.path_evaluation_ns
+      if CC.latActive:
+        inputs.clamp = self.path_clamp_ns
     cs.desiredCurvature = self.desired_curvature
+    cs.desiredCurvatureTarget = self.desired_curvature_target
     cs.longControlState = self.LoC.long_control_state
     cs.upAccelCmd = float(self.LoC.pid.p)
     cs.uiAccelCmd = float(self.LoC.pid.i)

@@ -875,6 +875,25 @@ struct ControlsState @0x97ff69c53601abf1 {
   ufAccelCmd @33 :Float32;
   curvature @37 :Float32;  # path curvature from vehicle model
   desiredCurvature @61 :Float32;  # lag adjusted curvatures used by lateral controllers
+  # The curvature controlsd aimed at before its own smoothing (laneless: the
+  # model's action plus corrections, before the 0.1 s filter). lagd measures
+  # the lateral delay from this, so the delay includes that filter.
+  desiredCurvatureTarget @69 :Float32;
+
+  # Selected input publications, not publication times of computed outputs.
+  # lateralPlanMonoTime above historically refers to modelV2.
+  ev4Inputs @70 :Ev4Inputs;
+  struct Ev4Inputs {
+    carState @0 :UInt64;
+    liveParameters @1 :UInt64;
+    carrotMan @2 :UInt64;
+    radarState @3 :UInt64;
+    lateralPlan @4 :UInt64;
+    selfdriveState @5 :UInt64;
+    onroadEvents @6 :UInt64;
+    evaluation @7 :UInt64; # monotonic ns at path evaluation
+    clamp @8 :UInt64; # monotonic ns at slew limiting, zero when inactive
+  }
   forceDecel @51 :Bool;
 
   activeLaneLine @67 : Bool;
@@ -2689,6 +2708,9 @@ struct Touch {
 struct Event {
   logMonoTime @0 :UInt64;  # nanoseconds
   valid @67 :Bool = true;
+  # Only for sendcan from a successful card apply. Same clock as the next
+  # carOutput.previousApplyMonoTime. Zero for other events and older logs.
+  sendcanApplyMonoTime @157 :UInt64;
 
   union {
     # *********** log metadata ***********
