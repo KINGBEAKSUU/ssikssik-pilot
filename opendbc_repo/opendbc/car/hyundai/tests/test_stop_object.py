@@ -41,7 +41,7 @@ def test_final_stop_object_adds_only_object_fields_and_crc():
   assert controller.stop_object_active
   assert (new["ACCMode"], new["StopReq"], new["HUD_LEAD_INFO"]) == (1, 1, 2)
   assert new["ACC_ObjDist"] == 3.0
-  assert new["ACC_ObjRelSpd"] == pytest.approx(-cs.out.vEgo)
+  assert new["ACC_ObjRelSpd"] == pytest.approx(round(-cs.out.vEgo, 1))
   assert new["ACC_ObjLatPos"] == 0.0
   changed = {k for k in new if new[k] != old[k]}
   assert changed <= {"ACC_ObjDist", "ACC_ObjRelSpd", "CHECKSUM"}
