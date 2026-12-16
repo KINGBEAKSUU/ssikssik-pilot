@@ -14,20 +14,34 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / 'openpilot/selfdrive/modeld/model_catalog'
 DEFAULT = 'n16'
+INTERNAL = {'cd210': 'CD210', 'cheddar': 'Cheddar', 'scarab': 'Scarab'}
 
 
 _LOCK = threading.RLock()
+_LOCK_DEPTH = threading.local()
 
 
 @contextmanager
 def library_lock():
   with _LOCK:
+    depth = getattr(_LOCK_DEPTH, 'count', 0)
+    if depth > 0:
+      _LOCK_DEPTH.count = depth + 1
+      try:
+        yield
+      finally:
+        _LOCK_DEPTH.count = depth
+      return
     storage().mkdir(parents=True, exist_ok=True)
     with (storage() / '.library.lock').open('a') as f:
       if os.name != 'nt':
         import fcntl
         fcntl.flock(f, fcntl.LOCK_EX)
-      yield
+      _LOCK_DEPTH.count = 1
+      try:
+        yield
+      finally:
+        _LOCK_DEPTH.count = 0
 
 
 def synchronized(fn):
@@ -91,6 +105,23 @@ def preferences():
   return {'selected': value.get('selected') if isinstance(value.get('selected'), str) and value['selected'] in models else DEFAULT}
 
 
+def internal_id(*, pending=False):
+  from openpilot.common import internal_model_catalog as internal
+  return internal.selected() if pending else internal.effective_id()
+
+
+@synchronized
+def select_internal(key):
+  from openpilot.common import internal_model_catalog as internal
+  internal.select(key)
+
+
+@synchronized
+def internal_failed():
+  from openpilot.common import internal_model_catalog as internal
+  internal.mark_failed()
+
+
 def effective_id():
   value = read_json(storage() / 'boot-selection.json')
   # Missing/corrupt boot state always keeps the branch's known default. Only
@@ -100,6 +131,8 @@ def effective_id():
 
 @synchronized
 def freeze_boot():
+  from openpilot.common import internal_model_catalog as internal
+  internal.freeze_boot()
   path = storage() / 'boot-selection.json'
   value = read_json(path)
   if value.get('boot') != boot_id() or not isinstance(value.get('selected'), str) or value['selected'] not in catalog():
@@ -131,6 +164,5 @@ def noo(key):
 
 
 if __name__ == '__main__':
-  from openpilot.common.internal_model_catalog import freeze_boot as freeze_internal
-  freeze_internal()
-  print(freeze_boot())
+  from openpilot.common.big_model_catalog import freeze_boot as _freeze_boot
+  print(_freeze_boot())

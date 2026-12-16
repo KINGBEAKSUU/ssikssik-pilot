@@ -1,16 +1,17 @@
 "use strict";
 const EN = {
-  title: "Driving models", internal: "Internal model",
+  title: "Driving models", external: "External model", internal: "Internal model",
+  internal_next: "Internal model after restart",
+  internal_help: "Used without an external GPU or when it disconnects. Park, turn ignition off and reboot comma to apply. Cheddar and Scarab compile on first use. External Jetson/eGPU selection is independent.",
   internal_saved: "Saved. Park, turn ignition off and reboot comma to apply the internal model.",
-  internal_next: "Internal model after restart", internal_help: "Internal model changes apply after reboot. Park, turn ignition off and reboot comma. First use compiles the selected model. External Jetson/eGPU selection is independent.",
+  failed: "Selected internal model failed to start. Using CD210.",
   help: "One choice for eGPU and Jetson. Choosing saves the next-boot selection. Reboot comma and Jetson while parked with ignition off and internet available. First use downloads files; Jetson also prepares its engine.",
   change: "Change model", close: "Close", pending_apply: "Apply after restart",
   current: "This boot", next: "Next boot", saved: "Saved. Reboot comma and Jetson to apply.",
   host_running: "Jetlink host running", app_pick: "Sent to Jetlink host",
-  noo: "NOO supported", no_noo: "NOO not supported", shared: "N16 supports navigation inputs. Flip Flop, Light speed and Light speed 2 do not.",
+  noo: "NOO supported", no_noo: "NOO not supported", shared: "Only N16 Nav supports navigation inputs.",
   orin_label: "Jetson Orin USB · reconnect after parking", orin_default: "Existing connection",
   orin_trial: "trial", orin_pending: "waiting for reconnect",
-
 };
 const ORIN_CHOICES = [
   ["default", null],
@@ -35,6 +36,42 @@ function hostModel(library, host) {
   const noo = ORIN_CHOICES.some(([, , hash]) => hash === sha) || known?.noo;
   return noo || known ? `${name} · ${t(noo ? "noo" : "no_noo")}` : name;
 }
+function internalInfo(library) {
+  const selection = library.internal_selection;
+  if (selection?.models?.length) {
+    const models = selection.models;
+    const effectiveId = selection.effective;
+    const selectedId = selection.selected;
+    const current = models.find(m => m.id === effectiveId)?.name || library.internal || effectiveId || "CD210";
+    const next = models.find(m => m.id === selectedId)?.name || selectedId || current;
+    return {
+      models,
+      effectiveId,
+      selectedId,
+      current,
+      next,
+      rebootRequired: Boolean(selection.reboot_required ?? (selectedId !== effectiveId)),
+      failed: Boolean(library.internal_failed || selection.failed),
+    };
+  }
+  if (library.internal_models) {
+    const models = Object.entries(library.internal_models).map(([id, name]) => ({ id, name }));
+    const effectiveId = library.internal_effective;
+    const selectedId = library.internal_selected;
+    const current = library.internal || library.internal_models[effectiveId] || "CD210";
+    const next = library.internal_models[selectedId] || current;
+    return {
+      models,
+      effectiveId,
+      selectedId,
+      current,
+      next,
+      rebootRequired: Boolean(selectedId && effectiveId && selectedId !== effectiveId) || next !== current,
+      failed: Boolean(library.internal_failed),
+    };
+  }
+  return null;
+}
 async function action(kind, model, host = null) {
   try {
     const response = await postJson("/api/egpu/model/library", { action: kind, model });
@@ -57,7 +94,7 @@ export function renderLibrary(library, force = false, host = null) {
   const dialog = document.getElementById("modelLibraryDialog");
   const editor = document.getElementById("modelLibraryEditor");
   // Keep the submitted choice stable until its response arrives.
-  if (!force && (editor.dataset.busy || editor.querySelector("select")?.disabled)) return;
+  if (!force && (editor.dataset.saving || editor.querySelector("select")?.disabled)) return;
   const effective = library.models.find(m => m.id === library.effective);
   const selected = library.models.find(m => m.id === library.selected);
   const effectiveName = effective?.name || library.effective_name || library.effective;
@@ -77,24 +114,34 @@ export function renderLibrary(library, force = false, host = null) {
   }
   root.querySelector("strong").textContent = selected?.name || library.selected;
   const card = document.getElementById("egpuModelCard");
-  const internalName = library.internal || "Cheddar";
+  const internal = internalInfo(library);
   const runningHost = host?.state === "ready" && host.severity !== "error" ? hostModel(library, host) : "";
   const hostText = runningHost ? `${t("host_running")}: ${runningHost}` : "";
-  const state = card && !card.hidden ? document.getElementById("egpuModelState").textContent : `${t("internal")}: ${internalName}`;
+  const state = card && !card.hidden ? document.getElementById("egpuModelState").textContent : "";
   const amount = card && !card.hidden ? document.getElementById("egpuModelAmount").textContent : "";
-  root.querySelector("p").textContent = library.reboot_required
-    ? `${t("pending_apply")} · ${t("current")} ${effectiveName} · ${[state, hostText].filter(Boolean).join(" · ")}`
-    : [state, amount, hostText].filter(Boolean).join(" · ");
+  const localName = internal ? internal.current : (library.internal || "CD210");
+  const localText = `${t("internal")}: ${localName}${internal && internal.next !== internal.current ? ` → ${internal.next}` : ""}`;
+  const externalPending = library.selected !== library.effective;
+  root.querySelector("p").textContent = [
+    internal || !state ? localText : "",
+    internal?.failed ? t("failed") : "",
+    externalPending ? `${t("pending_apply")} · ${t("current")} ${effectiveName}` : "",
+    state,
+    amount,
+    hostText,
+  ].filter(Boolean).join(" · ");
   root.dataset.state = card?.dataset.state || "";
   root.querySelector("button").textContent = t("change");
   document.getElementById("modelLibraryTitle").textContent = t("title");
   document.getElementById("btnCloseModelLibrary").textContent = t("close");
-  const signature = JSON.stringify([library.models, library.selected, library.effective,
-    library.effective_name, library.effective_noo, library.reboot_required, library.internal_selection,
-    library.orin_model, host?.sha256, host?.state, host?.severity, t("title")]);
+  const signature = JSON.stringify([
+    library.models, library.selected, library.effective,
+    library.effective_name, library.effective_noo, library.reboot_required,
+    internal, library.orin_model, host?.sha256, host?.state, host?.severity, t("title"),
+  ]);
   if (!force && editor.dataset.signature === signature) return;
   editor.dataset.signature = signature;
-  editor.replaceChildren(text("p", `${t("internal")}: ${internalName}`), text("p", t("help")));
+  editor.replaceChildren(text("strong", t("external")), text("p", t("help")));
   editor.append(text("p", `${t("current")} ${effectiveName} · ${t((effective?.noo ?? library.effective_noo) ? "noo" : "no_noo")}`));
   const label = text("label", t("next"));
   const select = document.createElement("select");
@@ -106,13 +153,20 @@ export function renderLibrary(library, force = false, host = null) {
   }
   select.value = library.selected;
   label.append(select);
-  select.addEventListener("change", async () => {
-    select.disabled = true;
-    if (internalSelect) internalSelect.disabled = true;
-    if (!await action("select", select.value, host)) renderLibrary(library, true, host);
-    select.disabled = false;
-    if (internalSelect) internalSelect.disabled = false;
-  });
+  const controls = [select];
+  function save(control, kind) {
+    control.addEventListener("change", async () => {
+      editor.dataset.saving = "1";
+      for (const item of controls) item.disabled = true;
+      try {
+        if (!await action(kind, control.value, host)) renderLibrary(library, true, host);
+      } finally {
+        delete editor.dataset.saving;
+        for (const item of controls) item.disabled = false;
+      }
+    });
+  }
+  save(select, "select");
   editor.append(label);
   const orinChoice = ORIN_CHOICES.find(([id]) => id === library.orin_model);
   if (orinChoice) {
@@ -125,14 +179,8 @@ export function renderLibrary(library, force = false, host = null) {
       orin.append(option);
     }
     orin.value = orinChoice[0];
-    orin.addEventListener("change", async () => {
-      orin.disabled = true;
-      editor.dataset.busy = "1";
-      const saved = await action("orin", orin.value, host);
-      delete editor.dataset.busy;
-      if (!saved) renderLibrary(library, true, host);
-      orin.disabled = false;
-    });
+    controls.push(orin);
+    save(orin, "orin");
     orinLabel.append(orin);
     editor.append(orinLabel);
     const [, name, sha] = orinChoice;
@@ -144,27 +192,24 @@ export function renderLibrary(library, force = false, host = null) {
   }
   if (hostText) editor.append(text("p", hostText));
   editor.append(text("p", t("shared")));
-  let internalSelect = null;
-  const internal = library.internal_selection;
-  if (internal?.models) {
-    const internalLabel = text("label", t("internal_next"));
-    internalSelect = document.createElement("select");
-    internalSelect.setAttribute("aria-label", t("internal_next"));
-    for (const model of internal.models) {
-      const option = text("option", model.name);
-      option.value = model.id;
-      internalSelect.append(option);
-    }
-    internalSelect.value = internal.selected;
-    internalLabel.append(internalSelect);
-    internalSelect.addEventListener("change", async () => {
-      select.disabled = internalSelect.disabled = true;
-      if (!await action("select_internal", internalSelect.value, host)) renderLibrary(library, true, host);
-      select.disabled = internalSelect.disabled = false;
-    });
-    editor.append(internalLabel, text("p", t("internal_help")));
-    if (internal.reboot_required) editor.append(text("p", `${t("pending_apply")} · ${t("internal")}: ${internalName} → ${internal.models.find(m => m.id === internal.selected)?.name || internal.selected}`));
+  if (externalPending) editor.append(text("p", t("saved")));
+  if (!internal) return;
+  const internalLabel = text("label", t("internal_next"));
+  const choice = document.createElement("select");
+  choice.setAttribute("aria-label", t("internal_next"));
+  for (const model of internal.models) {
+    const option = text("option", model.name);
+    option.value = model.id;
+    choice.append(option);
   }
-  if (library.selected !== library.effective) editor.append(text("p", t("saved")));
-  if (internal?.reboot_required) editor.append(text("p", t("internal_saved")));
+  choice.value = internal.selectedId;
+  controls.push(choice);
+  save(choice, "select_internal");
+  internalLabel.append(choice);
+  editor.append(internalLabel, text("p", `${t("current")} ${internal.current} · ${t("internal_help")}`));
+  if (internal.failed) editor.append(text("p", t("failed")));
+  else if (internal.rebootRequired) {
+    editor.append(text("p", `${t("pending_apply")} · ${t("internal")}: ${internal.current} → ${internal.next}`));
+    editor.append(text("p", t("internal_saved")));
+  }
 }

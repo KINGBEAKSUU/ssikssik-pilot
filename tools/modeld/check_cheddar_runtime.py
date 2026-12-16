@@ -6,11 +6,11 @@ import tempfile
 
 import numpy as np
 
-from openpilot.selfdrive.modeld.cheddar_runtime import activate, dump_bundle, load_bundle
+from openpilot.selfdrive.modeld.cheddar_runtime import RUNTIMES, activate, dump_bundle, load_bundle
 
 
-def check(directory):
-  activate(directory / 'runtime')
+def check(directory, kind='scarab'):
+  activate(directory / 'runtime', RUNTIMES[kind])
   from tinygrad import Tensor, TinyJit
   from openpilot.selfdrive.modeld.generic_model_runtime import compile_copy, input_view
   from openpilot.selfdrive.modeld.precompiled_artifact import prepare_jit
@@ -55,16 +55,17 @@ def check(directory):
       np.testing.assert_array_equal(values[-1], np.full(4, 3 * (index + 1) * (index + 2), np.float32))
     captures.append(values)
   np.testing.assert_array_equal(*captures)
-  print('Cheddar runtime: independent JIT serialization, chunk loading, aliases, fresh inputs and reset PASS')
+  print(f'{kind.capitalize()} runtime: independent JIT serialization, chunk loading, aliases, fresh inputs and reset PASS')
 
 
 if __name__ == '__main__':
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument('--directory', type=Path)
+  parser.add_argument('--kind', choices=RUNTIMES, default='scarab')
   args = parser.parse_args()
   if args.directory:
     args.directory.mkdir(parents=True, exist_ok=True)
-    check(args.directory)
+    check(args.directory, args.kind)
   else:
     with tempfile.TemporaryDirectory() as temporary:
-      check(Path(temporary))
+      check(Path(temporary), args.kind)

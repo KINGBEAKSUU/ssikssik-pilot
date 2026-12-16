@@ -1,24 +1,25 @@
-"""Official state aliases and transfers for the internal Cheddar model."""
+"""Official state aliases and transfers for isolated internal models (Cheddar/Scarab)."""
 import pickle
 import numpy as np
 
-from openpilot.selfdrive.modeld.cheddar_runtime import CHECKPOINT, MODEL_SHA256, REVISION
+from openpilot.selfdrive.modeld.cheddar_runtime import CHEDDAR, resolve_spec
 from openpilot.selfdrive.modeld.generic_model_runtime import GenericModelRuntime, host_input_layout, input_view, model_metadata
 from openpilot.selfdrive.modeld.precompiled_artifact import prepare_jit
 
 
 class CheddarAdapter(GenericModelRuntime):
-  def __init__(self, bundle, width, height):
+  def __init__(self, bundle, width, height, spec=CHEDDAR):
     from tinygrad import Tensor
     from openpilot.system.camerad.cameras.nv12_info import get_nv12_info
 
-    if bundle.get('model_sha256') != MODEL_SHA256 or bundle.get('runtime_revision') != REVISION:
+    spec = resolve_spec(spec)
+    if bundle.get('model_sha256') != spec.model_sha256 or bundle.get('runtime_revision') != spec.revision:
       raise ValueError('internal model/runtime identity mismatch')
     self.device = bundle['input_specs']['new_img'][2]
     if self.device.split(':')[0] not in ('QCOM', 'CPU', 'METAL', 'CUDA', 'NV'):
       raise ValueError('unsupported internal model device')
     self.checkpoint, self.output_slices, self.state_pairs, self.count = model_metadata(bundle, device=self.device)
-    if self.checkpoint != CHECKPOINT or self.count != 2580:
+    if self.checkpoint != spec.checkpoint or self.count != 2580:
       raise ValueError('internal model output contract mismatch')
     self.specs = bundle['input_specs']
     expected = {'state_img_q': ((2, 5, 6, 128, 256), 'uint8'),

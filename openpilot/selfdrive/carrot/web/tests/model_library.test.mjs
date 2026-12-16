@@ -25,6 +25,30 @@ const data = { effective: 'n16', selected: 'flip-flop', reboot_required: true, m
   { id: 'n16', name: 'N16 Nav', noo: true, hidden: false, protected: true, egpu_bytes: 100, jetson_bytes: null },
   { id: 'flip-flop', name: 'Flip Flop', noo: false, hidden: false, protected: true, egpu_bytes: 200, jetson_bytes: 300 },
 ] };
+test('internal changes leave the shared selection alone and survive inventory refresh', async t => {
+  const old = { document: globalThis.document, postJson: globalThis.postJson };
+  t.after(() => Object.assign(globalThis, old));
+  const { root, editor } = setupDocument();
+  const library = { ...data, internal: 'CD210', internal_models: { cd210: 'CD210', scarab: 'Scarab' },
+    internal_effective: 'cd210', internal_selected: 'cd210' };
+  let finish;
+  globalThis.postJson = async (_, body) => {
+    assert.deepEqual(body, { action: 'select_internal', model: 'scarab' });
+    return new Promise(resolve => { finish = resolve; });
+  };
+  renderLibrary(library);
+  const selects = () => editor.children.filter(x => x.tag === 'label').map(x => x.querySelector('select'));
+  const [external, local] = selects();
+  local.value = 'scarab';
+  const saving = local.events.change();
+  renderLibrary({ ...library, models: [...library.models, { id: 'other' }] });
+  assert.ok(external.disabled && local.disabled);
+  assert.equal(selects()[1], local);
+  finish({ library: { ...library, internal_selected: 'scarab' } });
+  await saving;
+  assert.deepEqual(selects().map(x => x.value), ['flip-flop', 'scarab']);
+  assert.match(root.querySelector('p').textContent, /CD210 → Scarab/);
+});
 test('model choice distinguishes current/pending/NOO and preserves in-flight choice across polls', t => {
   const old = globalThis.document;
   t.after(() => { globalThis.document = old; });
@@ -139,4 +163,54 @@ test('internal choices are independent, show pending state and survive polling w
   await saving;
   assert.ok(editor.children.some(e => /Cheddar → CD210/.test(e.textContent || '')));
   assert.equal(root.querySelector('strong').textContent, 'Flip Flop');
+});
+
+
+test('unified three-model internal selector, Orin USB selector and failure notice work together', async t => {
+  const old = { document: globalThis.document, postJson: globalThis.postJson };
+  t.after(() => Object.assign(globalThis, old));
+  const { editor, root } = setupDocument();
+  const payload = {
+    ...data,
+    selected: 'n16',
+    reboot_required: false,
+    orin_model: 'default',
+    internal: 'CD210',
+    internal_failed: true,
+    internal_selection: {
+      models: [
+        { id: 'cd210', name: 'CD210' },
+        { id: 'cheddar', name: 'Cheddar' },
+        { id: 'scarab', name: 'Scarab' },
+      ],
+      effective: 'cd210',
+      selected: 'scarab',
+      reboot_required: true,
+      failed: true,
+    },
+  };
+  const host = { state: 'ready', severity: 'ok', sha256: '82c9330e32bee3909aff9bd34461c51c2b2b4f5434ec06721b2b3b6332a4392e' };
+  renderLibrary(payload, false, host);
+  const selects = () => editor.children.filter(e => e.tag === 'label').map(e => e.querySelector('select'));
+  assert.equal(selects().length, 3);
+  assert.deepEqual(selects()[2].children.map(x => x.value), ['cd210', 'cheddar', 'scarab']);
+  assert.match(root.querySelector('p').textContent, /CD210 → Scarab/);
+  assert.match(root.querySelector('p').textContent, /failed to start/i);
+  assert.match(root.querySelector('p').textContent, /N16 KR v8/);
+  assert.ok(editor.children.some(e => /failed to start/i.test(e.textContent || '')));
+  let finish;
+  globalThis.postJson = async (_, body) => {
+    assert.deepEqual(body, { action: 'orin', model: 'n16-kr-v8' });
+    return new Promise(resolve => { finish = resolve; });
+  };
+  const [, orin] = selects();
+  orin.value = 'n16-kr-v8';
+  const saving = orin.events.change();
+  assert.ok(selects().every(e => e.disabled));
+  renderLibrary({ ...payload, orin_model: 'n16' }, false, host);
+  assert.equal(selects()[1].value, 'n16-kr-v8');
+  finish({ library: { ...payload, orin_model: 'n16-kr-v8' } });
+  await saving;
+  assert.equal(selects()[1].value, 'n16-kr-v8');
+  assert.ok(editor.children.some(e => /Sent to Jetlink host: N16 KR v8/.test(e.textContent || '')));
 });

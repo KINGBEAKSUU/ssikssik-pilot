@@ -133,10 +133,11 @@ class ModelState:
   prev_desire: np.ndarray  # for tracking the rising edge of the pulse
 
   def __new__(cls, cam_w, cam_h, usbgpu, pkl_path=None, *, enable_shadow=True):
-    from openpilot.common.internal_model_catalog import effective_id
-    if not usbgpu and effective_id() == 'cheddar':
-      from openpilot.selfdrive.modeld.cheddar_model import CheddarModelState
-      return CheddarModelState(cam_w, cam_h, pkl_path or modeld_pkl_path(False))
+    if not usbgpu:
+      from openpilot.selfdrive.modeld.internal_model import load_isolated
+      isolated = load_isolated(cam_w, cam_h, pkl_path)
+      if isolated is not None:
+        return isolated
     return super().__new__(cls)
 
   def __init__(self, cam_w: int, cam_h: int, usbgpu: bool, pkl_path=None, *, enable_shadow=True):

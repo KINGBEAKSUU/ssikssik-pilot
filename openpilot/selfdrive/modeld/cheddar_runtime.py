@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tarfile
 import tempfile
+from typing import NamedTuple
 
 REVISION = 'ec91b74b5b6b0fc924b72d3f27689679ca2438b9'
 ARCHIVE_SHA256 = 'c29c0343a113e4f051087143968d05eb99d52f9a7875ba65f1d274361facc29d'
@@ -13,31 +14,54 @@ CHECKPOINT = 'c8198a2a-674c-4c0b-af1d-e7c4bb28cbf8/40960/26ada517-d522-4c97-b358
 ARCHIVE = Path(__file__).with_name('runtimes') / f'tinygrad-{REVISION}.tar.gz'
 
 
-def ensure_runtime(directory):
+class Runtime(NamedTuple):
+  revision: str
+  archive_sha256: str
+  model_sha256: str
+  checkpoint: str
+
+
+CHEDDAR = Runtime(REVISION, ARCHIVE_SHA256, MODEL_SHA256, CHECKPOINT)
+SCARAB = Runtime(
+  '9ae5c0bd3d41b172e156ad3298b7be17d9321afe',
+  '4d04d8cbfc219342e92b5707b057a4644dbc5da5860843e07210b20153c1fdbb',
+  '586696c9557db8523c1bf47d21e6dcb6bfd7a6076eab39e550dbaa21cf80840c',
+  '22843c35-4236-4971-bc3b-934fb0cddfc2/40960/b387361f-2abe-4fd3-b341-2f920dcd4aea/1',
+)
+RUNTIMES = {'cheddar': CHEDDAR, 'scarab': SCARAB}
+
+
+def resolve_spec(spec=CHEDDAR):
+  return RUNTIMES[spec] if isinstance(spec, str) else spec
+
+
+def ensure_runtime(directory, spec=CHEDDAR):
+  spec = resolve_spec(spec)
   directory = Path(directory)
-  target = directory / f'tinygrad-{REVISION}'
+  target = directory / f'tinygrad-{spec.revision}'
   marker = target / '.archive-sha256'
-  if marker.is_file() and marker.read_text().strip() == ARCHIVE_SHA256:
+  if marker.is_file() and marker.read_text().strip() == spec.archive_sha256:
     return target
-  with ARCHIVE.open('rb') as stream:
-    if hashlib.file_digest(stream, 'sha256').hexdigest() != ARCHIVE_SHA256:
+  archive_path = ARCHIVE if spec == CHEDDAR else ARCHIVE.with_name(f'tinygrad-{spec.revision}.tar.gz')
+  with archive_path.open('rb') as stream:
+    if hashlib.file_digest(stream, 'sha256').hexdigest() != spec.archive_sha256:
       raise ValueError('internal tinygrad archive checksum mismatch')
   directory.mkdir(parents=True, exist_ok=True)
   with tempfile.TemporaryDirectory(prefix='.tinygrad-', dir=directory) as temporary:
-    with tarfile.open(ARCHIVE) as archive:
+    with tarfile.open(archive_path) as archive:
       archive.extractall(temporary, filter='data')
     source = Path(temporary) / target.name
-    (source / marker.name).write_text(ARCHIVE_SHA256)
+    (source / marker.name).write_text(spec.archive_sha256)
     if target.exists():
       raise ValueError('incomplete internal tinygrad runtime; rebuild the runtime directory')
     os.replace(source, target)
   return target
 
 
-def activate(directory):
+def activate(directory, spec=CHEDDAR):
   if 'tinygrad' in sys.modules:
     raise RuntimeError('internal tinygrad must be isolated from the legacy interpreter')
-  runtime = ensure_runtime(directory)
+  runtime = ensure_runtime(directory, spec)
   sys.path.insert(0, str(runtime))
   return runtime
 
@@ -96,23 +120,24 @@ def dump_bundle(bundle, path):
       shutil.copyfileobj(arena, stream)
 
 
-def compile_bundle(onnx, output, cameras):
+def compile_bundle(onnx, output, cameras, kind='cheddar'):
   import pickle
   import subprocess
-  runtime = activate(Path(output).parent / '.cheddar-runtime')
+  spec = resolve_spec(kind)
+  runtime = activate(Path(output).parent / '.cheddar-runtime', spec)
   with open(onnx, 'rb') as stream:
-    if hashlib.file_digest(stream, 'sha256').hexdigest() != MODEL_SHA256:
-      raise ValueError('unexpected internal Cheddar ONNX')
+    if hashlib.file_digest(stream, 'sha256').hexdigest() != spec.model_sha256:
+      raise ValueError(f'unexpected internal {kind} ONNX')
   env = os.environ | {'PYTHONPATH': str(runtime) + os.pathsep + os.environ.get('PYTHONPATH', '')}
   subprocess.run([sys.executable, str(runtime / 'examples/openpilot/compile_onnx.py'), str(onnx), str(output),
-                  '--out-of-band', '--benchmark-runs', '1'], env=env, check=True)
+                  '--out-of-band', '--benchmark-runs', '1'], env=env, check=True, timeout=510)
   from examples.openpilot.helpers import load_pickle
   from examples.openpilot.compile_warp import NV12Frame
   from openpilot.selfdrive.modeld.precompiled_artifact import compile_warp
   from openpilot.system.camerad.cameras.nv12_info import get_nv12_info
   bundle = load_pickle(output, out_of_band=True)
-  bundle['model_sha256'] = MODEL_SHA256
-  bundle['runtime_revision'] = REVISION
+  bundle['model_sha256'] = spec.model_sha256
+  bundle['runtime_revision'] = spec.revision
   bundle['warps'] = {}
   for width, height in cameras:
     stride, yh, uvh, _ = get_nv12_info(width, height)
@@ -125,7 +150,7 @@ def compile_bundle(onnx, output, cameras):
   dump_bundle(bundle, temporary)
   # Read back the same persistent-buffer format before replacing the build output.
   check = load_bundle(temporary)
-  if check['model_sha256'] != MODEL_SHA256 or set(check['warps']) != set(cameras):
+  if check['model_sha256'] != spec.model_sha256 or set(check['warps']) != set(cameras):
     raise ValueError('internal model roundtrip failed')
   os.replace(temporary, output)
 
@@ -133,8 +158,9 @@ def compile_bundle(onnx, output, cameras):
 if __name__ == '__main__':
   import argparse
   parser = argparse.ArgumentParser()
+  parser.add_argument('--kind', choices=RUNTIMES, default='cheddar')
   parser.add_argument('--onnx', required=True)
   parser.add_argument('--output', required=True)
   parser.add_argument('--camera-resolutions', nargs='+', required=True)
   args = parser.parse_args()
-  compile_bundle(args.onnx, args.output, [tuple(map(int, camera.split('x'))) for camera in args.camera_resolutions])
+  compile_bundle(args.onnx, args.output, [tuple(map(int, camera.split('x'))) for camera in args.camera_resolutions], args.kind)

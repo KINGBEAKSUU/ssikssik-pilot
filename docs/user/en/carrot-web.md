@@ -251,19 +251,19 @@ If only video is missing, check whether another browser owns the stream, whether
 - [Cruise and Following Gap](cruise-gap.md)
 - [Radar Tracks and Corner Radar](radar.md)
 
-### Driving model selection (`carrot-dev`)
+### Driving model selection (`carrot-wip`)
 
-In Tools, choose N16 Nav, Flip Flop, Light speed or Light speed 2 under **Change model → Next boot**. The choice saves automatically.
-The external choice applies to both eGPU and Jetson. **Internal model after restart** independently selects CD210 or Cheddar; CD210 is the default when no valid preference exists. The internal model is used without an external device and as the fallback after an external-model failure.
+In Tools, open **Change model**. Internal and external choices save automatically and independently.
+**Internal model after restart** selects CD210 (default), Cheddar, or Scarab for use without an external device and as the fallback after a disconnect or external-model failure. Saving an internal choice does not change it during the current boot. Park, turn ignition off, and reboot comma to apply it; first use may take time to compile, and if preparation fails, CD210 runs for that boot. Each internal model has separate model and compiled files, and the optional CD210 signal observer is unavailable on Scarab. The dialog distinguishes the current and next-boot choices and blurs the page behind it.
 
-Saving an internal choice does not change it during the current boot. Park, turn ignition off and reboot comma to apply it; first use may take time to compile. Each internal model has separate model and compiled files. The dialog distinguishes the current and next-boot choices and blurs the page behind it.
+Under **Change model → Next boot**, the shared eGPU and Jetson choices are N16 Nav (default), Flip Flop, Light speed, Light speed 2, and Springbock.
 Saving does not switch a running model. With ignition off and internet available, reboot
 both comma and Jetson to download, verify, and apply the choice. A new Jetson model also
 needs engine preparation. The eGPU downloads the official precompiled PKL without
 recompiling the driving model itself.
 
 `NOO supported` identifies models accepting route images and navigation inputs. Currently
-N16 supports these inputs; Flip Flop, Light speed and Light speed 2 do not. This label does not establish current
+only N16 Nav supports these inputs. This label does not establish current
 route validity or driving performance. MD v3 has been retired from the list. Flip Flop uses
 the official ONNX replaced on 2026-10-24; its hash differs from the historical MD v3 ONNX.
 

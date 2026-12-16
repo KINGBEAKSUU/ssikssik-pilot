@@ -7,11 +7,13 @@ from types import SimpleNamespace
 import numpy as np
 
 from openpilot.selfdrive.modeld.cheddar_model import CheddarModelState
+from openpilot.selfdrive.modeld.cheddar_runtime import RUNTIMES
 from openpilot.selfdrive.modeld.internal_model_warmup import warm_internal_model
 
 
-def check(path, width, height):
-  model = CheddarModelState(width, height, path)
+def check(path, width, height, kind=None):
+  kind = kind or ('scarab' if 'scarab' in path.name else 'cheddar')
+  model = CheddarModelState(width, height, path, kind)
   try:
     frames = {name: SimpleNamespace(data=np.full(model.frame_size, 128, np.uint8)) for name in model.vision_input_names}
     transforms = {name: np.diag([width / 512, height / 256, 1]).astype(np.float32) for name in frames}
@@ -28,7 +30,7 @@ def check(path, width, height):
     inputs['desire_pulse'][:] = 0
     frames['img'].data[:] = 128
     np.testing.assert_array_equal(model.run(frames, transforms, inputs, False)['raw_pred'], first)
-    print(f'Cheddar {width}x{height}: warmup, changed input, full catch-up and reset PASS', flush=True)
+    print(f'{kind.capitalize()} {width}x{height}: warmup, changed input, full catch-up and reset PASS', flush=True)
   finally:
     model.close()
 
@@ -36,7 +38,8 @@ def check(path, width, height):
 if __name__ == '__main__':
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument('model', type=Path)
+  parser.add_argument('--kind', choices=RUNTIMES)
   args = parser.parse_args()
   os.environ['SEND_RAW_PRED'] = '1'
   for size in ((1928, 1208), (1344, 760)):
-    check(args.model, *size)
+    check(args.model, *size, args.kind)

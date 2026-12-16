@@ -1,19 +1,21 @@
-"""Compare actual compiled Cheddar aliases with separate state destinations."""
+"""Compare actual compiled Cheddar/Scarab aliases with separate state destinations."""
 import argparse
 from pathlib import Path
 
 import numpy as np
 
-from openpilot.selfdrive.modeld.cheddar_runtime import activate, load_bundle
+from openpilot.selfdrive.modeld.cheddar_runtime import RUNTIMES, activate, load_bundle
 
 
-def check(path):
-  activate(path.parent / '.cheddar-runtime')
+def check(path, kind=None):
+  kind = kind or ('scarab' if 'scarab' in path.name else 'cheddar')
+  spec = RUNTIMES[kind]
+  activate(path.parent / '.cheddar-runtime', spec)
   from tinygrad import Tensor
   from openpilot.selfdrive.modeld.cheddar_adapter import CheddarAdapter
 
-  candidate = CheddarAdapter(load_bundle(path), 1928, 1208)
-  reference = CheddarAdapter(load_bundle(path), 1928, 1208)
+  candidate = CheddarAdapter(load_bundle(path), 1928, 1208, spec)
+  reference = CheddarAdapter(load_bundle(path), 1928, 1208, spec)
   for adapter in (candidate, reference):
     adapter.bind_shared(adapter.packed)
     adapter.views['traffic_convention'][:] = [1, 0]
@@ -33,10 +35,12 @@ def check(path):
     for name, next_name in reference.state_pairs.items():
       reference.queues[name]._buffer().copy_from(reference.outputs[next_name]._buffer())
     np.testing.assert_array_equal(actual, expected, err_msg=f'recurrent frame {index}')
-  print('Cheddar actual model: 40 aliased and separately copied recurrent frames match exactly', flush=True)
+  print(f'{kind.capitalize()} actual model: 40 aliased and separately copied recurrent frames match exactly', flush=True)
 
 
 if __name__ == '__main__':
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument('model', type=Path)
-  check(parser.parse_args().model)
+  parser.add_argument('--kind', choices=RUNTIMES)
+  args = parser.parse_args()
+  check(args.model, args.kind)
