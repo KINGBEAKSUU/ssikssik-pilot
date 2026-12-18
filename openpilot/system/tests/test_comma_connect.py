@@ -144,3 +144,21 @@ def test_cloud_ui_does_not_sign_tokens_or_fetch_data(api, path, class_name, meth
   namespace = {"comma_connect_enabled": api["comma_connect_enabled"]}
   exec(compile(ast.Module(body=[fn], type_ignores=[]), str(ROOT / path), "exec"), namespace)
   assert namespace[method](object()) == expected
+
+
+@pytest.mark.parametrize(("path", "forbidden"), [
+  ("openpilot/selfdrive/ui/mici/layouts/settings/settings.py", ("PairBigButton", "FirehoseLayout", "firehose")),
+  ("openpilot/selfdrive/ui/mici/layouts/settings/device.py", ("PairBigButton", "PairingDialog", "connect.comma.ai")),
+  ("openpilot/selfdrive/ui/mici/layouts/settings/toggles.py", ("& upload",)),
+  ("openpilot/selfdrive/ui/mici/layouts/onboarding.py", ("allow data uploading", "Sharing your data with comma", "don't upload")),
+  ("openpilot/selfdrive/ui/layouts/home.py", ("PrimeWidget", "SetupWidget")),
+  ("openpilot/selfdrive/ui/layouts/main.py", ("_setup_widget", "PanelType.FIREHOSE")),
+  ("openpilot/selfdrive/ui/layouts/sidebar.py", ("_connect_status", "lastAthenaPingTime", '"CONNECT"')),
+  ("openpilot/selfdrive/ui/layouts/settings/settings.py", ("FirehoseLayout", "FIREHOSE", '"Firehose"')),
+  ("openpilot/selfdrive/ui/layouts/settings/device.py", ("PairingDialog", "_pair_device_btn", "connect.comma.ai")),
+  ("openpilot/selfdrive/ui/layouts/settings/toggles.py", ("and Upload", "in comma connect", "Upload data from")),
+])
+def test_comma_connect_ui_entries_are_removed(path, forbidden):
+  source = (ROOT / path).read_text(encoding="utf-8")
+  for token in forbidden:
+    assert token not in source, f"{token!r} still present in {path}"
