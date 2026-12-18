@@ -408,6 +408,7 @@ class LongitudinalPlanner:
         if self.tesla_traffic_decision is not None and self.tesla_traffic_decision.active else None
       ),
       t_follow_offset=self.lead2_predecel_decision.t_follow_offset,
+      op10_autospeed=op10_active,
     )
 
     self.v_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.v_solution)

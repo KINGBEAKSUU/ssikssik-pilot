@@ -439,7 +439,8 @@ class LongitudinalMpc:
              measured_a_ego=0.0,
              cutout_relief_enabled=False,
              tesla_stop_distance=None,
-             t_follow_offset=0.0):
+             t_follow_offset=0.0,
+             op10_autospeed=False):
     tesla_stop_active = (tesla_stop_distance is not None and not reset_state
                          and math.isfinite(tesla_stop_distance) and 0 <= tesla_stop_distance < 255)
     if tesla_stop_active:
@@ -468,7 +469,10 @@ class LongitudinalMpc:
       desired_follow_distance(v_ego, lead_v_1, comfort_brake, stop_distance, t_follow),
     ])
 
-    if mode == 'blended':
+    if op10_autospeed:
+      stop_x = 1000.0
+      mode = 'acc'
+    elif mode == 'blended':
       stop_x = 1000.0
     else:
       v_cruise, stop_x = ssikssik.v_cruise, ssikssik.stop_dist
