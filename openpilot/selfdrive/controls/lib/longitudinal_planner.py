@@ -134,6 +134,7 @@ class LongitudinalPlanner:
     self._tesla_traffic_log_ns = 0
     self.op10_autospeed = Op10AutospeedController(init_a=init_a, dt=dt)
     self.op10_autospeed_mode = OP10_AUTOSPEED_OFF
+    self._op10_depart_accel = 0.0
 
   def update_tesla_traffic_stop(self, sm, ssikssik, reset_state, now=None):
     if self.tesla_traffic_stop is None:
@@ -663,6 +664,7 @@ class LongitudinalPlanner:
       mode = 2
     if (mode <= 0 or reset_state or self.mpc.mode != 'acc' or cs.gasPressed or cs.brakePressed
         or ssikssik.soft_hold_active or ssikssik.lane_change_active):
+      self._op10_depart_accel = 0.0
       return
     lead = sm['radarState'].leadOne
     # Relax only a plan constrained by this lead. Other obstacles and forced
@@ -678,11 +680,30 @@ class LongitudinalPlanner:
     # No go toward a red light / signal stop. A lead pulling away overrides the MPC's own shouldStop (it holds us while
     # the gap is under the stop distance, 10-28 drive). Only together with the stop guard: replays with the lead braking
     # hard after a boosted start stay at the baseline minimum gap only when the guard is on.
-    if (mode >= 2 and allow_relax and v_cruise > cs.vEgo and accel_max > 0
-        and ssikssik.xState.name not in ('e2eStop', 'e2eStopped') and ssikssik.trafficState.name != 'red'
-        and departure_go(cs.vEgo, lead, self.since_standstill, lead_track_frames[0] >= LEAD_ACCEL_MIN_TRACK_FRAMES)):
+    depart_active = (
+      mode >= 2 and allow_relax and v_cruise > cs.vEgo and accel_max > 0
+      and ssikssik.xState.name not in ('e2eStop', 'e2eStopped') and ssikssik.trafficState.name != 'red'
+      and departure_go(cs.vEgo, lead, self.since_standstill, lead_track_frames[0] >= LEAD_ACCEL_MIN_TRACK_FRAMES)
+    )
+    if depart_active:
       self.output_should_stop = False
-      a_target = max(a_target, min(DEPART_ACCEL, accel_max, (v_cruise - cs.vEgo) / self.dt))
+      depart_target = min(DEPART_ACCEL, accel_max, (v_cruise - cs.vEgo) / self.dt)
+      if op10_hybrid:
+        # 혼합 모드 자동재출발: 1프레임 점프(저크 20+ m/s^3) 방지를 위해 2.5 m/s^3로 부드럽게 램프업
+        base_a = max(0.0, self._op10_depart_accel, a_target)
+        self._op10_depart_accel = min(depart_target, base_a + 2.5 * self.dt)
+        a_target = max(a_target, self._op10_depart_accel)
+      else:
+        a_target = max(a_target, depart_target)
+    elif op10_hybrid:
+      # 감속 요구 시 즉시 해제해 안전 제동을 방해하지 않고, 양수 가속 구간에서만 부드럽게 램프다운
+      if a_target < 0.0 or force_slow_decel or not allow_relax:
+        self._op10_depart_accel = 0.0
+      elif self._op10_depart_accel > a_target:
+        self._op10_depart_accel = max(a_target, self._op10_depart_accel - 2.5 * self.dt)
+        a_target = max(a_target, self._op10_depart_accel)
+      else:
+        self._op10_depart_accel = 0.0
     if a_target != self.output_a_target:
       # Keep the PID speed term and the next MPC start from undoing the correction (as in signal stop prepare).
       v_next = max(0., cs.vEgo + a_target * self.dt)
