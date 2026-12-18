@@ -402,8 +402,8 @@ def main(demo=False):
 
   # messaging
   pm = PubMaster(["modelV2", "drivingModelData", "cameraOdometry"])
-  parallax_enabled = parallax.prepare(cloudlog)
-  extra_services = ["controlsState"] if parallax_enabled else []
+  parallax_enabled = parallax.prepare(cloudlog) if link is None else False
+  extra_services = ["controlsState"] if (link is not None or parallax_enabled) else []
   sm = SubMaster(["deviceState", "carState", "roadCameraState", "liveCalibration", "driverMonitoringState", "carControl",
                   "selfdriveState", "livePose", "liveDelay", "carrotMan", "radarState", "navInstructionCarrot", "navRoute", "navMissingBranch",
                   "customReservedRawData2", *extra_services])
@@ -566,7 +566,12 @@ def main(demo=False):
     inputs.update(nav_input.update(model, sm, v_ego))
 
     inference_started = time.monotonic()
-    if parallax_enabled:
+    if link is not None:
+      px_mode = params.get_int('CarrotCruiseMode')
+      px_calibrated = use_extra_client and calib_done and not prepare_only
+      if model.chestnut:
+        inputs['_parallax_req'] = parallax.sample(px_mode, sm, meta_main, meta_extra, px_calibrated, inference_started, traffic_convention)
+    elif parallax_enabled:
       px_mode = params.get_int('CarrotCruiseMode')
       px_calibrated = use_extra_client and calib_done and not prepare_only
       if hasattr(model, 'parallax_input'):
@@ -638,7 +643,7 @@ def main(demo=False):
         lat_delay_dynamic = sm["liveDelay"].lateralDelay + lat_smooth_seconds_dynamic
 
       action = get_action_from_model(model_output, prev_action, lat_action_t, long_action_t, v_ego, lat_smooth_seconds_dynamic, vEgoStopping)
-      if parallax_enabled:
+      if (link is not None and model.chestnut) or parallax_enabled:
         parallax.publish(model_output, action, px_mode, sm, meta_main, meta_extra, px_calibrated, inference_started)
       prev_action = action
       fill_model_msg(modelv2_send, model_output, action,

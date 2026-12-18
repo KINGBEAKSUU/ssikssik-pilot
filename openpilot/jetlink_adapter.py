@@ -38,22 +38,34 @@ class DriveModelSelection:
     parked = started and park.in_park()
     if (started and previous is True and not parked) or not params.get_bool(USB_KEY):
       return
+    from openpilot.jetlink_models import effective_sha, lookup, selected_sha
     request = params.get(NEXT_MODEL_KEY)
-    if not isinstance(request, dict):
-      return
-    if started and previous is None and not parked:
-      # A manager restart during the same drive is not a new drive.
-      from openpilot.common.big_model_catalog import boot_id
-      origin = request.get("boot")
-      boot = boot_id()
-      if not origin or origin == boot or "desktop" in (origin, boot):
-        return
-    from openpilot.jetlink_models import lookup, selected_sha
-    sha = request.get("sha256")
-    if (row := lookup(sha)) and sha != selected_sha(params) and (not parked or park.in_park()):
-      params.put(MODEL_KEY, {"sha256": sha, "displayName": row[0]})
-      if parked:
-        park.request()
+    published = False
+    if isinstance(request, dict):
+      allow_request = True
+      if started and previous is None and not parked:
+        # A manager restart during the same drive is not a new drive.
+        from openpilot.common.big_model_catalog import boot_id
+        origin = request.get("boot")
+        boot = boot_id()
+        if not origin or origin == boot or "desktop" in (origin, boot):
+          allow_request = False
+      if allow_request:
+        sha = request.get("sha256")
+        if lookup(sha):
+          target = effective_sha(params, sha)
+          if (row := lookup(target)) and target != selected_sha(params) and (not parked or park.in_park()):
+            params.put(MODEL_KEY, {"sha256": target, "displayName": row[0]})
+            if parked:
+              park.request()
+            published = True
+    if not published and not (started and previous is None and not parked):
+      current = selected_sha(params)
+      target = effective_sha(params, current)
+      if target != current and (row := lookup(target)) and (not parked or park.in_park()):
+        params.put(MODEL_KEY, {"sha256": target, "displayName": row[0]})
+        if parked:
+          park.request()
     # Writers only update NEXT_MODEL_KEY. Do not remove a newer concurrent request.
 
 

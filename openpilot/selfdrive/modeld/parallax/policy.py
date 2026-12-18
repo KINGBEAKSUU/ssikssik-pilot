@@ -2,6 +2,8 @@
 import math
 import time
 
+import numpy as np
+
 from openpilot.selfdrive.modeld.parallax import PARALLAX_SHA
 
 FRAME_BUDGET = .050
@@ -34,6 +36,18 @@ def request(mode, sm, main, extra, calibrated, now):
   from jetlink.parallax_wire import motion
   cs = sm['carState']
   return motion(mode, cs.vEgo, sm['controlsState'].curvature, cs.leftBlinker, cs.rightBlinker, main.frame_id, main.timestamp_eof)
+
+
+def sample(mode, sm, main, extra, calibrated, now, traffic_convention):
+  if not eligible(mode, sm, main, extra, calibrated, now):
+    return None
+  side = np.asarray(traffic_convention, dtype=float).reshape(-1).tolist()
+  if side not in ([1., 0.], [0., 1.]):
+    return None
+  cs = sm['carState']
+  return (mode, float(cs.vEgo), float(sm['controlsState'].curvature),
+          int(bool(cs.leftBlinker)), int(bool(cs.rightBlinker)),
+          int(main.frame_id), int(main.timestamp_eof), bool(side[1] > 0.5))
 
 
 def publish(outputs, action, mode, sm, main, extra, calibrated, started):
