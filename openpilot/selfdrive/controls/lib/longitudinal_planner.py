@@ -535,6 +535,11 @@ class LongitudinalPlanner:
       self.smooth_lead_stop = False
       self.coasting_target = 0.0
       self.coasting.reset()
+      if self.op10_autospeed_mode == OP10_AUTOSPEED_HYBRID:
+        self.apply_stop_go_assist(
+          sm, ssikssik, reset_state, accel_limits_turns[1], lead_track_frames, v_cruise,
+          force_slow_decel, op10_hybrid=True,
+        )
       return
 
     if self.mpc.mode == 'acc' and not getattr(self, 'tesla_traffic_blended', False):
@@ -648,17 +653,23 @@ class LongitudinalPlanner:
       self.output_v_target_now = min(self.output_v_target_now, cs.vEgo + ceiling * self.dt)
       self.output_j_target_now = min(self.output_j_target_now, (ceiling - previous_accel) / self.dt)
 
-  def apply_stop_go_assist(self, sm, ssikssik, reset_state, accel_max, lead_track_frames, v_cruise, force_slow_decel=False):
+  def apply_stop_go_assist(self, sm, ssikssik, reset_state, accel_max, lead_track_frames, v_cruise, force_slow_decel=False,
+                           op10_hybrid=False):
     cs = sm['carState']
     self.since_standstill = 0.0 if cs.standstill else self.since_standstill + self.dt
     mode = ssikssik.stopGoAssist
+    if op10_hybrid and mode < 2:
+      # 혼합 모드에서는 자동재출발을 씩씩 방식으로 따르도록 최소 departure_go(2) 레벨 보장
+      mode = 2
     if (mode <= 0 or reset_state or self.mpc.mode != 'acc' or cs.gasPressed or cs.brakePressed
         or ssikssik.soft_hold_active or ssikssik.lane_change_active):
       return
     lead = sm['radarState'].leadOne
     # Relax only a plan constrained by this lead. Other obstacles and forced
     # deceleration must retain their braking and stopping decisions.
-    allow_relax = not force_slow_decel and self.mpc.source == 'lead0' and not sm['radarState'].leadTwo.status
+    e2e_not_stopping = not bool(sm['modelV2'].action.shouldStop)
+    source_ok = (self.mpc.source == 'lead0') or (op10_hybrid and self.mpc.source == 'e2e' and e2e_not_stopping)
+    allow_relax = not force_slow_decel and source_ok and not sm['radarState'].leadTwo.status
     a_target = self.output_a_target
     if mode >= 1:
       a_target = stop_guard(a_target, cs.vEgo, lead, ssikssik.stop_distance)
