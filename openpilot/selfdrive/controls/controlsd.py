@@ -28,6 +28,7 @@ from openpilot.selfdrive.controls.lib.latcontrol_pid import LatControlPID
 from openpilot.selfdrive.controls.lib.latcontrol_angle import LatControlAngle, STEER_ANGLE_SATURATION_THRESHOLD
 from openpilot.selfdrive.controls.lib.latcontrol_torque import LatControlTorque
 from openpilot.selfdrive.controls.lib.longcontrol import LongControl
+from openpilot.selfdrive.controls.lib.carrot_cruise import candidate as carrot_cruise_candidate
 from openpilot.selfdrive.controls.lib.steer_ratio import resolve_vehicle_model_steer_ratio
 from openpilot.selfdrive.controls.lib.lateral_readiness import LateralStartupGate, lateral_vehicle_parameters
 
@@ -81,6 +82,7 @@ class Controls:
     self.desired_curvature = 0.0
     self.lateral_startup = LateralStartupGate()
     self.lateral_started = False
+    self.parallax_lat_active = False
 
     # VW MEB(ID.4/ID.5)에서만 사용. infiniteCable2 LatControlCurvature 정확 복제:
     # EnableCurvatureController=1(기본 ON) 상태의 곡률 폐루프 PID + useCarSteerCurvature 보정
@@ -204,11 +206,14 @@ class Controls:
     # accel PID loop
     pid_accel_limits = self.CI.get_pid_accel_limits(self.CP, CS.vEgo, CS.vCruise * CV.KPH_TO_MS)
     t_since_plan = (self.sm.frame - self.sm.recv_frame['longitudinalPlan']) * DT_CTRL
+    parallax = carrot_cruise_candidate(self.sm, CS, long_active, time.monotonic(), self.params)
     accel, aTarget, jerk = self.LoC.update(
       long_active, CS, long_plan, pid_accel_limits, t_since_plan, self.sm['radarState'],
+      parallax=parallax,
       radar_valid=self.sm.all_checks(['radarState']),
       radar_age=(self.sm.frame - self.sm.recv_frame['radarState']) * DT_CTRL,
     )
+    actuators.parallaxActive = parallax is not None
     actuators.longControlState = self.LoC.long_control_state
     actuators.accel = float(accel)
     actuators.aTarget = float(aTarget)
@@ -238,8 +243,12 @@ class Controls:
         CS, self.sm['carrotMan'], model_v2, self.sm['radarState'],
         active=CC.latActive and not self.lanefull_mode_enabled and fresh, stamp=self.sm.logMonoTime['modelV2'] * 1e-9)
 
+    parallax_lat = parallax is not None and parallax.parallaxMode == 2
+    self.parallax_lat_active = parallax_lat
     if not CC.latActive:
       new_desired_curvature = self.curvature
+    elif parallax_lat:
+      new_desired_curvature = parallax.parallaxCurvature
     elif self.is_vw_meb:
       # VW MEB(ID.4/ID.5): 기본은 레인리스(raw 모델곡률 = infiniteCable2 동일).
       # carrot 횡플래너가 레인모드 활성(lat_plan.useLaneLines, UseLaneLineSpeed>0 & 차선감지)일 때만
@@ -299,7 +308,7 @@ class Controls:
                       or model_v2.meta.desire != log.Desire.none
                       or model_v2.meta.laneChangeState != log.LaneChangeState.off)
     entry_lead = self.entry_lead_corrector.update(self.desired_curvature, CS.vEgo,
-                                                  CC.latActive and not self.is_vw_meb, entry_suppress)
+                                                  CC.latActive and not self.is_vw_meb and not parallax_lat, entry_suppress)
 
     # VW MEB 폐루프 곡률 보정 = infiniteCable2 LatControlCurvature.update() 정확 복제.
     # carrot엔 곡률 전용 횡제어기가 없어 모델 목표곡률을 open-loop로 보내면 EPS가 명령만큼 안 꺾여
@@ -550,7 +559,8 @@ class Controls:
     # prompt(띵) 사운드를 울린다. 레인풀/MEB/조향 비활성에서는 보정기가
     # 돌지 않으므로 플래그를 강제로 내린다 (stale True 방지).
     cs.clampSteerActive = bool(self.clamp_steer_corrector.alert_active and CC.latActive and
-                               not self.is_vw_meb and not self.lanefull_mode_enabled)
+                               not self.is_vw_meb and not self.lanefull_mode_enabled and
+                               not self.parallax_lat_active)
     self.pm.send('controlsState', dat)
 
     # carControl
