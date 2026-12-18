@@ -23,6 +23,10 @@ DESCRIPTIONS = {
     "In relaxed mode openpilot will stay further away from lead cars. On supported cars, you can cycle through these personalities with " +
     "your steering wheel distance button."
   ),
+  "Op10AutospeedMode": tr_noop(
+    "Switch between stock ssikssik longitudinal control, openpilot 1.0 Autospeed hybrid (with vNAVI & safety guards), " +
+    "and pure openpilot 1.0 mode. Driver monitoring always stays on ssikssik."
+  ),
   "IsLdwEnabled": tr_noop(
     "Receive alerts to steer back into the lane when your vehicle drifts over a detected lane line " +
     "without a turn signal activated while driving over 31 mph (50 km/h)."
@@ -102,6 +106,16 @@ class TogglesLayout(Widget):
       icon="speed_limit.png"
     )
 
+    self._op10_autospeed_setting = multiple_button_item(
+      lambda: tr("openpilot 1.0 Autospeed"),
+      lambda: tr(DESCRIPTIONS["Op10AutospeedMode"]),
+      buttons=[lambda: tr("Off"), lambda: tr("1.0 Hybrid"), lambda: tr("Pure 1.0")],
+      button_width=255,
+      callback=self._set_op10_autospeed_mode,
+      selected_index=self._params.get("Op10AutospeedMode", return_default=True),
+      icon="experimental_white.png"
+    )
+
     self._toggles = {}
     self._locked_toggles = set()
     for param, (title, desc, icon, needs_restart) in self._toggle_defs.items():
@@ -134,6 +148,7 @@ class TogglesLayout(Widget):
       # insert longitudinal personality after NDOG toggle
       if param == "DisengageOnAccelerator":
         self._toggles["LongitudinalPersonality"] = self._long_personality_setting
+        self._toggles["Op10AutospeedMode"] = self._op10_autospeed_setting
 
     self._update_experimental_mode_icon()
     self._scroller = Scroller(list(self._toggles.values()), line_separator=True, spacing=0)
@@ -199,6 +214,7 @@ class TogglesLayout(Widget):
     # refresh toggles from params to mirror external changes
     for param in self._toggle_defs:
       self._toggles[param].action_item.set_state(self._params.get_bool(param))
+    self._op10_autospeed_setting.action_item.set_selected_button(self._params.get("Op10AutospeedMode", return_default=True))
 
     # these toggles need restart, block while engaged
     for toggle_def in self._toggle_defs:
@@ -243,3 +259,6 @@ class TogglesLayout(Widget):
 
   def _set_longitudinal_personality(self, button_index: int):
     self._params.put("LongitudinalPersonality", button_index)
+
+  def _set_op10_autospeed_mode(self, button_index: int):
+    self._params.put("Op10AutospeedMode", button_index)

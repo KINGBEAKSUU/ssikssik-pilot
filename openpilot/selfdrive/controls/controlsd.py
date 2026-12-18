@@ -28,6 +28,7 @@ from openpilot.selfdrive.controls.lib.latcontrol import LatControl, MIN_LATERAL_
 from openpilot.selfdrive.controls.lib.latcontrol_pid import LatControlPID
 from openpilot.selfdrive.controls.lib.latcontrol_angle import LatControlAngle, STEER_ANGLE_SATURATION_THRESHOLD
 from openpilot.selfdrive.controls.lib.latcontrol_torque import LatControlTorque
+from openpilot.selfdrive.controls.lib.op10_autospeed import OP10_AUTOSPEED_PURE, read_op10_autospeed_mode
 from openpilot.selfdrive.controls.lib.longcontrol import LongControl, ev4_transition_inputs_fresh
 from openpilot.selfdrive.controls.lib.steer_ratio import resolve_vehicle_model_steer_ratio
 from openpilot.selfdrive.controls.lib.lateral_readiness import LateralStartupGate, lateral_vehicle_parameters
@@ -131,6 +132,8 @@ class Controls:
     # 일정량 밀어준다. 차선을 보지 않으므로 차선이 0개/1개여도 동작하고,
     # (왼쪽 차선만 보임) 또는 (제일 왼쪽 차선)일 때만 작동한다.
     self.camera_offset_corrector = CameraOffsetCorrector(self.params)
+    self._op10_mode_frame = 0
+    self.op10_pure_mode = read_op10_autospeed_mode(self.params) == OP10_AUTOSPEED_PURE
 
   def update(self):
     self.sm.update(15)
@@ -261,7 +264,11 @@ class Controls:
       now = time.monotonic()
       fresh = all(self.sm.valid[k] and 0 <= now - self.sm.recv_time[k] < 0.25
                   for k in ('carState', 'modelV2', 'radarState', 'carrotMan'))
-    if self.early_route_turn is not None:
+    if self._op10_mode_frame % 100 == 0:
+      self.op10_pure_mode = read_op10_autospeed_mode(self.params) == OP10_AUTOSPEED_PURE
+    self._op10_mode_frame += 1
+
+    if self.early_route_turn is not None and not self.op10_pure_mode:
       model_curvature = self.early_route_turn.update(
         CS, self.sm['carrotMan'], model_v2, self.sm['radarState'],
         active=CC.latActive and fresh, stamp=self.sm.logMonoTime['modelV2'] * 1e-9)
@@ -270,7 +277,7 @@ class Controls:
       self.narrow_curve.reset()
     if not CC.latActive:
       new_desired_curvature = self.curvature
-    elif self.is_vw_meb:
+    elif self.is_vw_meb or self.op10_pure_mode:
       new_desired_curvature = float(model_v2.action.desiredCurvature)
     else:
       # 레인리스: 모델 곡률에 최소거리 클램프 보정을 더한다. lateral planner의
@@ -318,7 +325,7 @@ class Controls:
       new_desired_curvature = smooth_value(target_curvature, self.desired_curvature, laneless_tau)
 
     # Rust lagd measures from the unsmoothed request. Keep the actual controller output unchanged.
-    self.desired_curvature_target = float(target_curvature if CC.latActive and not self.is_vw_meb else new_desired_curvature)
+    self.desired_curvature_target = float(target_curvature if CC.latActive and not self.is_vw_meb and not self.op10_pure_mode else new_desired_curvature)
 
     # 횡가속/저크 한도는 ej 탭 파라미터에서 매 사이클 읽는다 (실시간 조절 가능).
     # 파일이 없으면 등록 기본값, 구 빌드에서는 상수 기본값으로 동작한다.
@@ -334,11 +341,11 @@ class Controls:
                       or model_v2.meta.desire != log.Desire.none
                       or model_v2.meta.laneChangeState != log.LaneChangeState.off)
     entry_lead = self.entry_lead_corrector.update(self.desired_curvature, CS.vEgo,
-                                                  CC.latActive and not self.is_vw_meb, entry_suppress)
-    if self.narrow_curve is not None:
+                                                  CC.latActive and not self.is_vw_meb and not self.op10_pure_mode, entry_suppress)
+    if self.narrow_curve is not None and not self.op10_pure_mode:
       entry_lead = self.narrow_curve.scale_lead(entry_lead, entry_weight, CS.vEgo, DT_CTRL)
 
-    if self.high_speed_curve is not None:
+    if self.high_speed_curve is not None and not self.op10_pure_mode:
       entry_lead += self.high_speed_curve.update(
         CS, model_v2, now, eligible and self.entry_lead_corrector.lead_time > 0. and not curvature_limited,
         self.desired_curvature, entry_lead, lp.roll, (lat_accel_low, lat_accel_high, lat_jerk))

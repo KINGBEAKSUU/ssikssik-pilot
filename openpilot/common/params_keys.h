@@ -439,6 +439,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"AtcCityPreLaneChangeDistance", {PERSISTENT, INT, "500"}},
     {"VehicleNaviForkShadow", {PERSISTENT, BOOL, "0"}},
     {"Lead2PreDecelEnable", {PERSISTENT, BOOL, "0"}},
+    {"Op10AutospeedMode", {PERSISTENT, INT, "0"}},
 
     {"LateralTorqueCustom", {PERSISTENT, INT, "0"}},
     {"LateralTorqueAccelFactor", {PERSISTENT, INT, "2500"}},

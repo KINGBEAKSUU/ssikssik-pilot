@@ -92,6 +92,7 @@ def main():
     )
     use_live_tracks_trigger = (
       live_tracks_longitudinal
+      and longitudinal_planner.op10_autospeed_mode == 0
       and not sm['selfdriveState'].experimentalMode
       and getattr(ssikssik, 'mode', 'acc') == 'acc'
       and live_tracks_recent

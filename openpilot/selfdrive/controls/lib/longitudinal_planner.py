@@ -41,6 +41,13 @@ from openpilot.selfdrive.ssikssik.ssikssik_man_input import get_ssikssik_man
 from openpilot.selfdrive.ssikssik.signal_stop_prepare import PrepareAccel
 from openpilot.selfdrive.controls.lib.cruise_coasting import CruiseCoastingPlan, coasting_percent, no_coasting_lead
 from openpilot.selfdrive.controls.lib.tesla_traffic_stop import STOP_BUFFER, create_tesla_traffic_stop
+from openpilot.selfdrive.controls.lib.op10_autospeed import (
+  OP10_AUTOSPEED_HYBRID,
+  OP10_AUTOSPEED_OFF,
+  OP10_AUTOSPEED_PURE,
+  Op10AutospeedController,
+  read_op10_autospeed_mode,
+)
 
 
 LON_MPC_STEP = 0.2  # first step is 0.2s
@@ -124,6 +131,8 @@ class LongitudinalPlanner:
     self.tesla_traffic_blended = False
     self._tesla_traffic_status = None
     self._tesla_traffic_log_ns = 0
+    self.op10_autospeed = Op10AutospeedController(init_a=init_a, dt=dt)
+    self.op10_autospeed_mode = OP10_AUTOSPEED_OFF
 
   def update_tesla_traffic_stop(self, sm, ssikssik, reset_state, now=None):
     if self.tesla_traffic_stop is None:
@@ -200,7 +209,12 @@ class LongitudinalPlanner:
       self.long_actuator_delay = self.params.get_float("LongActuatorDelay") * 0.01
       self.v_ego_stopping = get_stopping_speed(self.params)
       self.smooth_lead_stop_enabled = self.params.get_bool("SmoothLeadStop")
-    self.mpc.mode = 'blended' if sm['selfdriveState'].experimentalMode else 'acc'
+      new_op10_mode = read_op10_autospeed_mode(self.params)
+      if new_op10_mode != self.op10_autospeed_mode:
+        self.op10_autospeed_mode = new_op10_mode
+        self.op10_autospeed.reset(self.output_a_target)
+    op10_active = self.op10_autospeed_mode in (OP10_AUTOSPEED_HYBRID, OP10_AUTOSPEED_PURE)
+    self.mpc.mode = 'acc' if op10_active else ('blended' if sm['selfdriveState'].experimentalMode else 'acc')
 
     if len(sm['carControl'].orientationNED) == 3:
       accel_coast = get_coast_accel(sm['carControl'].orientationNED[1])
@@ -210,8 +224,17 @@ class LongitudinalPlanner:
     v_ego = sm['carState'].vEgo
     v_cruise_kph = min(sm['carState'].vCruise, V_CRUISE_MAX)
 
-    self.v_cruise_kph = ssikssik.update(sm, v_cruise_kph, self.mpc.mode)
-    self.mpc.mode = ssikssik.mode
+    if self.op10_autospeed_mode == OP10_AUTOSPEED_PURE:
+      if hasattr(ssikssik, 'events') and ssikssik.events is not None:
+        ssikssik.events.clear()
+      self.v_cruise_kph = v_cruise_kph
+      self.mpc.mode = 'acc'
+    elif self.op10_autospeed_mode == OP10_AUTOSPEED_HYBRID:
+      self.v_cruise_kph = ssikssik.update(sm, v_cruise_kph, 'blended')
+      self.mpc.mode = 'acc'
+    else:
+      self.v_cruise_kph = ssikssik.update(sm, v_cruise_kph, self.mpc.mode)
+      self.mpc.mode = ssikssik.mode
     v_cruise = self.v_cruise_kph * CV.KPH_TO_MS
 
     vCluRatio = sm['carState'].vCluRatio
@@ -243,7 +266,7 @@ class LongitudinalPlanner:
                      sm['carControl'].longActive and not sm['carState'].gasPressed and not sm['carState'].brakePressed),
       )
 
-    if self.mpc.mode == 'acc':
+    if self.mpc.mode == 'acc' and not op10_active:
       #accel_limits = [A_CRUISE_MIN, get_max_accel(v_ego)]
       accel_limits = [A_CRUISE_MIN, ssikssik.get_ssikssik_accel(v_ego)]
       curvature_future = get_future_curvature(sm['modelV2'], sm['controlsState'].desiredCurvature)
@@ -268,6 +291,9 @@ class LongitudinalPlanner:
 
       self.reset_decel_timer = int(RESET_DECEL_RAMP_TIME / self.dt)
       self.reset_decel_start_a = self.a_desired
+      self.op10_autospeed.reset(self.a_desired)
+      if op10_active:
+        previous_a_target = self.a_desired
 
     elif self.reset_decel_timer > 0:
       ramp_steps = max(1, int(RESET_DECEL_RAMP_TIME / self.dt))
@@ -328,21 +354,24 @@ class LongitudinalPlanner:
     )
     # clip limits, cannot init MPC outside of bounds
     accel_limits_turns[0] = min(accel_limits_turns[0], self.a_desired + 0.05)
-    accel_limits_turns[1] = apply_cutin_predecel_accel_limit(
-      accel_limits_turns[1],
-      self.a_desired,
-      cutin_predecel_limit,
-    )
-    accel_limits_turns[1] = apply_lead2_predecel_accel_limit(
-      accel_limits_turns[1],
-      self.a_desired,
-      self.lead2_predecel_decision.accel_limit,
-    )
+    if self.op10_autospeed_mode != OP10_AUTOSPEED_PURE:
+      accel_limits_turns[1] = apply_cutin_predecel_accel_limit(
+        accel_limits_turns[1],
+        self.a_desired,
+        cutin_predecel_limit,
+      )
+      accel_limits_turns[1] = apply_lead2_predecel_accel_limit(
+        accel_limits_turns[1],
+        self.a_desired,
+        self.lead2_predecel_decision.accel_limit,
+      )
 
     lead_track_frames = self.update_lead_tracks(sm['radarState'])
     # Response strength is a driver preference at every following-distance level.
+    is_op10_pure = self.op10_autospeed_mode == OP10_AUTOSPEED_PURE
     lead_accel_response_enabled = (
-      ssikssik.leadAccelResponse > 0
+      not is_op10_pure
+      and ssikssik.leadAccelResponse > 0
       and not ssikssik.lane_change_active
       and not reset_state
       and not sm['carState'].gasPressed
@@ -352,19 +381,24 @@ class LongitudinalPlanner:
     )
     self.mpc.set_accel_limits(accel_limits_turns[0], accel_limits_turns[1])
     self.mpc.set_cur_state(self.v_desired_filter.x, self.a_desired)
+    # 1.0 Autospeed 모드에서는 크루즈 상한을 op10_autospeed.a_cruise가 전담하므로
+    # MPC는 앞차 안전거리 장애물만 보도록 크루즈 상한을 열어 AccelBoost가 눌리지 않게 한다.
+    mpc_v_cruise = V_CRUISE_MAX * CV.KPH_TO_MS if op10_active else v_cruise
     self.mpc.update(
-      ssikssik, reset_state, sm['radarState'], v_cruise, x, v, a, j,
+      ssikssik, reset_state, sm['radarState'], mpc_v_cruise, x, v, a, j,
       personality=sm['selfdriveState'].personality,
       prev_accel_constraint=prev_accel_constraint,
       jerk_factor=ssikssik.jerk_factor,
       a_change_cost_starting=ssikssik.aChangeCostStarting,
       lead_accel_response_enabled=lead_accel_response_enabled,
       lead_gap_enabled=(
-        not reset_state and not sm['carState'].gasPressed
+        not is_op10_pure
+        and not reset_state and not sm['carState'].gasPressed
         and not force_slow_decel and not ssikssik.lane_change_active
       ),
       cutout_relief_enabled=(
-        not reset_state and not sm['carState'].gasPressed
+        not is_op10_pure
+        and not reset_state and not sm['carState'].gasPressed
         and not force_slow_decel and not self.output_should_stop
       ),
       lead_track_frames=lead_track_frames,
@@ -397,6 +431,7 @@ class LongitudinalPlanner:
       cloudlog.info("FCW triggered")
 
     # Interpolate 0.05 seconds and save as starting point for next iteration
+    v_desired_before_mpc = self.v_desired_filter.x
     a_prev = self.a_desired
     self.a_desired = float(np.interp(self.dt, CONTROL_N_T_IDX, self.a_desired_trajectory))
     self.v_desired_filter.x = self.v_desired_filter.x + self.dt * (self.a_desired + a_prev) / 2.0
@@ -418,6 +453,7 @@ class LongitudinalPlanner:
     lead = leads[lead_index]
     preview_enabled = (
       self.mpc.mode == 'acc'
+      and not op10_active
       and not reset_state
       and not sm['carState'].gasPressed
       and not sm['carState'].brakePressed
@@ -465,6 +501,39 @@ class LongitudinalPlanner:
     output_a_target_e2e = sm['modelV2'].action.desiredAcceleration
     output_should_stop_e2e = sm['modelV2'].action.shouldStop
     output_v_target_now_e2e = sm['modelV2'].action.desiredVelocity
+
+    if op10_active:
+      safety_ceiling = None
+      if self.op10_autospeed_mode == OP10_AUTOSPEED_HYBRID:
+        ceilings = [c for c in (cutin_predecel_limit, self.lead2_predecel_decision.accel_limit) if c is not None]
+        if ceilings:
+          safety_ceiling = min(ceilings)
+      roll = float(getattr(sm['liveParameters'], 'roll', 0.0)) if 'liveParameters' in sm_data else 0.0
+      op10_res = self.op10_autospeed.compute(
+        sm,
+        v_ego=v_ego,
+        v_cruise=v_cruise,
+        v_desired=v_desired_before_mpc,
+        prev_a_target=previous_a_target,
+        output_a_target_mpc=output_a_target_mpc,
+        mpc_source=self.mpc.source,
+        output_should_stop_mpc=output_should_stop_mpc,
+        roll=roll,
+        force_decel=force_slow_decel,
+        safety_accel_ceiling=safety_ceiling,
+      )
+      self.mpc.source = op10_res.source
+      self.a_desired = op10_res.a_target
+      self.output_a_target_base = op10_res.a_target
+      self.output_a_target = op10_res.a_target
+      self.v_desired_filter.x = max(0.0, v_desired_before_mpc + self.dt * (op10_res.a_target + previous_a_target) / 2.0)
+      self.output_v_target_now = max(0.0, v_ego + op10_res.a_target * self.dt)
+      self.output_j_target_now = (op10_res.a_target - previous_a_target) / self.dt
+      self.output_should_stop = op10_res.should_stop
+      self.smooth_lead_stop = False
+      self.coasting_target = 0.0
+      self.coasting.reset()
+      return
 
     if self.mpc.mode == 'acc' and not getattr(self, 'tesla_traffic_blended', False):
       output_a_target = output_a_target_mpc
