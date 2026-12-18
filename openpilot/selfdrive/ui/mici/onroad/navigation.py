@@ -84,6 +84,20 @@ def lane_position_text(sm, started_frame, now):
   return tr("Lane {lane} / {total}").format(lane=lane, total=count or "?")
 
 
+def _obd_side_visible(sm, now_ns: int) -> bool:
+  from openpilot.selfdrive.ui.mici.onroad.hud_renderer import obd_side_rows
+  obd = sm["obdData"]
+  ev = obd.profile == "ev" and sm.alive["obdData"]
+  return bool(obd_side_rows(
+    obd.tires, obd.tiresMonoTime, now_ns,
+    obd.battTempMax if ev else math.nan,
+    obd.packVoltage if ev else math.nan,
+    obd.packPower if ev else math.nan,
+    obd.availDischargePower if ev else math.nan,
+    obd.availChargePower if ev else math.nan,
+  ))
+
+
 def draw_navigation(rect, ui):
   now = time.monotonic()
   inst = current_instruction(ui.sm, ui.started_frame, now)
@@ -100,7 +114,7 @@ def draw_navigation(rect, ui):
   if lowered and debug:
     # Below B1/eGPU, the guidance and lane label sit beside the warning instead of above it.
     right_margin = SIDE_MARGIN + COMPACT_WIDTH + 4
-  elif (ui.obd_ble_dongle and ui.sm.alive["obdData"]) or (lowered and ui.jetlink_badge):
+  elif (ui.obd_ble_dongle and _obd_side_visible(ui.sm, time.monotonic_ns())) or (lowered and ui.jetlink_badge):
     right_margin += 84
   x = rect.x + rect.width - 224 - right_margin
   if inst is not None:
