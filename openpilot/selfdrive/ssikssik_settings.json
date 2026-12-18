@@ -373,6 +373,7 @@
               "en": "ssikssik Cruise",
               "zh": "ssikssik 巡航",
               "params": [
+                "Op10AutospeedMode",
                 "CruiseEcoControl",
                 "CruiseCoastingPercent",
                 "CarrotCruiseDecel",
@@ -1274,6 +1275,41 @@
       "unit": 1,
       "control": "toggle",
       "risk": "high"
+    },
+    {
+      "group": "크루즈·차간",
+      "name": "Op10AutospeedMode",
+      "title": "openpilot 1.0 Autospeed 모드",
+      "descr": "순정 openpilot 1.0 자동 속도 조절(신호등·커브·교통 흐름 E2E) 전환 모드.\n0: 끄기(씩씩 기본), 1: 1.0 혼합(vNAVI·컷인 방어·씩씩 조향 유지), 2: 순정 1.0 전용(가감속·조향 모두 순정 1.0). 드라이버 모니터(DM)는 항상 씩씩 그대로 유지. 저장 즉시 적용.",
+      "egroup": "Cruise & Gap",
+      "etitle": "openpilot 1.0 Autospeed Mode",
+      "edescr": "Switch between stock ssikssik control (0), openpilot 1.0 Autospeed hybrid with vNAVI & safety guards (1), and pure openpilot 1.0 longitudinal & lateral mode (2). Driver monitoring always stays on ssikssik. Applies without restarting.",
+      "cgroup": "巡航与车距",
+      "ctitle": "openpilot 1.0 Autospeed 模式",
+      "cdescr": "在 ssikssik 默认控制(0)、联动 vNAVI 与安全减速的 1.0 混合模式(1)、纯正 1.0 加减速与转向模式(2)之间切换。驾驶员监控(DM)始终保持 ssikssik 原样。保存后立即生效。",
+      "control": "select",
+      "risk": "high",
+      "min": 0,
+      "max": 2,
+      "default": 0,
+      "unit": 1,
+      "options": {
+        "ko": [
+          "끄기 (씩씩 기본)",
+          "1.0 혼합 (vNAVI 연동)",
+          "순정 1.0 전용"
+        ],
+        "en": [
+          "Off (ssikssik)",
+          "1.0 Hybrid (with vNAVI)",
+          "Pure 1.0"
+        ],
+        "zh": [
+          "关闭 (ssikssik默认)",
+          "1.0 混合 (联动vNAVI)",
+          "纯正 1.0 专用"
+        ]
+      }
     },
     {
       "group": "개발자 설정",
