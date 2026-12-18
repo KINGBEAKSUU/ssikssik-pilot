@@ -46,6 +46,7 @@ from openpilot.selfdrive.controls.lib.op10_autospeed import (
   OP10_AUTOSPEED_OFF,
   OP10_AUTOSPEED_PURE,
   Op10AutospeedController,
+  op10_should_stop,
   read_op10_autospeed_mode,
 )
 
@@ -518,7 +519,7 @@ class LongitudinalPlanner:
         prev_a_target=previous_a_target,
         output_a_target_mpc=output_a_target_mpc,
         mpc_source=self.mpc.source,
-        output_should_stop_mpc=output_should_stop_mpc,
+        output_should_stop_mpc=op10_should_stop(v_ego, output_a_target_mpc),
         roll=roll,
         force_decel=force_slow_decel,
         safety_accel_ceiling=safety_ceiling,
