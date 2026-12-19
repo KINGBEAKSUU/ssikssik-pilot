@@ -20,7 +20,7 @@
       "kind": "bundle",
       "source": "src/entries/traverse_live.js",
       "path": "js/generated/traverse-live.js",
-      "hash": "9aa27bec602b8f414f5ccd113329c25039b13fb53aadfe721913d0900906cda5"
+      "hash": "2c6430cb709fcbb92dcd7fa817eb06183ece3a0edf243580d9603215b7577de6"
     },
     {
       "id": "drive.traverse-pretty",
@@ -48,7 +48,7 @@
       "kind": "bundle",
       "source": "src/entries/tools.js",
       "path": "js/generated/tools.js",
-      "hash": "55188b4121cf950e9559e1e0f6892f48a692ef8c0d3854887b597f3f745af6f7"
+      "hash": "5c7fe9b7bdccd257a6795fac7c35c2ae5c643892adbd9e54874d8a6335dc2ffe"
     },
     {
       "id": "logs.runtime",
