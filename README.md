@@ -47,7 +47,7 @@ PC 오프라인 핫픽스로 기록한 카드의 실물 첫 부팅 시험은 아
 
 | 브랜치·시점 | openpilot | AGNOS | 대상 기기 |
 | --- | --- | --- | --- |
-| 현재 `carrot-ssikssik` | 0.11.1 | `19.8-carrot-bt1` | C4 중심, C3·C3X 호환 |
+| 현재 `carrot-ssikssik` | 0.11.1 | C4·C3X `20.8-carrot-bt1` · C3 `19.8-carrot-bt1` | C4 중심, C3·C3X 호환 |
 | [이전 Carrot 버전](https://github.com/ssikssik/openpilot/commit/d1d4ef7ce) | 0.11.1 | `19.6.3-carrot` | C3·C3X·C4 |
 | [기존 c3-wip](https://github.com/ssikssik/openpilot/tree/c3-wip) | 0.9.9 | `12.4` | C3·C3X용 구버전 |
 
@@ -144,7 +144,7 @@ A prebuilt `carrot` branch is also public, but it is not actively maintained. Th
 
 | Branch or revision | openpilot | AGNOS | Target devices |
 | --- | --- | --- | --- |
-| Current `carrot-ssikssik` | 0.11.1 | `19.8-carrot-bt1` | C4 primary, C3 and C3X compatible |
+| Current `carrot-ssikssik` | 0.11.1 | C4·C3X `20.8-carrot-bt1` · C3 `19.8-carrot-bt1` | C4 primary, C3 and C3X compatible |
 | [Earlier Carrot revision](https://github.com/ssikssik/openpilot/commit/d1d4ef7ce) | 0.11.1 | `19.6.3-carrot` | C3, C3X, C4 |
 | [Legacy c3-wip](https://github.com/ssikssik/openpilot/tree/c3-wip) | 0.9.9 | `12.4` | C3 and C3X |
 
@@ -241,7 +241,7 @@ i.carrotpilot.app/carrot-wip
 
 | 分支或版本 | openpilot | AGNOS | 适用设备 |
 | --- | --- | --- | --- |
-| 当前 `carrot-ssikssik` | 0.11.1 | `19.8-carrot-bt1` | 以 C4 为主，兼容 C3 和 C3X |
+| 当前 `carrot-ssikssik` | 0.11.1 | C4·C3X `20.8-carrot-bt1` · C3 `19.8-carrot-bt1` | 以 C4 为主，兼容 C3 和 C3X |
 | [早期 Carrot 版本](https://github.com/ssikssik/openpilot/commit/d1d4ef7ce) | 0.11.1 | `19.6.3-carrot` | C3、C3X、C4 |
 | [旧版 c3-wip](https://github.com/ssikssik/openpilot/tree/c3-wip) | 0.9.9 | `12.4` | C3 和 C3X |
 
