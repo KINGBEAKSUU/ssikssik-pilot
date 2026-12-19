@@ -169,6 +169,9 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     pandaCanFault @132;
     stockSccFault @133;
     clampSteerActive @134;
+    stockSccLeadFrozen @135;
+    stockSccLeadUnavailable @136;
+    stockFcaFault @137;
 
     soundsUnavailableDEPRECATED @47;
   }
