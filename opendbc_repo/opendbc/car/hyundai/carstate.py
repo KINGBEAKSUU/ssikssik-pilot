@@ -222,6 +222,7 @@ VEHICLE_NAVI_GV80_FORK_MAX_DISTANCE = 2000.0  # 고속도로 분기 NOO 예고 �
 VEHICLE_NAVI_GV80_FORK_CURVE_MAX_SPEED = 75.0 # 선택 경로(0x4B7) 램프 커브 판정 최대 속도(km/h)
 VEHICLE_NAVI_GV80_FORK_CURVE_MIN_GAP = -25.0  # 분기점 대비 램프 커브 최소 오프셋(m)
 VEHICLE_NAVI_GV80_FORK_CURVE_MAX_GAP = 140.0  # 분기점 대비 램프 커브 최대 오프셋(m, 앞쪽 타 진출로 제외)
+VEHICLE_NAVI_GV80_FORK_FRC_DROP_MAX_GAP = 500.0  # 완만 직선형 IC 판정: 분기 뒤 일반도로(FRC 5·6) 하강 최대 간격(m)
 VEHICLE_NAVI_GV80_LANE_HORIZON_MAX_AGE = 15000.0  # 0x4B4 차로 수 유지 거리(m)
 VEHICLE_NAVI_JUNCTION_MAX_DISTANCE = 2500.0
 VEHICLE_NAVI_MAX_JUNCTIONS = 16
@@ -1807,13 +1808,24 @@ class CarState(CarStateBase):
 
   def _gv80_add_tbt_turn(self, turn_type, offset_m, turn_angle):
     # 같은 회전을 반복 송출하는 버스트를 60m 안에서 하나로 병합한다.
+    # 표준 NaviTurn과 동일하게 15m 이내 좌·우 모순 신호나 60m 이내 합 135° 초과(유턴·복합교차로)는 무효화한다.
     target = self.totalDistance + float(offset_m)
+    angle = float(turn_angle)
     for ev in self.vehicleNaviTbtTurnEvents:
-      if ev["type"] == turn_type and abs(ev["target"] - target) <= 60.0:
-        ev["target"] = target
-        ev["angle"] = float(turn_angle)
+      if abs(ev["target"] - target) < 15.0:
+        if ev["type"] != turn_type:
+          ev["invalid"] = True
+        else:
+          ev["angle"] = angle
         return
-    self.vehicleNaviTbtTurnEvents.append({"target": target, "type": int(turn_type), "angle": float(turn_angle)})
+    invalid = False
+    for ev in self.vehicleNaviTbtTurnEvents:
+      if abs(ev["target"] - target) < 60.0 and abs(ev["angle"] + angle) > 135.0:
+        ev["invalid"] = True
+        invalid = True
+    self.vehicleNaviTbtTurnEvents.append({
+      "target": target, "type": int(turn_type), "angle": angle, "invalid": invalid,
+    })
     self.vehicleNaviTbtTurnEvents.sort(key=lambda item: item["target"])
     del self.vehicleNaviTbtTurnEvents[VEHICLE_NAVI_MAX_JUNCTIONS:]
 
@@ -1867,15 +1879,17 @@ class CarState(CarStateBase):
     return int(latest_lanes)
 
   def _gv80_select_confirmed_fork(self, link_class, hda_fresh):
-    # 고속도로/전용도로(link_class 1·2)에서 목적지 안내 중일 때, 0x4B5 진출 분기(type=1, 좌/우)
-    # 바로 뒤(-25~+140m)에 내 선택 경로(path=8, 0x4B7)의 램프 커브(<=75km/h)가 일치하는 경우만
-    # 실제 진입할 분기(turnInfo 3=좌분기, 4=우분기)로 확정한다. 본선 직진 시 지나치는 옆 진출로는
-    # 내 선택 경로(path=8)에 램프 커브가 없거나 거리가 어긋나므로 차단된다.
+    # 고속도로/전용도로(link_class 1·2)에서 목적지 안내 중일 때, 0x4B5 진출 분기(type=1, 좌/우)에 대해
+    # (1) 바로 뒤(-25~+140m)에 내 선택 경로(path=8, 0x4B7)의 램프 커브(<=75km/h)가 일치하거나,
+    # (2) 현재 고속도로(FRC 1·2)에서 분기 뒤(-25~+500m) 0x4B4 전방 도로등급이 일반도로(FRC 5·6)로 하강하면
+    # 실제 진입할 분기(turnInfo 3=좌분기, 4=우분기)로 확정한다. 본선 직진 시 지나치는 옆 진출로는 차단된다.
     if not (self.vehicleNaviRouteState == 1 and getattr(self, "vehicleNaviCurveRouteActive", False) and
             hda_fresh and link_class in (1, 2)):
       return None
     curves = getattr(self, "vehicleNaviCurves", None) or ()
-    if not curves:
+    cur_frc = self._gv80_current_road_class() if hasattr(self, "vehicleNaviRoadHorizon") else None
+    horizon = getattr(self, "vehicleNaviRoadHorizon", None) or ()
+    if not curves and not (cur_frc in (1, 2) and horizon):
       return None
     candidates = []
     for j in getattr(self, "vehicleNaviJunctions", None) or ():
@@ -1884,9 +1898,19 @@ class CarState(CarStateBase):
       dist = j["start"] - self.totalDistance
       if not 0.0 <= dist <= VEHICLE_NAVI_GV80_FORK_MAX_DISTANCE:
         continue
-      if any(c["speed"] <= VEHICLE_NAVI_GV80_FORK_CURVE_MAX_SPEED and
-             VEHICLE_NAVI_GV80_FORK_CURVE_MIN_GAP <= c["target"] - j["start"] <= VEHICLE_NAVI_GV80_FORK_CURVE_MAX_GAP
-             for c in curves):
+      curve_match = any(
+        c["speed"] <= VEHICLE_NAVI_GV80_FORK_CURVE_MAX_SPEED and
+        VEHICLE_NAVI_GV80_FORK_CURVE_MIN_GAP <= c["target"] - j["start"] <= VEHICLE_NAVI_GV80_FORK_CURVE_MAX_GAP
+        for c in curves
+      )
+      frc_drop_match = (
+        cur_frc in (1, 2) and any(
+          rc in (5, 6) and
+          VEHICLE_NAVI_GV80_FORK_CURVE_MIN_GAP <= h_dist - j["start"] <= VEHICLE_NAVI_GV80_FORK_FRC_DROP_MAX_GAP
+          for h_dist, rc in horizon
+        )
+      )
+      if curve_match or frc_drop_match:
         candidates.append({"target": j["start"], "type": 3 if j["side"] == 1 else 4})
     if not candidates:
       return None
@@ -1937,7 +1961,7 @@ class CarState(CarStateBase):
     # 고속도로 본선(link_class==1)에서는 일반 교차로 회전을 억제하고, 일반도로(link_class==0 포함)는 허용.
     if self.vehicleNaviRouteState == 1 and hda_fresh and link_class != 1:
       candidates = [ev for ev in self.vehicleNaviTbtTurnEvents
-                    if ev["target"] - self.totalDistance <= 2000.0]
+                    if not ev.get("invalid") and ev["target"] - self.totalDistance <= 2000.0]
       if candidates:
         best_turn = min(candidates, key=lambda item: item["target"])
 

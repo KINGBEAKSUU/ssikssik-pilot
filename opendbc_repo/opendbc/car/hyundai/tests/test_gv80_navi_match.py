@@ -22,6 +22,7 @@ def _state(gv80=True):
   state.vehicleNaviCurveRouteActive = True
   state.vehicleNaviCurves = []
   state.vehicleNaviJunctions = []
+  state.vehicleNaviRoadHorizon = []
   state.vehicleNaviGv80SteerHistory = []
   state.hda_info_4a3 = None
   return state
@@ -213,6 +214,42 @@ def test_straight_horizon_reset_preserves_turns_but_turn_or_major_entry_clears()
   state.vehicleNaviGv80SteerHistory = [15.0, 85.0]
   state._gv80_prune_turns_on_reset(road_class_4b4=6)
   assert state.vehicleNaviTbtTurnEvents == []
+
+
+def test_contradictory_and_uturn_compound_turns_are_invalidated():
+  # 15m 이내 좌·우 모순 신호 무효화
+  state = _state()
+  state._gv80_add_tbt_turn(1, 200.0, -90.0)
+  state._gv80_add_tbt_turn(2, 205.0, 90.0)
+  ret = _ret()
+  state._update_gv80_navi_match_output(ret, link_class=0, hda_fresh=True)
+  assert ret.vehicleNaviTurnInfo == -1
+
+  # 60m 이내 급회전 두 개 합이 135° 초과(유턴·복합교차로)이면 둘 다 무효화
+  state2 = _state()
+  state2._gv80_add_tbt_turn(1, 300.0, -90.0)
+  state2._gv80_add_tbt_turn(1, 340.0, -85.0)
+  ret2 = _ret()
+  state2._update_gv80_navi_match_output(ret2, link_class=0, hda_fresh=True)
+  assert ret2.vehicleNaviTurnInfo == -1
+
+
+def test_straight_ic_exit_promoted_by_frc_drop_without_sharp_curve():
+  # 급커브(<=75km/h)가 없는 완만 직선형 IC 진출로라도 고속도로(FRC 1·2) -> 일반도로(FRC 5·6) 하강 시 확정
+  state = _state()
+  state.vehicleNaviJunctions = [
+    {"type": 1, "side": 2, "start": 450.0, "end": 490.0, "lane": 4, "source": "stub"},
+  ]
+  state.vehicleNaviRoadHorizon = [(0.0, 1), (620.0, 5)]
+  ret = _ret()
+  state._update_gv80_navi_match_output(ret, link_class=1, hda_fresh=True)
+  assert (ret.vehicleNaviTurnInfo, ret.vehicleNaviTurnDistance, ret.vehicleNaviTurnSource) == (4, 450.0, 1)
+
+  # 본선 직진(FRC 2 유지)이면 차단
+  state.vehicleNaviRoadHorizon = [(0.0, 1), (620.0, 2)]
+  ret2 = _ret()
+  state._update_gv80_navi_match_output(ret2, link_class=1, hda_fresh=True)
+  assert ret2.vehicleNaviTurnInfo == -1
 
 
 def test_consume_tbt_turn_frames():
