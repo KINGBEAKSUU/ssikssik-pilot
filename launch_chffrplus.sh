@@ -115,8 +115,8 @@ function ensure_python_package {
 function bootstrap_runtime_dependencies {
   # The ssikssik camera widgets import DMA-BUF frames through EGL. AGNOS 20.8
   # also ships a CPU-only raylib that imports successfully but has no EGL display.
-  if [[ -f /AGNOS ]] && grep -aq 'comma mici' /sys/firmware/devicetree/base/model; then
-    ensure_python_package "pyray; from raylib._backend import BACKEND_LINK_ARGS, COMMA; assert '-lEGL' in BACKEND_LINK_ARGS[COMMA]" \
+  if [[ -f /AGNOS && ( "$AGNOS_VERSION" == 20.8 || "$AGNOS_VERSION" == 20.8-carrot-bt1 ) ]]; then
+    ensure_python_package "importlib.metadata as md; assert md.version('comma-deps-raylib') == '6.0.0.1.post103'; import pyray; from raylib._backend import BACKEND_LINK_ARGS, COMMA; assert '-lEGL' in BACKEND_LINK_ARGS[COMMA]" \
       "comma-deps-raylib==6.0.0.1.post103" 1 || return 1
   fi
 
@@ -191,6 +191,10 @@ function agnos_init {
 
   # Check if AGNOS update is required
   if [ "$(< /VERSION)" != "$AGNOS_VERSION" ]; then
+    if [[ -z "$AGNOS_MANIFEST" ]]; then
+      show_agnos_update_failure "Unknown device model. Cannot select an AGNOS image."
+      return 1
+    fi
     AGNOS_PY="$DIR/openpilot/system/hardware/tici/agnos.py"
     MANIFEST="$DIR/openpilot/system/hardware/tici/$AGNOS_MANIFEST"
     echo "AGNOS_PY=${AGNOS_PY}"
@@ -295,7 +299,7 @@ function invalidate_modeld_build_if_needed {
   local big_stamp_path="$DIR/openpilot/selfdrive/modeld/models/.big_model_build_stamp"
   local tg_devices_path="$DIR/openpilot/selfdrive/modeld/models/tg_input_devices.json"
   local driving_pkl_path
-  driving_pkl_path="$(python3 -c 'from openpilot.common.internal_model_catalog import pkl_path; print(pkl_path())')" || return 1
+  driving_pkl_path="$(python3 -c 'from openpilot.common.internal_model_catalog import effective_id, pkl_path; print(pkl_path("cd210") if effective_id() == "k-model" else pkl_path())')" || return 1
   local old_stamp
   local old_big_stamp
 
@@ -357,6 +361,7 @@ function start_big_model_update {
   echo "Checking optional eGPU model in background (log: ${log_path})."
   if command -v flock >/dev/null 2>&1; then
     (
+      exec 7>&-
       exec 9>"$lock_path"
       flock -n 9 || exit 0
       if command -v ionice >/dev/null 2>&1; then
@@ -367,9 +372,9 @@ function start_big_model_update {
     ) >> "$log_path" 2>&1 &
   else
     if command -v ionice >/dev/null 2>&1; then
-      PYTHONUNBUFFERED=1 ionice -c 3 nice -n 10 python3 -m openpilot.selfdrive.modeld.big_model --ensure-if-egpu --network-wait-seconds 60 --retry-network >> "$log_path" 2>&1 &
+      PYTHONUNBUFFERED=1 ionice -c 3 nice -n 10 python3 -m openpilot.selfdrive.modeld.big_model --ensure-if-egpu --network-wait-seconds 60 --retry-network 7>&- >> "$log_path" 2>&1 &
     else
-      PYTHONUNBUFFERED=1 nice -n 10 python3 -m openpilot.selfdrive.modeld.big_model --ensure-if-egpu --network-wait-seconds 60 --retry-network >> "$log_path" 2>&1 &
+      PYTHONUNBUFFERED=1 nice -n 10 python3 -m openpilot.selfdrive.modeld.big_model --ensure-if-egpu --network-wait-seconds 60 --retry-network 7>&- >> "$log_path" 2>&1 &
     fi
   fi
 }
@@ -646,6 +651,7 @@ function run_startup_command {
 
 function show_startup_failure {
   local reason="$1"
+  stop_boot_clocks
   # No build/manager can still hold the checkout when the update button runs.
   flock -u 9
   exec 9>&-
@@ -654,10 +660,67 @@ function show_startup_failure {
   start_ssikssik_recovery
   while true; do
     python3 "$DIR/openpilot/system/ui/startup_recovery.py" --reason "$reason" --log /tmp/carrot_startup_failure.log
-    echo "Recovery display stopped; checking for a fix without graphics. Web recovery remains on port 6999."
-    python3 -m openpilot.common.startup_recovery --repo "$DIR"
+    echo "Recovery display stopped. Use web recovery on port 6999 or wait for the display to restart."
     sleep 30
   done
+}
+
+BOOT_CLOCKS_PID=""
+BOOT_CLOCKS_DIR=""
+BOOT_CLOCKS_FIFO=""
+BOOT_CLOCKS_FD_OPEN=0
+
+function start_boot_clocks {
+  [ "${SSIKSSIK_NO_BOOT_CLOCKS:-0}" = "1" ] && return 0
+  if [ "${SSIKSSIK_BOOT_CLOCKS_TEST:-0}" != "1" ]; then
+    [ -f /AGNOS ] && grep -aq "comma mici" /sys/firmware/devicetree/base/model 2>/dev/null || return 0
+  fi
+  [ -n "$BOOT_CLOCKS_PID" ] && return 0
+  python3 -c 'from openpilot.cereal import log' >/dev/null 2>&1 || return 0
+  BOOT_CLOCKS_DIR="$(mktemp -d /tmp/ssikssik-boot-clocks.XXXXXXXX)" || return 0
+  BOOT_CLOCKS_FIFO="$BOOT_CLOCKS_DIR/fifo"
+  if ! mkfifo "$BOOT_CLOCKS_FIFO" 2>/dev/null; then
+    rm -rf "$BOOT_CLOCKS_DIR" 2>/dev/null || true
+    BOOT_CLOCKS_DIR=""
+    BOOT_CLOCKS_FIFO=""
+    return 0
+  fi
+  # Open O_RDWR on FD 6 first so child open(O_RDONLY) and parent open(O_WRONLY)
+  # on FD 7 never block; close FD 9 so the clock monitor never inherits the repo lock,
+  # and leave FD 8 untouched for with_scons_cache_guard.
+  exec 6<> "$BOOT_CLOCKS_FIFO"
+  python3 -m openpilot.system.hardware.tici.build_clocks < "$BOOT_CLOCKS_FIFO" 6>&- 9>&- &
+  BOOT_CLOCKS_PID=$!
+  exec 7> "$BOOT_CLOCKS_FIFO"
+  exec 6>&-
+  BOOT_CLOCKS_FD_OPEN=1
+  export SSIKSSIK_BOOT_CLOCKS_ACTIVE=1
+}
+
+function stop_boot_clocks {
+  unset SSIKSSIK_BOOT_CLOCKS_ACTIVE
+  if [ "$BOOT_CLOCKS_FD_OPEN" = "1" ]; then
+    exec 7>&- 2>/dev/null || true
+    BOOT_CLOCKS_FD_OPEN=0
+  fi
+  if [ -n "$BOOT_CLOCKS_PID" ]; then
+    local i
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+      kill -0 "$BOOT_CLOCKS_PID" 2>/dev/null || break
+      sleep 0.1
+    done
+    if kill -0 "$BOOT_CLOCKS_PID" 2>/dev/null; then
+      kill -TERM "$BOOT_CLOCKS_PID" 2>/dev/null || true
+      sleep 0.2
+    fi
+    wait "$BOOT_CLOCKS_PID" 2>/dev/null || true
+    BOOT_CLOCKS_PID=""
+  fi
+  if [ -n "$BOOT_CLOCKS_DIR" ]; then
+    rm -rf "$BOOT_CLOCKS_DIR" 2>/dev/null || true
+    BOOT_CLOCKS_DIR=""
+    BOOT_CLOCKS_FIFO=""
+  fi
 }
 
 function start_jetlink_usb {
@@ -769,6 +832,11 @@ function launch {
     show_startup_failure "Runtime dependency installation failed"
   fi
 
+  # Unlock comma four clocks with boot fan and 80C/70C thermal cap across normal
+  # boot and startup builds; restore before manager/hardwared starts.
+  trap stop_boot_clocks EXIT
+  start_boot_clocks
+
   # A Rebuild All request and an unusable SCons cache must be handled before the
   # Params build, which shares /data/scons_cache; otherwise a failure there would
   # keep them pending.
@@ -792,7 +860,7 @@ function launch {
   # a second ssikssik_server to crash repeatedly on the occupied port 7000.
   export CARROT_WEB_EXTERNAL="${CARROT_WEB_EXTERNAL:-1}"
   (
-    exec 9>&-
+    exec 7>&- 9>&-
     unset CARROT_BOOT_LOCK_FD
     start_ssikssik_web
   )
@@ -831,12 +899,16 @@ function launch {
       fi
     fi
   fi
+  if [[ "$MODEL_BUILD_STAMP_VALUE" == *:k-model ]]; then
+    run_startup_command python3 -m openpilot.selfdrive.modeld.internal_model || show_startup_failure "Internal model selection failed"
+  fi
   finish_build_marker
   # Never start driving services if a rebuild left the Params registry stale.
   if ! run_startup_command python3 "$DIR/openpilot/system/manager/params_check.py"; then
     echo "Native Params still do not match this checkout; not starting manager."
     show_startup_failure "Native Params do not match this checkout"
   fi
+  stop_boot_clocks
   start_big_model_update
   if ! run_startup_command start_manager; then
     show_startup_failure "Manager failed to start"

@@ -14,6 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / 'openpilot/selfdrive/modeld/model_catalog'
 DEFAULT = 'n16'
+INTERNAL = {'cd210': 'CD210', 'cheddar': 'Cheddar', 'springbock': 'Scarab (1.0)', 'dtr6': 'DTR6', 'k-model': 'K-model Nav'}
 
 
 _LOCK = threading.RLock()
@@ -39,7 +40,12 @@ def synchronized(fn):
 
 
 def catalog():
-  return json.loads((DIRECTORY / 'catalog.json').read_text(encoding='utf-8'))
+  from openpilot.selfdrive.modeld.spt_catalog import pins, manifest
+  entries = json.loads((DIRECTORY / 'catalog.json').read_text(encoding='utf-8'))
+  for digest, pin in pins().items():
+    model = manifest(digest)
+    entries[model['model_id']] = {'name': pin['name'] + ' (SPT)', 'egpu_only': True, 'egpu': model, 'manifest_url': model['url']}
+  return entries
 
 
 def available():
@@ -98,14 +104,59 @@ def effective_id():
   return value['selected'] if value.get('boot') == boot_id() and isinstance(value.get('selected'), str) and value['selected'] in catalog() else DEFAULT
 
 
+def parallax_requested():
+  # Sample the persistent setting only at boot, after Params has been built.
+  if not Path('/TICI').is_file():
+    return False
+  try:
+    from openpilot.common.params import Params
+    return Params().get_int('CarrotCruiseMode') in (1, 2, 3)
+  except (ImportError, KeyError, OSError, RuntimeError, ValueError):
+    return False
+
+
+def signed_parallax(*, noo=False):
+  release = read_json(DIRECTORY / ('noo-release.json' if noo else 'parallax-release.json'))
+  spec = read_json(DIRECTORY / 'parallax.json')
+  model = release.get('model')
+  # Match a committed pin here. The Jetson authenticates the entire manifest.
+  if (release.get('signature') and 'delivery' not in release and isinstance(model, dict)
+      and model.get('sha256') == spec.get('sha256') and model.get('size') == spec.get('nbytes')
+      and spec.get('sha256') and spec.get('nbytes')):
+    return release
+  return None
+
+
 @synchronized
 def freeze_boot():
   path = storage() / 'boot-selection.json'
   value = read_json(path)
   if value.get('boot') != boot_id() or not isinstance(value.get('selected'), str) or value['selected'] not in catalog():
+    previous = value.get('jetson', value.get('selected'))
     value = {'boot': boot_id(), 'selected': preferences()['selected']}
+    if catalog()[value['selected']].get('egpu_only'):
+      value['jetson'] = retained_jetson(previous)
+    # A locally provisioned experiment must never replace another selection
+    # or change the protocol halfway through a boot.
+    if value['selected'] == 'springbock-noo-v8':
+      value['parallax'] = signed_parallax(noo=True)
+    elif value['selected'] == 'springbock':
+      local = read_json(storage() / 'parallax-jetson.json')
+      if local and local == read_json(DIRECTORY / 'parallax-local.json'):
+        value['parallax'] = local
+      elif not local and parallax_requested() and (release := signed_parallax()):
+        value['parallax'] = release
     atomic_json(path, value)
   return value['selected']
+
+
+def parallax_profile():
+  boot = read_json(storage() / 'boot-selection.json')
+  if boot.get('boot') == boot_id() and boot.get('parallax'):
+    if ((boot.get('selected') == 'springbock-noo-v8' and boot['parallax'] == signed_parallax(noo=True)) or
+        (boot.get('selected') == 'springbock' and boot['parallax'] in (signed_parallax(), read_json(DIRECTORY / 'parallax-local.json')))):
+      return boot['parallax']
+  return None
 
 
 def selected():
@@ -121,11 +172,35 @@ def select(key):
   atomic_json(storage() / 'selection.json', value)
 
 
+def jetson_models():
+  return {k: row for k, row in available().items() if not row.get('egpu_only')}
+
+
+def retained_jetson(previous):
+  # The V8 handshake requires an explicit selection and its matching boot pin.
+  if previous == 'springbock-noo-v8':
+    return 'springbock'
+  return previous if isinstance(previous, str) and previous in jetson_models() else DEFAULT
+
+
+def jetson_id():
+  key = effective_id()
+  if catalog()[key].get('egpu_only'):
+    return retained_jetson(read_json(storage() / 'boot-selection.json').get('jetson'))
+  if key == 'springbock-noo-v8' and parallax_profile() is None:
+    return 'springbock'
+  return key
+
+
 def model_spec(key):
   return json.loads((DIRECTORY / catalog()[key]['jetson_spec']).read_text())
 
 
 def noo(key):
+  if catalog()[key].get('egpu_only'):
+    return False
+  if key == "springbock-noo-v8":
+    return True
   inputs = model_spec(key)['input_shapes']
   return inputs.get('nav_map') == [1, 1, 256, 256] and inputs.get('navigation') == [1, 47]
 

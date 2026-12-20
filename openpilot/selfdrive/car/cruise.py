@@ -10,6 +10,7 @@ from openpilot.selfdrive.ssikssik.bluetooth.model import BLUETOOTH_CANCEL, Comma
 from openpilot.selfdrive.ssikssik.assistant_speed import AssistantSpeed
 from openpilot.selfdrive.car.toyota_pcm_speed import ToyotaPcmSetSpeedSync
 from openpilot.selfdrive.ssikssik.signal_road_policy import signal_detection_suspended
+from openpilot.selfdrive.car.parallax_auto import ParallaxAuto
 
 from opendbc.car import structs
 GearShifter = structs.CarState.GearShifter
@@ -162,6 +163,10 @@ from openpilot.common.params import Params
 #EventName = log.OnroadEvent.EventName
 
 class VCruiseSsikssik:
+  # Class defaults keep VCruiseSsikssik.__new__ test helpers working; update_v_cruise sets them per instance.
+  _road_limit_live = False
+  _speed_up_limit = 0
+
   def __init__(self, CP):
     self.CP = CP
     self.bluetooth_commands = CommandReader('cruise')
@@ -192,8 +197,11 @@ class VCruiseSsikssik:
     self._cruise_speed_min, self._cruise_speed_max = 5, 161
     self._gas_tap_unit = 10
     self._cruise_speed_unit_basic = 1
+    self._carrot_cruise_mode = 0
+    self.parallax_auto = ParallaxAuto()
     self._cancel_button_mode = 0
     self._lfa_button_mode = 0
+    self.parallax_curves = False
     self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
 
     self._gas_pressed_count = 0
@@ -293,8 +301,16 @@ class VCruiseSsikssik:
       self._cruise_button_long_delay = self.params.get_int("CruiseButtonLongDelay")
       self._cruise_speed_unit_basic = self.params.get_int("CruiseSpeedUnitBasic")
       self._paddle_mode = self.params.get_int("PaddleMode")
+      mode = self.params.get_int("CarrotCruiseMode")
+      if mode != self._carrot_cruise_mode and 3 in (mode, self._carrot_cruise_mode):
+        self.parallax_auto = ParallaxAuto()
+        self.ssikssik_cruise_active = False
+      self._carrot_cruise_mode = mode
       self._cancel_button_mode = self.params.get_int("CancelButtonMode")
       self._lfa_button_mode = self.params.get_int("LfaButtonMode")
+      if mode == 3 and self._lfa_button_mode != 2 and not self.parallax_auto.paused:
+        self.parallax_auto = ParallaxAuto()
+      self.parallax_curves = mode == 3 and self.params.get_int("TurnSpeedControlMode") in (1, 2)
       self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
       self.autoRoadSpeedLimitOffset = self.params.get_int("AutoRoadSpeedLimitOffset")
       self.autoRoadSpeedOnEngage = self.params.get_bool("AutoRoadSpeedOnEngage")
@@ -305,7 +321,10 @@ class VCruiseSsikssik:
     ssikssik_man = get_ssikssik_man(sm)
     if ssikssik_man is not None:
       self.nRoadLimitSpeed = ssikssik_man.nRoadLimitSpeed
-      self._road_limit_live = ssikssik_man.activeCarrot >= 2  # navigation app / KISA limit refreshed recently
+      # Navigation app (1, 2 with SDI) or KISA (2) keeps the limit fresh. 3-6 are stock-navi events (decel, section, bump,
+      # limit) that leave ssikssik_serv's last value in place: tester route 505 (12-15) seg 2 held boot 30 under a bump
+      # event while the sign showed 50, seg 25 held an old 60 on a 30 road.
+      self._road_limit_live = ssikssik_man.activeCarrot in (1, 2) or ssikssik_man.externalRouteActive
       self.desiredSpeed = ssikssik_man.desiredSpeed
       self.ssikssik_cmd_index = ssikssik_man.carrotCmdIndex
       self.ssikssik_cmd = ssikssik_man.carrotCmd
@@ -336,6 +355,7 @@ class VCruiseSsikssik:
                                      0 <= time.monotonic() - getattr(sm, 'recv_time', {}).get('carControl', 0) < .35)
     self._update_ssikssik_man(sm)
     self._paddle_highway = signal_detection_suspended(sm, car_state=CS)  # card's sm has no carState: pass the HDA road class
+    self._speed_up_limit = self._live_road_limit(CS)  # 0 = ssikssik_serv's limit may be stale: no model speed-up raise
     if sm.alive['longitudinalPlan']:
       lp = sm['longitudinalPlan']
       self.xState = lp.xState
@@ -617,10 +637,15 @@ class VCruiseSsikssik:
       return None
 
   def _live_road_limit(self, CS):
-    # The road limit only while a source is live: the car reports one this cycle, or the navigation app / KISA does.
-    # A stale value (boot 30, or the last highway limit after leaving it) once engaged SET- at 30 from 100 km/h.
-    live = getattr(CS, 'speedLimit', 0) > 0 or self._road_limit_live
-    return self.nRoadLimitSpeed if live and self.nRoadLimitSpeed > 0 else 0
+    # ssikssik_serv keeps its last limit (boot 30, or an old road's) when the stock navigation sends 0. Trust it only while
+    # a source is live: the car reports a limit this cycle (ssikssik_serv copies CS.speedLimit), or the navigation app / KISA.
+    if self.nRoadLimitSpeed <= 0:
+      return 0
+    if self._road_limit_live:
+      return self.nRoadLimitSpeed
+    # The stock CAN limit can change before the next carrotMan publication.
+    stock = getattr(CS, 'speedLimit', 0)
+    return min(stock, self.nRoadLimitSpeed) if stock > 0 else 0
 
   def _update_cruise_buttons(self, CS, CC, v_cruise_kph):
     command_start, command_cpu_start = time.monotonic_ns(), time.thread_time_ns()
@@ -666,12 +691,14 @@ class VCruiseSsikssik:
         self._add_log(f"Cruise Cancel state RESET {button_type}")
         self._cruise_cancel_state = False
 
+    # Speed adjustment preserves an active selection independently of transient model availability.
+    keep_cruise = self.ssikssik_cruise_active and CC.enabled and self._carrot_cruise_mode in (1, 2)
     if not long_pressed:
       if button_type in (ButtonType.setCruise, ButtonType.resumeCruise):
         self._lat_enabled = True
         self._soft_hold_active = 0
         self._cruise_ready = False
-        self.ssikssik_cruise_active = False
+        self.ssikssik_cruise_active = keep_cruise
         self._pause_auto_speed_up = button_type == ButtonType.setCruise
         if button_type == ButtonType.setCruise:
           v_cruise_kph = self._current_speed_for_initial_resume()
@@ -687,7 +714,7 @@ class VCruiseSsikssik:
         self._pause_auto_speed_up = False
         if self._soft_hold_active > 0:
           self._soft_hold_active = 0
-        elif self.ssikssik_cruise_active:
+        elif self.ssikssik_cruise_active and (not keep_cruise or self._cruise_ready or CS.cruiseState.standstill):
           self._v_cruise_kph_at_brake = 0
         elif not CC.enabled and self._last_engaged_kph > 0:
           # RES+ engage returns to the set speed last used while engaged, not a road limit (11-05 user)
@@ -713,12 +740,11 @@ class VCruiseSsikssik:
           self._v_cruise_kph_at_brake = 0
           v_cruise_kph = button_kph
         self._cruise_speed_initialized = True
-        self.ssikssik_cruise_active = False
+        self.ssikssik_cruise_active = keep_cruise
 
       elif button_type == ButtonType.decelCruise:
         self._lat_enabled = True
         self._pause_auto_speed_up = True
-        #self.ssikssik_cruise_active = False
 
         if self._soft_hold_active > 0:
           self._cruise_control(-1, -1, "Cruise off,softhold mode (decelCruise)")
@@ -737,7 +763,8 @@ class VCruiseSsikssik:
 
       elif button_type == ButtonType.gapAdjustCruise:
         gap_levels = supported_gap_levels(self.params.get_int("LongitudinalPersonalityMax"))
-        if remote == 'gapAdjustCruise' or CS.pcmCruiseGap == 0:
+        # The camera can still report the previous gap on release. Only stock ACC follows that value.
+        if remote == 'gapAdjustCruise' or CS.pcmCruiseGap == 0 or self.CP.openpilotLongitudinalControl:
           personality = next_gap_personality(self.params.get_int('LongitudinalPersonality'), gap_levels)
         else:
           personality = int(np.clip(CS.pcmCruiseGap - 1, 0, gap_levels - 1))
@@ -748,7 +775,13 @@ class VCruiseSsikssik:
           self._lat_enabled = not self._lat_enabled
           self._add_log("Lateral " + "enabled" if self._lat_enabled else "disabled")
         elif self._lfa_button_mode == 2:
-          self.ssikssik_cruise_active = True
+          # Let the driver deselect Parallax even while the model is unavailable.
+          if self._carrot_cruise_mode == 3:
+            self.parallax_auto.toggle_pause()
+          elif self._carrot_cruise_mode in (1, 2):
+            self.ssikssik_cruise_active = not self.ssikssik_cruise_active
+          else:
+            self.ssikssik_cruise_active = True
         else:
           if False: #CC.enabled and self._paddle_decel_active:  # 수정필요...
             self._paddle_decel_active = False
@@ -781,7 +814,7 @@ class VCruiseSsikssik:
 
     if remote == 'carrotCruise':
       # Same acceleration-limiting mode as LFA mode 2 / paddle mode 3.
-      # Repeated requests keep the mode on; RES/+ retains its existing exit path.
+      # Repeated requests keep the mode on. RES/+ exits in standard mode.
       self.ssikssik_cruise_active = True
     elif remote == 'paddleDecel':
       if self._paddle_highway:
@@ -804,6 +837,9 @@ class VCruiseSsikssik:
       if not CC.enabled:
         self._cruise_control(1, -1, "Cruise on (paddle decel)")
 
+    if self._carrot_cruise_mode == 3:
+      # The legacy flag also selects fixed deceleration on some cars.
+      self.ssikssik_cruise_active = False
     updated_speed = self._update_cruise_state(CS, CC, v_cruise_kph)
     # Keep automatic engagement/disengagement checks, but let an explicit SET/RES
     # own the speed selected on this frame (e.g. simultaneous pedal release).
@@ -837,11 +873,12 @@ class VCruiseSsikssik:
     #  return v_cruise_kph
     if not self._pause_auto_speed_up and self.applyModelSpeed != 0.0:
       model_kph = self.model_v_kph * abs(self.applyModelSpeed)
-      apply_speed = min(model_kph, self.nRoadLimitSpeed * 1.1)
+      limit = self.nRoadLimitSpeed if self.applyModelSpeed < 0.0 else self._speed_up_limit
+      apply_speed = min(model_kph, limit * 1.1)
 
-      if self.applyModelSpeed < 0.0:
+      if self.applyModelSpeed < 0.0:  # model only lowers the cruise: unchanged
         v_cruise_kph = min(model_kph, apply_speed)
-      elif v_cruise_kph < apply_speed:
+      elif self._speed_up_limit and v_cruise_kph < apply_speed:  # raise only up to a live limit, never a stale one
         v_cruise_kph = apply_speed
 
     road_limit_kph = self.nRoadLimitSpeed * self.autoSpeedUptoRoadSpeedLimit

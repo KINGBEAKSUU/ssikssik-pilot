@@ -1,6 +1,6 @@
 from opendbc.car import Bus, get_safety_config, structs
 from opendbc.car.hyundai.hyundaicanfd import CanBus
-from opendbc.car.hyundai.values import HyundaiFlags, CAR, DBC, CANFD_RADAR_SCC_CAR, CANFD_1CF_BUTTONS_CAR, \
+from opendbc.car.hyundai.values import HyundaiFlags, CAR, DBC, EV4_GT_SELECTION, CANFD_RADAR_SCC_CAR, CANFD_1CF_BUTTONS_CAR, \
                                                    CANFD_UNSUPPORTED_LONGITUDINAL_CAR, \
                                                    UNSUPPORTED_LONGITUDINAL_CAR, HyundaiSafetyFlags, HyundaiExtFlags, \
                                                    CANFD_HYBRID_STATUS_ADDR, CANFD_HYBRID_STATUS_DLC, \
@@ -63,6 +63,9 @@ class CarInterface(CarInterfaceBase):
       ret.alphaLongitudinalAvailable = True #candidate not in (CANFD_UNSUPPORTED_LONGITUDINAL_CAR | CANFD_RADAR_SCC_CAR)
       ret.enableBsm = any(fingerprint[bus].get(addr) == size
                           for bus in (CAN.ECAN, CAN.CAM) for addr, size in ((0x1BA, 24), (0x1E5, 16)))
+
+      if any(fingerprint[bus].get(0x1BA) == 24 for bus in (CAN.ECAN, CAN.CAM)):
+        ret.extFlags |= HyundaiExtFlags.CANFD_REAR_BSM.value
 
       if 0x105 in fingerprint[CAN.ECAN]:
         ret.flags |= HyundaiFlags.HYBRID.value
@@ -211,6 +214,12 @@ class CarInterface(CarInterfaceBase):
 
     # Common lateral control setup
 
+    # GT shares the EV4 fingerprint. Apply before the common payload, inertia
+    # and tire stiffness calculations, without changing vehicle identification.
+    if candidate == CAR.KIA_EV4 and not docs and params.get("CarSelected3") == EV4_GT_SELECTION:
+      ret.mass = 1990.
+      ret.wheelbase = 2.82
+      ret.extFlags |= HyundaiExtFlags.EV4_GT.value
     ret.centerToFront = ret.wheelbase * 0.4
     ret.steerActuatorDelay = 0.1
     ret.steerLimitTimer = 0.4

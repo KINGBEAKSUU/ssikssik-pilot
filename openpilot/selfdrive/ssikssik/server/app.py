@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import time
 import traceback
+from urllib.parse import urlparse
 
 from aiohttp import ClientSession, web
 
@@ -21,7 +22,6 @@ from ..realtime.transports import CameraWsHub, RawWsHub
 from . import features
 from .config import SELFDRIVE_ASSETS_DIR, WEB_DIR, migrate_legacy_ssikssik_state
 from .live_runtime.broker import RealtimeBroker
-from .services.auto_update import auto_update_loop
 from .services.git_status import git_status_loop
 from .services.heartbeat import heartbeat_loop
 from .services.params import HAS_PARAMS, Params
@@ -30,6 +30,71 @@ from .services.settings import get_settings_cached
 from .services.static_assets import create_static_cache_middleware, start_precompress
 
 VISION_DIAG_UPLOAD_MAX_BYTES = 16 * 1024 * 1024
+
+
+def _split_host_port(authority: str, default_port: int) -> tuple[str, int] | None:
+  text = str(authority or "").strip()
+  if not text:
+    return None
+  if text.startswith("["):
+    end = text.find("]")
+    if end == -1:
+      return None
+    host = text[:end + 1].lower()
+    tail = text[end + 1:]
+    if not tail:
+      return host, default_port
+    if not tail.startswith(":"):
+      return None
+    try:
+      return host, int(tail[1:])
+    except ValueError:
+      return None
+  if text.count(":") == 1:
+    host, port_text = text.rsplit(":", 1)
+    try:
+      return host.lower(), int(port_text)
+    except ValueError:
+      return None
+  return text.lower(), default_port
+
+
+def _is_loopback_host(host: str) -> bool:
+  return host in ("localhost", "127.0.0.1", "[::1]")
+
+
+def _check_same_origin(headers) -> str | None:
+  for value in headers.getall("Sec-Fetch-Site", ()):
+    if str(value).strip().lower() == "cross-site":
+      return "cross-site request"
+  host = headers.get("Host", "")
+  for origin in headers.getall("Origin", ()):
+    parsed = urlparse(str(origin).strip())
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+      return "origin mismatch"
+    default_port = 80 if parsed.scheme == "http" else 443
+    origin_hp = _split_host_port(parsed.netloc, default_port)
+    host_hp = _split_host_port(host, default_port)
+    if origin_hp is None or host_hp is None:
+      return "origin mismatch"
+    if origin_hp[1] != host_hp[1]:
+      return "origin mismatch"
+    if origin_hp[0] != host_hp[0] and not (_is_loopback_host(origin_hp[0]) and _is_loopback_host(host_hp[0])):
+      return "origin mismatch"
+  return None
+
+
+@web.middleware
+async def origin_csrf_mw(request, handler):
+  upgrade = request.headers.get("Upgrade", "").strip().lower()
+  is_ws = request.path.startswith("/ws/") or upgrade == "websocket"
+  if request.method in ("POST", "PUT", "PATCH", "DELETE") or is_ws:
+    reason = _check_same_origin(request.headers)
+    if reason is not None:
+      if is_ws:
+        return web.Response(status=403, text=reason)
+      return web.json_response({"ok": False, "error": reason}, status=403)
+  return await handler(request)
 
 
 # ===== request log middleware =====
@@ -121,7 +186,6 @@ async def on_startup(app: web.Application) -> None:
   if HAS_PARAMS:
     app["hb_task"] = asyncio.create_task(heartbeat_loop(app))
   app["git_status_task"] = asyncio.create_task(git_status_loop())
-  app["auto_update_task"] = asyncio.create_task(auto_update_loop())
   app["popular_value_upload_task"] = start_popular_value_upload(app)
   app["malloc_trim_task"] = asyncio.create_task(_malloc_trim_loop(app))
   app["settings_warm_task"] = asyncio.create_task(_warm_settings_cache())
@@ -193,16 +257,6 @@ async def on_cleanup(app: web.Application) -> None:
     except Exception:
       pass
 
-  auto_update_task = app.get("auto_update_task")
-  if auto_update_task:
-    auto_update_task.cancel()
-    try:
-      await auto_update_task
-    except asyncio.CancelledError:
-      pass
-    except Exception:
-      pass
-
   popular_value_upload_task = app.get("popular_value_upload_task")
   if popular_value_upload_task:
     popular_value_upload_task.cancel()
@@ -224,7 +278,7 @@ def make_app() -> web.Application:
   # keep their settings instead of seeing defaults once.
   migrate_legacy_ssikssik_state()
   app = web.Application(
-    middlewares=[log_mw, create_static_cache_middleware(str(WEB_DIR))],
+    middlewares=[log_mw, origin_csrf_mw, create_static_cache_middleware(str(WEB_DIR))],
     client_max_size=VISION_DIAG_UPLOAD_MAX_BYTES,
   )
   app.on_startup.append(on_startup)

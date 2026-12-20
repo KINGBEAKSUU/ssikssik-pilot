@@ -11,6 +11,7 @@ from openpilot.common.cached_params import CachedParams
 from openpilot.common.pid import MultiplicativeUnwindPID
 from openpilot.common.realtime import config_realtime_process, Priority, Ratekeeper
 from openpilot.common.swaglog import cloudlog
+from openpilot.common.time_helpers import boottime, boottime_ns
 import numpy as np
 from collections import deque
 
@@ -30,6 +31,7 @@ from openpilot.selfdrive.controls.lib.latcontrol_angle import LatControlAngle, S
 from openpilot.selfdrive.controls.lib.latcontrol_torque import LatControlTorque
 from openpilot.selfdrive.controls.lib.op10_autospeed import OP10_AUTOSPEED_PURE, read_op10_autospeed_mode
 from openpilot.selfdrive.controls.lib.longcontrol import LongControl, ev4_transition_inputs_fresh
+from openpilot.selfdrive.controls.lib.carrot_cruise import candidate as carrot_cruise_candidate, decel_only, uses_steering
 from openpilot.selfdrive.controls.lib.steer_ratio import resolve_vehicle_model_steer_ratio
 from openpilot.selfdrive.controls.lib.lateral_readiness import LateralStartupGate, lateral_vehicle_parameters
 
@@ -93,6 +95,7 @@ class Controls:
     self.desired_curvature_target = 0.0
     self.lateral_startup = LateralStartupGate()
     self.lateral_started = False
+    self.parallax_lat_active = False
 
     # VW MEB(ID.4/ID.5)에서만 사용. infiniteCable2 LatControlCurvature 정확 복제:
     # EnableCurvatureController=1(기본 ON) 상태의 곡률 폐루프 PID + useCarSteerCurvature 보정
@@ -234,15 +237,18 @@ class Controls:
     response_valid = (long_active and self.CP.carFingerprint == "KIA_EV4" and not self.force_decel() and
                       self.sm.all_checks(['longitudinalPlan', 'modelV2', 'carState', 'selfdriveState']) and
                       ev4_transition_inputs_fresh(long_plan, self.sm.logMonoTime['longitudinalPlan'],
-                                                  self.sm.logMonoTime['radarState'], time.monotonic_ns()))
+                                                  self.sm.logMonoTime['radarState'], boottime_ns()))
+    parallax = carrot_cruise_candidate(self.sm, CS, long_active, boottime(), self.params)
     accel, aTarget, jerk = self.LoC.update(
       long_active, CS, long_plan, pid_accel_limits, t_since_plan, self.sm['radarState'],
       lane_changing=model_v2.meta.laneChangeState != log.LaneChangeState.off,
       curve_kph=curve_speed_kph(get_ssikssik_man(self.sm)),
       plan_valid=response_valid,
+      parallax=parallax,
       radar_valid=self.sm.all_checks(['radarState']),
       radar_age=(self.sm.frame - self.sm.recv_frame['radarState']) * DT_CTRL,
     )
+    actuators.parallaxActive = self.LoC.parallax_trim > 0. if decel_only(parallax) else parallax is not None
     actuators.longControlState = self.LoC.long_control_state
     actuators.accel = float(accel)
     actuators.aTarget = float(aTarget)
@@ -275,8 +281,12 @@ class Controls:
 
     if self.narrow_curve is not None and not CC.latActive:
       self.narrow_curve.reset()
+    parallax_lat = uses_steering(parallax)
+    self.parallax_lat_active = parallax_lat
     if not CC.latActive:
       new_desired_curvature = self.curvature
+    elif parallax_lat and not self.op10_pure_mode:
+      new_desired_curvature = parallax.parallaxCurvature
     elif self.is_vw_meb or self.op10_pure_mode:
       new_desired_curvature = float(model_v2.action.desiredCurvature)
     else:
@@ -290,8 +300,7 @@ class Controls:
       # 무관한 독립 신호다. 종료 후 홀드오프·슬루 제한은 보정기 내부에서 처리한다.
       lane_changing = (model_v2.meta.desire != log.Desire.none
                        or model_v2.meta.laneChangeState != log.LaneChangeState.off
-                       or CS.leftBlinker or CS.rightBlinker
-                       or getattr(self.sm['carrotMan'], 'atc_active', False))
+                       or CS.leftBlinker or CS.rightBlinker)
       clamp_kappa = self.clamp_steer_corrector.update(model_v2, CS.vEgo, lane_changing)
       # Snapshot only this cycle's slew clock. A bypass must not reuse the previous correction.
       if self.CP.carFingerprint == "KIA_EV4":
@@ -302,7 +311,7 @@ class Controls:
       lane_avoidance = lat_plan.laneAvoidance
       if (lane_avoidance.applyEnabled and self.sm.valid['lateralPlan'] and not lane_changing
           and not (CS.steeringPressed or CS.brakePressed or CS.gasPressed)
-          and 0 <= time.monotonic() - self.sm.logMonoTime['lateralPlan'] * 1e-9 <= 0.20
+          and 0 <= boottime() - self.sm.logMonoTime['lateralPlan'] * 1e-9 <= 0.20
           and abs(self.sm.logMonoTime['modelV2'] - lat_plan.modelMonoTime) <= 150_000_000
           and lane_avoidance.side in (-1, 1) and 0.0 < lane_avoidance.strength <= 1.0
           and math.isfinite(lane_avoidance.approachStart)):
@@ -325,7 +334,7 @@ class Controls:
       new_desired_curvature = smooth_value(target_curvature, self.desired_curvature, laneless_tau)
 
     # Rust lagd measures from the unsmoothed request. Keep the actual controller output unchanged.
-    self.desired_curvature_target = float(target_curvature if CC.latActive and not self.is_vw_meb and not self.op10_pure_mode else new_desired_curvature)
+    self.desired_curvature_target = float(target_curvature if CC.latActive and not self.is_vw_meb and not parallax_lat and not self.op10_pure_mode else new_desired_curvature)
 
     # 횡가속/저크 한도는 ej 탭 파라미터에서 매 사이클 읽는다 (실시간 조절 가능).
     # 파일이 없으면 등록 기본값, 구 빌드에서는 상수 기본값으로 동작한다.
@@ -341,7 +350,7 @@ class Controls:
                       or model_v2.meta.desire != log.Desire.none
                       or model_v2.meta.laneChangeState != log.LaneChangeState.off)
     entry_lead = self.entry_lead_corrector.update(self.desired_curvature, CS.vEgo,
-                                                  CC.latActive and not self.is_vw_meb and not self.op10_pure_mode, entry_suppress)
+                                                  CC.latActive and not self.is_vw_meb and not parallax_lat and not self.op10_pure_mode, entry_suppress)
     if self.narrow_curve is not None and not self.op10_pure_mode:
       entry_lead = self.narrow_curve.scale_lead(entry_lead, entry_weight, CS.vEgo, DT_CTRL)
 
@@ -607,7 +616,7 @@ class Controls:
     # prompt(띵) 사운드를 울린다. MEB/조향 비활성에서는 보정기가
     # 돌지 않으므로 플래그를 강제로 내린다 (stale True 방지).
     cs.clampSteerActive = bool(self.clamp_steer_corrector.alert_active and CC.latActive and
-                               not self.is_vw_meb)
+                               not self.is_vw_meb and not self.parallax_lat_active)
     self.pm.send('controlsState', dat)
 
     # carControl

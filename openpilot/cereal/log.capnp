@@ -177,6 +177,10 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     jetlinkSwitching @140;
     checkExitLane @141;
     checkRouteGuidance @142;
+    jetlinkLost @143;
+    stockSccLeadFrozen @144;
+    stockSccLeadUnavailable @145;
+    stockFcaFault @146;
 
     soundsUnavailableDEPRECATED @47;
   }
@@ -1010,6 +1014,20 @@ struct ControlsState @0x97ff69c53601abf1 {
   }
 }
 
+struct JetlinkFrameStatus {
+  source @0 :Source;
+  phase @1 :Text;
+  lossLatched @2 :Bool;
+  generation @3 :Text;
+  frameId @4 :UInt32;
+  executionMs @5 :Float32;
+  validated @6 :Bool;
+  enum Source {
+    native @0;
+    jetlink @1;
+  }
+}
+
 struct DrivingModelData {
   frameId @0 :UInt32;
   frameIdExtra @1 :UInt32;
@@ -1087,6 +1105,33 @@ struct ModelDataV2 {
   action @26: Action;
   jetlinkBig @27 :Bool;
   jetlinkState @28 :Text;
+  jetlink @29 :JetlinkFrameStatus;
+  parallaxHead @30 :Text; # actual Jetlink prediction for this frame, empty for history-only or stock
+
+  # the Parallax head's lane lines, road edges and leads (trained on the driving model's), for the UI only: no other process reads them
+  parallaxScene @31 :ParallaxScene;
+
+  struct ParallaxScene {
+    x @0 :List(Float32);  # metres ahead of each point
+    # 4 lines (far left, left, right, far right) x len(x) points, flattened by line: y right (m) and its std
+    laneLinesY @1 :List(Float32);
+    laneLineStds @2 :List(Float32);
+    laneLineProbs @3 :List(Float32);
+    # 2 road edges (left, right) x len(x) points, flattened by edge
+    roadEdgesY @4 :List(Float32);
+    roadEdgeStds @5 :List(Float32);
+    leads @6 :List(Lead);
+
+    struct Lead {
+      prob @0 :Float32;
+      t @1 :List(Float32);  # seconds from the frame
+      x @2 :List(Float32);  # m ahead
+      y @3 :List(Float32);  # m, right positive
+      v @4 :List(Float32);  # m/s
+      a @5 :List(Float32);  # m/s^2
+    }
+  }
+
 
   lateralPlannerSolutionDEPRECATED @25: Deprecated.LateralPlannerSolution;
 
@@ -1205,6 +1250,12 @@ struct ModelDataV2 {
     desiredAcceleration @1 :Float32;
     shouldStop @2 :Bool;
     desiredVelocity @3 :Float32;
+    # Optional control candidate. Preserve the stock action for fallback and planners.
+    parallaxMode @4 :UInt8;
+    parallaxAcceleration @5 :Float32;
+    parallaxCurvature @6 :Float32;
+    parallaxShouldStop @7 :Bool;
+    parallaxSection @8 :UInt8; # echo the selected mode 3 section to reject late replies
   }
 
   deprecated :group {

@@ -9,7 +9,10 @@ import types
 
 import pytest
 
-from openpilot.selfdrive.ssikssik.server.services.git_config import prepare_git_pull, repair_git_config
+from openpilot.selfdrive.ssikssik.server.services import git_config, git_status, git_transfer
+from openpilot.selfdrive.ssikssik.server.services.git_config import (
+  fetch_all_commands, fetch_branch_commands, prepare_git_pull, repair_git_config, list_remote_refs,
+)
 
 
 def git(repo, *args, check=True):
@@ -20,7 +23,11 @@ def git(repo, *args, check=True):
 
 
 @pytest.fixture(autouse=True)
-def isolated_git(monkeypatch):
+def isolated_git(monkeypatch, tmp_path):
+  monkeypatch.setattr(git_transfer, "PARAMS_DIR", tmp_path)
+  (tmp_path / "IsOffroad").write_bytes(b"1")
+  (tmp_path / "IsOnroad").write_bytes(b"0")
+  git_status.clear_git_status_cache()
   monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
   monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
   monkeypatch.setenv("GIT_TERMINAL_PROMPT", "0")
@@ -44,8 +51,6 @@ def checkout(tmp_path, branch="carrot-wip"):
 
 
 def test_history_commit_uses_only_the_displayed_revision_and_preserves_body(tmp_path, monkeypatch):
-  from openpilot.selfdrive.ssikssik.server.services import git_status
-
   seed, _, _ = checkout(tmp_path, "main")
   git(seed, "commit", "--allow-empty", "-qm", "Improve <history>", "-m", "First line\n\n둘째 줄\t유지")
   monkeypatch.setattr(git_status, "REPO_DIR", str(seed))
@@ -61,8 +66,6 @@ def test_history_commit_uses_only_the_displayed_revision_and_preserves_body(tmp_
 
 
 def test_pending_commits_preview_only_reads_incoming_history(tmp_path, monkeypatch):
-  from openpilot.selfdrive.ssikssik.server.services import git_status
-
   seed, remote, device = checkout(tmp_path, "main")
   git(seed, "commit", "--allow-empty", "-qm", "웹 설정 <변경>", "-m", "첫 줄\n\n다음 줄\t상세")
   git(seed, "push", str(remote), "main")
@@ -202,14 +205,14 @@ def test_detached_head_remains_detached(tmp_path):
 def test_fetch_failure_does_not_reconnect_upstream(tmp_path, monkeypatch):
   _, _, device = checkout(tmp_path)
   git(device, "config", "branch.carrot-wip.merge", "refs/heads/deleted")
-  real_run = subprocess.run
+  original = git_config.run_transfer
 
-  def fail_fetch(argv, **kwargs):
+  def fail_fetch(repo, argv, timeout):
     if argv[:2] == ["git", "fetch"]:
-      return subprocess.CompletedProcess(argv, 1, "", "fetch failed")
-    return real_run(argv, **kwargs)
+      return 1, "fetch failed"
+    return original(repo, argv, timeout)
 
-  monkeypatch.setattr(subprocess, "run", fail_fetch)
+  monkeypatch.setattr(git_config, "run_transfer", fail_fetch)
   rc, output = repair_git_config(str(device))
   assert rc != 0
   assert "fetch failed" in output
@@ -261,6 +264,15 @@ def web_dispatcher(tmp_path, monkeypatch):
     dispatcher.jobs.append(job, out)
     return rc
 
+  real_popen = subprocess.Popen
+
+  def popen(argv, **kwargs):
+    if kwargs.get("cwd") == "/data/openpilot":
+      kwargs["cwd"] = str(device)
+      commands.append(argv)
+    return real_popen(argv, **kwargs)
+
+  monkeypatch.setattr(subprocess, "Popen", popen)
   monkeypatch.setattr(subprocess, "run", run)
   monkeypatch.setattr(dispatcher.jobs, "capture_exec", capture)
   monkeypatch.setattr(dispatcher.jobs, "stream_exec", stream)
@@ -354,12 +366,26 @@ def test_web_reset_repairs_migration_before_requested_reset(web_dispatcher, api,
   git(device, "config", "branch.carrot-wip.merge", "refs/heads/release-tizi-staging")
   (device / "version.txt").write_text("user change\n")
 
-  result = dispatch(dispatcher, api, "git_reset", mode=mode, target="HEAD")
+  result = dispatch(dispatcher, api, "git_reset", mode=mode, target="origin/carrot-wip")
 
   assert result["ok"], result
   assert git(device, "rev-parse", "--abbrev-ref", "@{upstream}") == "origin/carrot-wip"
   fetch = ["git", "fetch", "--prune", "--no-recurse-submodules", "origin", "+refs/heads/carrot-wip:refs/remotes/origin/carrot-wip"]
-  assert commands.index(fetch) < commands.index(["git", "reset", f"--{mode}", "HEAD"])
+  assert commands.index(fetch) < commands.index(["git", "reset", f"--{mode}", "origin/carrot-wip"])
+  assert (device / "version.txt").read_text() == ("new\n" if mode == "hard" else "user change\n")
+
+
+@pytest.mark.parametrize("api", ["job", "sync"])
+@pytest.mark.parametrize("mode", ["hard", "mixed", "soft"])
+def test_web_reset_head_only_uses_local_checkout(web_dispatcher, api, mode):
+  dispatcher, device, commands = web_dispatcher
+  git(device, "remote", "set-url", "origin", str(device / "offline.git"))
+  before = git(device, "show-ref")
+  (device / "version.txt").write_text("user change\n")
+  result = dispatch(dispatcher, api, "git_reset", mode=mode, target="HEAD")
+  assert result["ok"], result
+  assert not any(cmd[:2] in (["git", "fetch"], ["git", "ls-remote"]) for cmd in commands)
+  assert git(device, "show-ref") == before
   assert (device / "version.txt").read_text() == ("old\n" if mode == "hard" else "user change\n")
 
 
@@ -380,7 +406,7 @@ def test_web_repair_failure_does_not_reset_or_pull(web_dispatcher, api, action):
   dispatcher, device, commands = web_dispatcher
   git(device, "remote", "set-url", "origin", str(device / "missing.git"))
   (device / "version.txt").write_text("keep my changes\n")
-  result = dispatch(dispatcher, api, action, mode="hard", target="HEAD")
+  result = dispatch(dispatcher, api, action, mode="hard", target="origin/carrot-wip")
   assert not result["ok"], result
   assert not any(cmd[:2] in (["git", "reset"], ["git", "pull"]) for cmd in commands)
   assert (device / "version.txt").read_text() == "keep my changes\n"
@@ -451,45 +477,30 @@ def test_ambiguous_tracking_without_exact_branch_does_not_guess_model(tmp_path):
   assert git(device, "rev-parse", "HEAD") == before
 
 
-def test_auto_update_repairs_tracking_and_ignores_unrelated_fetch(web_dispatcher, monkeypatch):
-  from openpilot.selfdrive.ssikssik.server.services import auto_update, git_status
-
-  _, device, commands = web_dispatcher
+def test_status_uses_live_branch_without_fetch_or_ref_changes(web_dispatcher, monkeypatch):
+  _, device, _ = web_dispatcher
   expected = add_other_model(device)
   git(device, "config", "--add", "branch.carrot-wip.merge", "refs/heads/carrot-other")
-  events = []
+  monkeypatch.setattr(git_status, "REPO_DIR", str(device))
+  before = git(device, "show-ref")
+  for force in (False, True):
+    status = asyncio.run(git_status.get_git_status(force=force))
+    assert status["state"] == "ok" and status["available"], status
+    assert status["target_head"] == expected and status["head"] != expected
+    assert not status["counts_known"] and status["behind"] == status["ahead"] == 0
+    assert asyncio.run(git_status.pending_commits(status)) == []
+    assert git(device, "show-ref") == before
+    assert not (device / ".git/FETCH_HEAD").exists()
+    assert git(device, "cat-file", "-e", expected, check=False).returncode != 0
 
-  async def run_git(args, timeout=10):  # noqa: ASYNC109 -- matches the production Git adapter
-    proc = await asyncio.to_thread(subprocess.run, ["git", *args], cwd="/data/openpilot", capture_output=True, text=True, timeout=timeout)
-    return proc.returncode, (proc.stdout + proc.stderr).strip()
-
-  async def notify(head):
-    pass
-
-  def prepare(repo):
-    result = prepare_git_pull(repo)
-    git(device, "fetch", "origin", "carrot-wip", "carrot-other")
-    return result
-
-  monkeypatch.setattr(git_status, "_git", run_git)
-  monkeypatch.setattr(auto_update, "_git", run_git)
-  monkeypatch.setattr(auto_update, "get_git_status", git_status._read_status)
-  monkeypatch.setattr(auto_update, "prepare_git_pull", prepare)
-  monkeypatch.setattr(auto_update, "read_auto_update_state", dict)
-  monkeypatch.setattr(auto_update, "write_auto_update_event", lambda status, **fields: events.append(status) or {"status": status})
-  monkeypatch.setattr(auto_update, "_set_auto_update_alert", lambda *args: None)
-  monkeypatch.setattr(auto_update, "write_git_pull_time", lambda: None)
-  monkeypatch.setattr(auto_update, "_notify_cwp", notify)
-  monkeypatch.setattr(auto_update, "_last_pull_at", float("-inf"))
-  assert asyncio.run(auto_update._attempt_update(types.SimpleNamespace(ready=lambda: True))) == (True, True, expected)
-  assert events == ["pulling", "updated"]
-  assert git(device, "rev-parse", "HEAD") == expected
-  assert not (device / "other-model.txt").exists()
-  assert ["git", "merge", "--ff-only", expected] in commands
+  git(device, "fetch", "origin", "carrot-wip")
+  status = asyncio.run(git_status.get_git_status(force=True))
+  assert status["counts_known"] and status["behind"] == 1
+  assert len(asyncio.run(git_status.pending_commits(status))) == 1
+  assert git(device, "rev-parse", "HEAD") != expected
 
 
 def test_recovery_pull_uses_same_selected_branch_repair(tmp_path, monkeypatch):
-  from openpilot.selfdrive.ssikssik.server.services import git_config
   _, _, device = checkout(tmp_path)
   expected = add_other_model(device)
   git(device, "config", "--add", "branch.carrot-wip.merge", "refs/heads/carrot-other")
@@ -516,14 +527,14 @@ def test_duplicate_tracking_is_not_repaired_before_successful_fetch(tmp_path, mo
   add_other_model(device)
   git(device, "config", "--add", "branch.carrot-wip.merge", "refs/heads/carrot-other")
   before = (device / ".git/config").read_bytes()
-  original = subprocess.run
+  original = git_config.run_transfer
 
-  def fail_fetch(args, **kwargs):
-    if args[:2] == ["git", "fetch"]:
-      return subprocess.CompletedProcess(args, 1, "", "offline")
-    return original(args, **kwargs)
+  def fail_fetch(repo, argv, timeout):
+    if argv[:2] == ["git", "fetch"]:
+      return 1, "fetch failed"
+    return original(repo, argv, timeout)
 
-  monkeypatch.setattr(subprocess, "run", fail_fetch)
+  monkeypatch.setattr(git_config, "run_transfer", fail_fetch)
   rc, output, target = prepare_git_pull(str(device))
   assert rc != 0 and not target, output
   assert (device / ".git/config").read_bytes() == before
@@ -541,3 +552,351 @@ def test_pull_refuses_divergence_without_merging_other_history(web_dispatcher, a
   result = dispatch(dispatcher, api, "git_pull")
   assert not result["ok"], result
   assert git(device, "rev-parse", "HEAD") == before
+
+
+FETCH_ALL = ["git", "fetch", "--all", "--prune"]
+
+
+def shallow_layout(device):
+  """Depth-1 device on carrot-wip; upstream then adds a merge, a long side line and branches on/ahead of the new tip."""
+  seed, remote = device.parent / "seed", device.parent / "origin.git"
+  git(device, "config", "--replace-all", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+
+  def commit(name):
+    (seed / f"{name}.txt").write_text(f"{name}\n")
+    git(seed, "add", f"{name}.txt")
+    git(seed, "commit", "-qm", name)
+
+  git(seed, "checkout", "-q", "-b", "long-line", "HEAD~1")
+  for i in range(30):
+    commit(f"long{i}")
+  git(seed, "checkout", "-q", "-b", "feature", "carrot-wip")
+  commit("feature")
+  git(seed, "checkout", "-q", "carrot-wip")
+  git(seed, "merge", "-q", "--no-ff", "-m", "merge feature", "feature")
+  # Fetched with --depth=1 these two would be marked shallow and cut HEAD off the tracked tip.
+  git(seed, "branch", "same-as-tip")
+  git(seed, "branch", "mid", "HEAD~1")
+  git(seed, "checkout", "-q", "-b", "ahead")
+  commit("ahead")
+  git(seed, "checkout", "-q", "carrot-wip")
+  git(seed, "push", "-q", str(remote), "--all")
+  fork = device.parent / "fork.git"
+  git(device.parent, "clone", "-q", "--bare", str(remote), str(fork))
+  git(device, "remote", "add", "fork", fork.as_uri())
+  return seed, {"origin": remote, "fork": fork}, device
+
+
+def run_steps(device, steps):
+  for argv in steps:
+    proc = subprocess.run(argv, cwd=device, capture_output=True, text=True, timeout=60)
+    assert proc.returncode == 0, (argv, proc.stdout + proc.stderr)
+
+
+def has_ref(device, ref):
+  return git(device, "rev-parse", "--verify", "--quiet", ref, check=False).returncode == 0
+
+
+def missing_objects(device, seed, *branches):
+  shas = "".join(git(seed, "rev-parse", branch) + "\n" for branch in branches)
+  proc = subprocess.run(["git", "cat-file", "--batch-check"], cwd=device, input=shas, capture_output=True, text=True)
+  return all(line.endswith(" missing") for line in proc.stdout.splitlines())
+
+
+def push_commit(seed, remote, name):
+  (seed / f"{name}.txt").write_text(f"{name}\n")
+  git(seed, "add", f"{name}.txt")
+  git(seed, "commit", "-qm", name)
+  git(seed, "push", "-q", str(remote), "carrot-wip")
+
+
+FOREIGN = ("long-line", "feature", "same-as-tip", "mid", "ahead")
+
+
+def test_fetch_all_commands_keep_full_clone_command(tmp_path):
+  _, remote, _ = checkout(tmp_path)
+  full = tmp_path / "full"
+  git(tmp_path, "clone", "-q", remote.as_uri(), str(full))
+  for command in (FETCH_ALL, ["git", "fetch", "origin", "--prune", "--force"]):
+    assert list(fetch_all_commands(str(full), command)) == [command]
+  assert list(fetch_branch_commands(str(full), "origin", "never-fetched")) == []
+  assert list_remote_refs(str(full)) == (0, "origin/carrot-wip")
+
+
+@pytest.mark.parametrize("upstream", ["origin", "fork", "detached"])
+def test_fetch_all_commands_shallow_clone_fetches_only_tracked_upstreams(tmp_path, upstream):
+  # 12-08 device: even depth-1 tips of the old foreign branches were 210 MB and timed out; none may be downloaded.
+  _, _, device = checkout(tmp_path)
+  seed, remotes, _ = shallow_layout(device)
+  head = git(device, "rev-parse", "HEAD")
+  for name in remotes:
+    git(device, "update-ref", f"refs/remotes/{name}/gone", head)
+  if upstream == "detached":
+    git(device, "checkout", "-q", "--detach")
+  else:
+    git(device, "config", "branch.carrot-wip.remote", upstream)
+
+  run_steps(device, fetch_all_commands(str(device), FETCH_ALL))
+
+  for name in remotes:
+    assert not has_ref(device, f"refs/remotes/{name}/gone")
+    assert not any(has_ref(device, f"refs/remotes/{name}/{foreign}") for foreign in FOREIGN)
+  assert missing_objects(device, seed, "long-line", "ahead")
+  tracked = "origin" if upstream == "detached" else upstream
+  assert git(device, "rev-parse", f"refs/remotes/{tracked}/carrot-wip") == git(seed, "rev-parse", "carrot-wip")
+  if upstream == "detached":
+    assert git(device, "rev-parse", "HEAD") == head
+    return
+  git(device, "merge", "-q", "--ff-only", "@{upstream}")
+  assert git(device, "rev-parse", "HEAD") == git(seed, "rev-parse", "carrot-wip")
+  push_commit(seed, remotes[upstream], "next")
+  git(device, "pull", "-q", "--ff-only")
+  assert git(device, "rev-parse", "HEAD") == git(seed, "rev-parse", "carrot-wip")
+
+
+@pytest.mark.parametrize("api", ["job", "sync"])
+def test_web_branch_list_on_shallow_clone_lists_ls_remote_without_download(web_dispatcher, api):
+  dispatcher, device, commands = web_dispatcher
+  seed, remotes, _ = shallow_layout(device)
+  result = dispatch(dispatcher, api, "git_branch_list")
+  assert result["ok"], result
+  assert not any(cmd[:2] == ["git", "fetch"] for cmd in commands)
+  advertised = {f"{name}/{line.split(chr(9))[1].removeprefix('refs/heads/')}"
+                for name in remotes for line in git(device, "ls-remote", "--heads", name).splitlines()}
+  assert len(advertised) == 12
+  assert set(result["branches"]) == advertised | {"carrot-wip"}
+  assert not has_ref(device, "refs/remotes/origin/long-line") and not has_ref(device, "refs/remotes/fork/ahead")
+  assert missing_objects(device, seed, "long-line", "ahead")
+  result = dispatch(dispatcher, api, "git_pull")
+  assert result["ok"], result
+  assert git(device, "rev-parse", "HEAD") == git(seed, "rev-parse", "carrot-wip")
+
+
+@pytest.mark.parametrize("api", ["job", "sync"])
+@pytest.mark.parametrize("branch", ["ahead", "same-as-tip"])
+def test_web_checkout_never_fetched_branch_on_shallow_clone(web_dispatcher, api, branch):
+  dispatcher, device, _ = web_dispatcher
+  seed, remotes, _ = shallow_layout(device)
+  result = dispatch(dispatcher, api, "git_checkout", branch=f"origin/{branch}", kind="remote", remote="origin", name=branch)
+  assert result["ok"], result
+  assert git(device, "branch", "--show-current") == branch
+  assert git(device, "rev-parse", "HEAD") == git(seed, "rev-parse", branch)
+  assert git(device, "rev-parse", "--abbrev-ref", "@{upstream}") == f"origin/{branch}"
+  assert missing_objects(device, seed, "long-line")
+  shallow = (device / ".git/shallow").read_text()
+  if branch == "ahead":
+    assert git(device, "rev-list", "--count", "HEAD") == "1"
+  else:
+    # Its commit was already complete (tracked tip): a depth-1 fetch would have cut carrot-wip's pull below.
+    assert git(device, "rev-parse", "HEAD") not in shallow
+
+  push_commit(seed, remotes["origin"], "while-away")
+  result = dispatch(dispatcher, api, "git_checkout", branch="carrot-wip", kind="local", name="carrot-wip")
+  assert result["ok"], result
+  result = dispatch(dispatcher, api, "git_pull")
+  assert result["ok"], result
+  assert git(device, "rev-parse", "HEAD") == git(seed, "rev-parse", "carrot-wip")
+
+
+@pytest.mark.parametrize("api", ["job", "sync"])
+def test_web_repo_preview_leaves_tracking_untouched_until_manual_pull(web_dispatcher, api):
+  dispatcher, device, _ = web_dispatcher
+  seed, remotes, _ = shallow_layout(device)
+  git(device, "config", f"url.{remotes['origin'].as_uri()}.insteadOf", "https://github.com/ajouatom/openpilot.git")
+  git(device, "update-ref", "-d", "refs/remotes/origin/carrot-wip")
+  git(device, "update-ref", "refs/remotes/origin/gone", "HEAD")
+  result = dispatch(dispatcher, api, "git_reset_repo_fetch")
+  assert result["ok"], result
+  assert not has_ref(device, "refs/remotes/origin/carrot-wip")
+  assert has_ref(device, "refs/remotes/origin/gone") and not has_ref(device, "refs/remotes/origin/long-line")
+  assert missing_objects(device, seed, "long-line", "ahead")
+  result = dispatch(dispatcher, api, "git_pull")
+  assert result["ok"], result
+  assert git(device, "rev-parse", "HEAD") == git(seed, "rev-parse", "carrot-wip")
+
+
+def test_fetch_all_commands_switch_away_and_back_keeps_pull_working(tmp_path):
+  # Review 12-08: on X, a fetch-all took origin/carrot-wip at depth 1 and the left-behind carrot-wip could no longer ff.
+  seed, remote, device = checkout(tmp_path)
+  git(device, "config", "--replace-all", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+  git(seed, "checkout", "-q", "-b", "X")
+  (seed / "x.txt").write_text("x\n")
+  git(seed, "add", "x.txt")
+  git(seed, "commit", "-qm", "x")
+  git(seed, "push", "-q", str(remote), "X")
+  git(seed, "checkout", "-q", "carrot-wip")
+
+  run_steps(device, fetch_all_commands(str(device), FETCH_ALL))
+  assert not has_ref(device, "refs/remotes/origin/X")
+  git(device, "merge", "-q", "--ff-only", "origin/carrot-wip")
+  run_steps(device, fetch_branch_commands(str(device), "origin", "X"))
+  git(device, "switch", "-q", "-c", "X", "--track", "origin/X")
+  (seed / "version.txt").write_text("newer\n")
+  git(seed, "commit", "-qam", "upstream moves while the device is on X")
+  git(seed, "push", "-q", str(remote), "carrot-wip")
+  run_steps(device, fetch_all_commands(str(device), FETCH_ALL))
+  git(device, "switch", "-q", "carrot-wip")
+  git(device, "merge", "-q", "--ff-only", "origin/carrot-wip")
+  assert git(device, "rev-parse", "HEAD") == git(seed, "rev-parse", "carrot-wip")
+
+
+@pytest.mark.parametrize("api", ["job", "sync"])
+def test_web_repo_reset_on_shallow_clone_lists_server_branches_and_uses_current_tips(web_dispatcher, api):
+  # Review 12-08: the reset list came from `git branch -r` (only fetched refs) and a stale foreign ref reset to an old commit.
+  dispatcher, device, _ = web_dispatcher
+  seed, remotes, _ = shallow_layout(device)
+  git(device, "config", f"url.{remotes['origin'].as_uri()}.insteadOf", "https://github.com/ajouatom/openpilot.git")
+  result = dispatch(dispatcher, api, "git_reset_repo_fetch")
+  assert result["ok"], result
+  server = {line.split("\t")[1].removeprefix("refs/heads/") for line in git(device, "ls-remote", "--heads", "origin").splitlines()}
+  assert set(result["branches"]) == server
+  git(device, "update-ref", "refs/remotes/origin/mid", git(device, "rev-parse", "HEAD"))  # left over, older than the server's mid
+  for branch in ("ahead", "mid"):
+    result = dispatch(dispatcher, api, "git_reset_repo_checkout", branch=branch)
+    assert result["ok"], result
+    assert git(device, "rev-parse", "HEAD") == git(seed, "rev-parse", branch)
+
+
+@pytest.mark.parametrize("api", ["job", "sync"])
+def test_full_clone_listing_reads_live_refs_without_updating_local_data(web_dispatcher, api):
+  dispatcher, device, commands = web_dispatcher
+  git(device, "fetch", "--unshallow", "origin")
+  seed = device.parent / "seed"
+  remote = device.parent / "origin.git"
+  push_commit(seed, remote, "new-remote-only")
+  git(seed, "push", str(remote), "HEAD:refs/heads/remote-only")
+  before = git(device, "show-ref")
+  result = dispatch(dispatcher, api, "git_branch_list")
+  assert result["ok"] and "origin/remote-only" in result["branches"], result
+  assert git(device, "show-ref") == before
+  assert not any(argv[:2] == ["git", "fetch"] for argv in commands)
+  assert missing_objects(device, seed, "HEAD")
+
+
+@pytest.mark.parametrize("api", ["job", "sync"])
+def test_non_offroad_blocks_status_and_manual_git_before_any_commands(web_dispatcher, tmp_path, api):
+  dispatcher, _, commands = web_dispatcher
+  for off, on in [(b"0", b"1"), (b"1", b"1"), (b"1", b""), (b"", b"0"), (b"1", b"bad")]:
+    (tmp_path / "IsOffroad").write_bytes(off)
+    (tmp_path / "IsOnroad").write_bytes(on)
+    assert asyncio.run(git_status.get_git_status(force=True))["state"] == "onroad"
+    for action in ("git_branch_list", "git_reset_repo_fetch", "git_pull", "git_sync", "git_checkout"):
+      assert not dispatch(dispatcher, api, action)["ok"]
+  assert not commands
+
+
+def test_failed_status_checks_back_off_even_with_forced_refresh(monkeypatch, tmp_path):
+  from openpilot.common import repo_update
+  monkeypatch.setattr(repo_update, "LOCK_PATH", str(tmp_path / "repo.lock"))
+  clock = 100.0
+  calls = []
+
+  async def read():
+    calls.append(clock)
+    if len(calls) == 7:
+      return {"state": "ok", "checked_at": int(clock)}
+    return git_status._error_state("network timeout", state="fetch_error")
+
+  monkeypatch.setattr(git_status, "time", types.SimpleNamespace(monotonic=lambda: clock, time=lambda: clock))
+  monkeypatch.setattr(git_status, "_read_status", read)
+  for count, delay in enumerate((120, 240, 480, 960, 1800, 1800), 1):
+    status = asyncio.run(git_status.get_git_status(force=True))
+    assert status["counts_known"] is False
+    assert status["retry_at"] == clock + delay
+    clock += delay - 1
+    assert asyncio.run(git_status.get_git_status(force=True)) == status
+    assert len(calls) == count
+    clock += 1
+  assert asyncio.run(git_status.get_git_status())["state"] == "ok"
+  assert asyncio.run(git_status.get_git_status(force=True))["retry_at"] == clock + 120
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX process groups")
+@pytest.mark.parametrize("exit_reason", ["timeout", "onroad", "cancel"])
+def test_fetch_shutdown_reaps_transport_and_only_its_temporary_pack(tmp_path, monkeypatch, exit_reason):
+  packs = tmp_path / ".git/objects/pack"
+  packs.mkdir(parents=True)
+  existing = packs / "tmp_pack_ab12CD"
+  existing.write_bytes(b"do not touch")
+  candidate = packs / "tmp_pack_ef34GH"
+  fake = tmp_path / "git"
+  fake.write_text("""#!/bin/sh
+set -eu
+echo partial > .git/objects/pack/tmp_pack_ef34GH
+echo unrelated > .git/objects/pack/pack-untouched.pack
+(sleep 2; echo orphaned > escaped) &
+echo ready > started
+wait
+""")
+  fake.chmod(0o755)
+  monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
+  monkeypatch.setattr(git_transfer, "git_process_running", lambda: False)
+
+  async def interrupt():
+    timeout = 1.0 if exit_reason == "timeout" else 10
+    task = asyncio.create_task(git_transfer.transfer_thread(git_transfer.run_transfer, str(tmp_path), ["git", "fetch"], timeout))
+    for _ in range(220):
+      if (tmp_path / "started").exists():
+        break
+      await asyncio.sleep(0.01)
+    assert (tmp_path / "started").exists()
+    if exit_reason == "cancel":
+      task.cancel()
+      with pytest.raises(asyncio.CancelledError):
+        await task
+    else:
+      if exit_reason == "onroad":
+        (tmp_path / "IsOnroad").write_bytes(b"1")
+      assert (await task)[0] == (124 if exit_reason == "timeout" else 125)
+    await asyncio.sleep(2.1)
+    assert not (tmp_path / "escaped").exists()
+
+  asyncio.run(interrupt())
+  assert not candidate.exists()
+  assert existing.read_bytes() == b"do not touch"
+  assert (packs / "pack-untouched.pack").is_file()
+
+
+def test_failed_pack_cleanup_preserves_uncertain_files(tmp_path, monkeypatch):
+  victim = tmp_path / "tmp_pack_a23b4z"
+  other = tmp_path / "tmp_pack_ABC123"
+  victim.write_bytes(b"keep")
+  monkeypatch.setattr(git_transfer, "git_process_running", lambda: True)
+  git_transfer._cleanup_failed_pack(tmp_path, set())
+  assert victim.is_file()
+  monkeypatch.setattr(git_transfer, "git_process_running", lambda: False)
+  other.write_bytes(b"concurrent")
+  git_transfer._cleanup_failed_pack(tmp_path, set())
+  assert other.exists() and victim.exists()
+  other.unlink()
+  other.symlink_to(victim)
+  git_transfer._cleanup_failed_pack(tmp_path, {victim.name})
+  assert other.is_symlink() and victim.exists()
+
+
+def test_periodic_status_never_materializes_a_promisor_commit(web_dispatcher, monkeypatch):
+  from openpilot.selfdrive.ssikssik.server.services import web_settings
+
+  _, device, _ = web_dispatcher
+  git(device, "config", "remote.origin.promisor", "true")
+  git(device, "config", "remote.origin.partialclonefilter", "blob:none")
+  before = git(device, "count-objects", "-v")
+  monkeypatch.setattr(web_settings, "read_web_settings", lambda: {"auto_update_git_pull": True})
+  monkeypatch.setattr(git_status, "REPO_DIR", str(device))
+
+  async def sample():
+    loop = asyncio.create_task(git_status.git_status_loop(initial_delay=0))
+    try:
+      async with asyncio.timeout(10):
+        while git_status._cache is None:
+          await asyncio.sleep(0.01)
+      return await git_status.get_git_status()
+    finally:
+      loop.cancel()
+      with pytest.raises(asyncio.CancelledError):
+        await loop
+
+  result = asyncio.run(sample())
+  assert result["state"] == "ok" and not result["counts_known"], result
+  assert git(device, "count-objects", "-v") == before
+  assert not (device / ".git/FETCH_HEAD").exists()

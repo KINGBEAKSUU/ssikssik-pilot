@@ -118,13 +118,20 @@ uint16_t current_safety_param = 0;
 static const safety_hooks *current_hooks = &nooutput_hooks;
 safety_config current_safety_config;
 
+static uint32_t _prev_msgvalid_print_us = 0U;
+static bool _prev_msgvalid_printed = false;
 static bool is_msg_valid(RxCheck addr_list[], int index) {
   bool valid = true;
   if (index != -1) {
     if (!addr_list[index].status.valid_checksum || !addr_list[index].status.valid_quality_flag || (addr_list[index].status.wrong_counters >= MAX_WRONG_COUNTERS)) {
       valid = false;
       controls_allowed = false;
-      print("controls_allowed(msgvalid) = false\n");
+      const uint32_t now_us = microsecond_timer_get();
+      if (!_prev_msgvalid_printed || (get_ts_elapsed(now_us, _prev_msgvalid_print_us) >= 1000000U)) {
+        _prev_msgvalid_print_us = now_us;
+        _prev_msgvalid_printed = true;
+        print("controls_allowed(msgvalid) = false\n");
+      }
     }
   }
   return valid;
@@ -170,9 +177,10 @@ static void update_addr_timestamp(RxCheck addr_list[], int index) {
 
 static void update_counter(RxCheck addr_list[], int index, uint8_t counter) {
   if (index != -1) {
-    uint8_t expected_counter = (addr_list[index].status.last_counter + 1U) % (addr_list[index].msg[addr_list[index].status.index].max_counter + 1U);
-    uint8_t expected_counter2 = (addr_list[index].status.last_counter + 2U) % (addr_list[index].msg[addr_list[index].status.index].max_counter + 1U);
-    addr_list[index].status.wrong_counters += (expected_counter == counter || expected_counter2 == counter) ? -1 : 1;
+    const uint16_t mod = (uint16_t)addr_list[index].msg[addr_list[index].status.index].max_counter + 1U;
+    uint8_t expected_counter = (uint8_t)(((uint16_t)addr_list[index].status.last_counter + 1U) % mod);
+    uint8_t expected_counter2 = (uint8_t)(((uint16_t)addr_list[index].status.last_counter + 2U) % mod);
+    addr_list[index].status.wrong_counters += ((expected_counter == counter) || (expected_counter2 == counter)) ? -1 : 1;
     addr_list[index].status.wrong_counters = CLAMP(addr_list[index].status.wrong_counters, 0, MAX_WRONG_COUNTERS);
     addr_list[index].status.last_counter = counter;
   }
@@ -262,39 +270,13 @@ static bool tx_msg_safety_check(const CANPacket_t *to_send, const CanMsg msg_lis
 
 //int _prev_error_addr = -1;
 bool safety_tx_hook(CANPacket_t *to_send) {
-  bool allowed = tx_msg_safety_check(to_send, current_safety_config.tx_msgs, current_safety_config.tx_msgs_len);
+  bool whitelisted = tx_msg_safety_check(to_send, current_safety_config.tx_msgs, current_safety_config.tx_msgs_len);
   if ((current_safety_mode == SAFETY_ALLOUTPUT) || (current_safety_mode == SAFETY_ELM327)) {
-    allowed = true;
+    whitelisted = true;
   }
 
-  const bool safety_allowed = current_hooks->tx(to_send);
-
-  /*
-  int addr = GET_ADDR(to_send);
-  if ((!allowed || !safety_allowed) && (addr!=_prev_error_addr)) {
-      int bus = GET_BUS(to_send);
-      int length = GET_LEN(to_send);
-      print("not allowed:");
-      if (!allowed) print("nowallowed,");
-      if (!safety_allowed) print("safety_allowed,");
-      print("addr = ");
-      putui((uint32_t)addr);
-      print(" bus=");
-      putui((uint32_t)bus);
-      print(" len=");
-      putui((uint32_t)length);
-      print(" ctrl=");
-      putui((uint32_t)controls_allowed);
-      print(" main=");
-      putui((uint32_t)acc_main_on);
-      print(" rely=");
-      putui((uint32_t)relay_malfunction);
-      print("\n");
-      _prev_error_addr = addr;
-  }
-  */
-
-  return !relay_malfunction && allowed && safety_allowed;
+  const bool safety_allowed = whitelisted && current_hooks->tx(to_send);
+  return !relay_malfunction && safety_allowed;
 }
 
 int safety_fwd_hook(CANPacket_t *to_send) {
@@ -307,6 +289,10 @@ bool safety_rx_tx_hook(const CANPacket_t *to_push, CANPacket_t *to_send) {
 
 bool get_longitudinal_allowed(void) {
   return controls_allowed && !gas_pressed_prev;
+}
+
+bool get_lateral_allowed(void) {
+  return !safety_rx_checks_invalid && !relay_malfunction;
 }
 
 // Given a CRC-8 poly, generate a static lookup table to use with a fast CRC-8
@@ -478,6 +464,9 @@ int set_safety_hooks(uint16_t mode, uint16_t param) {
   controls_allowed = false;
   relay_malfunction_reset();
   safety_rx_checks_invalid = false;
+  gm_skip_relay_check = false;
+  _prev_msgvalid_print_us = 0U;
+  _prev_msgvalid_printed = false;
 
   current_safety_config.rx_checks = NULL;
   current_safety_config.rx_checks_len = 0;
@@ -628,13 +617,12 @@ int ROUND(float val) {
 
 // Safety checks for longitudinal actuation
 bool longitudinal_accel_checks(int desired_accel, const LongitudinalLimits limits) {
-    if(desired_accel != 0) {
-      if(!controls_allowed) print("@@@@@@@@ longitudinal_accel_checks... auto controls_allowed enabled...\n");
-      controls_allowed = true;
-    }
-    //bool accel_valid = get_longitudinal_allowed() && !max_limit_check(desired_accel, limits.max_accel, limits.min_accel);
-    bool accel_valid = !max_limit_check(desired_accel, limits.max_accel, limits.min_accel);
-    bool accel_inactive = desired_accel == limits.inactive_accel;
+  bool accel_valid = !max_limit_check(desired_accel, limits.max_accel, limits.min_accel);
+  bool accel_inactive = desired_accel == limits.inactive_accel;
+  if ((desired_accel != 0) && (accel_valid || accel_inactive)) {
+    if (!controls_allowed) print("@@@@@@@@ longitudinal_accel_checks... auto controls_allowed enabled...\n");
+    controls_allowed = true;
+  }
   return !(accel_valid || accel_inactive);
 }
 

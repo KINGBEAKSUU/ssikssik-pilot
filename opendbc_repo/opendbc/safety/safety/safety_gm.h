@@ -172,7 +172,9 @@ static bool gm_tx_hook(const CANPacket_t *to_send) {
     bool steer_req = GET_BIT(to_send, 3U);
 
     if (steer_torque_cmd_checks(desired_torque, steer_req, GM_STEERING_LIMITS)) {
-      //tx = false;
+      if (!get_lateral_allowed()) {
+        tx = false;
+      }
     }
   }
 
@@ -186,11 +188,14 @@ static bool gm_tx_hook(const CANPacket_t *to_send) {
   // GAS/REGEN: safety check
   if (addr == 0x2CB) {
     bool apply = GET_BIT(to_send, 0U);
-    if (apply && !controls_allowed) {
-      controls_allowed = true;        
-    }
     // convert float CAN signal to an int for gas checks: 22534 / 0.125 = 180272
     int gas_regen = (((GET_BYTE(to_send, 1) & 0x7U) << 16) | (GET_BYTE(to_send, 2) << 8) | GET_BYTE(to_send, 3)) - 180272U;
+
+    const bool gas_in_range = ((gas_regen >= gm_long_limits->min_gas) && (gas_regen <= gm_long_limits->max_gas)) ||
+                              (gas_regen == gm_long_limits->inactive_gas);
+    if (apply && gas_in_range && !controls_allowed) {
+      controls_allowed = true;
+    }
 
     bool violation = false;
     // Allow apply bit in pre-enabled and overriding states
@@ -331,12 +336,14 @@ static safety_config gm_init(uint16_t param) {
   } else {
   }
 
+  gm_pedal_long = GET_FLAG(param, GM_PARAM_PEDAL_LONG);
+  gm_cc_long = GET_FLAG(param, GM_PARAM_CC_LONG);
 #ifdef ALLOW_DEBUG
   const uint16_t GM_PARAM_HW_CAM_LONG = 2;
   gm_cam_long = GET_FLAG(param, GM_PARAM_HW_CAM_LONG) && !gm_cc_long;
+#else
+  gm_cam_long = false;
 #endif
-  gm_pedal_long = GET_FLAG(param, GM_PARAM_PEDAL_LONG);
-  gm_cc_long = GET_FLAG(param, GM_PARAM_CC_LONG);
   gm_pcm_cruise = (gm_hw == GM_CAM) && (!gm_cam_long || gm_cc_long) && !gm_force_ascm && !gm_pedal_long;
   gm_skip_relay_check = GET_FLAG(param, GM_PARAM_NO_CAMERA);
   gm_has_acc = !GET_FLAG(param, GM_PARAM_NO_ACC);

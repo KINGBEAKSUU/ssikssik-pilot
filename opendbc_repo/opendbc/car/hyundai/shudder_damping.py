@@ -48,19 +48,44 @@ DAMP_RATE_UP = 4.0                   # per tick, ~0.25 s back to 250
 
 
 class AngleStepSmoother:
-  def __init__(self):
+  def __init__(self, *, gt=False):
+    self.gt = gt
+    self.history = deque(maxlen=10)
     self.reset()
 
   def reset(self):
+    self.history.clear()
     self.value = None
 
   def update(self, target: float, v_ego: float, active: bool) -> float:
+    if not (math.isfinite(target) and math.isfinite(v_ego)):
+      self.history.clear()
+      return self.value if (self.value is not None and math.isfinite(self.value)) else 0.0
     tau = float(np.interp(v_ego, SMOOTH_SPEED_BP, SMOOTH_TAU_V))
     if not active or self.value is None or tau <= 0.0:
+      self.history.clear()
       self.value = target
       return target
     self.value += DT_CTRL / (tau + DT_CTRL) * (target - self.value)
-    return self.value
+    if not self.gt:
+      return self.value
+
+    # Five ticks are half a cycle at 10 Hz. The second difference cancels
+    # constant-rate turns. Use only uncorrected samples, never extrapolate.
+    blend = max(0., min(1., (40. - v_ego * 3.6) / 10.))
+    if not blend:
+      self.history.clear()
+      return self.value
+    correction = 0.
+    if len(self.history) == 10:
+      middle, oldest = self.history[5], self.history[0]
+      delta = 0.1 * (2. * middle - oldest - self.value)
+      # Stay within the span from the current angle to the midpoint.
+      span = middle - self.value
+      bounded = max(min(span, 0.), min(max(span, 0.), delta))
+      correction = max(-0.25, min(0.25, bounded))
+    self.history.append(self.value)
+    return self.value + blend * correction
 
 
 class ShudderDamper:
@@ -110,11 +135,17 @@ class ShudderDamper:
     if not active:
       self.reset()
       return self.full_torque
+    if not (math.isfinite(column_torque) and math.isfinite(v_ego)):
+      self.reset()
+      return self.full_torque
 
     if self._detect(float(column_torque)):
       self.hold = DAMP_HOLD
     elif self.hold > 0:
       self.hold -= 1
+    if not (math.isfinite(self.lp) and math.isfinite(self.energy)):
+      self.reset()
+      return self.full_torque
 
     self.active = self.hold > 0
     target = float(np.interp(v_ego, DAMP_SPEED_BP, DAMP_TORQUE_V)) if self.active else self.full_torque

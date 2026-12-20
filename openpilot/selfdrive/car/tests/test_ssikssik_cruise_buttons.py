@@ -48,6 +48,7 @@ def make_cruise_helper(button_kph, ssikssik_cruise_active, cruise_enabled,
   helper._v_cruise_kph_at_brake = cruise_speed_at_brake
   helper._cruise_speed_initialized = cruise_speed_initialized
   helper._gas_tap_unit = 10
+  helper._carrot_cruise_mode = 0
   helper._cruise_speed_min = 5
   helper._paddle_mode = 0
   helper.v_ego_kph_set = 70
@@ -468,6 +469,69 @@ def test_remote_gap_long_cycles_driving_mode_without_changing_gap():
   assert values == {'MyDrivingMode': 1, 'LongitudinalPersonality': 2}
 
 
+@pytest.mark.parametrize('mode', [0, 1, 2])
+@pytest.mark.parametrize('enabled', [False, True])
+def test_lfa_carrot_short_press_toggles_only_in_parallax_modes(mode, enabled):
+  helper, CS, CC = make_remote_helper(None, enabled=enabled)
+  helper._lfa_button_mode = 2
+  helper._carrot_cruise_mode = mode
+  for expected in (True, mode == 0, True):
+    before = helper.ssikssik_cruise_active
+    for pressed in (True, None, False, False):
+      CS.buttonEvents = [] if pressed is None else [{'type': 'lfaButton', 'pressed': pressed}]
+      assert helper._update_cruise_buttons(CS, CC, 80) == 80
+      assert helper.ssikssik_cruise_active == (expected if pressed is False else before)
+      assert helper._activate_cruise == 0
+      assert not helper._lat_enabled
+
+
+@pytest.mark.parametrize('mode', [1, 2])
+def test_parallax_lfa_toggle_around_speed_adjustments(mode):
+  helper, CS, CC = make_remote_helper(None, enabled=True)
+  helper._lfa_button_mode = 2
+  helper._carrot_cruise_mode = mode
+  speed = 80
+  for button, target, active in [
+    ('lfaButton', 80, True), ('accelCruise', 81, True), ('decelCruise', 80, True),
+    ('lfaButton', 80, False), ('accelCruise', 81, False), ('decelCruise', 80, False),
+  ]:
+    for pressed in (True, False):
+      CS.buttonEvents = [{'type': button, 'pressed': pressed}]
+      speed = helper._update_cruise_buttons(CS, CC, speed)
+    assert (speed, helper.ssikssik_cruise_active) == (target, active)
+    assert helper._activate_cruise == 0
+
+
+@pytest.mark.parametrize('mode', [1, 2])
+def test_lfa_long_release_keeps_parallax_selection(mode):
+  helper, CS, CC = make_remote_helper(None, enabled=True)
+  helper._lfa_button_mode = 2
+  helper._carrot_cruise_mode = mode
+  helper.ssikssik_cruise_active = True
+  for pressed in [True] + [None] * 85 + [False]:
+    CS.buttonEvents = [] if pressed is None else [{'type': 'lfaButton', 'pressed': pressed}]
+    assert helper._update_cruise_buttons(CS, CC, 80) == 80
+    assert helper.ssikssik_cruise_active
+  assert not helper._lat_enabled and not helper._activate_cruise
+
+
+def test_lfa_auto_mode_pauses_and_resumes_without_engagement_or_fixed_deceleration():
+  from openpilot.selfdrive.car.parallax_auto import ParallaxAuto
+  helper, CS, CC = make_remote_helper(None, enabled=True)
+  helper.parallax_auto = ParallaxAuto()
+  helper._lfa_button_mode = 2
+  helper._carrot_cruise_mode = 3
+  speed = 70
+  assert helper.parallax_auto.paused
+  for button, target, paused in [('lfaButton', 70, False), ('decelCruise', 69, False),
+                                 ('accelCruise', 70, False), ('lfaButton', 70, True)]:
+    for pressed in (True, False):
+      CS.buttonEvents = [{'type': button, 'pressed': pressed}]
+      speed = helper._update_cruise_buttons(CS, CC, speed)
+    assert (speed, helper.parallax_auto.paused) == (target, paused)
+    assert not helper.ssikssik_cruise_active and not helper._activate_cruise
+
+
 def test_remote_lfa_short_remains_available_and_long_keeps_lateral_state():
   helper, CS, CC = make_remote_helper('lfaButton', enabled=True)
   helper._update_cruise_buttons(CS, CC, 80)
@@ -749,14 +813,15 @@ def test_gap_button_cycles_all_vehicle_levels(maximum, expected):
     assert values["LongitudinalPersonality"] == personality
 
 
-@pytest.mark.parametrize("openpilot_long,maximum,pcm_gap,expected", [
-  (True, 4, 4, 3), (True, 4, 3, 2), (False, 4, 4, 3), (False, 4, 0, 3), (True, 4, 9, 3), (True, 3, 4, 2),
+@pytest.mark.parametrize("openpilot_long,maximum,pcm_gap,current,expected", [
+  (True, 4, 4, 0, 3), (True, 4, 3, 0, 3), (True, 4, 4, 3, 2), (True, 3, 4, 0, 2),
+  (False, 4, 4, 0, 3), (False, 4, 3, 0, 2), (False, 4, 0, 0, 3), (True, 4, 9, 0, 3),
 ])
-def test_gap_button_preserves_vehicle_reported_gap(openpilot_long, maximum, pcm_gap, expected):
+def test_gap_button_cycles_op_long_and_preserves_stock_gap(openpilot_long, maximum, pcm_gap, current, expected):
   helper, CS, CC = make_cruise_helper(80, False, True)
   helper._prepare_buttons = lambda CS, speed, remote=None: (speed, ButtonType.gapAdjustCruise, False)
   helper.CP = SimpleNamespace(openpilotLongitudinalControl=openpilot_long)
-  values = {"LongitudinalPersonalityMax": maximum, "LongitudinalPersonality": 0}
+  values = {"LongitudinalPersonalityMax": maximum, "LongitudinalPersonality": current}
   helper.params = SimpleNamespace(get_int=values.__getitem__, put_int_nonblocking=values.__setitem__)
   CS.pcmCruiseGap = pcm_gap
   helper._update_cruise_buttons(CS, CC, 80)
@@ -989,3 +1054,75 @@ def test_resume_engage_ignores_a_stale_road_limit(live, expected):
   helper.v_ego_kph_set = 0
   helper.autoRoadSpeedOnEngage, helper.nRoadLimitSpeed, helper._road_limit_live = True, 50, live
   assert helper._update_cruise_buttons(CS, CC, 80) == expected
+
+
+@pytest.mark.parametrize("mode", [1, 2])
+@pytest.mark.parametrize("button,step,target", [
+  (ButtonType.accelCruise, 81, 81), (ButtonType.decelCruise, 79, 79),
+  (ButtonType.resumeCruise, 80, 95), (ButtonType.setCruise, 80, 70),
+])
+def test_parallax_speed_adjustment_keeps_ssikssik_cruise(mode, button, step, target):
+  helper, CS, CC = make_cruise_helper(step, True, True, cruise_speed_at_brake=95)
+  helper._carrot_cruise_mode = mode
+  helper._prepare_buttons = lambda *args: (step, button, False)
+  helper.is_metric = True
+  assert helper._update_cruise_buttons(CS, CC, 80) == target
+  assert helper.ssikssik_cruise_active
+  assert helper._v_cruise_kph_at_brake == 0
+
+
+@pytest.mark.parametrize("mode", [1, 2])
+@pytest.mark.parametrize("enabled,active,standstill,ready,expected", [
+  (False, True, False, False, 80), (True, False, False, False, 81), (True, True, True, False, 80), (True, True, False, True, 80),
+])
+def test_parallax_plus_does_not_engage_or_skip_standstill(mode, enabled, active, standstill, ready, expected):
+  helper, CS, CC = make_cruise_helper(81, active, enabled)
+  helper._carrot_cruise_mode = mode
+  helper._cruise_ready = ready
+  CS.cruiseState.standstill = standstill
+  assert helper._update_cruise_buttons(CS, CC, 80) == expected
+  assert helper.ssikssik_cruise_active == (active and enabled)
+
+
+@pytest.mark.parametrize("mode,active,expected", [(0, False, 83), (1, True, 84), (2, True, 84)])
+def test_parallax_button_uses_current_mode_and_basic_step(mode, active, expected):
+  helper, CS, CC = make_remote_helper("accelCruise", enabled=True)
+  helper.ssikssik_cruise_active = True
+  helper.frame = 0
+  values = {"CarrotCruiseMode": mode, "CruiseSpeedUnitBasic": 1, "CruiseButtonLongDelay": 40}
+  helper.params = SimpleNamespace(get_int=lambda name: values.get(name, 0), get_float=lambda name: 0., get_bool=lambda name: False)
+  helper.update_params(True)
+  assert helper._update_cruise_buttons(CS, CC, 83) == expected
+  assert helper.ssikssik_cruise_active == active
+
+
+@pytest.mark.parametrize("active, external, live", [
+  (0, False, False), (1, False, True), (2, False, True),  # navigation app (1, 2 with SDI) / KISA (2)
+  (3, False, False), (4, False, False), (5, False, False), (6, False, False),  # stock-navi events keep an old value
+  (5, True, True),  # an external route owns the limit even while a bump event is shown
+])
+def test_only_navigation_or_kisa_make_carrot_road_limit_live(monkeypatch, active, external, live):
+  import openpilot.selfdrive.car.cruise as cruise
+  helper = VCruiseSsikssik.__new__(VCruiseSsikssik)
+  monkeypatch.setattr(cruise, "get_ssikssik_man", lambda sm: SimpleNamespace(
+    nRoadLimitSpeed=30, activeCarrot=active, externalRouteActive=external, desiredSpeed=250,
+    carrotCmdIndex=0, carrotCmd="", carrotArg=""))
+  helper._update_ssikssik_man(None)
+  assert helper._road_limit_live is live
+
+
+@pytest.mark.parametrize("road, live, car_limit, model_speed, expected", [
+  (30, False, 0, 1.1, 20),   # 505 seg 2: a stale boot 30 no longer raises the cruise (was 33)
+  (60, False, 0, 1.1, 20),   # 505 seg 25: a stale 60 on a 30 road no longer raises to 66
+  (60, False, 30, 1.1, 33),  # stock limit fell before carrotMan refreshed
+  (30, False, 60, 1.1, 33),  # no premature increase while waiting for confirmation
+  (40, True, 0, 1.1, 44),    # live navigation / KISA limit: unchanged
+  (40, False, 40, 1.1, 44),  # the car reports a limit this cycle: unchanged
+  (60, False, 0, -1.1, 66),  # model-lowers mode keeps ssikssik_serv's value as before
+])
+def test_model_speed_up_raises_only_to_a_live_limit(road, live, car_limit, model_speed, expected):
+  helper = make_auto_speed_helper(0., 0., road, road)
+  helper.applyModelSpeed, helper.model_v_kph = model_speed, 100.
+  helper._road_limit_live = live
+  helper._speed_up_limit = helper._live_road_limit(car.CarState(speedLimit=car_limit))
+  assert helper._auto_speed_up(20) == pytest.approx(expected)

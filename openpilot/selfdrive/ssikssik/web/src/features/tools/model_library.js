@@ -1,14 +1,17 @@
+const V8_ID = "springbock-noo-v8";
 "use strict";
 const EN = {
   title: "Driving models", internal: "Internal model",
   pick: "Change", guide: "Model guide", egpu: "eGPU model", boot: "This boot",
   after_boot: "Next boot", help: "eGPU changes apply after a restart. Jetson model selection requires Jetlink USB.",
+  internal_failed: "K-model Nav could not start. Using CD210 for this boot.",
   internal_saved: "Saved. Park, turn ignition off and reboot comma to apply the internal model.",
   internal_next: "Internal model after restart", internal_help: "Internal model changes apply after reboot. Park, turn ignition off and reboot comma. First use compiles the selected model. External Jetson/eGPU selection is independent.",
   change: "Change model", close: "Close", pending_apply: "Apply after restart",
   current: "This boot", next: "eGPU models · next boot", saved: "Saved. Reboot comma and Jetson to apply.",
   host_running: "Jetlink host running", app_pick: "Sent to Jetlink host",
-  noo: "NOO supported", no_noo: "NOO not supported", shared: "N16 supports navigation inputs. Flip Flop, Light speed and Light speed 2 do not.",
+  noo: "NOO supported", no_noo: "NOO not supported", shared: "N16 Nav and internal K-model Nav accept navigation inputs. NOO v8 needs a signed JetLink V2 host. V3 keeps the Orin selection. eGPU runs standard Springbok.",
+  v8_warning: "⚠ Caution", v8_confirm: "Experimental Jetson model for signed JetLink V2 hosts only. V3 keeps its Orin model. eGPU runs standard Springbok. Steering and speed changes are unverified on the road. Change only while parked.",
   orin_label: "Jetson models", orin_default: "Existing connection",
   orin_usb_off: "Stop in Park or turn off the ignition, then enable Jetlink USB in Setting → Device → Jetson.",
   orin_locked: "Stop in Park or turn off the ignition to select a Jetson model.",
@@ -101,8 +104,9 @@ export function renderLibrary(library, force = false, host = null) {
   }
   const choices = library.orin_models || ORIN_CHOICES;
   const orinChoice = choices.find(([id]) => id === library.orin_model);
+  const chosen = selected?.id === V8_ID ? `${t("v8_warning")} · ${selected.name}` : selected?.name || library.selected;
   root.querySelector("strong").textContent = library.orin_enabled && orinChoice?.[1]
-    ? `Jetson · ${orinChoice[1]}` : selected?.name || library.selected;
+    ? `Jetson · ${orinChoice[1]}` : chosen;
   const card = document.getElementById("egpuModelCard");
   const internalName = library.internal || "Cheddar";
   const hostReady = host?.state === "ready" && host.severity !== "error" && !String(host.reason || "").includes("[adb-handoff:");
@@ -118,7 +122,7 @@ export function renderLibrary(library, force = false, host = null) {
   document.getElementById("modelLibraryTitle").textContent = t("title");
   document.getElementById("btnCloseModelLibrary").setAttribute("aria-label", t("close"));
   const signature = JSON.stringify([library.models, library.selected, library.effective,
-    library.effective_name, library.effective_noo, library.reboot_required, internalName, library.internal_selection,
+    library.effective_name, library.effective_noo, library.reboot_required, internalName, library.internal_selection, library.internal_noo, library.internal_failed,
     library.orin_models, library.orin_model, library.orin_next_model, library.orin_can_schedule, library.orin_enabled, library.orin_editable, library.orin_progress, host?.sha256, hostReady, host?.severity, t("title")]);
   if (!force && editor.dataset.signature === signature) return;
   editor.dataset.signature = signature;
@@ -181,21 +185,29 @@ export function renderLibrary(library, force = false, host = null) {
   select.setAttribute("aria-label", egpuTitle);
   for (const model of library.models) {
     const option = text("option", `${model.name} · ${t(model.noo ? "noo" : "no_noo")}`);
+    if (model.id === V8_ID) option.textContent = `${t("v8_warning")} · ${model.name} · ${t("no_noo")}`;
     option.value = model.id;
     select.append(option);
   }
   select.value = library.selected;
-  select.addEventListener("change", () => save("select", select.value));
+  select.addEventListener("change", () => {
+    if (select.value === V8_ID && library.selected !== V8_ID && !window.confirm(`${t("v8_warning")}\n${t("v8_confirm")}`)) {
+      select.value = library.selected;
+      return;
+    }
+    return save("select", select.value);
+  });
   const egpuPending = library.selected !== library.effective;
-  const egpuCard = modelCard(t("egpu"), select, selected?.name || library.selected, {
-    badge: selected ? t(selected.noo ? "noo" : "no_noo") : "",
+  const egpuCard = modelCard(t("egpu"), select, chosen, {
+    badge: selected ? t(selected.id !== V8_ID && selected.noo ? "noo" : "no_noo") : "",
     pending: egpuPending,
   });
   if (egpuPending) {
-    const support = t((effective?.noo ?? library.effective_noo) ? "noo" : "no_noo");
+    const support = t(library.effective !== V8_ID && (effective?.noo ?? library.effective_noo) ? "noo" : "no_noo");
     note(egpuCard, `${t("boot")}: ${effectiveName} · ${support}`);
     note(egpuCard, t("saved"), "pending");
   }
+  if (library.selected === V8_ID || library.effective === V8_ID) note(egpuCard, t("v8_confirm"));
   editor.append(egpuCard);
 
   const internal = library.internal_selection;
@@ -203,7 +215,8 @@ export function renderLibrary(library, force = false, host = null) {
     const internalSelect = document.createElement("select");
     internalSelect.setAttribute("aria-label", t("internal_next"));
     for (const model of internal.models) {
-      const option = text("option", model.name);
+      const label = library.internal_noo?.includes(model.id) ? `${model.name} · ${t("noo")}` : model.name;
+      const option = text("option", label);
       option.value = model.id;
       internalSelect.append(option);
     }
@@ -211,6 +224,7 @@ export function renderLibrary(library, force = false, host = null) {
     internalSelect.addEventListener("change", () => save("select_internal", internalSelect.value));
     const nextName = internal.models.find(m => m.id === internal.selected)?.name || internal.selected;
     const internalCard = modelCard(t("internal"), internalSelect, nextName, { pending: internal.reboot_required });
+    if (library.internal_failed || internal.failed) note(internalCard, t("internal_failed"));
     if (internal.reboot_required) {
       note(internalCard, `${t("boot")}: ${internalName}`);
       note(internalCard, t("internal_saved"), "pending");

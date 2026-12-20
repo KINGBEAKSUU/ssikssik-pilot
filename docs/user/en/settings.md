@@ -72,6 +72,8 @@ A full reset or a backup from another vehicle can change many values at once. Sa
 
 Use switches directly in the list. Tap any other setting row to open its editor. Select an option, drag the numeric ruler or enter a value. Open history or additional settings from the editor. The detail screen includes Description, Popular and History tabs.
 
+Flick the numeric ruler to let it glide to a stop. Touch it again to stop it immediately, then drag slowly for fine adjustments. Only the final value is saved once the ruler stops and you lift your finger. Closing the editor while the ruler is moving cancels the change.
+
 - **Description** first uses the setting guide for the current language from the validated GitHub published content.
 - Content is shown only when both the published index and guide-page hashes match.
 - If the request or validation fails, ssikssik Web uses the last validated browser copy.
@@ -123,18 +125,20 @@ Ignoring `x0.01`, `x0.001`, `cm`, `km/h`, or `%` can make a value appear one hun
 
 ## Settings map
 
-ssikssik Web lists 259 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
+ssikssik Web lists 262 settings. All settings are organized in the four existing categories. The visible settings depend on the vehicle and device.
 
 After identification, Tesla settings and EV4 shudder damping appear only on the corresponding vehicles. Vehicles with angle control hide the entire **Advanced Torque** menu and its entries in search results and favorites. Custom torque coefficients appear on vehicles that use or can switch to torque control. These settings stay visible while identification is pending. Hiding them preserves saved values.
+
+Park and select **Car Select → Kia → EV4 GT 2026** for the GT (1,990 kg curb weight and 2.82 m wheelbase). Select **EV4 2025** for the regular EV4 and GT-Line. Restart comma after selection. Automatic identification does not distinguish the GT and the previous GT toggle is ignored. Enable **Steering Feel → [EV4] Shudder reduction** for additional 9–10 Hz command filtering below 40 km/h on the GT.
 
 On an angle-controlled EV4, the web settings hide the minimum steering speed override, LDWS-only mode, high-angle request frame limit, Comma Pedal, CCNC dashed-line test and classic CAN indicator test. Other vehicles show the applicable settings for their configuration. Hyundai, Kia and Genesis models with a factory minimum steering speed keep the override switch visible even after the limit is disabled.
 
 | Category | Settings | Contents |
 |---|---:|---|
-| Driving | 156 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
-| Vehicle & Hardware | 40 | Vehicle, CAN FD, indicators, radar, driver monitoring and device hardware |
+| Driving | 158 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
+| Vehicle & Hardware | 39 | Vehicle, CAN FD, indicators, radar, driver monitoring and device hardware |
 | Display | 30 | Information, brightness, driving view and external HUD |
-| System | 33 | Recording, power, camera, navigation, sound and software, clocks and developer settings |
+| System | 35 | Recording, power, camera, navigation, sound and software, clocks and developer settings |
 
 Open **Settings → Device → Device Info** to manage Jetlink USB and the selected Jetson model. Open **Settings → Device → Network** for [Jetson Wi-Fi sharing](ssikssik-web.md#jetson-wi-fi-sharing). USB and model selection are available while parked. On C4, open **Settings → Device → Jetlink**.
 
@@ -245,7 +249,7 @@ For stock-navigation camera limits, curves and junctions, see the [vNAVI setting
 | [Road speed limit](speed-deceleration.md#road-speed-limit) | `AutoRoadSpeedLimitOffset`, `AutoRoadSpeedAdjust`, `AutoSpeedUptoRoadSpeedLimit`, `GpsSpeedCalib` | Desired-speed adjustment from the road limit |
 | [Speed bumps](speed-deceleration.md#speed-bump) | `AutoNaviSpeedBumpTime`, `AutoNaviSpeedBumpSpeed`, `AutoNaviSpeedBumpEndDistance` | Completion time, crossing speed, and early-release distance |
 | [Curves and turns](speed-deceleration.md#curve-turn) | `AutoCurveSpeedFactor`, `AutoCurveSpeedLowerLimit`, `TurnSpeedControlMode`, `MapTurnSpeedFactor`, `ApplyModelSpeed`, `VehicleNaviCurveControl`, `VehicleNaviCurveMppControl`, `VehicleNaviRampCurveControl`, `VehicleNaviCurveSpeedFactor`, `VehicleNaviCurveCtrlEnd`, `VehicleNaviJunctionAssist` | Curve slowing from curvature and distance, prompt recovery after confirmed easing, route-turn speed, and stock-navigation main-road curve, conditional exit-ramp, and junction assist |
-| [Traffic lights](speed-deceleration.md#traffic-light) | `TrafficLightDetectMode`, `TrafficStopDistanceAdjust` | Stop/go detection, stop-position adjustment, and automatic stopped-vehicle alignment |
+| [Traffic lights](speed-deceleration.md#traffic-light) | `TrafficLightDetectMode`, `SignalAssistMode`, `ModelVSignalDecel`, `LeadBrakeLights`, `TrafficStopDistanceAdjust` | Stop/go detection, stop-position adjustment, and automatic stopped-vehicle alignment |
 
 `AutoNaviSpeedCtrlMode` is `0` off, `1` fixed speed cameras, `2` cameras plus speed bumps, or `3` those events plus mobile-camera events.
 
@@ -298,9 +302,11 @@ Stock-navigation curve deceleration and junction acceleration assistance default
 | [Following gap](cruise-gap.md#following-gap) | `TFollowPreset`, `DynamicTFollowLC`, `SpeedTFFactor`, `TFollowDecelBoost` | Lane-change, speed and deceleration adjustments |
 | [Following response](cruise-gap.md#lead-response) | `LeadAccelResponse` | One response for all gap levels |
 | Lead-2 predictive assist | `Lead2PreDecelEnable` | Limits reacceleration and temporarily increases the time gap when the second vehicle ahead slows down. Off by default. |
-| [ssikssik cruise](cruise-gap.md#carrot-cruise) | `CruiseEcoControl`, `CruiseCoastingPercent`, `CarrotCruiseDecel`, `CarrotCruiseAtcDecel` | Economy control, coasting margin with a fixed entry reference (default 0%: existing control), and cruise deceleration limits |
+| [ssikssik cruise](cruise-gap.md#carrot-cruise) | `CruiseEcoControl`, `CruiseCoastingPercent`, `CarrotCruiseMode`, `CarrotCruiseDecel`, `CarrotCruiseAtcDecel` | Economy control, coasting margin with a fixed entry reference (default 0%: existing control), and cruise deceleration limits |
 
 The [base acceleration curve](cruise-gap.md#acceleration-table) is fixed. Earlier per-speed overrides no longer apply.
+
+The default [ssikssik Cruise Mode](cruise-gap.md#carrot-cruise) is 0 for standard cruise. When ready, mode 3 uses Parallax for speed and steering during a planned traffic light stop or near a guided turn or fork while cruise is already active. Mode 3 starts off at every boot. Set LFA button mode to 2 and tap LFA to toggle PX READY. Engage regular cruise separately.
 
 `MyDrivingMode` is `1` eco, `2` safe, `3` normal, or `4` high speed. High-speed mode ignores traffic-light control and increases acceleration tendency, so read its behavior before selecting it.
 
@@ -350,7 +356,7 @@ These settings describe the car, harness, and device hardware configuration. Do 
 
 `DriverMonitoringEnabled` defaults to ON and is available only through ssikssik Web setting search. Search for the parameter name to find it. The OFF option is intended for an absent or failed DM camera; leaving the default ON unchanged is recommended. Turning it off stops normal-driving driver-monitoring alerts, monitoring-triggered force deceleration, and lockout, and may violate applicable laws or driving requirements depending on where and how the vehicle is used. Driver View keeps face preview with neutral enforcement. A Web OFF persists across drives and restarts until you manually turn the setting back ON. File and QR backups, restores and setting profiles exclude this value, so a backup from another device cannot turn monitoring off.
 
-Three physical CANCEL presses within three seconds save `DriverMonitoringEnabled=False`, regardless of gear or speed. Monitoring remains off across ignition cycles and restarts until explicitly enabled again in ssikssik Web settings. Presses require release between them; automatic CANCEL echoes and Bluetooth CANCEL do not count. Other button events, stale input and timeouts reset the count. `DriverMonitoringMode` and `CarrotVisionEnabled` are unchanged.
+Three physical CANCEL presses within three seconds pause monitoring for this ignition session. Repeat the gesture to resume monitoring. This does not change the saved setting or enable monitoring when it is switched off in settings.
 
 `DriverMonitoringMode` applies while driver monitoring is on. It defaults to 0: stock comma camera monitoring criteria, or 15/30/45-second interaction monitoring when the camera is absent or failed. Mode 1 is for controlled experiments, with empty-road timing extensions and an interaction grace before camera warnings. A shared exception resets the usage restriction after one continuous second of valid Park, standstill and disengaged status. Mode changes apply live at roughly half-second intervals without rebooting. Switching preserves accumulated monitoring time, warning counts and lockout, and ends the previous interaction grace and forward-attention streak. See [driver monitoring and experimental-use conditions](driver-monitoring.md). `CarrotVisionEnabled` controls web road video independently. `DisableDM` remains migration-only; only its old value 2 video function is migrated once to `CarrotVisionEnabled`. Validated original `STEER_TOUCH_2AF` input on Hyundai/Kia/Genesis CAN-FD is supported without a vehicle-name whitelist, with held-contact and new-contact behavior depending on camera availability and mode.
 
@@ -363,6 +369,8 @@ See [Radar tracks and corner radar](radar.md) before changing radar modes.
 Manual lane-change detection retains an established approach when valid width returns within 0.15s of the last valid observation. The output stage uses the detector’s lane-admission decision. [Detailed behavior](lane-change.md)
 
 Settings > Vehicle & Hardware > Indicators contains Automatic Indicators, Lane Change Indicator Output and Lever Behavior. Automatic Indicators contains `AutoBlinkerControl`, `ManualLaneChangeIndicator`, `ManualTurnIndicator`, `ModelDesireIndicator` and `ModelPathIndicator`. Lane Change Indicator Output contains `CanfdBlinkerKick`, `CanfdBlinkerKickMode`, `CanfdBlinkerKickModelMode` and `CanfdBlinkerSpas2Only`. Lever Behavior contains `BlinkerLatchedTurn` and `LaneChangeLeverWait`.
+
+`ManualLaneChangeIndicator`, `ManualTurnIndicator`, `ModelDesireIndicator` and `ModelPathIndicator` work only with a USB2CAN or BLE external turn signal device. They do not run while Panda/SPAS output (`CanfdBlinkerKick`) is on, so they are hidden from the list and search by default. Turn on **System → Developer settings → Menu visibility → Show USB2CAN turn signal settings** (`ShowUsb2canSettings`) to show them again immediately. Hidden settings keep and apply their saved values. `AutoBlinkerControl` and the Panda/SPAS output and lever settings always stay visible.
 
 **Panda/SPAS Indicator Output** (`CanfdBlinkerKick`) transmits requests from the common indication policy through Panda. It supports camera-SCC CAN-FD with ECAN SPAS 0x165 (24 bytes), 0x16A (32 bytes) and stalk 0x3C1 or 0x417 (8 bytes each), without a model-name restriction. Manual lane changes, manual turns, model observations, navigation turns and voice lane changes use the existing common settings for starting, holding and ending indication. Physical lever input and stale inputs stop transmission. An ended request requires a new request to restart.
 
@@ -507,7 +515,7 @@ The Replay event timeline also identifies ssikssik Navi connection and route-ses
 <a id="system"></a>
 ## System
 
-System includes 33 settings covering recording, power, cameras, network, maps, sound, software, clock limits and developer settings.
+System includes 35 settings covering recording, power, cameras, network, maps, sound, software, clock limits and developer settings.
 
 | Group | Parameters | Purpose |
 |---|---|---|
@@ -516,6 +524,8 @@ System includes 33 settings covering recording, power, cameras, network, maps, s
 | Performance | `CpuClockMode`, `GpuClockMode` | CPU and GPU clock limits |
 | Developer settings | Cluster, steering, lamp and parking ECU connection tests | CAN diagnostics, stock navigation fork logging and external HUD debug |
 | Sound | `SoundLanguageSetting`, `SoundTtsPack`, `SoundChimePack`, `SoundVolumeAdjust`, `SoundVolumeAdjustEngage` | Prompt language, voice, chimes and volume |
+| Developer settings → Menu visibility | `ShowUsb2canSettings` | Show USB2CAN turn signal settings |
+| Developer settings → Steering tests | `SpasSteerAssist` | [Experimental] RSPA low-speed steering angle extension speed limit (default 0, off) |
 | Developer settings → Diagnostics and debug | `ShowLanePosition`, `ShowPlotMode`, `SoftwareMenu` | Lane position, debug graph and software menu visibility |
 | Developer settings → Experimental features | `ModelWideFov` | Model wide field of view |
 
@@ -540,6 +550,8 @@ Experimental DM switches to standard monitoring for 20 seconds only when moving 
 
 `SignalAssistMode` defaults to `0`. Mode `0` disables auxiliary signals; `1` enables recognition, display, alerts and the stopped-red departure veto; `2` also enables moving-red preparation.
 
+[Model Speed Deceleration Assist](speed-deceleration.md#model-v-signal-decel) (`ModelVSignalDecel`) is a separate, default-off switch for closed-course trials on any vehicle with openpilot longitudinal control. With Signal Assist 2 and traffic light detection enabled, it can help slow for up to three seconds when red-light evidence and a predicted slowdown coincide on a bend. It stays on across drives until you turn it off. Switch it off before entering public roads. It can slow unnecessarily or miss a light. Brake whenever needed.
+
 The stopped-red departure veto is limited to stopping and creeping at up to 5km/h. Above 5km/h, its previous stop memory is cleared so losing a lead after departure cannot reactivate that stop. This does not confirm green or authorize acceleration; normal model and lead control and explicit driver holds remain active.
 
 Mode `2` gradually requests acceleration toward approximately −0.5m/s² after qualifying red evidence, with no lead, pedal input or turn and a speed above 5km/h and below 82km/h. At night, at least two persistent red lamps must have compatible placement and road-direction support; inferred housing size is not used as a stopping distance.
@@ -562,7 +574,12 @@ See the Wiki [Tuning introduction](https://github.com/ajouatom/openpilot/wiki/Gu
 
 Open **Tools ? Nav Map / ?? ??** in ssikssik Web to view the map, search/select a destination, or clear it. Register a Public key under **Settings ? Network ? Mapbox** first; this feature does not need a Secret key. Destinations survive restart. Waze speed limits and camera alerts can be used alongside Mapbox routes and turn instructions. A connected ssikssik navigator takes priority for speed, TBT and route; a missing ssikssik route is never replaced with saved Mapbox geometry.
 
-The map is generated onroad with usable position and guidance. With vNAVI Route Driving enabled, an off-route stock instruction or a failed stock road match can show nearby roads and your position without a route line. This preview requires position and road data and is never sent to the driving model. USB screen mode `ClusterHudScreenMode=7` displays the same image beside the driving view, on the right. N16 Nav uses navigation inputs on both eGPU and Jetson. Flip Flop, Light speed, Light speed 2 and Springbock do not support NOO. The internal driving model and driver monitoring model remain separate. Mapbox search, directions and tiles require network access and a suitable account/key. Search requests use Permanent Geocoding so selected destinations can be saved. See [design and validation limits](../../nav_model_integration_20261012.md).
+The map is generated onroad with usable position and guidance. With vNAVI Route Driving enabled, an off-route stock instruction or a failed stock road match can show nearby roads and your position without a route line. This preview requires position and road data and is never sent to the driving model. USB screen mode `ClusterHudScreenMode=7` displays the same image beside the driving view, on the right. N16 Nav uses navigation inputs on both eGPU and Jetson. Flip Flop, Light speed, Light speed 2 and standard Springbok do not support NOO. The internal driving model and driver monitoring model remain separate. Mapbox search, directions and tiles require network access and a suitable account/key. Search requests use Permanent Geocoding so selected destinations can be saved. See [design and validation limits](../../nav_model_integration_20261012.md).
+
+Internal choices include CD210, Cheddar, Scarab, DTR6 and K-model Nav. K-model Nav uses route maps on comma and accepts turn instructions when `NavModelCommand` is enabled. The external JetLink choice stays unchanged. If K-model Nav fails to start, comma uses CD210 for that boot.
+
+**Springbok NOO v8** in [model selection](ssikssik-web.md) is experimental and requires a signed JetLink V2 server and models on L4T 36.4.7 with TensorRT 10.3. JetLink V3 retains the Orin selection and runs Parallax V4.0.7 on the comma. eGPU runs standard Springbok. Road behavior is unverified.
+
 # Lead brake lamp observation (trial)
 
 **Lead Brake Lamp Observation** (`LeadBrakeLights`) in Traffic Light settings
@@ -619,9 +636,9 @@ Junction lane-position changes preserve manual turn detection, and confirmed sta
 
 Manual boundary tracking checks brief boundary retreat for 0.15s. If manual-turn conditions are also met, the same indication continues through turn completion. Model-turn indication additionally requires at least 15 degrees of same-direction steering and 3 degrees/s of measured rotation.
 
-`AutoTurnControlRightLaneChange` remains the separate ATC distance add-on. `ManualLaneChangeIndicator` detects manual lane changes from 5 km/h and retains recent driver intent for up to 1.5s. Left marking classification and right road-edge clearance do not restrict manual indication. Outer-line probability is not required. It never requests automatic steering. See [lane changes](lane-change.md).
+`AutoTurnControlRightLaneChange` remains the separate ATC distance add-on. `ManualLaneChangeIndicator` detects manual lane changes from 5 km/h and retains recent driver intent for up to 1.5s. A right request requires at least 2.5 m between the right lane line and the road edge at all three sampled points. Left requests ignore centerline classification. Outer-line probability is not required. It never requests automatic steering. See [lane changes](lane-change.md).
 
-Manual lane-change indication no longer excludes OEM left marking colours or centre-line classifications, or right road-edge clearance. The 5km/h minimum, driver intent, measured boundary approach, valid lane width, continuity and recent target-line confidence remain required. It never requests automatic steering. After a boundary attempt ends within two seconds, an independently confirmed same-side manual turn can create a new request; a fresh opposite boundary approach can rearm after one continuous dark second. Driver lever, opposite lamps, invalid inputs and cancellation retain priority; steering-feedback isolation remains. Centre-line approaches and movements beyond the road can also indicate.
+A right manual lane-change signal cannot start if any of three estimated gaps from the right lane line to the road edge is missing or below 2.5 m. The detector checks again during a continuing approach. This check does not end an active signal or apply to manual right turns. The 5km/h minimum, driver intent, measured boundary approach, valid lane width, continuity and recent target-line confidence remain required. It never requests automatic steering. After a boundary attempt ends within two seconds, an independently confirmed same-side manual turn can create a new request; a fresh opposite boundary approach can rearm after one continuous dark second. Driver lever, opposite lamps, invalid inputs and cancellation retain priority; steering-feedback isolation remains. Left signals can still activate at a centerline and right signals at a wide shoulder. Underestimated clearance may delay or suppress a signal even if a lane exists.
 
 During an existing manual indication, a boundary observed within 0.5m in the last 0.25s can bridge up to 0.25s of retreat. A confirmed paired lane reassignment on Panda/SPAS uses the existing two-second minimum from first submission, with rearm measured from the confirmed crossing. Opposite driver steering, stalk intervention and invalid inputs still cancel immediately. When an uncertain target boundary retreats but the opposite boundary and driver steering support continued approach, stable lane geometry must return within three seconds. Opposite driver steering and invalid inputs still cancel.
 

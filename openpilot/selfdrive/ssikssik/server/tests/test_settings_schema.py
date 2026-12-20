@@ -18,6 +18,7 @@ from openpilot.selfdrive.ssikssik.server.services.settings import (
   current_vehicle_settings_context,
   filter_settings_catalog_for_brand,
   group_index,
+  usb2can_settings_visible,
 )
 
 SETTINGS_PATH = Path(__file__).resolve().parents[3] / "ssikssik_settings.json"
@@ -110,6 +111,27 @@ def test_localized_setting_summaries_and_related_controls(params):
   assert distance["name"] in atc["related"]
   assert {"AutoBlinkerControl", "LaneChangeNeedTorque"} <= set(distance["related"])
   assert all(term in distance["descr"] for term in ("0m", "500m", "30km/h", "안전 조건"))
+  manual = by_name["ManualLaneChangeIndicator"]
+  for key, side in (("descr", "우측"), ("edescr", "Right"), ("cdescr", "右侧")):
+    assert side in manual[key] and "2.5" in manual[key]
+  assert "AutoBlinkerControl" in manual["related"]
+
+
+def test_model_v_signal_trial_is_an_opt_in_speed_switch(settings):
+  from openpilot.selfdrive.ssikssik.server.services.params import filter_param_backup_values
+  _, by_name, _ = group_index(settings)
+  driving = next(c for c in build_menu_categories(settings, by_name) if c["id"] == "DRIVING")
+  speed = next(g for g in driving["groups"] if g["id"] == "SPEED")
+  traffic = next(s for s in speed["sections"] if s["id"] == "SPEED_TRAFFIC")
+  name = "ModelVSignalDecel"
+  item = by_name[name]
+  assert (item["control"], item["default"], item["risk"]) == ("toggle", 0, "high")
+  assert item["related"] == ["SignalAssistMode", "TrafficLightDetectMode"]
+  assert {name, *item["related"]} <= set(traffic["items"])
+  for prefix, warning, saved in (("", "폐쇄 코스", "직접 끌 때까지"), ("e", "Closed courses", "until switched off"), ("c", "封闭场地", "手动关闭")):
+    assert item[prefix + "title"] and all(s in item[prefix + "descr"] for s in (warning, saved, "openpilot", "2", "3"))
+  assert '{"ModelVSignalDecel", {PERSISTENT, BOOL, "0"}}' in PARAMS_KEYS_PATH.read_text(encoding="utf-8")
+  assert name not in filter_param_backup_values({name: 1})
 
 
 def test_tesla_switches_have_a_dedicated_browser_group(settings):
@@ -302,12 +324,14 @@ def test_web_driving_and_developer_settings(settings):
     assert name not in by_name and f'"{name}"' not in keys
   assert groups["SYSTEM", "SYS_DEVELOPER"] == {
     "ClusterLaneTest", "ClusterLaneTestValue", "ClusterLaneTestFrom", "ClusterLaneTestTo", "Ioniq9ClusterTest",
-    "SteerAngleTest", "SpasSteerTest", "CanfdBlinkerMenuTest", "CanfdHazardTest", "CanfdAprkDiag",
+    "SteerAngleTest", "SpasSteerTest", "SpasSteerAssist", "CanfdBlinkerMenuTest", "CanfdHazardTest", "CanfdAprkDiag",
     "PalisadeBlinkerTest", "BlinkerStalkTest", "CanfdDebug", "VehicleNaviForkShadow", "ClusterHudDebug",
-    "ShowLanePosition", "ShowPlotMode", "SoftwareMenu", "ModelWideFov",
+    "ShowLanePosition", "ShowPlotMode", "SoftwareMenu", "ModelWideFov", "ShowUsb2canSettings",
   }
   assert "CanfdBlinkerSpas2Only" in groups["VEHICLE", "VEH_INDICATORS"]
-  assert "SpasSteerAssist" in groups["VEHICLE", "LAB_TEST"]
+  assert ("VEHICLE", "LAB_TEST") not in groups
+  for field in ("group", "egroup", "cgroup"):
+    assert by_name["SpasSteerAssist"][field] == by_name["SpasSteerTest"][field]
 
 
 def test_developer_diagnostics_and_experiments(settings):
@@ -316,6 +340,7 @@ def test_developer_diagnostics_and_experiments(settings):
   assert by_name["ShowLanePosition"]["control"] == "toggle"
   assert '{"ShowLanePosition", {PERSISTENT, BOOL, "0"}}' in PARAMS_KEYS_PATH.read_text(encoding="utf-8")
   expected = {
+    "SpasSteerAssist": ("DEV_STEER", "[실험] RSPA 저속 조향각 확장 최대속도", 0),
     "ShowLanePosition": ("DEV_DEBUG", "현재 차로 위치 표시", 0),
     "ShowPlotMode": ("DEV_DEBUG", "디버그 그래프", 0),
     "SoftwareMenu": ("DEV_DEBUG", "소프트웨어 메뉴 사용", 1),
@@ -919,6 +944,75 @@ def test_shared_indicator_settings_are_listed_under_vehicle(settings):
   assert placements["CanfdBlinkerKickModelMode"] == ("VEHICLE", "VEH_INDICATORS", "INDICATOR_OUTPUT")
 
 
+USB2CAN_ONLY = {"ManualLaneChangeIndicator", "ManualTurnIndicator", "ModelDesireIndicator", "ModelPathIndicator"}
+
+
+def test_usb2can_switch_is_a_developer_toggle(settings):
+  _, by_name, _ = group_index(settings)
+  menu = build_menu_categories(settings, by_name)
+  locations = [(cat["id"], group["id"], section["id"]) for cat in menu for group in cat["groups"]
+               for section in group["sections"] for key in section["items"] if key == "ShowUsb2canSettings"]
+  assert locations == [("SYSTEM", "SYS_DEVELOPER", "DEV_MENU")]
+  switch = by_name["ShowUsb2canSettings"]
+  assert (switch["group"], switch["control"], switch["default"], switch["min"], switch["max"]) == ("개발자 설정", "toggle", 0, 0, 1)
+  assert '{"ShowUsb2canSettings", {PERSISTENT, BOOL, "0"}}' in PARAMS_KEYS_PATH.read_text(encoding="utf-8")
+  # Only the external-device observers. Automatic control and every Panda/SPAS option stay listed.
+  assert {name for name, item in by_name.items() if item.get("usb2can_only")} == USB2CAN_ONLY
+  for name in USB2CAN_ONLY:
+    assert by_name[name]["usb2can_only"] is True
+    assert "USB2CAN" in by_name[name]["descr"] and "USB2CAN" in by_name[name]["edescr"] and "USB2CAN" in by_name[name]["cdescr"]
+
+
+@pytest.mark.parametrize("shown", [True, False])
+def test_usb2can_only_settings_follow_the_developer_switch(settings, shown):
+  groups, by_name, groups_list = group_index(settings)
+  categories = build_menu_categories(settings, by_name)
+  filtered_groups, filtered_list, filtered_categories, hidden_names = filter_settings_catalog_for_brand(
+    groups, groups_list, categories, "hyundai", fingerprint="KIA_EV4", angle_control=True, hda1_ccnc=True,
+    show_usb2can=shown,
+  )
+  visible = {item["name"] for items in filtered_groups.values() for item in items}
+  menu = {name for category in filtered_categories for group in category["groups"] for section in group["sections"]
+          for name in section["items"]}
+  assert (USB2CAN_ONLY <= visible) == shown and (USB2CAN_ONLY <= menu) == shown
+  assert USB2CAN_ONLY.isdisjoint(visible) != shown and USB2CAN_ONLY.isdisjoint(menu) != shown
+  assert (USB2CAN_ONLY <= hidden_names) != shown
+  kept = {"AutoBlinkerControl", "CanfdBlinkerKick", "CanfdBlinkerKickMode", "CanfdBlinkerKickModelMode",
+          "CanfdBlinkerSpas2Only", "BlinkerLatchedTurn", "LaneChangeLeverWait", "ShowUsb2canSettings"}
+  assert kept <= visible and kept <= menu
+  indicators = next(g for c in filtered_categories for g in c["groups"] if g["id"] == "VEH_INDICATORS")
+  assert indicators["count"] == sum(len(s["items"]) for s in indicators["sections"])
+  count = {g["group"]: g["count"] for g in filtered_list}["방향지시등"]
+  assert count == len(filtered_groups["방향지시등"])
+  # The cached source catalogue keeps every definition, so saved values remain readable.
+  assert USB2CAN_ONLY <= {item["name"] for item in groups["방향지시등"]}
+
+
+def test_usb2can_switch_reads_params():
+  class Typed:
+    def __init__(self, value):
+      self.value = value
+
+    def get(self, key):
+      assert key == "ShowUsb2canSettings"
+      return self.value
+
+  class Native(Typed):
+    def get_bool(self, key):
+      assert key == "ShowUsb2canSettings"
+      return self.value
+
+  class Broken:
+    def get_bool(self, key):
+      raise RuntimeError("unreadable")
+
+  assert usb2can_settings_visible(Native(True))
+  assert not usb2can_settings_visible(Native(False))
+  assert usb2can_settings_visible(Typed(True)) and usb2can_settings_visible(Typed(b"1"))
+  assert not usb2can_settings_visible(Typed(None)) and not usb2can_settings_visible(Typed(b"0"))
+  assert not usb2can_settings_visible(Broken())
+
+
 def test_vehicle_navi_can_control_exposes_route_filter_modes(settings, params):
   by_name = {p["name"]: p for p in params}
   control = by_name["VehicleNaviCanControl"]
@@ -1340,3 +1434,43 @@ def test_pre_lane_web_distances_are_persistent_integers(params):
     for value in (-1, 0, step, default, limit, limit + 1):
       put_typed(store, key, clamp_numeric(value, item), item)
       assert saved[key] == min(limit, max(0, value))
+
+
+def test_carrot_cruise_mode(params):
+  assert all(p['name'] != 'CarrotParallaxV4' for p in params)
+  item = next(p for p in params if p['name'] == 'CarrotCruiseMode')
+  assert (item['min'], item['default'], item['max'], item['unit']) == (0, 0, 3, 1)
+  assert item['related'] == ['LfaButtonMode', 'CarrotCruiseDecel', 'CarrotCruiseAtcDecel']
+  assert 'PX 레디' in item['descr'] and '부팅 시 꺼짐' in item['descr']
+  assert 'PX READY' in item['edescr'] and 'PX READY' in item['cdescr']
+  for key in ('descr', 'edescr', 'cdescr'):
+    assert [line[:2] for line in item[key].splitlines()[1:5]] == ['0:', '1:', '2:', '3:']
+    assert 'Jetson' in item[key] and 'Parallax' in item[key]
+
+
+def test_auto_overtake_menu_requires_oem_bsm(monkeypatch, settings_feature):
+  from openpilot.cereal import car
+
+  feature = settings_feature
+  _, _, by_name, _ = feature.get_settings_cached()
+  keys = {name for name in by_name if name.startswith("AutoOvertake")}
+  assert len(keys) == 8
+  monkeypatch.setattr(feature, "read_setting_favorites", lambda: {"favorites": sorted(keys)})
+  monkeypatch.setattr(feature, "current_device_type", lambda: "mici")
+  params = {}
+  monkeypatch.setattr(feature, "current_vehicle_settings_context", lambda: current_vehicle_settings_context(params))
+  for brand, enabled, rear, shown in (
+    ("toyota", False, False, False), ("toyota", True, False, True),
+    ("hyundai", True, False, False), ("hyundai", True, True, True),
+    ("hyundai", False, True, False), ("", False, False, False),
+  ):
+    cp = car.CarParams.new_message(brand=brand, carFingerprint="KIA_EV4" if brand == "hyundai" else "TOYOTA_PRIUS",
+                                  enableBsm=enabled, flags=1 << 13 if brand == "hyundai" else 0, extFlags=1 << 25 if rear else 0)
+    params["CarParamsPersistent"] = cp.to_bytes() if brand else b"invalid"
+    snapshot = feature._settings_snapshot_payload()
+    catalog = snapshot["settings"]
+    names = {item["name"] for items in catalog["items_by_group"].values() for item in items}
+    menu_names = {k for cat in catalog["categories"] for group in cat["groups"] for section in group["sections"] for k in section["items"]}
+    expected = keys if shown else set()
+    assert keys & names == keys & menu_names == keys & snapshot["values"].keys() == set(snapshot["favorites"]) == expected
+    assert "LaneChangeNeedTorque" in names

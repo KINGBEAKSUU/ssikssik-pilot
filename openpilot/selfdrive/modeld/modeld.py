@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import os
+from functools import partial
 os.environ['GMMU'] = '0' # for usbgpu fast loading, noop for qcom
 from tinygrad.tensor import Tensor
 import time
@@ -15,6 +16,7 @@ from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.modeld.egpu_events import log_event
 from openpilot.common.runtime_diagnostics import RuntimeDiagnostics
 from openpilot.common.params import Params
+from openpilot.common.oem_bsd import has_oem_rear_bsm, requires_live_rear_bsm
 from openpilot.common.stopping_params import get_stopping_speed
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.realtime import config_realtime_process, DT_MDL
@@ -32,6 +34,7 @@ from openpilot.selfdrive.modeld.fill_model_msg import fill_model_msg, fill_drivi
 from openpilot.common.file_chunker import open_file_chunked
 from openpilot.selfdrive.modeld.camera_sync import FrameMeta
 from openpilot.selfdrive.modeld.camera_gap import CameraGapTrace
+from openpilot.selfdrive.modeld.parallax import policy as parallax
 from openpilot.selfdrive.modeld.constants import ModelConstants, Plan
 from openpilot.selfdrive.navigation.map_client import MapInput
 from openpilot.selfdrive.modeld.signal_shadow import ShadowClient
@@ -134,9 +137,11 @@ class ModelState:
 
   def __new__(cls, cam_w, cam_h, usbgpu, pkl_path=None, *, enable_shadow=True):
     from openpilot.common.internal_model_catalog import effective_id
-    if not usbgpu and (kind := effective_id()) in ('cheddar', 'springbock'):
-      from openpilot.selfdrive.modeld.cheddar_model import CheddarModelState
-      return CheddarModelState(cam_w, cam_h, pkl_path or modeld_pkl_path(False), kind)
+    if not usbgpu and (kind := effective_id()) in ('cheddar', 'springbock', 'k-model'):
+      from openpilot.selfdrive.modeld.internal_model import load_isolated
+      model = load_isolated(cam_w, cam_h, pkl_path or modeld_pkl_path(False), kind, allow_fallback=pkl_path is None)
+      if model is not None:
+        return model
     return super().__new__(cls)
 
   def __init__(self, cam_w: int, cam_h: int, usbgpu: bool, pkl_path=None, *, enable_shadow=True):
@@ -401,9 +406,12 @@ def main(demo=False):
 
   # messaging
   pm = PubMaster(["modelV2", "drivingModelData", "cameraOdometry"])
+  parallax_enabled = parallax.prepare(cloudlog) if link is None else False
+  px_sensors = None
+  extra_services = ["controlsState"] if (link is not None or parallax_enabled) else []
   sm = SubMaster(["deviceState", "carState", "roadCameraState", "liveCalibration", "driverMonitoringState", "carControl",
                   "selfdriveState", "livePose", "liveDelay", "carrotMan", "radarState", "navInstructionCarrot", "navRoute", "navMissingBranch",
-                  "customReservedRawData2"])
+                  "customReservedRawData2", *extra_services])
 
   publish_state = PublishState()
   params = Params()
@@ -443,7 +451,8 @@ def main(demo=False):
   # kick_supported (carrot-wip's CANFD_BLINKER_KICK lease) is not passed on this branch: our Kick has its own path
   DH = DesireHelper(fingerprint=CP.carFingerprint, native_voice_signal=native_indicator(CP) is not None,
                     tesla_auto_signals=CP.brand == "tesla" and bool(CP.flags & TeslaFlags.AUTO_TURN_SIGNALS),
-                    boundary_indicator_supported=not CP.passive)
+                    boundary_indicator_supported=not CP.passive, has_rear_bsm=has_oem_rear_bsm(CP),
+                    require_live_bsm=requires_live_rear_bsm(CP))
   boundary_observer = BoundaryObserver(cloudlog.event) if DH.boundary_indicator_supported else None
   nav_input = MapInput()
 
@@ -563,6 +572,36 @@ def main(demo=False):
     inputs.update(nav_input.update(model, sm, v_ego))
 
     inference_started = time.monotonic()
+    if link is not None:
+      px_mode = params.get_int('CarrotCruiseMode')
+      px_calibrated = use_extra_client and calib_done and not prepare_only
+      if model.chestnut and getattr(getattr(model, 'spec', None), 'sha256', None) == parallax.PARALLAX_SHA:
+        if px_sensors is None:
+          from openpilot.selfdrive.modeld.parallax.sensors import Sensors
+          px_sensors = Sensors(messaging, cloudlog)
+        req = parallax.sample(px_mode, sm, meta_main, meta_extra, px_calibrated, inference_started, traffic_convention)
+        audio = px_sensors.read_audio(active=req is not None)
+        if req is not None:
+          # V3 keeps both inputs on the comma. The Jetson returns the camera features.
+          inputs['_parallax_req'] = px_sensors.local(req, buf_extra, dc.ecam.intrinsics, device_from_calib_euler, audio)
+      elif px_sensors is not None:
+        px_sensors = None
+    elif parallax_enabled:
+      px_mode = params.get_int('CarrotCruiseMode')
+      px_calibrated = use_extra_client and calib_done and not prepare_only
+      if hasattr(model, 'parallax_input'):
+        if px_sensors is None:
+          from openpilot.selfdrive.modeld.parallax.sensors import Sensors
+          px_sensors = Sensors(messaging, cloudlog)
+        model.noo_motion = None
+        if parallax.valid_input(1, sm, meta_main, meta_extra, px_calibrated, inference_started):
+          model.noo_motion = (meta_main.frame_id, meta_main.timestamp_eof, parallax.motion_speed(sm['carState']),
+                              sm['controlsState'].curvature)
+        sample = parallax.request(px_mode, sm, meta_main, meta_extra, px_calibrated, inference_started)
+        audio = px_sensors.read_audio(active=sample is not None)
+        model.parallax_input = None
+        if sample is not None:
+          model.parallax_input = partial(px_sensors.prepare, sample, buf_extra, dc.ecam.intrinsics, device_from_calib_euler, audio)
     mt1 = time.perf_counter()
     camera_age_at_run_ms = (inference_started - meta_main.timestamp_eof * 1e-9) * 1000
     inference_cpu_start = time.thread_time()
@@ -630,6 +669,23 @@ def main(demo=False):
         lat_delay_dynamic = sm["liveDelay"].lateralDelay + lat_smooth_seconds_dynamic
 
       action = get_action_from_model(model_output, prev_action, lat_action_t, long_action_t, v_ego, lat_smooth_seconds_dynamic, vEgoStopping)
+      if (link is not None and model.chestnut) or parallax_enabled:
+        parallax.publish(model_output, action, px_mode, sm, meta_main, meta_extra, px_calibrated, inference_started)
+        corrections = model_output.pop('_noo', None)
+        if corrections is not None:
+          base, steering, actual = corrections
+          if base is not None:
+            action.desiredCurvature = base
+          if steering is not None and actual == 2 and action.parallaxMode:
+            action.parallaxCurvature = steering
+        if action.parallaxMode:
+          scene = model_output.pop('_parallax_scene', None)
+          modelv2_send.modelV2.parallaxHead = 'V4.0.7'
+          if scene is not None:
+            from openpilot.selfdrive.modeld.parallax.scene import publish_scene
+            publish_scene(modelv2_send.modelV2, scene)
+        else:
+          model_output.pop('_parallax_scene', None)
       prev_action = action
       fill_model_msg(modelv2_send, model_output, action,
                      publish_state, meta_main.frame_id, meta_extra.frame_id, frame_id,

@@ -9,7 +9,7 @@ import signal
 import fcntl
 import time
 import threading
-from collections import defaultdict
+from collections import defaultdict, deque
 from pathlib import Path
 
 from openpilot.common.basedir import BASEDIR
@@ -48,22 +48,55 @@ class UserRequest:
 class WaitTimeHelper:
   def __init__(self):
     self.ready_event = threading.Event()
-    self.user_request = UserRequest.NONE
+    # Keep FETCH and CHECK in separate bounded slots so a SIGUSR1 arriving right
+    # after SIGHUP cannot evict a pending download request.
+    self._fetch_requests: deque[bool] = deque(maxlen=1)
+    self._check_requests: deque[bool] = deque(maxlen=1)
     signal.signal(signal.SIGHUP, self.update_now)
     signal.signal(signal.SIGUSR1, self.check_now)
 
   def update_now(self, signum: int, frame) -> None:
     cloudlog.info("caught SIGHUP, attempting to downloading update")
-    self.user_request = UserRequest.FETCH
+    self._fetch_requests.append(True)
     self.ready_event.set()
 
   def check_now(self, signum: int, frame) -> None:
     cloudlog.info("caught SIGUSR1, checking for updates")
-    self.user_request = UserRequest.CHECK
+    self._check_requests.append(True)
     self.ready_event.set()
+
+  def take_request(self) -> int:
+    # Consume each request once. A signal received during a check belongs to the next cycle.
+    has_fetch = False
+    try:
+      self._fetch_requests.popleft()
+      has_fetch = True
+    except IndexError:
+      pass
+    has_check = False
+    try:
+      self._check_requests.popleft()
+      has_check = True
+    except IndexError:
+      pass
+    if has_fetch:
+      return UserRequest.FETCH
+    if has_check:
+      return UserRequest.CHECK
+    return UserRequest.NONE
 
   def sleep(self, t: float) -> None:
     self.ready_event.wait(timeout=t)
+
+def updates_allowed(params: Params) -> bool:
+  return params.get_bool("IsOffroad") and params.get("IsOnroad") is False and not params.get_bool("DisableUpdates")
+
+
+def check_delay(failed_count: int) -> int:
+  if not failed_count:
+    return 90 * 60
+  return min(90 * 60, 5 * 60 * 2 ** min(failed_count - 1, 5))
+
 
 def write_time_to_param(params, param) -> None:
   t = datetime.datetime.now(datetime.UTC).replace(tzinfo=None)
@@ -216,15 +249,22 @@ def handle_agnos_update() -> None:
   # prevent an openpilot getting swapped in with a mismatched or partially downloaded agnos
   set_consistent_flag(False)
 
+  board = HARDWARE.get_device_type().strip().lower().removeprefix("comma ")
+  if board in ("mici", "c4"):
+    expected = "agnos.json"
+  elif board in ("tizi", "c3x"):
+    expected = "agnos-carrot.json"
+  elif board in ("tici", "c3"):
+    expected = "agnos-tici.json"
+  else:
+    raise ValueError(f"unknown AGNOS device model: {board}")
+  # Earlier launchers did not export a manifest. Never accept a different board's image.
+  manifest = run(["bash", "-c", 'unset AGNOS_MANIFEST && source launch_env.sh && printf "%s" "${AGNOS_MANIFEST:-}"'], OVERLAY_MERGED).strip()
+  if manifest and manifest != expected:
+    raise ValueError(f"unexpected AGNOS manifest for {board}: {manifest}")
+  manifest_path = os.path.join(OVERLAY_MERGED, "openpilot/system/hardware/tici", expected)
   cloudlog.info(f"Beginning background installation for AGNOS {updated_version}")
   set_offroad_alert("Offroad_NeosUpdate", True)
-
-  manifest = run(["bash", "-c", 'unset AGNOS_MANIFEST && source launch_env.sh && printf "%s" "${AGNOS_MANIFEST:-}"'], OVERLAY_MERGED).strip()
-  if not manifest:  # Older ssikssik checkouts selected the manifest in the launcher.
-    manifest = "agnos-tici.json" if HARDWARE.get_device_type() in ("c3", "tici") else "agnos.json"
-  if manifest not in ("agnos.json", "agnos-carrot.json", "agnos-tici.json"):
-    raise ValueError(f"unknown AGNOS manifest: {manifest}")
-  manifest_path = os.path.join(OVERLAY_MERGED, "openpilot/system/hardware/tici", manifest)
   try:
     with acquire_update_lock():
       flash_agnos_update(manifest_path, get_target_slot_number(), cloudlog)
@@ -257,7 +297,10 @@ class Updater:
   def update_ready(self) -> bool:
     consistent_file = Path(os.path.join(FINALIZED, ".overlay_consistent"))
     if consistent_file.is_file():
-      hash_mismatch = self.get_commit_hash(BASEDIR) != self.branches[self.target_branch]
+      remote_commit = self.branches.get(self.target_branch)
+      if not remote_commit:
+        return False
+      hash_mismatch = self.get_commit_hash(BASEDIR) != remote_commit
       branch_mismatch = self.get_branch(BASEDIR) != self.target_branch
       on_target_branch = self.get_branch(FINALIZED) == self.target_branch
       return ((hash_mismatch or branch_mismatch) and on_target_branch)
@@ -266,7 +309,10 @@ class Updater:
   @property
   def update_available(self) -> bool:
     if os.path.isdir(OVERLAY_MERGED) and len(self.branches) > 0:
-      hash_mismatch = self.get_commit_hash(OVERLAY_MERGED) != self.branches[self.target_branch]
+      remote_commit = self.branches.get(self.target_branch)
+      if not remote_commit:
+        return False
+      hash_mismatch = self.get_commit_hash(OVERLAY_MERGED) != remote_commit
       branch_mismatch = self.get_branch(OVERLAY_MERGED) != self.target_branch
       return hash_mismatch or branch_mismatch
     return False
@@ -359,14 +405,10 @@ class Updater:
 
     excluded_branches = ('release2', 'release2-staging')
 
-    try:
-      run(["git", "ls-remote", "origin", "HEAD"], OVERLAY_MERGED)
-      self._has_internet = True
-    except subprocess.CalledProcessError:
-      self._has_internet = False
-
+    self._has_internet = False
     setup_git_options(OVERLAY_MERGED)
-    output = run(["git", "ls-remote", "--heads"], OVERLAY_MERGED)
+    output = run(["git", "ls-remote", "--heads", "origin"], OVERLAY_MERGED, allowed=lambda: updates_allowed(self.params))
+    self._has_internet = True
 
     self.branches = defaultdict(lambda: None)
     for line in output.split('\n'):
@@ -378,8 +420,10 @@ class Updater:
     cur_branch = self.get_branch(OVERLAY_MERGED)
     cur_commit = self.get_commit_hash(OVERLAY_MERGED)
     new_branch = self.target_branch
-    new_commit = self.branches[new_branch]
-    if (cur_branch, cur_commit) != (new_branch, new_commit):
+    new_commit = self.branches.get(new_branch)
+    if not new_commit:
+      cloudlog.warning(f"remote branch {new_branch} not found on origin")
+    elif (cur_branch, cur_commit) != (new_branch, new_commit):
       cloudlog.info(f"update available, {cur_branch} ({str(cur_commit)[:7]}) -> {new_branch} ({str(new_commit)[:7]})")
     else:
       cloudlog.info(f"up to date on {cur_branch} ({str(cur_commit)[:7]})")
@@ -398,7 +442,7 @@ class Updater:
     run(["git", "config", "--replace-all", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"], OVERLAY_MERGED)
 
     branch = self.target_branch
-    git_fetch_output = run(["git", "fetch", "origin", branch], OVERLAY_MERGED)
+    git_fetch_output = run(["git", "fetch", "origin", branch], OVERLAY_MERGED, allowed=lambda: updates_allowed(self.params))
     cloudlog.info("git fetch success: %s", git_fetch_output)
 
     cloudlog.info("git reset in progress")
@@ -411,7 +455,7 @@ class Updater:
       ["git", "submodule", "update", "--init", "--recursive"],
       ["git", "submodule", "foreach", "--recursive", "git", "reset", "--hard"],
     ]
-    r = [run(cmd, OVERLAY_MERGED) for cmd in cmds]
+    r = [run(cmd, OVERLAY_MERGED, allowed=lambda: updates_allowed(self.params)) for cmd in cmds]
     cloudlog.info("git reset success: %s", '\n'.join(r))
 
     # TODO: show agnos download progress
@@ -453,7 +497,11 @@ def main() -> None:
       params.put("InstallDate", t)
 
     updater = Updater()
-    update_failed_count = 0 # TODO: Load from param?
+    raw_failed = params.get("UpdateFailedCount")
+    try:
+      update_failed_count = max(0, int(raw_failed)) if raw_failed is not None else 0
+    except (TypeError, ValueError):
+      update_failed_count = 0
     wait_helper = WaitTimeHelper()
 
     # invalidate old finalized update
@@ -466,39 +514,40 @@ def main() -> None:
     first_run = True
     while True:
       wait_helper.ready_event.clear()
+      if not updates_allowed(params):
+        wait_helper.take_request()
+        wait_helper.sleep(60)
+        continue
 
       # Attempt an update
       exception = None
       try:
+        warming_up = first_run or not system_time_valid()
+        request = UserRequest.NONE if warming_up else wait_helper.take_request()
         # TODO: reuse overlay from previous updated instance if it looks clean
         init_overlay()
 
         # ensure we have some params written soon after startup
         updater.set_params(False, update_failed_count, exception)
 
-        if not system_time_valid() or first_run:
+        if warming_up:
           first_run = False
           wait_helper.sleep(60)
           continue
 
-        update_failed_count += 1
-
-        # check for update
         params.put("UpdaterState", "checking...")
         updater.check_for_update()
 
-        # download update
-        last_fetch = params.get("UpdaterLastFetchTime")
-        timed_out = last_fetch is None or (datetime.datetime.now(datetime.UTC).replace(tzinfo=None) - last_fetch > datetime.timedelta(days=3))
-        user_requested_fetch = wait_helper.user_request == UserRequest.FETCH
-        if params.get_bool("NetworkMetered") and not timed_out and not user_requested_fetch:
-          cloudlog.info("skipping fetch, connection metered")
-        elif wait_helper.user_request == UserRequest.CHECK:
-          cloudlog.info("skipping fetch, only checking")
-        else:
+        # Periodic checks and SIGUSR1 read remote refs only, even on unmetered
+        # networks or when no successful fetch has ever been recorded.
+        if request == UserRequest.FETCH and updates_allowed(params):
           updater.fetch_update()
           write_time_to_param(params, "UpdaterLastFetchTime")
         update_failed_count = 0
+      except KeyboardInterrupt:
+        # The next overlay initialization must discard any interrupted pack.
+        OVERLAY_INIT.unlink(missing_ok=True)
+        raise
       except subprocess.CalledProcessError as e:
         cloudlog.event(
           "update process failed",
@@ -506,10 +555,12 @@ def main() -> None:
           output=e.output,
           returncode=e.returncode
         )
+        update_failed_count += 1
         exception = f"command failed: {e.cmd}\n{e.output}"
         OVERLAY_INIT.unlink(missing_ok=True)
       except Exception as e:
         cloudlog.exception("uncaught updated exception, shouldn't happen")
+        update_failed_count += 1
         exception = str(e)
         OVERLAY_INIT.unlink(missing_ok=True)
 
@@ -520,9 +571,7 @@ def main() -> None:
       except Exception:
         cloudlog.exception("uncaught updated exception while setting params, shouldn't happen")
 
-      # infrequent attempts if we successfully updated recently
-      wait_helper.user_request = UserRequest.NONE
-      wait_helper.sleep(5*60 if update_failed_count > 0 else 1.5*60*60)
+      wait_helper.sleep(check_delay(update_failed_count))
 
 
 if __name__ == "__main__":

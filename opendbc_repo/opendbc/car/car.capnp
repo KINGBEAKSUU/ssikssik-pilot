@@ -347,6 +347,89 @@ struct CarState {
   stockFcaFaultConfirmed @160 :Bool; # persistent FCA failure or explicit AEB failure
   stockSccLeadUnavailable @161 :Bool; # sustained or repeated loss of SCC11 data
   stockSccLeadFrozen @162 :Bool; # fresh SCC11 frames with implausibly frozen object data
+  stockSccLeadInvalid @163 :Bool; # raw SCC11 interruption; blocks recovery only, never trips a fault alone
+
+  # Optional, read-only observations. Missing or expired data has no presence/timestamp.
+  stockHudLanes @164 :StockHudLanes;
+  stockDisplayIcons @165 :List(StockDisplayIcon);
+  stockDisplayIconMonoTime @166 :UInt64;
+  stockDisplayIconAgeMs @167 :UInt16;
+  stockLaneGeometry @168 :StockLaneGeometry;
+  rearLamps @169 :RearLamps;
+  stockAmbientLevel @170 :UInt16;
+  stockAmbientDark @171 :Bool;
+  stockNaviSamples @172 :List(StockNaviSample); # new samples this cycle, never a maneuver request
+  vehicleNaviForkPrepLane @173 :UInt8; # EV4 nearest mainline lane for preparation timing only, 0 unknown
+  parallaxAutoState @174 :UInt8; # 0 idle, 1 section, 2 off, 3 crossing, 4 curve, 5 stopped lead, 6 ready
+
+  struct StockHudLanes {
+    receivedMonoTime @0 :UInt64;
+    leftCode @1 :UInt8; # OEM 0x161 display state, not a lane paint classification
+    rightCode @2 :UInt8;
+    leftPositionRaw @3 :UInt8;
+    rightPositionRaw @4 :UInt8;
+    curvatureCode @5 :UInt8;
+    curvatureDirection @6 :Bool;
+  }
+
+  struct StockNaviSample {
+    receivedMonoTime @0 :UInt64;
+    address @1 :UInt16; # source CAN ID
+    pathIndex @2 :UInt8;
+    offsetM @3 :UInt16; # at receipt, not projected from odometry
+    routeState @4 :UInt8; # 0x4B9
+    roadForm @5 :UInt8; # 0x4B9 / 0x4BF, raw FOW
+    laneCountRaw @6 :UInt8;
+    branchType @7 :UInt8; # 0x4BF, not a confirmed navigation instruction
+    turnAngleDeg @8 :Float32;
+    subPathFlags @9 :UInt8;
+    roadAttr @10 :UInt8;
+    spanM @11 :UInt16; # 0x4BA path 8 / 0x4DC path 9
+    signedRadiusM @12 :Float32;
+    profileType @13 :UInt8;
+    profileValue @14 :UInt32; # 0x4BE
+    speedBump @15 :Bool; # raw warning, may belong to a different road
+  }
+
+  struct RearLamps {
+    available @0 :Bool;
+    leftTurn @1 :Bool;
+    rightTurn @2 :Bool;
+    brake @3 :Bool;
+  }
+
+  struct StockDisplayIcon @0xa138f27131867c06 {
+    zone @0 :UInt8; # 0 front, 1 alternate front, 2 left front, 3 right front, 4 left rear, 5 right rear
+    code @1 :UInt8; # stock icon code, including colour
+    forwardDm @2 :UInt16; # longitudinal magnitude in decimetres; zone supplies the direction
+    lateralDm @3 :UInt16;
+    kind @4 :Kind;
+    enum Kind @0x917223a0f866de13 {
+      unknown @0;
+      car @1;
+      truck @2;
+      person @3;
+      bicycle @4;
+      motorcycle @5;
+      cone @6;
+    }
+  }
+
+  struct StockLaneGeometry {
+    receivedMonoTime @0 :UInt64; # exact CAN observation in boot nanoseconds, zero if missing or stale
+    leftValid @1 :Bool;
+    rightValid @2 :Bool;
+    leftPositionM @3 :Float32; # near-car lateral boundary, metres from vehicle centre, positive right
+    rightPositionM @4 :Float32;
+    leftQuality @5 :UInt8; # original OEM quality code; use the per-side validity flag for positions
+    rightQuality @6 :UInt8;
+    leftHeadingRad @7 :Float32; # near-car lane heading dy/dx in radians, positive right
+    rightHeadingRad @8 :Float32;
+    leftCurvatureInvM @9 :Float32; # near-car lane curvature d2y/dx2 in 1/m, positive right
+    rightCurvatureInvM @10 :Float32;
+    leftShapeValid @11 :Bool; # heading and curvature are populated from validated, unsaturated signals
+    rightShapeValid @12 :Bool;
+  }
 
   struct VehicleNaviForkPreview {
     distance @0 :Float32; # metres to the nearest corroborated diverge, 0 when absent
@@ -580,6 +663,7 @@ struct CarControl {
     aTarget @10: Float32;  # m/s^2
     stopObjectActive @11 :Bool; # synthetic signal-stop object included in the generated SCC packet
     smoothLeadStop @12 :Bool;
+    parallaxActive @13 :Bool; # this command already used the Carrot Cruise policy
 
     enum LongControlState @0xe40f3a917d908282{
       off @0;

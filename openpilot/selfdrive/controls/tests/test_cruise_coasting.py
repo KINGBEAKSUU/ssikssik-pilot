@@ -184,7 +184,7 @@ def test_no_integral_windup_and_no_extra_positive_acceleration(control):
 
 
 @pytest.mark.parametrize('veto', ['leadOne', 'leadTwo', 'leadCutInRisk', 'source', 'fcw', 'gas', 'brake',
-                                  'carrot', 'stale', 'target_change', 'disabled', 'negative_limit'])
+                                  'carrot', 'parallax_auto', 'stale', 'target_change', 'disabled', 'negative_limit'])
 def test_new_veto_restores_braking_without_coasting_delay(control, veto):
   c = control()
   cs, plan, radar = inputs()
@@ -211,7 +211,8 @@ def test_new_veto_restores_braking_without_coasting_delay(control, veto):
   elif veto == 'negative_limit':
     limits = (-3.5, -.1)
   plan.aTarget = -1.0
-  out, _, _ = c.update(True, cs, plan, limits, age, radar)
+  action = SimpleNamespace(parallaxAcceleration=-.5, parallaxShouldStop=False) if veto == 'parallax_auto' else None
+  out, _, _ = c.update(True, cs, plan, limits, age, radar, parallax=action)
   assert out == pytest.approx(plan.vTargetNow - cs.vEgo + plan.aTarget)
   assert c.coasting.correction == 0
 
@@ -470,3 +471,23 @@ def test_curve_caps_lane_change_propulsion_and_boost_tail(control, source, ratio
   assert step(True)[0] < 0
   step(False, active=False)
   assert c._curve_hold_frames == 0
+
+
+@pytest.mark.parametrize('section', [4, 5])
+def test_parallax_brake_trim_is_bounded_and_preserves_pid_and_stop(control, section):
+  stock, assisted = control(), control()
+  cs, plan, radar = inputs()
+  cs.vEgo = plan.vTargetNow = 15.
+  plan.cruiseCoastingPercent = 0
+  action = SimpleNamespace(parallaxMode=3, parallaxSection=section, parallaxAcceleration=-2.)
+  for tick in range(100):
+    args = (True, cs, plan, (-3.5, 2.), .01, radar)
+    baseline, ff, jerk = stock.update(*args)
+    value, ff2, jerk2 = assisted.update(*args, parallax=action)
+    assert value == pytest.approx(baseline - min(.35, (tick + 1) * .005))
+    assert (ff, jerk, stock.pid.i) == (ff2, jerk2, assisted.pid.i)
+  assert stock.update(*args) == assisted.update(*args)
+  plan.aTarget = -2.5
+  assert stock.update(*args) == assisted.update(*args, parallax=action)
+  plan.shouldStop = True
+  assert stock.update(*args) == assisted.update(*args, parallax=action)

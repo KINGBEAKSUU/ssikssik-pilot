@@ -4,6 +4,8 @@
 > **씩씩파일럿은 콤마 4(C4)를 기준으로 개발하고 테스트합니다.**
 > 콤마 3(C3), 3X(C3X), 3X Lite 등 C3 계열에서는 설치나 부팅에 문제가 생길 수 있습니다. 화면 표시, 블루투스, 젯링크 등 일부 기능도 정상적으로 작동하지 않을 수 있습니다.
 
+[원본 주요 업데이트](CHANGELOG.md)
+
 ## 지원 기기와 버전
 
 `main`의 [앱 버전](openpilot/common/version.h)은 **`1.0-ssikssik`**입니다. EV4 조향, 가감속 플래너, vNAVI는 [carrot-ssikssik](https://github.com/ssikssik/openpilot/tree/carrot-ssikssik)을 따릅니다. 기본 주행 모델 Scarab, 운전자 모니터링 모델과 C4용 AGNOS 20.8은 [openpilot 0.11.3 소스](https://github.com/commaai/openpilot/tree/825e2ae257c71c006870175b6ad510b2e501dfe2)에서 가져왔습니다. [공식 1.0과의 차이](https://github.com/commaai/openpilot/compare/825e2ae257c71c006870175b6ad510b2e501dfe2...v1.0)는 버전 번호와 릴리스 제목뿐입니다. 두 모델의 파일 해시도 공식 1.0과 일치합니다.
@@ -11,10 +13,10 @@
 | 기기 | 씩씩파일럿이 선택하는 AGNOS | 지원 범위 |
 | --- | --- | --- |
 | **콤마 4** (C4, `mici`) | [`20.8-ssikssik-bt2` 시험판](https://github.com/ssikssik/ssikssik-pilot/releases/tag/agnos-20.8-ssikssik-bt2) | **권장 기기** · C4 한 대에서 bt1 → bt2 자동 설치, 부팅, 블루투스 검색을 확인했습니다. |
-| 콤마 3X (C3X, `tizi`) | [`19.8-carrot-bt1`](openpilot/system/hardware/tici/agnos-carrot.json) | 기존 설치 경로 유지 · 현재 버전의 실기 호환성 미확인 |
+| 콤마 3X (C3X, `tizi`) | [`20.8-carrot-bt1`](openpilot/system/hardware/tici/agnos-carrot.json) | 기존 설치 경로 유지 · 현재 버전의 실기 호환성 미확인 |
 | 콤마 3 (C3, `tici`) | [`19.8-carrot-bt1`](openpilot/system/hardware/tici/agnos-tici.json) | C3 전용 부팅 이미지 사용 · 현재 버전의 실기 호환성 미확인 |
 
-[설치 프로그램](launch_env.sh)이 기기에 맞는 이미지를 선택합니다. C3와 C3X는 OS 버전이 같아도 부팅 이미지가 다릅니다. **C4용 bt2는 C3 계열에 설치하지 마세요.** 3X Lite 사용자는 [기기 하드웨어 설정](docs/user/ko/settings.md)에서 `HardwareC3xLite` 항목도 확인하세요.
+[설치 프로그램](launch_env.sh)이 기기에 맞는 이미지를 선택합니다. 기종을 확인할 수 없으면 OS 업데이트를 보류합니다. **C4용 bt2는 C3 계열에 설치하지 마세요.** 3X Lite 사용자는 [기기 하드웨어 설정](docs/user/ko/settings.md)에서 `HardwareC3xLite` 항목도 확인하세요.
 
 ### Carrot 버전과 비교
 
@@ -22,7 +24,7 @@
 
 | Carrot 브랜치·시점 | openpilot | AGNOS | 대상 기기 |
 | --- | --- | --- | --- |
-| [carrot-ssikssik](https://github.com/ssikssik/openpilot/commit/9fab6f9022b14741d40f4cd580734f966596367c) | 0.11.1 | `19.8-carrot-bt1` | C4 중심, C3·C3X 호환 |
+| [carrot-ssikssik](https://github.com/ssikssik/openpilot/commit/2665104df7827427e64783af0d73c1036b5a5df8) | 0.11.1 | C4·C3X `20.8-carrot-bt1` · C3 `19.8-carrot-bt1` | C4 중심, C3·C3X 호환 |
 | [이전 Carrot 버전](https://github.com/ssikssik/openpilot/commit/d1d4ef7ce3b3ddf2cd64f65e3bbaeb703ac1a145) | 0.11.1 | `19.6.3-carrot` | C3·C3X·C4 |
 | [c3-wip](https://github.com/ssikssik/openpilot/commit/f2118063e379fa7f5e0d1c0364910b79864ca553) | 0.9.9 | `12.4` | C3·C3X |
 

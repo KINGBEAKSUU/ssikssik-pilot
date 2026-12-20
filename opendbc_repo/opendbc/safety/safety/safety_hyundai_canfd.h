@@ -371,6 +371,7 @@ static bool canfd_should_block_fwd(int tx_bus, int addr, uint32_t now) {
 #define CANFD_BFWD_MAX_QUEUE 6
 #define CANFD_BFWD_START_COUNT 2
 #define CANFD_BFWD_REUSE_MAX 2
+#define CANFD_BFWD_REUSE_MAX_AGE_US 150000U
 // Drain a persistent LFA backlog caused by producer/stock clock drift, one command
 // at a time. Require 100 consecutive deep, request-ON pops so fault-avoidance OFF
 // pulses and their minimum ON run are not shortened by trimming. Only skip when
@@ -397,6 +398,7 @@ typedef struct {
   CANPacket_t last_pkt;
 
   uint32_t last_push_us;
+  uint32_t last_push_tick;
   uint32_t last_push_dt_us;
   uint32_t overflow_count;
   uint8_t deep_pops;
@@ -429,6 +431,7 @@ CanfdBufferedFwd canfd_bfwd[] = {
 typedef struct {
   CANPacket_t pkt;
   bool pending;
+  bool stock_seen;
   uint32_t push_us;
   uint32_t stock_us;
 } HyundaiSpasPiggyback;
@@ -475,6 +478,7 @@ static void canfd_bfwd_reset(CanfdBufferedFwd* st) {
   st->has_last_pkt = false;
   st->last_pkt = (CANPacket_t){0};
   st->last_push_us = 0U;
+  st->last_push_tick = 0U;
   st->last_push_dt_us = 0U;
   st->overflow_count = 0U;
   st->deep_pops = 0U;
@@ -494,6 +498,7 @@ static void canfd_bfwd_push(CanfdBufferedFwd* st, const CANPacket_t* pkt) {
     st->last_push_dt_us = now - st->last_push_us;
   }
   st->last_push_us = now;
+  st->last_push_tick = safety_mode_cnt;
 
   // Keep the newest host commands when a burst fills the queue.
   if (st->count >= CANFD_BFWD_MAX_QUEUE) {
@@ -581,6 +586,13 @@ static bool canfd_bfwd_reuse_last(CanfdBufferedFwd* st, CANPacket_t* pkt) {
   }
 
   if (!st->has_last_pkt || (st->reuse_left == 0U)) {
+    return false;
+  }
+
+  uint32_t now = microsecond_timer_get();
+  if (((safety_mode_cnt - st->last_push_tick) > 2U) ||
+      (get_ts_elapsed(now, st->last_push_us) >= CANFD_BFWD_REUSE_MAX_AGE_US)) {
+    st->reuse_left = 0U;
     return false;
   }
 
@@ -857,14 +869,18 @@ static bool hyundai_canfd_tx_hook(const CANPacket_t *to_send_const) {
 
   // ACCEL: safety check
   if (addr == 0x1a0) {
-    int desired_accel_raw = (((GET_BYTE(to_send, 17) & 0x7U) << 8) | GET_BYTE(to_send, 16)) - 1023U;
-    int desired_accel_val = ((GET_BYTE(to_send, 18) << 4) | (GET_BYTE(to_send, 17) >> 4)) - 1023U;
-
+    // DBC: aReqValue starts at bit 128 (bytes 16..17), aReqRaw starts at bit 140 (bytes 17..18).
+    const int desired_accel_val = (int)(GET_BYTES(to_send, 16, 2) & 0x7FFU) - 1023;
+    const int desired_accel_raw = (int)((GET_BYTES(to_send, 17, 2) >> 4U) & 0x7FFU) - 1023;
 
     if (hyundai_longitudinal) {
       int cruise_status = ((GET_BYTE(to_send, 8) >> 4) & 0x7U);
       bool cruise_engaged = (cruise_status == 1) || (cruise_status == 2) || (cruise_status == 4);
-      if (cruise_engaged) {
+      const bool accel_ok = (desired_accel_raw >= HYUNDAI_LONG_LIMITS.min_accel) &&
+                            (desired_accel_raw <= HYUNDAI_LONG_LIMITS.max_accel) &&
+                            (desired_accel_val >= HYUNDAI_LONG_LIMITS.min_accel) &&
+                            (desired_accel_val <= HYUNDAI_LONG_LIMITS.max_accel);
+      if (cruise_engaged && accel_ok) {
         if (!controls_allowed) print("automatic controls_allowed enabled....\n");
         controls_allowed = true;
       }
@@ -902,10 +918,12 @@ static bool hyundai_canfd_tx_hook(const CANPacket_t *to_send_const) {
     }
   }
 
-  if (tx && !hyundai_spas_direct && ((addr == 0x165) || (addr == 0x16A)) && (GET_BUS(to_send) == 0)) {
+  if (accepted && !hyundai_spas_direct && ((addr == 0x165) || (addr == 0x16A)) && (GET_BUS(to_send) == 0)) {
+    const uint8_t expected_len = (addr == 0x165) ? 24U : 32U;
     HyundaiSpasPiggyback *pb = &hyundai_spas_pb[(addr == 0x165) ? 0 : 1];
     uint32_t now = microsecond_timer_get();
-    if (get_ts_elapsed(now, pb->stock_us) < HYUNDAI_SPAS_PB_STOCK_US) {
+    if ((GET_LEN(to_send) == expected_len) && pb->stock_seen &&
+        (get_ts_elapsed(now, pb->stock_us) < HYUNDAI_SPAS_PB_STOCK_US)) {
       canfd_copy_packet(&pb->pkt, to_send);
       pb->pending = true;
       pb->push_us = now;
@@ -932,6 +950,7 @@ static bool hyundai_canfd_rx_tx_hook(const CANPacket_t *to_push, CANPacket_t *to
     }
     HyundaiSpasPiggyback *pb = &hyundai_spas_pb[(addr == 0x165) ? 0 : 1];
     uint32_t now = microsecond_timer_get();
+    pb->stock_seen = true;
     pb->stock_us = now;
     if (pb->pending) {
       pb->pending = false;

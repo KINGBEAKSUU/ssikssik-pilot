@@ -25,6 +25,9 @@ def protected_ids():
   protected = {C.effective_id(), C.preferences()['selected']}
   active = C.read_json(C.storage() / 'state.json').get('active') or {}
   protected.update(key for key, entry in C.catalog().items() if entry['egpu']['sha256'] == active.get('sha256'))
+  # Never evict the base PKL or shared Parallax engine through an alias.
+  if protected.intersection({'springbock', 'springbock-noo-v8'}):
+    protected.update({'springbock', 'springbock-noo-v8'})
   return protected
 
 
@@ -55,7 +58,8 @@ def _remove_cache(key, offroad=None):
   with delivery_lock():
     if offroad is not None and not offroad():
       raise ValueError('offroad state changed')
-    if key in protected_ids():
+    entries = C.catalog()
+    if any(entries[k]['egpu']['sha256'] == entries[key]['egpu']['sha256'] for k in protected_ids()):
       raise ValueError('running, installed active or selected model is protected')
     root = C.storage().resolve()
     for path in paths(key):
@@ -67,6 +71,8 @@ def _remove_cache(key, offroad=None):
       else:
         path.unlink(missing_ok=True)
     _SIZES.pop(key, None)
+    if C.catalog()[key].get('egpu_only'):
+      return
     queue = C.read_json(C.storage() / 'jetson-delete.json')
     keys = set(queue.get('models', [])) | {key}
     C.atomic_json(C.storage() / 'jetson-delete.json', {'models': sorted(keys)})
@@ -80,7 +86,7 @@ def reconcile_retired(params):
     return []
   removed = []
   for key, entry in C.catalog().items():
-    if entry.get('retired') is not True:
+    if entry.get('retired') is not True or any(e['egpu']['sha256'] == entry['egpu']['sha256'] for e in C.available().values()):
       continue
     if not offroad():
       break
@@ -113,14 +119,22 @@ def status():
   queue = C.read_json(C.storage() / 'jetson-delete.json').get('models', [])
   rows = []
   for key, entry in C.available().items():
-    sha = C.model_spec(key)['sha256']
-    rows.append({'id': key, 'name': entry['name'], 'noo': C.noo(key),
+    only = bool(entry.get('egpu_only'))
+    sha = None if only else C.model_spec(key)['sha256']
+    rows.append({'id': key, 'name': entry['name'], 'noo': key != 'springbock-noo-v8' and C.noo(key),
+                 'signed_v2_noo': key == 'springbock-noo-v8', 'egpu_only': only,
                  'protected': key in protected, 'egpu_bytes': cached_bytes(key),
                  'download_bytes': entry['egpu']['size'], 'jetson_sha256': sha,
                  'jetson_bytes': host.get('models', {}).get(sha) if host_fresh else None,
                  'delete_pending': key in queue})
   from openpilot.common import jetson_pick
+  internal_status = I.status()
+  internal, pending = internal_status['effective'], internal_status['selected']
   return {'models': rows, 'effective': C.effective_id(), 'selected': prefs['selected'],
-          'reboot_required': C.effective_id() != prefs['selected'] or I.status()['reboot_required'], 'internal': I.MODELS[I.effective_id()], 'internal_selection': I.status(),
-          'effective_name': C.catalog()[C.effective_id()]['name'], 'effective_noo': C.noo(C.effective_id()),
+          'reboot_required': C.effective_id() != prefs['selected'] or internal_status['reboot_required'],
+          'internal': I.MODELS[internal], 'internal_selection': internal_status,
+          'internal_models': dict(I.MODELS), 'internal_noo': ['k-model'], 'internal_effective': internal, 'internal_selected': pending,
+          'internal_failed': internal_status['failed'],
+          'effective_name': C.catalog()[C.effective_id()]['name'],
+          'effective_noo': C.effective_id() != 'springbock-noo-v8' and C.noo(C.effective_id()),
           'jetson_inventory_fresh': host_fresh, 'orin_model': jetson_pick.read()}

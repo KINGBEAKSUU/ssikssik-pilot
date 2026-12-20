@@ -85,7 +85,7 @@ def build_status_payload(params: Any | None = None) -> dict[str, Any]:
 
   from openpilot.common.big_model_catalog import catalog
   displayed_sha = status.get('sha256') if status else (manifest.sha256 if manifest is not None else None)
-  entry = next((row for row in catalog().values() if row['egpu']['sha256'] == displayed_sha), None)
+  entry = next((row for row in catalog().values() if not row.get('retired') and row['egpu']['sha256'] == displayed_sha), None)
   return {
     "ok": True,
     "available": True,
@@ -117,10 +117,27 @@ def jetson_library():
   from openpilot.selfdrive.modeld.model_library import status
   result = status()
   if HAS_PARAMS:
-    from openpilot.jetlink_models import available_models, requested_sha, selected_sha
+    from openpilot.jetlink_models import (PARALLAX_ENTRY, PARALLAX_SHA, SPRINGBOCK, available_models,
+                                          effective_sha, parallax_requested, requested_sha, selected_sha)
     from openpilot.jetlink_update import server_status
     params = Params()
     active, requested = selected_sha(params), requested_sha(params)
+    parallax_on = parallax_requested(params)
+    effective_requested = effective_sha(params, requested) if requested is not None else None
+    if effective_requested is not None:
+      next_model = effective_requested if effective_requested != active else None
+    elif active == SPRINGBOCK and parallax_on:
+      next_model = PARALLAX_SHA
+    elif active == PARALLAX_SHA and not parallax_on:
+      next_model = SPRINGBOCK
+    else:
+      next_model = None
+    orin_models = []
+    include_parallax = active == PARALLAX_SHA or next_model == PARALLAX_SHA or (active == SPRINGBOCK and parallax_on)
+    for sha, row in available_models().items():
+      orin_models.append([sha, row[0], sha])
+      if include_parallax and sha == SPRINGBOCK:
+        orin_models.append([PARALLAX_SHA, PARALLAX_ENTRY[0], PARALLAX_SHA])
     editable = jetlink_park.editable(params)
     enabled = params.get_bool(USB_KEY)
     if enabled:
@@ -130,8 +147,8 @@ def jetson_library():
       fraction = progress.get("frac")
       if isinstance(fraction, (int, float)) and 0 <= fraction <= 1:
         result["orin_progress"] = f"{progress['stage']} {int(100 * fraction)}%"
-    result.update(orin_model=active, orin_next_model=requested if requested != active else None,
-                  orin_models=[[sha, row[0], sha] for sha, row in available_models().items()], orin_enabled=enabled,
+    result.update(orin_model=active, orin_next_model=next_model,
+                  orin_models=orin_models, orin_enabled=enabled,
                   orin_editable=editable, orin_can_schedule=editable or params.get_bool('IsOnroad'))
   return result
 
@@ -299,7 +316,7 @@ async def api_jetlink_wifi(request: web.Request) -> web.Response:
   try:
     body = await request.json()
   except ValueError:
-    raise web.HTTPBadRequest()
+    raise web.HTTPBadRequest() from None
   if not isinstance(body, dict) or set(body) != {"action", "peer"} or body["action"] not in ("find", "trust", "sync", "stop"):
     raise web.HTTPBadRequest()
 

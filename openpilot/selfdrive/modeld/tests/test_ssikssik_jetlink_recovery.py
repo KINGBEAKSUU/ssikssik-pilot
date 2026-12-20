@@ -1,6 +1,6 @@
 """C-to-C boot and camera timing regressions. No device or root access."""
 from threading import Event, Lock
-from unittest.mock import Mock, call
+from unittest.mock import Mock, call, patch
 
 import pytest
 
@@ -29,6 +29,7 @@ def cable(monkeypatch, tmp_path):
     if not configured:
       controller.recover_jetson(lambda: parked)
 
+  step.controller = controller
   return step
 
 
@@ -39,26 +40,160 @@ def attach(name, vendor, product):
   (device / 'idProduct').write_text(product)
 
 
+def test_reverse_boot_wakes_before_settling_and_rearms_only_after_a_session(cable):
+  controller = cable.controller
+  attach('4-1', '0955', '7020')
+  cable(0)
+  assert controller.take_jetson_wake()
+  controller.on_wake()
+  cable(1, 'sink', 'ufp')
+  cable(2)
+  assert not controller.take_jetson_wake()
+  cable(3, 'sink', 'ufp', configured=True)
+  cable(340)
+  assert controller.take_jetson_wake()
+  assert not controller.take_jetson_wake()
+  assert port.run_script.call_args_list == [call('off')]
+
+
+def test_reverse_boot_releases_stale_hold_then_waits_for_fresh_evidence(cable):
+  cable(0)
+  cable(3)
+  attach('4-1', '0955', '7020')
+  assert cable.controller.take_jetson_wake()
+  cable.controller.on_wake()
+  cable(10)
+  cable(12, parked=False)
+  cable(13)
+  cable(15)
+  assert port.run_script.call_args_list == [call('off'), call('hold')]
+  cable(16)
+  cable(18)
+  cable(20)
+  assert port.run_script.call_args_list == [call('off'), call('hold'), call('off')]
+  cable(21)
+  cable(60)
+  assert port.run_script.call_args_list == [call('off'), call('hold'), call('off'), call('hold')]
+  assert not cable.controller.take_jetson_wake()
+
+
+def test_stale_hold_rechecks_identity_and_does_not_loop_on_failure(cable):
+  cable(0)
+  cable(3)
+  attach('4-1', '0955', '7020')
+  assert cable.controller.take_jetson_wake()
+  cable.controller.on_wake()
+  cable(10)
+  vendor = port.USB_DEVICES / '4-1' / 'idVendor'
+
+  def park_check():
+    vendor.unlink()
+    return True
+
+  with patch.object(port.time, 'monotonic', return_value=13):
+    cable.controller.recover_jetson(park_check)
+  assert port.run_script.call_count == 2
+  vendor.write_text('0955')
+  port.run_script.return_value = False
+  for t in (15, 18, 23, 30, 60):
+    cable(t)
+  assert port.run_script.call_args_list == [call('off'), call('hold'), call('off')]
+  assert cable.controller.held
+
+
+def test_reversed_jetson_wakes_once_and_retries_with_fresh_evidence(cable):
+  controller = cable.controller
+  cable(0)
+  cable(3)
+  cable(4, 'none', 'none')
+  cable(9, 'none', 'none')
+  cable(10)
+  assert not controller.take_jetson_wake()
+  assert port.run_script.call_args_list == [call('off'), call('hold'), call('off')]
+  port.run_script.reset_mock()
+  attach('4-1', '0955', '7020')
+  port.run_script.return_value = False
+  # Replug after release gets its own ordinary hold before the late Jetson retry.
+  cable(20)
+  port.run_script.assert_called_once_with('hold')
+  assert not controller.retried_role
+  cable(24)
+  assert port.run_script.call_args_list == [call('hold'), call('hold')]
+  assert controller.retried_role
+  assert controller.take_jetson_wake()
+  controller.on_wake()
+  assert not controller.take_jetson_wake()
+  cable(400)
+  cable(402)
+  assert port.run_script.call_args_list.count(call('hold')) == 2
+  cable(404)
+  cable(500)
+  assert port.run_script.call_args_list.count(call('hold')) == 3
+  assert not controller.take_jetson_wake()
+  cable(501, 'none', 'none')
+  cable(503, 'none', 'none')
+  cable(504)
+  cable(507)
+  assert controller.take_jetson_wake()
+
+
+def test_jetson_removed_during_park_check(cable):
+  port.run_script.return_value = False
+  cable(0)
+  cable(3)
+  attach('4-1', '0955', '7020')
+  cable(4)
+  cable(6)
+
+  def park_check():
+    (port.USB_DEVICES / '4-1' / 'idVendor').unlink()
+    return True
+
+  with patch.object(port.time, 'monotonic', return_value=10):
+    cable.controller.recover_jetson(park_check)
+  assert port.run_script.call_args_list.count(call('hold')) == 1
+
+
+def test_wake_excludes_chestnut_and_busy_port(cable, monkeypatch):
+  port.run_script.return_value = False
+  cable(0)
+  cable(3)
+  attach('4-1', '0955', '7020')
+  monkeypatch.setattr(gadget, 'host_attached', lambda: True)
+  assert not cable.controller.take_jetson_wake()
+  monkeypatch.setattr(gadget, 'host_attached', lambda: False)
+  attach('3-1', 'add1', '0001')
+  assert not cable.controller.take_jetson_wake()
+
+
 def test_late_jetson_after_first_hold_expires(cable):
   cable(0)
   cable(3)
   cable(4, 'none', 'none')
   cable(9, 'none', 'none')
   cable(10)
+  # The new plug gets a fresh hold. Simulate a failed negotiation before
+  # the Jetson is identifiable so this exercises the parked-only retry.
+  port.run_script.return_value = False
   cable(39)
-  assert port.run_script.call_args_list == [call('off'), call('hold'), call('off')]
+  assert port.run_script.call_args_list == [call('off'), call('hold'), call('off'), call('hold')]
+  assert not cable.controller.held
+  port.run_script.reset_mock()
+  port.run_script.return_value = True
   attach('4-1', '0955', '7020')
   cable(40, parked=False)
   cable(42, parked=False)
   cable(46, parked=False)
-  assert port.run_script.call_count == 3
+  port.run_script.assert_not_called()
   cable(48)
-  assert port.run_script.call_args_list[-1] == call('hold')
+  port.run_script.assert_called_once_with('hold')
+  assert cable.controller.held and cable.controller.retried_role
   cable(49, 'none', 'none')
   cable(54, 'none', 'none')
+  assert not cable.controller.retried_role
   for now in (55, 60, 90, 150):
     cable(now)
-  assert port.run_script.call_args_list.count(call('hold')) == 2
+  assert port.run_script.call_args_list == [call('hold'), call('off'), call('hold')]
 
 
 def test_leave_chestnut_and_other_hosts_alone(cable):

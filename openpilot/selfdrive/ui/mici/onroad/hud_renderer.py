@@ -9,6 +9,8 @@ from openpilot.selfdrive.ui.onroad.jetlink_badge import JETLINK_COLORS, draw_jet
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.hardware.usbgpu import usbgpu_badge_state
 from openpilot.system.ui.lib.application import gui_app, FontWeight
+from openpilot.system.ui.lib.multilang import multilang
+from openpilot.selfdrive.car.parallax_auto import OFF, READY, SECTION, CROSSING, CURVE, STOPPED_LEAD
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.lib.text_draw import draw_text_ui_style
 from openpilot.system.ui.widgets import Widget
@@ -21,6 +23,10 @@ EventName = log.OnroadEvent.EventName
 SET_SPEED_NA = 255
 VNAVI_COLOR = rl.Color(199, 125, 255, 230)
 NAVI_COLOR = rl.Color(244, 172, 54, 230)
+# DrawRectangleRoundedLinesEx expands 1.7 px outward on each badge; 8 px between inner
+# bounds leaves ~4.6 px of visible gap between stacked outlines instead of 0.6 px.
+CORNER_BADGE_GAP = 8
+CORNER_BADGE_OUTLINE_MARGIN = 2
 
 # OBD side column (ObdBleDongle -> obdData). Pure helper so the rules are testable on a host.
 OBD_TIRE_STALE_NS = 30 * 10**9  # tiresMonoTime older than this shows "--"
@@ -233,6 +239,29 @@ class HudRenderer(Widget):
       self._draw_traffic_light_info(int(rect.x + 212), int(rect.y + 40))
     if self._can_draw_top_icons and not self._status_timer_visible:
       self._draw_egpu_badge(rect)
+      self._draw_parallax_status(rect)
+
+  def _draw_parallax_status(self, rect: rl.Rectangle) -> None:
+    sm = ui_state.sm
+    if self._show_wheel_critical or not ui_state.started or not (
+        sm.valid['carState'] and sm.alive['carState'] and sm.recv_frame['carState'] >= ui_state.started_frame):
+      return
+    section = getattr(sm['carState'], 'parallaxAutoState', 0)
+    korean = multilang.language == 'ko'
+    if section == OFF:
+      text, color = ("PX 꺼짐" if korean else "PX OFF"), rl.Color(255, 165, 0, 230)
+    elif section in (READY, SECTION, CROSSING, CURVE, STOPPED_LEAD):
+      if (section != READY and sm.valid['carControl'] and sm.alive['carControl'] and
+          sm.recv_frame['carControl'] >= ui_state.started_frame and sm['carControl'].actuators.parallaxActive):
+        labels = {SECTION: ("PX 작동", "PX AUTO"), CROSSING: ("PX 통과", "PX CROSS"),
+                  CURVE: ("커브 감속", "PX CURVE"), STOPPED_LEAD: ("앞차 감속", "PX LEAD")}
+        text, color = labels[section][0 if korean else 1], rl.Color(0, 255, 0, 230)
+      else:
+        text, color = ("PX 레디" if korean else "PX READY"), rl.Color(100, 220, 255, 230)
+    else:
+      return
+    draw_text_ui_style(text, rect.x + rect.width * 0.5, rect.y + 30, 21, color,
+                       font=self._font_display, border_width=1.0, shadow_offset=4.0, align="center", y_offset=0.0)
 
   def set_status_timer_visible(self, visible: bool):
     self._status_timer_visible = visible
@@ -304,13 +333,13 @@ class HudRenderer(Widget):
     if status is not None:
       wordmark, color = (self._navi_wordmark, NAVI_COLOR) if status[0] == "NAVI" else (self._vnavi_wordmark, VNAVI_COLOR)
       bounds = draw_jetlink_badge(wordmark, color, right, bottom, opacity)
-      bottom = bounds.y - 4
+      bottom = bounds.y - CORNER_BADGE_GAP
 
     if ui_state.jetlink_badge and not ui_state.usbgpu_active and not ui_state.usbgpu_recovery_badge:
       color = JETLINK_COLORS.get(ui_state.jetlink_badge[1])
       if color is not None:
         bounds = draw_jetlink_badge(self._jetson_wordmark, color, right, bottom, opacity)
-    return math.ceil(rect.y + rect.height - bounds.y + 1) if bounds is not None else 0
+    return math.ceil(rect.y + rect.height - bounds.y + CORNER_BADGE_OUTLINE_MARGIN) if bounds is not None else 0
 
   def show_side_labels(self) -> bool:
     """Start the OBD_SIDE_LABEL_SEC labels. False when they are already up, so a tap then does its normal job."""

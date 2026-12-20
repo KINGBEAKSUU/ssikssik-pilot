@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+import hmac
 import ipaddress
 import json
 import mimetypes
@@ -123,11 +124,77 @@ CWP_REPORT_URL_BYTES = (
   124, 126, 36, 34, 35, 57, 123, 126, 97, 114, 56, 101, 114, 103, 120, 101, 99,
 )
 DISCORD_TMUX_FILE_MAX_BYTES = 8 * 1024 * 1024
-EXCEPTION_DISCORD_WEBHOOK_KEY = b"carrot-exception-v1"
-EXCEPTION_DISCORD_WEBHOOK_OBFUSCATED = (
-  "CxUGAhxOAkocChYTGxsLQE4ZXEwAAhtAA0gHEAwKGwdGXlsfQgdTUEVKXkEcUkpaVEdEWkAkRwMCFzEL" +
-  "MF8zS1YzWh8YJlkpVk4EUwQ0ED02IkgXKjMkQzIYIRt/HgUWUTUQWCcaAS1XKhpFUT4cGDBnLiACOx1DXQ=="
-)
+WS_MAX_FRAME_BYTES = 1024 * 1024
+WS_MAX_MESSAGE_BYTES = 4 * 1024 * 1024
+MAX_CLOUDFLARED_BYTES = 128 * 1024 * 1024
+EXCEPTION_DISCORD_WEBHOOK_KEY = b""
+EXCEPTION_DISCORD_WEBHOOK_OBFUSCATED = ""
+
+
+def _split_host_port(authority: str, default_port: int) -> tuple[str, int] | None:
+  text = str(authority or "").strip()
+  if not text:
+    return None
+  if text.startswith("["):
+    end = text.find("]")
+    if end == -1:
+      return None
+    host = text[:end + 1].lower()
+    tail = text[end + 1:]
+    if not tail:
+      return host, default_port
+    if not tail.startswith(":"):
+      return None
+    try:
+      return host, int(tail[1:])
+    except ValueError:
+      return None
+  if text.count(":") == 1:
+    host, port_text = text.rsplit(":", 1)
+    try:
+      return host.lower(), int(port_text)
+    except ValueError:
+      return None
+  return text.lower(), default_port
+
+
+def _is_loopback_host(host: str) -> bool:
+  return host in ("localhost", "127.0.0.1", "[::1]")
+
+
+def _check_same_origin(headers) -> str | None:
+  get_all = getattr(headers, "get_all", None)
+  fetch_sites = get_all("Sec-Fetch-Site") if callable(get_all) else (
+    [headers.get("Sec-Fetch-Site")] if headers.get("Sec-Fetch-Site") is not None else []
+  )
+  for value in fetch_sites:
+    if str(value).strip().lower() == "cross-site":
+      return "cross-site request"
+  host = headers.get("Host", "") or ""
+  origins = get_all("Origin") if callable(get_all) else (
+    [headers.get("Origin")] if headers.get("Origin") is not None else []
+  )
+  for origin in origins:
+    parsed = urlparse(str(origin).strip())
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+      return "origin mismatch"
+    default_port = 80 if parsed.scheme == "http" else 443
+    origin_hp = _split_host_port(parsed.netloc, default_port)
+    host_hp = _split_host_port(host, default_port)
+    if origin_hp is None or host_hp is None:
+      return "origin mismatch"
+    if origin_hp[1] != host_hp[1]:
+      return "origin mismatch"
+    if origin_hp[0] != host_hp[0] and not (_is_loopback_host(origin_hp[0]) and _is_loopback_host(host_hp[0])):
+      return "origin mismatch"
+  return None
+
+
+class _HttpsOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
+  def redirect_request(self, req, fp, code, msg, headers, newurl):
+    if urlparse(newurl).scheme.lower() != "https":
+      raise RuntimeError("refusing non-HTTPS redirect")
+    return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 # ===================================================================
@@ -483,6 +550,10 @@ class WsConn:
         length = struct.unpack("!H", self._read_exact(2))[0]
       elif length == 127:
         length = struct.unpack("!Q", self._read_exact(8))[0]
+      if opcode in (0x8, 0x9, 0xA) and length > 125:
+        raise WsClosed()
+      if length > WS_MAX_FRAME_BYTES or len(payload) + length > WS_MAX_MESSAGE_BYTES:
+        raise WsClosed()
       mask = self._read_exact(4) if masked else b"\x00\x00\x00\x00"
       raw = bytearray(self._read_exact(length)) if length else bytearray()
       if masked:
@@ -506,6 +577,10 @@ class WsConn:
 
 
 def _serve_terminal_ws(handler: BaseHTTPRequestHandler, query: dict) -> None:
+  origin_error = _check_same_origin(handler.headers)
+  if origin_error is not None:
+    handler.send_error(403, origin_error)
+    return
   key = handler.headers.get("Sec-WebSocket-Key")
   if not key:
     handler.send_error(400, "missing websocket key")
@@ -572,42 +647,36 @@ def _run_exec(args: list[str], timeout: float = TIMEOUT_SEC) -> tuple[int, str]:
     args, cwd=str(REPO_ROOT), capture_output=True, timeout=timeout, check=False,
     encoding="utf-8", errors="replace",
   )
-  return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
+  # Git warnings are not remote names or refs.
+  return proc.returncode, (proc.stdout or "") + ((proc.stderr or "") if proc.returncode else "")
 
 
 def _git_branches() -> dict:
-  rc, out = _run_exec([
-    "python3", str(REPO_ROOT / "common/repo_update.py"), "--repo", str(REPO_ROOT.parent),
-    "git", "fetch", "--all", "--prune",
-  ], 180)
+  rc, current = _run_exec(["git", "branch", "--show-current"], 15)
   if rc:
-    return {"ok": False, "error": out}
-  current = (_run_exec(["git", "branch", "--show-current"], 15)[1] or "").strip()
-  rc, out = _run_exec(
-    ["git", "for-each-ref",
-     "--format=%(refname:short)\t%(refname)\t%(upstream:short)",
-     "refs/heads/", "refs/remotes/"],
-    30,
-  )
-  if rc != 0:
+    return {"ok": False, "error": current}
+  current = current.strip()
+  rc, out = _run_exec(["git", "for-each-ref", "--format=%(refname:strip=2)\t%(upstream:short)", "refs/heads/"], 30)
+  if rc:
     return {"ok": False, "error": out}
   branches: list[dict] = []
   for line in out.splitlines():
-    parts = line.split("\t")
-    if len(parts) < 2:
-      continue
-    name = parts[0]
-    fullref = parts[1]
-    tracking = parts[2] if len(parts) > 2 else ""
-    if name.endswith("/HEAD"):
-      continue
-    if fullref.startswith("refs/heads/"):
-      kind = "local"
-    elif fullref.startswith("refs/remotes/"):
-      kind = "remote"
-    else:
-      continue
-    branches.append({"name": name, "kind": kind, "tracking": tracking})
+    name, _, tracking = line.partition("\t")
+    if name and not name.endswith("/HEAD"):
+      branches.append({"name": name, "kind": "local", "tracking": tracking})
+
+  # Listing must not fetch objects, update tracking refs or take a write lock.
+  rc, remotes = _run_exec(["git", "remote"], 15)
+  if rc:
+    return {"ok": False, "error": remotes}
+  for remote in remotes.splitlines():
+    rc, out = _run_exec(["git", "ls-remote", "--heads", "--", remote], 30)
+    if rc:
+      return {"ok": False, "error": out}
+    for line in out.splitlines():
+      _, _, branch = line.partition("\trefs/heads/")
+      if branch and branch != "HEAD" and not branch.endswith("/HEAD"):
+        branches.append({"name": f"{remote}/{branch}", "kind": "remote", "tracking": ""})
   return {"ok": True, "current": current, "branches": branches}
 
 
@@ -629,13 +698,14 @@ def _git_command(action: str, payload: dict) -> str | None:
     return "python3 -m openpilot.selfdrive.ssikssik.server.services.git_config"
   if action == "git_sync":
     current = (_run_exec(["git", "branch", "--show-current"], 15)[1] or "").strip()
-    rc, out = _run_exec(["git", "branch", "--format=%(refname:short)"], 30)
     parts: list[str] = []
-    if rc == 0:
-      for line in (out or "").splitlines():
-        b = line.strip()
-        if b and b != current:
-          parts.append(f"git branch -D {shlex.quote(b)}")
+    if current:
+      rc, out = _run_exec(["git", "for-each-ref", "--format=%(refname:short)", "refs/heads/"], 30)
+      if rc == 0:
+        for line in (out or "").splitlines():
+          b = line.strip()
+          if b and b != current:
+            parts.append(f"git branch -D -- {shlex.quote(b)}")
     parts.append("git fetch --all --prune")
     return " && ".join(parts)
   if action == "git_reset":
@@ -827,6 +897,10 @@ CLOUDFLARED_DOWNLOADS = {
 
 
 def _ws_upgrade(handler: BaseHTTPRequestHandler) -> "WsConn | None":
+  origin_error = _check_same_origin(handler.headers)
+  if origin_error is not None:
+    handler.send_error(403, origin_error)
+    return None
   key = handler.headers.get("Sec-WebSocket-Key")
   if not key:
     handler.send_error(400, "missing websocket key")
@@ -837,25 +911,13 @@ def _ws_upgrade(handler: BaseHTTPRequestHandler) -> "WsConn | None":
   return conn
 
 
-# --- Discord webhook (obfuscation copied from support_discord.py; base64+xor only) ---
-_SUPPORT_OBFUSCATION_KEY = b"carrot-support-v1"
-_SUPPORT_OBFUSCATED_WEBHOOK_URL = (
-  "CxUGAhxOAlwRGQMMHQZJWFIMDF0THx0CBBASGAAdH15ZAFZTRkBdRxpLQ0BEWUVFFUYEUE4ZJA0lf0Am"
-  "BhgINy1EJ39XAzlEOwNJHxwmJjUkGkYxVwFYQDVXDVQmEyYfHCI6AAZ0KjQZACAbRhIRHBMVGQwcBAY5CQ=="
-)
-
-
+# --- Discord webhook (removed from source; configure via environment variables) ---
 def _support_webhook_url() -> str:
   for key in ("CARROT_SUPPORT_DISCORD_WEBHOOK_URL", "CARROT_DISCORD_WEBHOOK_URL", "DISCORD_WEBHOOK_URL"):
     v = os.environ.get(key, "").strip()
     if v:
       return v
-  try:
-    data = base64.b64decode(_SUPPORT_OBFUSCATED_WEBHOOK_URL)
-    decoded = bytes(b ^ _SUPPORT_OBFUSCATION_KEY[i % len(_SUPPORT_OBFUSCATION_KEY)] for i, b in enumerate(data))
-    return decoded.decode("utf-8").strip()
-  except Exception:
-    return ""
+  return ""
 
 
 def _read_param(key: str, default: str = "") -> str:
@@ -1226,13 +1288,32 @@ def _download_cloudflared() -> str:
   url = CLOUDFLARED_DOWNLOADS.get(platform.machine().lower(), "")
   if not url:
     raise RuntimeError(f"cloudflared auto-install unsupported on {platform.machine()}")
+  if urlparse(url).scheme.lower() != "https":
+    raise RuntimeError("cloudflared download requires https://")
   target = os.path.join(SSIKSSIK_DATA_DIR, "bin", "cloudflared")
   os.makedirs(os.path.dirname(target), exist_ok=True)
   tmp = f"{target}.tmp"
-  with urllib.request.urlopen(url, timeout=60) as resp, open(tmp, "wb") as out:
-    shutil.copyfileobj(resp, out)
-  os.chmod(tmp, 0o755)
-  os.replace(tmp, target)
+  try:
+    opener = urllib.request.build_opener(_HttpsOnlyRedirectHandler)
+    with opener.open(url, timeout=60) as resp, open(tmp, "wb") as out:
+      downloaded = 0
+      while True:
+        chunk = resp.read(64 * 1024)
+        if not chunk:
+          break
+        downloaded += len(chunk)
+        if downloaded > MAX_CLOUDFLARED_BYTES:
+          raise RuntimeError("cloudflared download exceeds maximum size")
+        out.write(chunk)
+    os.chmod(tmp, 0o755)
+    os.replace(tmp, target)
+  except Exception:
+    try:
+      if os.path.exists(tmp):
+        os.remove(tmp)
+    except OSError:
+      pass
+    raise
   return target
 
 
@@ -1333,6 +1414,7 @@ class SupportSession:
     self.status_detail = ""
     self.discord: dict = {}
     self.pin_failures = 0
+    self.pin_lock = threading.Lock()
     self.pending: dict = {}          # id -> command dict
     self.tunnel: Tunnel | None = None
     self.guest_httpd: ThreadingHTTPServer | None = None
@@ -1551,10 +1633,24 @@ class SupportManager:
 
   # ---- guest side ----
   def guest_auth(self, conn, session: SupportSession, pin: str):
-    if pin != session.pin:
-      session.pin_failures += 1
-      conn.send_json({"type": "auth_failed", "remaining": max(0, PIN_FAILURE_LIMIT - session.pin_failures)})
+    already_locked = False
+    auth_failed = False
+    remaining = 0
+    locked = False
+    with session.pin_lock:
       if session.pin_failures >= PIN_FAILURE_LIMIT:
+        already_locked = True
+      elif not hmac.compare_digest(pin, session.pin):
+        session.pin_failures += 1
+        remaining = max(0, PIN_FAILURE_LIMIT - session.pin_failures)
+        locked = session.pin_failures >= PIN_FAILURE_LIMIT
+        auth_failed = True
+    if already_locked:
+      conn.close()
+      return "closed"
+    if auth_failed:
+      conn.send_json({"type": "auth_failed", "remaining": remaining})
+      if locked:
         conn.close()
         return "closed"
       return False
@@ -2273,7 +2369,7 @@ class RecoveryHandler(BaseHTTPRequestHandler):
 
   def _read_json(self) -> dict:
     length = int(self.headers.get("Content-Length", "0") or "0")
-    if length > 65536:
+    if length < 0 or length > 65536:
       raise ValueError("request too large")
     body = self.rfile.read(length).decode("utf-8") if length else ""
     return json.loads(body or "{}")
@@ -2346,6 +2442,10 @@ class RecoveryHandler(BaseHTTPRequestHandler):
     self.do_GET()
 
   def do_POST(self) -> None:
+    origin_error = _check_same_origin(self.headers)
+    if origin_error is not None:
+      self._send_json(403, {"ok": False, "error": origin_error})
+      return
     path = urlparse(self.path).path
     try:
       payload = self._read_json()
