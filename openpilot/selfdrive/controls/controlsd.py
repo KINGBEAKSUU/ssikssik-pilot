@@ -17,7 +17,9 @@ from collections import deque
 
 from opendbc.car.car_helpers import interfaces
 from opendbc.car.vehicle_model import VehicleModel
+from openpilot.selfdrive.controls.lib.ev4_recovery import Ev4Recovery
 from opendbc.car.hyundai.stop_object import signal_stop_object_requested
+from opendbc.car.hyundai.values import HyundaiExtFlags
 from opendbc.car.volkswagen.values import MEB_CURVATURE_PID_KP, MEB_CURVATURE_PID_KI, MEB_CURVATURE_PID_KF, MEB_CURVATURE_MAX
 
 from openpilot.selfdrive.car.voice_indicator import set_lane_change_blinkers
@@ -92,6 +94,7 @@ class Controls:
     self.curvature = 0.0
     self.desired_curvature = 0.0
     self.desired_curvature_target = 0.0
+    self.ev4_recovery = Ev4Recovery() if self.CP.carFingerprint == "KIA_EV4" and self.CP.extFlags & HyundaiExtFlags.EV4_GT else None
     self.lateral_startup = LateralStartupGate()
     self.lateral_started = False
     self.parallax_lat_active = False
@@ -204,6 +207,9 @@ class Controls:
     CC.latActive = self.ssikssik_controls.lat_suspend_control(CS, CC.latActive)
     # Wait only for the first readiness confirmation, including AlwaysLateral.
     CC.latActive = CC.latActive and lateral_ready
+    if self.ev4_recovery is not None:
+      recovered = self.ev4_recovery.update(CS, self.sm.logMonoTime['carState'])
+      CC.latActive = CC.latActive and recovered
     CC.longActive = CC.enabled and not any(e.overrideLongitudinal for e in self.sm['onroadEvents']) and self.CP.openpilotLongitudinalControl
     inhibit_faulted_controls(CC, self.sm['onroadEvents'])
 
