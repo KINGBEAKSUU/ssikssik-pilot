@@ -161,6 +161,10 @@ from openpilot.common.params import Params
 #EventName = log.OnroadEvent.EventName
 
 class VCruiseCarrot:
+  # Class defaults keep VCruiseCarrot.__new__ test helpers working; update_v_cruise sets them per instance.
+  _road_limit_live = False
+  _speed_up_limit = 0
+
   def __init__(self, CP):
     self.CP = CP
     self.bluetooth_commands = CommandReader('cruise')
@@ -326,7 +330,10 @@ class VCruiseCarrot:
     carrot_man = get_carrot_man(sm)
     if carrot_man is not None:
       self.nRoadLimitSpeed = carrot_man.nRoadLimitSpeed
-      self._road_limit_live = carrot_man.activeCarrot >= 2  # navigation app / KISA limit refreshed recently
+      # Navigation app (1, 2 with SDI) or KISA (2) keeps the limit fresh. 3-6 are stock-navi events (decel, section, bump,
+      # limit) that leave carrot_serv's last value in place: tester route 505 (12-15) seg 2 held boot 30 under a bump
+      # event while the sign showed 50, seg 25 held an old 60 on a 30 road.
+      self._road_limit_live = carrot_man.activeCarrot in (1, 2) or carrot_man.externalRouteActive
       self.desiredSpeed = carrot_man.desiredSpeed
       self.carrot_cmd_index = carrot_man.carrotCmdIndex
       self.carrot_cmd = carrot_man.carrotCmd
@@ -357,6 +364,7 @@ class VCruiseCarrot:
                                      0 <= time.monotonic() - getattr(sm, 'recv_time', {}).get('carControl', 0) < .35)
     self._update_carrot_man(sm)
     self._paddle_highway = signal_detection_suspended(sm, car_state=CS)  # card's sm has no carState: pass the HDA road class
+    self._speed_up_limit = self._live_road_limit(CS)  # 0 = carrot_serv's limit may be stale: no model speed-up raise
     if sm.alive['longitudinalPlan']:
       lp = sm['longitudinalPlan']
       self.xState = lp.xState
@@ -641,10 +649,15 @@ class VCruiseCarrot:
       return None
 
   def _live_road_limit(self, CS):
-    # The road limit only while a source is live: the car reports one this cycle, or the navigation app / KISA does.
-    # A stale value (boot 30, or the last highway limit after leaving it) once engaged SET- at 30 from 100 km/h.
-    live = getattr(CS, 'speedLimit', 0) > 0 or self._road_limit_live
-    return self.nRoadLimitSpeed if live and self.nRoadLimitSpeed > 0 else 0
+    # carrot_serv keeps its last limit (boot 30, or an old road's) when the stock navigation sends 0. Trust it only while
+    # a source is live: the car reports a limit this cycle (carrot_serv copies CS.speedLimit), or the navigation app / KISA.
+    if self.nRoadLimitSpeed <= 0:
+      return 0
+    if self._road_limit_live:
+      return self.nRoadLimitSpeed
+    # The stock CAN limit can change before the next carrotMan publication.
+    stock = getattr(CS, 'speedLimit', 0)
+    return min(stock, self.nRoadLimitSpeed) if stock > 0 else 0
 
   def _update_cruise_buttons(self, CS, CC, v_cruise_kph):
     command_start, command_cpu_start = time.monotonic_ns(), time.thread_time_ns()
@@ -780,7 +793,13 @@ class VCruiseCarrot:
         gap_levels = cruise_gap_levels(self.params.get_int("CruiseGapLevels"), longitudinalPersonalityMax)
         if not self.CP.openpilotLongitudinalControl:
           gap_levels = longitudinalPersonalityMax
-        if remote == 'gapAdjustCruise' or CS.pcmCruiseGap == 0 or gap_levels < longitudinalPersonalityMax:
+        # openpilot long cycles its own gap (owner 12-12). Since 11-27 (PR #589) CAN-FD op long reports the camera's
+        # stock SCC gap as pcmCruiseGap, but the camera changes it 64-90 ms AFTER the button release (Ioniq 5 PE,
+        # 11-08/09 rlogs, 15/15 presses) while this runs on the release frame: it read the old gap, so the press was
+        # lost and CameraGapSync then pulled the camera back. The camera follows our bars through CameraGapSync.
+        # Stock ACC still follows the car's gap.
+        if (self.CP.openpilotLongitudinalControl or remote == 'gapAdjustCruise' or CS.pcmCruiseGap == 0 or
+            gap_levels < longitudinalPersonalityMax):
           personality = next_gap_personality(self.params.get_int('LongitudinalPersonality'), gap_levels)
         else:
           personality = int(np.clip(CS.pcmCruiseGap - 1, 0, longitudinalPersonalityMax - 1))
@@ -892,11 +911,12 @@ class VCruiseCarrot:
     #  return v_cruise_kph
     if not self._pause_auto_speed_up and self.applyModelSpeed != 0.0:
       model_kph = self.model_v_kph * abs(self.applyModelSpeed)
-      apply_speed = min(model_kph, self.nRoadLimitSpeed * 1.1)
+      limit = self.nRoadLimitSpeed if self.applyModelSpeed < 0.0 else self._speed_up_limit
+      apply_speed = min(model_kph, limit * 1.1)
 
-      if self.applyModelSpeed < 0.0:
+      if self.applyModelSpeed < 0.0:  # model only lowers the cruise: unchanged
         v_cruise_kph = min(model_kph, apply_speed)
-      elif v_cruise_kph < apply_speed:
+      elif self._speed_up_limit and v_cruise_kph < apply_speed:  # raise only up to a live limit, never a stale one
         v_cruise_kph = apply_speed
 
     road_limit_kph = self.nRoadLimitSpeed * self.autoSpeedUptoRoadSpeedLimit

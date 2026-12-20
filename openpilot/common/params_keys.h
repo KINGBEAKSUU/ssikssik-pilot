@@ -369,6 +369,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"RadarLatFactor", {PERSISTENT, INT, "0"}},
     {"EnableCornerRadar", {PERSISTENT, INT, "0"}},
     {"RadarCutInLoadShed", {PERSISTENT, INT, "0"}},
+    {"ObdBleAddress", {PERSISTENT, STRING}},  // BLE ELM327 the user picked on the Carrot Web Bluetooth page; set = obdd runs onroad, empty = OBD off
 
     {"EnableRadarTracksResult", {PERSISTENT | CLEAR_ON_MANAGER_START, INT}},
     {"CanParserResult", {CLEAR_ON_MANAGER_START | CLEAR_ON_OFFROAD_TRANSITION, STRING}},
