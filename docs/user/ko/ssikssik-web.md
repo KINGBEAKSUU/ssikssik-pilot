@@ -299,7 +299,7 @@ Jetson과 eGPU 모델은 내부 모델과 별도로 선택합니다. 주행 중 
 지원합니다. 이 표시는 경로 입력의 현재 유효성이나
 주행 성능을 보장하지 않습니다. 기존 Jetson용 MD v3는 목록에서 제외했습니다. Flip Flop은 2026-10-24에
 
-**Springbok NOO v8**은 서명된 서버와 모델이 있는 JetLink V2용 실험 기능입니다. L4T 36.4.7과 TensorRT 10.3이 필요합니다. JetLink V3에서는 기존 Orin 선택을 유지하며 Parallax V4.0.7은 콤마에서 실행합니다. eGPU에서는 기본 Springbok으로 작동합니다. 실제 도로에서 검증되지 않았습니다.
+**Springbok NOO v8**은 서명된 서버와 모델이 있는 JetLink V2용 실험 기능입니다. L4T 36.4.7과 TensorRT 10.3이 필요합니다. JetLink V3에서는 기존 Orin 선택을 유지하며 Parallax V4.0.7은 콤마에서 실행합니다. eGPU에서는 기본 Springbok으로 작동합니다. v8에서 eGPU 전용 모델로 바꾸면 V2도 기본 Springbok으로 돌아갑니다. 실제 도로에서 검증되지 않았습니다.
 교체된 공식 ONNX를 사용합니다. 과거 MD v3 ONNX와는 파일 해시가 다릅니다.
 
 모델 목록은 개발자가 관리하며 사용자 숨기기·삭제 메뉴는 없습니다. 새 모델과 퇴역 모델은
