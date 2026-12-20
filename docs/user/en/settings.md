@@ -134,9 +134,9 @@ On an angle-controlled EV4, the web settings hide the minimum steering speed ove
 | Category | Settings | Contents |
 |---|---:|---|
 | Driving | 158 | Startup, buttons, steering, speed and deceleration, cruise and following gap |
-| Vehicle & Hardware | 40 | Vehicle, CAN FD, indicators, radar, driver monitoring and device hardware |
+| Vehicle & Hardware | 39 | Vehicle, CAN FD, indicators, radar, driver monitoring and device hardware |
 | Display | 30 | Information, brightness, driving view and external HUD |
-| System | 34 | Recording, power, camera, navigation, sound and software, clocks and developer settings |
+| System | 35 | Recording, power, camera, navigation, sound and software, clocks and developer settings |
 
 Open **Settings → Device → Device Info** to manage Jetlink USB and the selected Jetson model. Open **Settings → Device → Network** for [Jetson Wi-Fi sharing](ssikssik-web.md#jetson-wi-fi-sharing). USB and model selection are available while parked. On C4, open **Settings → Device → Jetlink**.
 
@@ -513,7 +513,7 @@ The Replay event timeline also identifies ssikssik Navi connection and route-ses
 <a id="system"></a>
 ## System
 
-System includes 34 settings covering recording, power, cameras, network, maps, sound, software, clock limits and developer settings.
+System includes 35 settings covering recording, power, cameras, network, maps, sound, software, clock limits and developer settings.
 
 | Group | Parameters | Purpose |
 |---|---|---|
@@ -523,6 +523,7 @@ System includes 34 settings covering recording, power, cameras, network, maps, s
 | Developer settings | Cluster, steering, lamp and parking ECU connection tests | CAN diagnostics, stock navigation fork logging and external HUD debug |
 | Sound | `SoundLanguageSetting`, `SoundTtsPack`, `SoundChimePack`, `SoundVolumeAdjust`, `SoundVolumeAdjustEngage` | Prompt language, voice, chimes and volume |
 | Developer settings → Menu visibility | `ShowUsb2canSettings` | Show USB2CAN turn signal settings |
+| Developer settings → Steering tests | `SpasSteerAssist` | [Experimental] RSPA low-speed steering angle extension speed limit (default 0, off) |
 | Developer settings → Diagnostics and debug | `ShowLanePosition`, `ShowPlotMode`, `SoftwareMenu` | Lane position, debug graph and software menu visibility |
 | Developer settings → Experimental features | `ModelWideFov` | Model wide field of view |
 
