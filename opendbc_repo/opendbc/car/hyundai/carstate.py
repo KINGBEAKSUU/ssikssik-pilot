@@ -222,7 +222,12 @@ VEHICLE_NAVI_GV80_FORK_MAX_DISTANCE = 2000.0  # 고속도로 분기 NOO 예고 �
 VEHICLE_NAVI_GV80_FORK_CURVE_MAX_SPEED = 75.0 # 선택 경로(0x4B7) 램프 커브 판정 최대 속도(km/h)
 VEHICLE_NAVI_GV80_FORK_CURVE_MIN_GAP = -25.0  # 분기점 대비 램프 커브 최소 오프셋(m)
 VEHICLE_NAVI_GV80_FORK_CURVE_MAX_GAP = 140.0  # 분기점 대비 램프 커브 최대 오프셋(m, 앞쪽 타 진출로 제외)
-VEHICLE_NAVI_GV80_FORK_FRC_DROP_MAX_GAP = 500.0  # 완만 직선형 IC 판정: 분기 뒤 일반도로(FRC 5·6) 하강 최대 간격(m)
+VEHICLE_NAVI_GV80_FORK_FRC_DROP_MAX_GAP = 500.0  # 완만 직선형 IC 판정: 분기 뒤 일반도로(FRC 5·6)·차로 급감 최대 간격(m)
+VEHICLE_NAVI_GV80_TURN_REANCHOR_MAX_OFFSET = 250.0  # 교차로 근거리 재수신 시 거리 재보정(Anchor) 상한(m)
+VEHICLE_NAVI_GV80_TURN_REANCHOR_MIN_GAIN = 30.0     # 최초 원거리 대비 이 이상 가까워졌을 때 재보정(m)
+VEHICLE_NAVI_GV80_TURN_REANCHOR_TOLERANCE = 35.0    # 2km 적분 오차 허용 매칭 반경(m)
+VEHICLE_NAVI_GV80_RESET_YAW_DELTA_DEG = 25.0        # 직전 3초 실제 차체 회전각이 이 이상이면 실제 회전으로 판정
+VEHICLE_NAVI_GV80_RESET_HARD_STEER_DEG = 90.0       # 저속 대각도 조향 시 강제 회전 판정 임계값(°)
 VEHICLE_NAVI_GV80_LANE_HORIZON_MAX_AGE = 15000.0  # 0x4B4 차로 수 유지 거리(m)
 VEHICLE_NAVI_JUNCTION_MAX_DISTANCE = 2500.0
 VEHICLE_NAVI_MAX_JUNCTIONS = 16
@@ -1807,16 +1812,31 @@ class CarState(CarStateBase):
     return frames
 
   def _gv80_add_tbt_turn(self, turn_type, offset_m, turn_angle):
-    # 같은 회전을 반복 송출하는 버스트를 60m 안에서 하나로 병합한다.
-    # 표준 NaviTurn과 동일하게 15m 이내 좌·우 모순 신호나 60m 이내 합 135° 초과(유턴·복합교차로)는 무효화한다.
+    # 같은 회전을 반복 송출하는 버스트를 병합한다.
+    # 1) 15m 이내 반대 방향은 모순 무효화, 같은 방향은 병합.
+    # 2) 2km 원거리 적분 오차 보정: 250m 이내 근거리 재수신 시 35m 이내 같은 방향 기존 이벤트의 target을 재보정(Anchor).
+    # 3) 60m 이내 급회전 두 개 합이 135° 초과(유턴·복합교차로)는 둘 다 무효화(표준 NaviTurn과 동일).
     target = self.totalDistance + float(offset_m)
+    offset = float(offset_m)
     angle = float(turn_angle)
     for ev in self.vehicleNaviTbtTurnEvents:
-      if abs(ev["target"] - target) < 15.0:
+      dist_diff = abs(ev["target"] - target)
+      if dist_diff < 15.0:
         if ev["type"] != turn_type:
           ev["invalid"] = True
         else:
           ev["angle"] = angle
+          if offset <= VEHICLE_NAVI_GV80_TURN_REANCHOR_MAX_OFFSET and ev.get("min_offset", offset) > offset:
+            ev["target"] = target
+            ev["min_offset"] = offset
+        return
+      if (ev["type"] == turn_type and not ev.get("invalid") and
+          offset <= VEHICLE_NAVI_GV80_TURN_REANCHOR_MAX_OFFSET and
+          dist_diff <= VEHICLE_NAVI_GV80_TURN_REANCHOR_TOLERANCE and
+          ev.get("min_offset", 0.0) - offset >= VEHICLE_NAVI_GV80_TURN_REANCHOR_MIN_GAIN):
+        ev["target"] = target
+        ev["angle"] = angle
+        ev["min_offset"] = offset
         return
     invalid = False
     for ev in self.vehicleNaviTbtTurnEvents:
@@ -1824,7 +1844,8 @@ class CarState(CarStateBase):
         ev["invalid"] = True
         invalid = True
     self.vehicleNaviTbtTurnEvents.append({
-      "target": target, "type": int(turn_type), "angle": angle, "invalid": invalid,
+      "target": target, "type": int(turn_type), "angle": angle,
+      "min_offset": offset, "invalid": invalid,
     })
     self.vehicleNaviTbtTurnEvents.sort(key=lambda item: item["target"])
     del self.vehicleNaviTbtTurnEvents[VEHICLE_NAVI_MAX_JUNCTIONS:]
@@ -1879,17 +1900,22 @@ class CarState(CarStateBase):
     return int(latest_lanes)
 
   def _gv80_select_confirmed_fork(self, link_class, hda_fresh):
-    # 고속도로/전용도로(link_class 1·2)에서 목적지 안내 중일 때, 0x4B5 진출 분기(type=1, 좌/우)에 대해
+    # 고속도로/전용도로(link_class 1·2)에서 목적지 안내 중일 때, 0x4B5 진출 분기(type=1, 좌/우)에 대해:
     # (1) 바로 뒤(-25~+140m)에 내 선택 경로(path=8, 0x4B7)의 램프 커브(<=75km/h)가 일치하거나,
-    # (2) 현재 고속도로(FRC 1·2)에서 분기 뒤(-25~+500m) 0x4B4 전방 도로등급이 일반도로(FRC 5·6)로 하강하면
-    # 실제 진입할 분기(turnInfo 3=좌분기, 4=우분기)로 확정한다. 본선 직진 시 지나치는 옆 진출로는 차단된다.
+    # (2) 0x4B0(path=9) 옆 램프 전용 커브 거부(Veto)에 걸리지 않으면서
+    #     - 현재 고속도로(FRC 1·2)에서 분기 뒤(-25~+500m) 0x4B4 도로등급이 일반도로(FRC 5·6)로 하강하거나,
+    #     - 현재 3차로 이상 고속도로에서 분기 뒤(-25~+500m) 0x4B4 차로 수가 2차로 이상 급감(<=2차로)하면
+    # 실제 진입할 분기(turnInfo 3=좌분기, 4=우분기)로 확정한다.
     if not (self.vehicleNaviRouteState == 1 and getattr(self, "vehicleNaviCurveRouteActive", False) and
             hda_fresh and link_class in (1, 2)):
       return None
     curves = getattr(self, "vehicleNaviCurves", None) or ()
+    ramp_curves = getattr(self, "vehicleNaviRampCurves", None) or ()
     cur_frc = self._gv80_current_road_class() if hasattr(self, "vehicleNaviRoadHorizon") else None
     horizon = getattr(self, "vehicleNaviRoadHorizon", None) or ()
-    if not curves and not (cur_frc in (1, 2) and horizon):
+    cur_lanes = self._gv80_current_road_lanes() if hasattr(self, "vehicleNaviLaneHorizon") else 0
+    lane_horizon = getattr(self, "vehicleNaviLaneHorizon", None) or ()
+    if not curves and not (cur_frc in (1, 2) and horizon) and not (cur_lanes >= 3 and lane_horizon):
       return None
     candidates = []
     for j in getattr(self, "vehicleNaviJunctions", None) or ():
@@ -1903,6 +1929,14 @@ class CarState(CarStateBase):
         VEHICLE_NAVI_GV80_FORK_CURVE_MIN_GAP <= c["target"] - j["start"] <= VEHICLE_NAVI_GV80_FORK_CURVE_MAX_GAP
         for c in curves
       )
+      # 0x4B0(path=9) 옆 램프에만 급커브가 있고 내 선택 경로(0x4B7, path=8)에 커브가 없으면 본선 직진(Veto).
+      side_ramp_veto = (not curve_match) and any(
+        rc["speed"] <= VEHICLE_NAVI_GV80_FORK_CURVE_MAX_SPEED and
+        VEHICLE_NAVI_GV80_FORK_CURVE_MIN_GAP <= rc["target"] - j["start"] <= VEHICLE_NAVI_GV80_FORK_CURVE_MAX_GAP
+        for rc in ramp_curves
+      )
+      if side_ramp_veto:
+        continue
       frc_drop_match = (
         cur_frc in (1, 2) and any(
           rc in (5, 6) and
@@ -1910,19 +1944,34 @@ class CarState(CarStateBase):
           for h_dist, rc in horizon
         )
       )
-      if curve_match or frc_drop_match:
+      lane_drop_match = (
+        cur_lanes >= 3 and any(
+          1 <= l_cnt <= min(2, cur_lanes - 2) and
+          VEHICLE_NAVI_GV80_FORK_CURVE_MIN_GAP <= l_dist - j["start"] <= VEHICLE_NAVI_GV80_FORK_FRC_DROP_MAX_GAP
+          for l_dist, l_cnt in lane_horizon
+        )
+      )
+      if curve_match or frc_drop_match or lane_drop_match:
         candidates.append({"target": j["start"], "type": 3 if j["side"] == 1 else 4})
     if not candidates:
       return None
     return min(candidates, key=lambda item: item["target"])
 
   def _gv80_prune_turns_on_reset(self, road_class_4b4):
-    # 0x4B4 path_index == 0 직진·완만 호라이즌 재동기화(|steer| < 60°, 큰 도로 진입 아님)에서는
-    # 이미 받아둔 교차로 회전·톨게이트 큐를 보존한다. 실제 교차로 회전이나 큰 도로 진입 시에만 초기화.
+    # 0x4B4 path_index == 0 리셋 시 직진·완만 호라이즌 재동기화에서는 회전·톨게이트 큐를 보존한다.
+    # 핸들 각도뿐 아니라 실제 차체 누적 회전각(요 변화량)을 함께 확인해, 정차·서행 중 핸들만
+    # 잠깐 꺾은 경우와 실제 교차로 회전 완료를 구분한다.
     steer_hist = getattr(self, "vehicleNaviGv80SteerHistory", None)
     max_abs_steer = max(steer_hist, default=0.0) if steer_hist else 0.0
+    yaw_hist = getattr(self, "vehicleNaviGv80YawDeltaHistory", None)
+    yaw_delta_deg = abs(sum(yaw_hist)) if yaw_hist else 0.0
     major_road_entry = 1 <= road_class_4b4 <= 4
-    if max_abs_steer < VEHICLE_NAVI_GV80_RESET_TURN_STEER_DEG and not major_road_entry:
+    turned = (
+      max_abs_steer >= VEHICLE_NAVI_GV80_RESET_HARD_STEER_DEG or
+      (max_abs_steer >= VEHICLE_NAVI_GV80_RESET_TURN_STEER_DEG and
+       (not yaw_hist or yaw_delta_deg >= VEHICLE_NAVI_GV80_RESET_YAW_DELTA_DEG))
+    )
+    if not turned and not major_road_entry:
       return
     self.vehicleNaviTbtTurnEvents.clear()
     self.vehicleNaviGv80TollgateTarget = None
@@ -3326,7 +3375,16 @@ class CarState(CarStateBase):
     if hasattr(ret, "steeringAngleDeg"):
       if not hasattr(self, "vehicleNaviGv80SteerHistory"):
         self.vehicleNaviGv80SteerHistory = deque(maxlen=VEHICLE_NAVI_GV80_RESET_STEER_WINDOW_FRAMES)
-      self.vehicleNaviGv80SteerHistory.append(abs(float(ret.steeringAngleDeg)))
+      steer_deg = float(ret.steeringAngleDeg)
+      self.vehicleNaviGv80SteerHistory.append(abs(steer_deg))
+      if not hasattr(self, "vehicleNaviGv80YawDeltaHistory"):
+        self.vehicleNaviGv80YawDeltaHistory = deque(maxlen=VEHICLE_NAVI_GV80_RESET_STEER_WINDOW_FRAMES)
+      v_ego = max(0.0, float(getattr(ret, "vEgo", 0.0)))
+      steer_ratio = max(8.0, float(getattr(self.CP, "steerRatio", 15.0))) if hasattr(self, "CP") else 15.0
+      wheelbase = max(2.0, float(getattr(self.CP, "wheelbase", 2.95))) if hasattr(self, "CP") else 2.95
+      wheel_rad = math.radians(steer_deg / steer_ratio)
+      yaw_step_deg = math.degrees((v_ego * math.tan(wheel_rad) / wheelbase) * DT_CTRL) if v_ego > 0.3 else 0.0
+      self.vehicleNaviGv80YawDeltaHistory.append(yaw_step_deg)
     ret.vehicleNaviCurveDistance = 0.0
     ret.vehicleNaviCurveSpeed = 0.0
     ret.vehicleNaviCurveCurvature = 0.0

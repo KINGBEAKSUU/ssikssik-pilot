@@ -21,9 +21,11 @@ def _state(gv80=True):
   state.vehicleNaviRouteResetTimestamp = 0
   state.vehicleNaviCurveRouteActive = True
   state.vehicleNaviCurves = []
+  state.vehicleNaviRampCurves = []
   state.vehicleNaviJunctions = []
   state.vehicleNaviRoadHorizon = []
   state.vehicleNaviGv80SteerHistory = []
+  state.vehicleNaviGv80YawDeltaHistory = []
   state.hda_info_4a3 = None
   return state
 
@@ -250,6 +252,51 @@ def test_straight_ic_exit_promoted_by_frc_drop_without_sharp_curve():
   ret2 = _ret()
   state._update_gv80_navi_match_output(ret2, link_class=1, hda_fresh=True)
   assert ret2.vehicleNaviTurnInfo == -1
+
+
+def test_near_turn_reanchors_long_range_odometry_drift():
+  # 2km 원거리 예고 후 1910m 주행(적분 오차 25m 발생) 뒤 근거리 63m 재수신 시 0m 수준으로 재보정
+  state = _state()
+  state._gv80_add_tbt_turn(1, 1998.0, -90.0)
+  state.totalDistance = 1910.0
+  state._gv80_add_tbt_turn(1, 63.0, -92.0)
+  assert len(state.vehicleNaviTbtTurnEvents) == 1
+  ret = _ret()
+  state._update_gv80_navi_match_output(ret, link_class=0, hda_fresh=True)
+  assert (ret.vehicleNaviTurnInfo, ret.vehicleNaviTurnDistance) == (1, 63.0)
+
+
+def test_side_ramp_veto_and_lane_drop_fork_confirmation():
+  # 4차로 -> 2차로 급감(완만 직선형 분기)은 0x4B0 옆 램프 Veto가 없을 때만 확정
+  state = _state()
+  state.vehicleNaviJunctions = [
+    {"type": 1, "side": 2, "start": 500.0, "end": 540.0, "lane": 4, "source": "stub"},
+  ]
+  state.vehicleNaviLaneHorizon = [(0.0, 4), (650.0, 2)]
+  ret = _ret()
+  state._update_gv80_navi_match_output(ret, link_class=1, hda_fresh=True)
+  assert (ret.vehicleNaviTurnInfo, ret.vehicleNaviTurnDistance) == (4, 500.0)
+
+  # 0x4B0(path=9) 옆 램프에만 급커브가 있고 내 경로(0x4B7)엔 커브가 없으면 본선 직진으로 Veto
+  state.vehicleNaviRampCurves = [{"target": 560.0, "span": 40.0, "curvature": 0.015, "speed": 50.0}]
+  ret2 = _ret()
+  state._update_gv80_navi_match_output(ret2, link_class=1, hda_fresh=True)
+  assert ret2.vehicleNaviTurnInfo == -1
+
+
+def test_stationary_steer_twitch_preserves_turns_until_real_yaw():
+  state = _state()
+  state._gv80_add_tbt_turn(1, 100.0, -90.0)
+  # 정차/저속에서 핸들만 70° 살짝 꺾고 실제 차체는 3°만 회전 -> 큐 보존
+  state.vehicleNaviGv80SteerHistory = [70.0]
+  state.vehicleNaviGv80YawDeltaHistory = [1.0, 2.0]
+  state._gv80_prune_turns_on_reset(road_class_4b4=6)
+  assert len(state.vehicleNaviTbtTurnEvents) == 1
+
+  # 실제 차체가 30° 이상 회전하면 교차로 통과로 보고 초기화
+  state.vehicleNaviGv80YawDeltaHistory = [15.0, 18.0]
+  state._gv80_prune_turns_on_reset(road_class_4b4=6)
+  assert state.vehicleNaviTbtTurnEvents == []
 
 
 def test_consume_tbt_turn_frames():

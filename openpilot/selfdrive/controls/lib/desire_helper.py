@@ -1856,7 +1856,7 @@ class DesireHelper:
     if base not in ATC_LANE_CHANGE_TYPES:
       return BLINKER_NONE
     left = base in ("fork left", "atc left")
-    lane, count = self._navi_lane_position(carstate)
+    lane, count = self._effective_highway_lane_position(carstate)
     if count and lane == (1 if left else count):
       return BLINKER_NONE
     if not count and self._is_last_lane(self.left if left else self.right):
