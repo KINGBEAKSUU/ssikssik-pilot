@@ -9,7 +9,8 @@ const EN = {
   change: "Change model", close: "Close", pending_apply: "Apply after restart",
   current: "This boot", next: "Next boot", saved: "Saved. Reboot comma and Jetson to apply.",
   host_running: "Jetlink host running", app_pick: "Sent to Jetlink host",
-  noo: "NOO supported", no_noo: "NOO not supported", shared: "N16 Nav and K-model Nav support navigation inputs.",
+  noo: "NOO supported", no_noo: "NOO not supported", shared: "N16 Nav, K-model Nav and Springbock NOO v8 support navigation inputs. The v8 model requires Jetson. An eGPU uses standard Springbock.",
+  v8_warning: "⚠ Caution", v8_confirm: "Experimental Jetson model. Steering and acceleration may change. Road performance is unverified. Select only while parked.",
   orin_label: "Jetson Orin USB · reconnect after parking", orin_default: "Existing connection",
   orin_trial: "trial", orin_pending: "waiting for reconnect",
 };
@@ -19,6 +20,7 @@ const ORIN_CHOICES = [
   ["n16-kr-v8", "N16 KR v8", "82c9330e32bee3909aff9bd34461c51c2b2b4f5434ec06721b2b3b6332a4392e"],
 ];
 const CINQUE_V2 = "09d080f36965bb2a0790500452bd328aa03c484d0222aa79d1ad9f021a522aec";
+const V8_ID = "springbock-noo-v8";
 function t(key) { return typeof getUIText === "function" ? getUIText(`model_library_${key}`, EN[key]) : EN[key]; }
 function text(tag, value) { const e = document.createElement(tag); e.textContent = value; return e; }
 export function hostModelName(library, host) {
@@ -112,7 +114,7 @@ export function renderLibrary(library, force = false, host = null) {
     root.append(summary, button);
     document.getElementById("btnCloseModelLibrary").addEventListener("click", () => dialog.close());
   }
-  root.querySelector("strong").textContent = selected?.name || library.selected;
+  root.querySelector("strong").textContent = (library.selected === V8_ID ? t("v8_warning") + " · " : "") + (selected?.name || library.selected);
   const card = document.getElementById("egpuModelCard");
   const internal = internalInfo(library);
   const runningHost = host?.state === "ready" && host.severity !== "error" ? hostModel(library, host) : "";
@@ -147,7 +149,7 @@ export function renderLibrary(library, force = false, host = null) {
   const select = document.createElement("select");
   select.setAttribute("aria-label", t("next"));
   for (const model of library.models) {
-    const option = text("option", `${model.name} · ${t(model.noo ? "noo" : "no_noo")}`);
+    const option = text("option", `${model.id === V8_ID ? t("v8_warning") + " · " : ""}${model.name} · ${t(model.noo ? "noo" : "no_noo")}`);
     option.value = model.id;
     select.append(option);
   }
@@ -156,6 +158,11 @@ export function renderLibrary(library, force = false, host = null) {
   const controls = [select];
   function save(control, kind) {
     control.addEventListener("change", async () => {
+      if (kind === "select" && control.value === V8_ID && library.selected !== V8_ID &&
+          !window.confirm(t("v8_warning") + "\n\n" + t("v8_confirm"))) {
+        control.value = library.selected;
+        return;
+      }
       editor.dataset.saving = "1";
       for (const item of controls) item.disabled = true;
       try {
@@ -192,6 +199,11 @@ export function renderLibrary(library, force = false, host = null) {
   }
   if (hostText) editor.append(text("p", hostText));
   editor.append(text("p", t("shared")));
+  if (library.selected === V8_ID || library.effective === V8_ID) {
+    const warning = text("p", t("v8_warning") + " · " + t("v8_confirm"));
+    warning.setAttribute("role", "note");
+    editor.append(warning);
+  }
   if (externalPending) editor.append(text("p", t("saved")));
   if (!internal) return;
   const internalLabel = text("label", t("internal_next"));

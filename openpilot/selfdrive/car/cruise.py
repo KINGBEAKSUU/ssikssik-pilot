@@ -201,6 +201,7 @@ class VCruiseCarrot:
     self.parallax_auto = ParallaxAuto()
     self._cancel_button_mode = 0
     self._lfa_button_mode = 0
+    self.parallax_curves = False
     self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
 
     self._gas_pressed_count = 0
@@ -317,6 +318,7 @@ class VCruiseCarrot:
       self._lfa_button_mode = self.params.get_int("LfaButtonMode")
       if mode == 3 and self._lfa_button_mode != 2 and not self.parallax_auto.paused:
         self.parallax_auto = ParallaxAuto()
+      self.parallax_curves = mode == 3 and self.params.get_int("TurnSpeedControlMode") in (1, 2)
       self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
       self.autoRoadSpeedLimitOffset = self.params.get_int("AutoRoadSpeedLimitOffset")
       self.autoRoadSpeedOnEngage = self.params.get_bool("AutoRoadSpeedOnEngage")

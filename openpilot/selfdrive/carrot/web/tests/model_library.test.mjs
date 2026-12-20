@@ -225,3 +225,34 @@ test('unified three-model internal selector, Orin USB selector and failure notic
   assert.equal(selects()[1].value, 'n16-kr-v8');
   assert.ok(editor.children.some(e => /Sent to Jetlink host: N16 KR v8/.test(e.textContent || '')));
 });
+
+test('warn before switching to v8, restore on cancel and mark the saved model', async t => {
+  const old = { document: globalThis.document, window: globalThis.window, postJson: globalThis.postJson };
+  t.after(() => Object.assign(globalThis, old));
+  const { root, editor } = setupDocument();
+  const model = { id: 'springbock-noo-v8', name: 'Springbock NOO v8', noo: true };
+  const library = { ...data, models: [...data.models, model] };
+  const calls = [];
+  let accept = false;
+  globalThis.window = { confirm(message) {
+    assert.match(message, /Caution.*Experimental Jetson.*parked/s);
+    return accept;
+  } };
+  globalThis.postJson = async (_, body) => {
+    calls.push(body);
+    return { library: { ...library, selected: model.id } };
+  };
+  renderLibrary(library);
+  const select = editor.querySelector('select');
+  assert.match(select.children.at(-1).textContent, /⚠ Caution/);
+  select.value = model.id;
+  await select.events.change();
+  assert.equal(select.value, data.selected);
+  assert.deepEqual(calls, []);
+  accept = true;
+  select.value = model.id;
+  await select.events.change();
+  assert.deepEqual(calls, [{ action: 'select', model: model.id }]);
+  assert.match(root.querySelector('strong').textContent, /⚠ Caution/);
+  assert.ok(editor.children.some(e => e.textContent?.includes('Experimental Jetson')));
+});

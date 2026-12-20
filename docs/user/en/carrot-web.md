@@ -274,14 +274,17 @@ If only video is missing, check whether another browser owns the stream, whether
 In Tools, open **Change model**. Internal and external choices save automatically and independently.
 **Internal model after restart** selects CD210 (default), Cheddar, Scarab, or K-model Nav for use without an external device and as the fallback after a disconnect or external-model failure. Saving an internal choice does not change it during the current boot. Park, turn ignition off, and reboot comma to apply it; first use may take time to compile, and if preparation fails, CD210 runs for that boot. Each internal model has separate model and compiled files, and the optional CD210 signal observer is unavailable on Scarab and K-model Nav. The dialog distinguishes the current and next-boot choices and blurs the page behind it.
 
-Under **Change model → Next boot**, the shared eGPU and Jetson choices are N16 Nav (default), Flip Flop, Light speed, Light speed 2, and Springbock.
+The shared eGPU and Jetson choices are N16 Nav (default), Flip Flop, Light speed, Light speed 2, Springbock and Springbock NOO v8.
+
+**⚠ Caution · Springbock NOO v8** is experimental. It requires a Jetson Orin Nano Super with Carrot boot updates, L4T 36.4.7 and TensorRT 10.3.0. Navigation inputs may change steering. Road performance is unverified. Cancel the warning to keep your previous choice. An eGPU runs standard Springbock with this selection.
+
 Saving does not switch a running model. With ignition off and internet available, reboot
 both comma and Jetson to download, verify, and apply the choice. A new Jetson model also
 needs engine preparation. The eGPU downloads the official precompiled PKL without
 recompiling the driving model itself.
 
 `NOO supported` identifies models accepting route images and navigation inputs. Currently
-external N16 Nav and internal K-model Nav support these inputs. This label does not establish current
+external N16 Nav, Springbock NOO v8 on Jetson and internal K-model Nav support these inputs. This label does not establish current
 route validity or driving performance. MD v3 has been retired from the list. Flip Flop uses
 the official ONNX replaced on 2026-10-24; its hash differs from the historical MD v3 ONNX.
 
