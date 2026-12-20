@@ -297,7 +297,7 @@ Stock-navigation curve deceleration and junction acceleration assistance default
 | [Following responsiveness](cruise-gap.md#lead-response) | `LeadAccelResponse`, `LeadAccelResponseTF1`–`LeadAccelResponseTF4` | Lead-start, acceleration and approach response at every following-distance level |
 | [Carrot cruise](cruise-gap.md#carrot-cruise) | `CruiseEcoControl`, `CruiseCoastingPercent`, `CarrotCruiseMode`, `CarrotCruiseDecel`, `CarrotCruiseAtcDecel` | Economy control, coasting margin with a fixed entry reference (default 0%: existing control), and cruise deceleration limits |
 
-The default [Carrot Cruise Mode](cruise-gap.md#carrot-cruise) is 0 for standard cruise. Mode 3 uses Parallax for speed and steering during a planned traffic light stop or near a guided turn or fork while cruise is already active.
+The default [Carrot Cruise Mode](cruise-gap.md#carrot-cruise) is 0 for standard cruise. When ready, mode 3 uses Parallax for speed and steering during a planned traffic light stop or near a guided turn or fork while cruise is already active. Mode 3 starts off at every boot. Set LFA button mode to 2 and tap LFA to toggle PX READY. Engage regular cruise separately.
 
 `MyDrivingMode` is `1` eco, `2` safe, `3` normal, or `4` high speed. High-speed mode ignores traffic-light control and increases acceleration tendency, so read its behavior before selecting it.
 
