@@ -289,6 +289,8 @@ In **Tools → Change model**, choose Scarab (1.0), CD210, Cheddar, DTR6 or K-mo
 
 K-model Nav uses route maps on comma and accepts turn instructions when `NavModelCommand` is enabled. The external JetLink choice stays unchanged. If K-model Nav fails to start, comma uses CD210 for that boot.
 
+When either Springbok option is selected or in use, the model dialog displays [Parallax](cruise-gap.md) cautions. Expand the version line to see what changed in training. The optional horn prediction display is under [Display → On-screen Info](settings.md). The version shown comes from the software installed on comma.
+
 DTR6 is bundled and needs no separate download. The CD210 traffic light comparison stays off with DTR6. The internal driving model runs when no external model is active and serves as a fallback after an external model failure.
 
 Jetson and eGPU choices are independent of the internal selection. A Jetson choice queued during a drive applies on the next drive. A new Jetson model may need time to download and prepare its engine.
@@ -301,7 +303,7 @@ The 33 entries marked (SPT) are experimental Chestnut models. Only the selected 
 only N16 Nav supports these inputs. This label does not establish current
 route validity or driving performance. The old Jetson MD v3 remains retired. Flip Flop uses
 
-**Springbok NOO v8** is experimental and requires a signed JetLink V2 server and models on L4T 36.4.7 with TensorRT 10.3. JetLink V3 retains the Orin selection and runs Parallax V4.0.7 on the comma. eGPU runs standard Springbok. Switching from v8 to an eGPU-only entry also restores standard Springbok on V2. Road behavior is unverified.
+**Springbok NOO v8** is experimental and requires a signed JetLink V2 server and models on L4T 36.4.7 with TensorRT 10.3. JetLink V3 retains the Orin selection and runs Parallax V4.1.3 on the comma. eGPU runs standard Springbok. Switching from v8 to an eGPU-only entry also restores standard Springbok on V2. Road behavior is unverified.
 the official ONNX replaced on 2026-10-24; its hash differs from the historical MD v3 ONNX.
 
 The list is maintained by
