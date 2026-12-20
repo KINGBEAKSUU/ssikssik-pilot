@@ -2540,7 +2540,7 @@ class DesireHelper:
     elif atc_is_right_dir and ev4_right_interior:
       atc_allowed_dashed = (10, 15, 20, 25, 35)
     else:
-      atc_allowed_dashed = (15, 35)
+      atc_allowed_dashed = (10, 15, 30, 35)
     if freeway_pre_move and same_pre_lane and (self.freeway_pre_lane_retry or self.freeway_pre_lane_start is not None):
       freeway_pre_ready &= (lane_needed and line_fresh and side is not None and
                             side.lane_line_info_raw in atc_allowed_dashed and side.lane_change_available)

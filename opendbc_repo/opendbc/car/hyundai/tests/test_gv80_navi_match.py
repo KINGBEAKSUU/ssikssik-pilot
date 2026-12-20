@@ -19,6 +19,10 @@ def _state(gv80=True):
   state.vehicleNaviRouteState = 1
   state.vehicleNaviRoutePathIndex = 8
   state.vehicleNaviRouteResetTimestamp = 0
+  state.vehicleNaviCurveRouteActive = True
+  state.vehicleNaviCurves = []
+  state.vehicleNaviJunctions = []
+  state.vehicleNaviGv80SteerHistory = []
   state.hda_info_4a3 = None
   return state
 
@@ -148,6 +152,68 @@ def test_tbt_turn_double_lock_and_mainline_suppression():
   state._update_gv80_navi_match_output(ret, link_class=1, hda_fresh=True)  # freeway mainline
   assert ret.vehicleNaviTurnInfo == -1
 
+  # 일반 시내도로(LinkClass == 0)에서는 교차로 회전이 정상 출력되어야 한다.
+  ret = _ret()
+  state._update_gv80_navi_match_output(ret, link_class=0, hda_fresh=True)
+  assert (ret.vehicleNaviTurnInfo, ret.vehicleNaviTurnDistance, ret.vehicleNaviTurnSource) == (1, 250.0, 1)
+
+
+def test_highway_fork_promoted_only_when_route_curve_matches():
+  # 2026-12-20 000000a1 seg 8 실측 재현: 앞쪽 타 우측 진출로(600m)와 뒤쪽 실제 좌측 진출로(773m)가
+  # 함께 존재하고, 내 선택 경로(0x4B7) 램프 커브(46.7km/h)는 실제 진출로 +66m 지점(839m)에 위치한다.
+  state = _state()
+  state.vehicleNaviJunctions = [
+    {"type": 1, "side": 2, "start": 600.0, "end": 640.0, "lane": 5, "source": "stub"},
+    {"type": 1, "side": 1, "start": 773.0, "end": 813.0, "lane": 3, "source": "stub"},
+  ]
+  state.vehicleNaviCurves = [
+    {"target": 839.0, "span": 40.0, "curvature": 0.015, "speed": 46.7},
+  ]
+  ret = _ret()
+  state._update_gv80_navi_match_output(ret, link_class=1, hda_fresh=True)
+  assert (ret.vehicleNaviTurnInfo, ret.vehicleNaviTurnDistance, ret.vehicleNaviTurnSource) == (3, 773.0, 1)
+
+  # 본선 직진 시(내 선택 경로에 램프 커브 없음)는 절대 분기로 승격하지 않는다.
+  state.vehicleNaviCurves = []
+  ret = _ret()
+  state._update_gv80_navi_match_output(ret, link_class=1, hda_fresh=True)
+  assert ret.vehicleNaviTurnInfo == -1
+
+  # 고속 완만 커브(95 km/h)만 있거나 안내 OFF(routeActive=False)일 때도 차단.
+  state.vehicleNaviCurves = [{"target": 839.0, "span": 40.0, "curvature": 0.003, "speed": 95.0}]
+  ret = _ret()
+  state._update_gv80_navi_match_output(ret, link_class=1, hda_fresh=True)
+  assert ret.vehicleNaviTurnInfo == -1
+
+  state.vehicleNaviCurves = [{"target": 839.0, "span": 40.0, "curvature": 0.015, "speed": 46.7}]
+  state.vehicleNaviCurveRouteActive = False
+  ret = _ret()
+  state._update_gv80_navi_match_output(ret, link_class=1, hda_fresh=True)
+  assert ret.vehicleNaviTurnInfo == -1
+
+
+def test_straight_horizon_reset_preserves_turns_but_turn_or_major_entry_clears():
+  state = _state()
+  state._gv80_add_tbt_turn(1, 120.0, -90.0)
+  state.vehicleNaviGv80TollgateTarget = 300.0
+  state.vehicleNaviGv80SteerHistory = [2.0, 8.5, 4.0]
+
+  # 직진·완만 호라이즌 재동기화(FRC 5/6)에서는 회전·톨게이트 큐 보존
+  state._gv80_prune_turns_on_reset(road_class_4b4=6)
+  assert len(state.vehicleNaviTbtTurnEvents) == 1
+  assert state.vehicleNaviGv80TollgateTarget == 300.0
+
+  # 큰 도로 진입(FRC 1~4) 리셋이면 초기화
+  state._gv80_prune_turns_on_reset(road_class_4b4=2)
+  assert state.vehicleNaviTbtTurnEvents == []
+  assert state.vehicleNaviGv80TollgateTarget is None
+
+  # 실제 회전(|steer| >= 60°) 리셋이면 초기화
+  state._gv80_add_tbt_turn(2, 80.0, 90.0)
+  state.vehicleNaviGv80SteerHistory = [15.0, 85.0]
+  state._gv80_prune_turns_on_reset(road_class_4b4=6)
+  assert state.vehicleNaviTbtTurnEvents == []
+
 
 def test_consume_tbt_turn_frames():
   state = _state()
@@ -155,7 +221,8 @@ def test_consume_tbt_turn_frames():
     _frame(300, 8, 0xa9, 0x08, -90.0),   # left turn, calc bit set
     _frame(500, 8, 0xa9, 0x00, 90.0),    # calc bit clear: first lock closed
     _frame(700, 8, 0x49, 0x08, 45.0),    # branch: junction only, never a turn
-    _frame(900, 8, 0xa9, 0x08, 10.0),    # angle too small
+    _frame(900, 8, 0xa9, 0x08, 32.0),    # angle too small (< 45 deg, gentle arterial bend)
+    _frame(1000, 8, 0xa9, 0x08, 160.0),  # U-turn (> 135 deg) excluded
     _frame(1100, 9, 0xa9, 0x08, 90.0),   # wrong path
   ]
   state._gv80_consume_tbt_turn_frames(_parser(frames), 0, 500_000_000, 8)

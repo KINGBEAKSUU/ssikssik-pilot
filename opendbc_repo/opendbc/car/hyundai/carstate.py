@@ -216,7 +216,12 @@ VEHICLE_NAVI_HDA_TIMEOUT_NS = 2_000_000_000
 VEHICLE_NAVI_STUB_EXIT_BRANCH_TYPE = 0x49
 VEHICLE_NAVI_STUB_MERGE_BRANCH_TYPE = 0x01
 VEHICLE_NAVI_GV80_TBT_TURN_TYPE = 0xa9        # 0x4B5 단독 TBT 교차로 회전 프레임
-VEHICLE_NAVI_GV80_TBT_TURN_MIN_ANGLE = 28.0   # 이보다 작은 회전각은 회전 안내로 보지 않음
+VEHICLE_NAVI_GV80_TBT_TURN_MIN_ANGLE = 45.0   # 일반 교차로 좌/우회전 하한(완만 커브 28~32° 오감지 차단)
+VEHICLE_NAVI_GV80_TBT_TURN_MAX_ANGLE = 135.0  # 유턴·복합교차로 상한(표준 NaviTurn과 동일)
+VEHICLE_NAVI_GV80_FORK_MAX_DISTANCE = 2000.0  # 고속도로 분기 NOO 예고 최대 거리(m)
+VEHICLE_NAVI_GV80_FORK_CURVE_MAX_SPEED = 75.0 # 선택 경로(0x4B7) 램프 커브 판정 최대 속도(km/h)
+VEHICLE_NAVI_GV80_FORK_CURVE_MIN_GAP = -25.0  # 분기점 대비 램프 커브 최소 오프셋(m)
+VEHICLE_NAVI_GV80_FORK_CURVE_MAX_GAP = 140.0  # 분기점 대비 램프 커브 최대 오프셋(m, 앞쪽 타 진출로 제외)
 VEHICLE_NAVI_GV80_LANE_HORIZON_MAX_AGE = 15000.0  # 0x4B4 차로 수 유지 거리(m)
 VEHICLE_NAVI_JUNCTION_MAX_DISTANCE = 2500.0
 VEHICLE_NAVI_MAX_JUNCTIONS = 16
@@ -1832,7 +1837,7 @@ class CarState(CarStateBase):
           not 0 < offset <= VEHICLE_NAVI_JUNCTION_MAX_DISTANCE):
         continue
       turn_angle = int.from_bytes(raw[5:6], "little", signed=True) * 1.40625
-      if abs(turn_angle) >= VEHICLE_NAVI_GV80_TBT_TURN_MIN_ANGLE:
+      if VEHICLE_NAVI_GV80_TBT_TURN_MIN_ANGLE <= abs(turn_angle) <= VEHICLE_NAVI_GV80_TBT_TURN_MAX_ANGLE:
         self._gv80_add_tbt_turn(1 if turn_angle < 0.0 else 2, offset, turn_angle)
 
   def _gv80_update_lane_horizon(self, target_dist, lanes):
@@ -1860,6 +1865,43 @@ class CarState(CarStateBase):
     if self.totalDistance - latest_dist > VEHICLE_NAVI_GV80_LANE_HORIZON_MAX_AGE:
       return 0
     return int(latest_lanes)
+
+  def _gv80_select_confirmed_fork(self, link_class, hda_fresh):
+    # 고속도로/전용도로(link_class 1·2)에서 목적지 안내 중일 때, 0x4B5 진출 분기(type=1, 좌/우)
+    # 바로 뒤(-25~+140m)에 내 선택 경로(path=8, 0x4B7)의 램프 커브(<=75km/h)가 일치하는 경우만
+    # 실제 진입할 분기(turnInfo 3=좌분기, 4=우분기)로 확정한다. 본선 직진 시 지나치는 옆 진출로는
+    # 내 선택 경로(path=8)에 램프 커브가 없거나 거리가 어긋나므로 차단된다.
+    if not (self.vehicleNaviRouteState == 1 and getattr(self, "vehicleNaviCurveRouteActive", False) and
+            hda_fresh and link_class in (1, 2)):
+      return None
+    curves = getattr(self, "vehicleNaviCurves", None) or ()
+    if not curves:
+      return None
+    candidates = []
+    for j in getattr(self, "vehicleNaviJunctions", None) or ():
+      if j["type"] != 1 or j["side"] not in (1, 2):
+        continue
+      dist = j["start"] - self.totalDistance
+      if not 0.0 <= dist <= VEHICLE_NAVI_GV80_FORK_MAX_DISTANCE:
+        continue
+      if any(c["speed"] <= VEHICLE_NAVI_GV80_FORK_CURVE_MAX_SPEED and
+             VEHICLE_NAVI_GV80_FORK_CURVE_MIN_GAP <= c["target"] - j["start"] <= VEHICLE_NAVI_GV80_FORK_CURVE_MAX_GAP
+             for c in curves):
+        candidates.append({"target": j["start"], "type": 3 if j["side"] == 1 else 4})
+    if not candidates:
+      return None
+    return min(candidates, key=lambda item: item["target"])
+
+  def _gv80_prune_turns_on_reset(self, road_class_4b4):
+    # 0x4B4 path_index == 0 직진·완만 호라이즌 재동기화(|steer| < 60°, 큰 도로 진입 아님)에서는
+    # 이미 받아둔 교차로 회전·톨게이트 큐를 보존한다. 실제 교차로 회전이나 큰 도로 진입 시에만 초기화.
+    steer_hist = getattr(self, "vehicleNaviGv80SteerHistory", None)
+    max_abs_steer = max(steer_hist, default=0.0) if steer_hist else 0.0
+    major_road_entry = 1 <= road_class_4b4 <= 4
+    if max_abs_steer < VEHICLE_NAVI_GV80_RESET_TURN_STEER_DEG and not major_road_entry:
+      return
+    self.vehicleNaviTbtTurnEvents.clear()
+    self.vehicleNaviGv80TollgateTarget = None
 
   def _update_gv80_navi_match_output(self, ret, link_class, hda_fresh):
     # GV80 순정내비 신호를 기존 표준 vNAVI 필드에만 연결한다(새 기능 아님).
@@ -1892,12 +1934,17 @@ class CarState(CarStateBase):
 
     best_turn = None
     # 이중 잠금의 두 번째 잠금: 목적지 안내 중(routeState==1)일 때만 제시.
-    # 고속도로 본선(link_class==1)에서는 교차로 회전을 억제한다.
-    if self.vehicleNaviRouteState == 1 and hda_fresh and link_class > 1:
+    # 고속도로 본선(link_class==1)에서는 일반 교차로 회전을 억제하고, 일반도로(link_class==0 포함)는 허용.
+    if self.vehicleNaviRouteState == 1 and hda_fresh and link_class != 1:
       candidates = [ev for ev in self.vehicleNaviTbtTurnEvents
                     if ev["target"] - self.totalDistance <= 2000.0]
       if candidates:
         best_turn = min(candidates, key=lambda item: item["target"])
+
+    # 고속도로/전용도로에서 내 선택 경로 커브가 확정된 IC/JC 분기를 표준 분기(turnInfo 3/4)로 연결.
+    best_fork = self._gv80_select_confirmed_fork(link_class, hda_fresh)
+    if best_fork is not None and (best_turn is None or best_fork["target"] < best_turn["target"]):
+      best_turn = best_fork
 
     tg_dist = (self.vehicleNaviGv80TollgateTarget - self.totalDistance
                if self.vehicleNaviGv80TollgateTarget is not None else None)
@@ -3479,8 +3526,7 @@ class CarState(CarStateBase):
           self.vehicleNaviRoadHorizon = ([(self.totalDistance, road_class_4b4)]
                                          if road_class_4b4 > 0 else [])
           if getattr(self, "gv80_navi", False):
-            self.vehicleNaviTbtTurnEvents.clear()
-            self.vehicleNaviGv80TollgateTarget = None
+            self._gv80_prune_turns_on_reset(road_class_4b4)
             self.vehicleNaviLaneHorizon = ([(self.totalDistance, lanes_4b4)]
                                            if 1 <= lanes_4b4 <= 6 else [])
           self._gv80_prune_bumps_on_reset(road_class_4b4)
