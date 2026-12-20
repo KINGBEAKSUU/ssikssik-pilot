@@ -1,4 +1,5 @@
 from collections import deque
+import math
 
 import numpy as np
 from opendbc.car.hyundai.stalk_trial import crc as stalk_checksum
@@ -763,7 +764,9 @@ class CarController(CarControllerBase):
 
     def give_back():
       if getattr(self, "spas_assist_sending", False):
-        ret.extend(hyundaicanfd.create_spas_steer(self.packer, self.CAN, 3, 0.0))
+        # Keep the current rate-limited angle on mode=3 cancel instead of stepping abruptly to 0 deg.
+        cancel_angle = self.spas_angle if math.isfinite(self.spas_angle) else 0.0
+        ret.extend(hyundaicanfd.create_spas_steer(self.packer, self.CAN, 3, cancel_angle))
         carlog.info("SPAS_ASSIST exit: v_kph=%.1f eps_deg=%.1f acked=%s",
                     CS.out.vEgoRaw * CV.MS_TO_KPH, CS.out.steeringAngleDeg, self.aprk_acked)
         self.spas_assist_sending = False
@@ -1240,8 +1243,13 @@ class CarController(CarControllerBase):
     v_kph = CS.out.vEgoRaw * CV.MS_TO_KPH
     enter_kph = min(max(0.0, float(self.spas_steer_assist)), SPAS_ASSIST_MAX_CONFIG_KPH)
     exit_kph = enter_kph + SPAS_ASSIST_SPEED_HYST_KPH
-    mdps_raw = getattr(getattr(CS, "cp", None), "dat", {}).get(0xEA, b"")
-    mdps_spas_mode = (mdps_raw[5] & 0x07) if len(mdps_raw) > 5 else None
+    cp = getattr(CS, "cp", None)
+    mdps_raw = getattr(cp, "dat", {}).get(0xEA, b"") if cp is not None else b""
+    mdps_ts = max(getattr(cp, "ts_nanos", {}).get("MDPS", {}).values(), default=0) if cp is not None else 0
+    mdps_ref = getattr(cp, "_last_update_nanos", 0) or getattr(CS, "can_nanos", 0)
+    mdps_fresh = (cp is not None and not getattr(cp, "bus_timeout", False) and
+                  mdps_ts > 0 and 0 <= mdps_ref - mdps_ts <= 150_000_000)
+    mdps_spas_mode = (mdps_raw[5] & 0x07) if (mdps_fresh and len(mdps_raw) > 5) else None
     if self.spas_assist_active and CS.out.steeringPressed:
       self.spas_assist_override_frames += 1
     else:
@@ -1277,9 +1285,9 @@ class CarController(CarControllerBase):
     else:
       self.spas_assist_active = False
 
-    # Yield LKAS 0xCB only during the brief mode-4 ask window or while MDPS 0xEA confirms mode 4/5.
+    # Yield LKAS 0xCB only during the brief mode-4 ask window or while fresh MDPS 0xEA confirms mode 4/5.
     spas_age = self.frame - self.aprk_frame if self.aprk_state == APRK_ACTIVE else 0
-    mdps_confirmed = (mdps_spas_mode in (4, 5)) if mdps_spas_mode is not None else True
+    mdps_confirmed = mdps_spas_mode in (4, 5)
     spas_owns_steering = (self.spas_assist_active and self.aprk_state == APRK_ACTIVE and
                           (spas_age <= SPAS_ASSIST_ECHO_WAIT_FRAMES or mdps_confirmed))
     CC_steer = CC

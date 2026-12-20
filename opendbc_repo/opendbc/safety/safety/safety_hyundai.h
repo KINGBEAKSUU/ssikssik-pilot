@@ -440,6 +440,49 @@ uint32_t last_ts_fca11_from_op = 0;
 uint32_t last_ts_fca12_from_op = 0;
 uint32_t last_ts_lfahda_mfc_from_op = 0;
 
+typedef struct {
+  bool active;
+  uint32_t last_tick;
+} HyundaiFwdTimerState;
+
+static HyundaiFwdTimerState hyundai_fwd_lkas11;
+static HyundaiFwdTimerState hyundai_fwd_scc12;
+static HyundaiFwdTimerState hyundai_fwd_scc13;
+static HyundaiFwdTimerState hyundai_fwd_mdps12;
+static HyundaiFwdTimerState hyundai_fwd_fca11;
+static HyundaiFwdTimerState hyundai_fwd_fca12;
+static HyundaiFwdTimerState hyundai_fwd_lfahda_mfc;
+
+static void hyundai_reset_fwd_timers(void) {
+  last_ts_lkas11_from_op = 0U;
+  last_ts_scc12_from_op = 0U;
+  last_ts_scc13_from_op = 0U;
+  last_ts_mdps12_from_op = 0U;
+  last_ts_fca11_from_op = 0U;
+  last_ts_fca12_from_op = 0U;
+  last_ts_lfahda_mfc_from_op = 0U;
+  hyundai_fwd_lkas11 = (HyundaiFwdTimerState){0};
+  hyundai_fwd_scc12 = (HyundaiFwdTimerState){0};
+  hyundai_fwd_scc13 = (HyundaiFwdTimerState){0};
+  hyundai_fwd_mdps12 = (HyundaiFwdTimerState){0};
+  hyundai_fwd_fca11 = (HyundaiFwdTimerState){0};
+  hyundai_fwd_fca12 = (HyundaiFwdTimerState){0};
+  hyundai_fwd_lfahda_mfc = (HyundaiFwdTimerState){0};
+}
+
+static void hyundai_fwd_record_tx(uint32_t *last_ts, HyundaiFwdTimerState *st, uint32_t now) {
+  *last_ts = now;
+  st->active = true;
+  st->last_tick = safety_mode_cnt;
+}
+
+static bool hyundai_fwd_suppressed(uint32_t last_ts, HyundaiFwdTimerState *st, uint32_t now, uint32_t timeout_us) {
+  if (st->active && (((safety_mode_cnt - st->last_tick) > 2U) || (get_ts_elapsed(now, last_ts) >= timeout_us))) {
+    st->active = false;
+  }
+  return st->active;
+}
+
 static bool hyundai_tx_hook(const CANPacket_t *to_send) {
   const TorqueSteeringLimits HYUNDAI_STEERING_LIMITS = HYUNDAI_LIMITS(512, 10, 10);
   const TorqueSteeringLimits HYUNDAI_STEERING_LIMITS_ALT = HYUNDAI_LIMITS(512, 10, 10);
@@ -493,12 +536,17 @@ static bool hyundai_tx_hook(const CANPacket_t *to_send) {
   // ACCEL: safety check
   if (addr == 0x421) {
     int cruise_engaged = (GET_BYTES(to_send, 0, 4) >> 13) & 0x3U;
-    if (cruise_engaged) {
-      if(!controls_allowed) print("auto engage controls_allowed....\n");
-      controls_allowed = true;
-    }
     int desired_accel_raw = (((GET_BYTE(to_send, 4) & 0x7U) << 8) | GET_BYTE(to_send, 3)) - 1023U;
     int desired_accel_val = ((GET_BYTE(to_send, 5) << 3) | (GET_BYTE(to_send, 4) >> 5)) - 1023U;
+
+    const bool accel_ok = (desired_accel_raw >= HYUNDAI_LONG_LIMITS.min_accel) &&
+                          (desired_accel_raw <= HYUNDAI_LONG_LIMITS.max_accel) &&
+                          (desired_accel_val >= HYUNDAI_LONG_LIMITS.min_accel) &&
+                          (desired_accel_val <= HYUNDAI_LONG_LIMITS.max_accel);
+    if (cruise_engaged && accel_ok) {
+      if (!controls_allowed) print("auto engage controls_allowed....\n");
+      controls_allowed = true;
+    }
 
     //int aeb_decel_cmd = GET_BYTE(to_send, 2);
     //bool aeb_req = GET_BIT(to_send, 54U);
@@ -547,21 +595,19 @@ static bool hyundai_tx_hook(const CANPacket_t *to_send) {
       tx = false;
     }
   }
-  uint32_t now = microsecond_timer_get();
-  if(addr == 832)
-    last_ts_lkas11_from_op = (tx == 0 ? 0 : now);
-  else if(addr == 1057)
-    last_ts_scc12_from_op = (tx == 0 ? 0 : now);
-  else if(addr == 593)
-    last_ts_mdps12_from_op = (tx == 0 ? 0 : now);
-  else if (addr == 909)
-    last_ts_fca11_from_op = (tx == 0 ? 0 : now);
-  else if (addr == 1155)
-    last_ts_fca12_from_op = (tx == 0 ? 0 : now);
-  else if(addr == 1290)
-    last_ts_scc13_from_op = (tx == 0 ? 0 : now);
-  else if(addr == 0x485)
-    last_ts_lfahda_mfc_from_op = (tx == 0 ? 0 : now);
+  if (tx) {
+    const uint32_t now = microsecond_timer_get();
+    switch (addr) {
+      case 0x251: hyundai_fwd_record_tx(&last_ts_mdps12_from_op, &hyundai_fwd_mdps12, now); break;
+      case 0x340: hyundai_fwd_record_tx(&last_ts_lkas11_from_op, &hyundai_fwd_lkas11, now); break;
+      case 0x421: hyundai_fwd_record_tx(&last_ts_scc12_from_op, &hyundai_fwd_scc12, now); break;
+      case 0x38D: hyundai_fwd_record_tx(&last_ts_fca11_from_op, &hyundai_fwd_fca11, now); break;
+      case 0x483: hyundai_fwd_record_tx(&last_ts_fca12_from_op, &hyundai_fwd_fca12, now); break;
+      case 0x50A: hyundai_fwd_record_tx(&last_ts_scc13_from_op, &hyundai_fwd_scc13, now); break;
+      case 0x485: hyundai_fwd_record_tx(&last_ts_lfahda_mfc_from_op, &hyundai_fwd_lfahda_mfc, now); break;
+      default: break;
+    }
+  }
 
   return tx;
 }
@@ -579,8 +625,8 @@ static int hyundai_fwd_hook(CANPacket_t* to_send) {
   if (bus_num == 0) {
     bus_fwd = 2;
 
-    if(addr == 593) {
-      if(now - last_ts_mdps12_from_op < 200000) {
+    if (addr == 593) {
+      if (hyundai_fwd_suppressed(last_ts_mdps12_from_op, &hyundai_fwd_mdps12, now, 200000U)) {
         bus_fwd = -1;
       }
     }
@@ -599,29 +645,29 @@ static int hyundai_fwd_hook(CANPacket_t* to_send) {
       bus_fwd = 0;
     }
     else {
-      if(is_lkas_msg) {
-        if(now - last_ts_lkas11_from_op >= 200000) {
+      if (is_lkas_msg) {
+        if (!hyundai_fwd_suppressed(last_ts_lkas11_from_op, &hyundai_fwd_lkas11, now, 200000U)) {
           bus_fwd = 0;
         }
       }
-      else if(is_lfahda_msg) {
-        if (now - last_ts_lfahda_mfc_from_op >= 200000)
+      else if (is_lfahda_msg) {
+        if (!hyundai_fwd_suppressed(last_ts_lfahda_mfc_from_op, &hyundai_fwd_lfahda_mfc, now, 200000U))
           bus_fwd = 0;
       }
       else if (is_scc_msg) {
-        if (now - last_ts_scc12_from_op >= 400000)
+        if (!hyundai_fwd_suppressed(last_ts_scc12_from_op, &hyundai_fwd_scc12, now, 400000U))
           bus_fwd = 0;
       }
       else if (is_scc13_msg) {
-        if (now - last_ts_scc13_from_op >= 800000)
+        if (!hyundai_fwd_suppressed(last_ts_scc13_from_op, &hyundai_fwd_scc13, now, 800000U))
           bus_fwd = 0;
       }
       else if (is_fca11_msg) {
-        if (now - last_ts_fca11_from_op >= 400000)
+        if (!hyundai_fwd_suppressed(last_ts_fca11_from_op, &hyundai_fwd_fca11, now, 400000U))
           bus_fwd = 0;
       }
       else if (is_fca12_msg) {
-        if (now - last_ts_fca12_from_op >= 400000)
+        if (!hyundai_fwd_suppressed(last_ts_fca12_from_op, &hyundai_fwd_fca12, now, 400000U))
           bus_fwd = 0;
       }
     }
@@ -743,6 +789,7 @@ static safety_config hyundai_init(uint16_t param) {
 
   hyundai_common_init(param);
   hyundai_cgw_test_init(param);
+  hyundai_reset_fwd_timers();
   hyundai_legacy = false;
   hyundai_pedal_interceptor = false;
   hyundai_pedal_interceptor_healthy = false;
@@ -809,6 +856,7 @@ static safety_config hyundai_legacy_init(uint16_t param) {
 
   hyundai_common_init(param);
   hyundai_cgw_test_init(param);
+  hyundai_reset_fwd_timers();
   hyundai_legacy = true;
   hyundai_pedal_interceptor = false;
   hyundai_pedal_interceptor_rx = NULL;
