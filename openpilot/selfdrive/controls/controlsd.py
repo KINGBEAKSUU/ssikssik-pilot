@@ -243,7 +243,7 @@ class Controls:
         CS, self.sm['carrotMan'], model_v2, self.sm['radarState'],
         active=CC.latActive and not self.lanefull_mode_enabled and fresh, stamp=self.sm.logMonoTime['modelV2'] * 1e-9)
 
-    parallax_lat = parallax is not None and parallax.parallaxMode == 2
+    parallax_lat = parallax is not None and parallax.parallaxMode in (2, 3)
     self.parallax_lat_active = parallax_lat
     if not CC.latActive:
       new_desired_curvature = self.curvature

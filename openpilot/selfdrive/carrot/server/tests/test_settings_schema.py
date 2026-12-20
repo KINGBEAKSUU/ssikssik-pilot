@@ -1026,8 +1026,8 @@ def test_pre_lane_web_distances_are_persistent_integers(params):
 
 def test_carrot_cruise_mode(params):
   item = next(p for p in params if p['name'] == 'CarrotCruiseMode')
-  assert (item['min'], item['default'], item['max'], item['unit']) == (0, 0, 2, 1)
+  assert (item['min'], item['default'], item['max'], item['unit']) == (0, 0, 3, 1)
   assert item['related'] == ['CarrotCruiseDecel', 'CarrotCruiseAtcDecel']
   for key in ('descr', 'edescr', 'cdescr'):
-    assert [line[:2] for line in item[key].splitlines()[1:4]] == ['0:', '1:', '2:']
+    assert [line[:2] for line in item[key].splitlines()[1:5]] == ['0:', '1:', '2:', '3:']
     assert 'Jetson' in item[key] and 'Parallax' in item[key]
