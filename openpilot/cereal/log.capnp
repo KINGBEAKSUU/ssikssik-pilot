@@ -1014,6 +1014,20 @@ struct ControlsState @0x97ff69c53601abf1 {
   }
 }
 
+struct JetlinkFrameStatus {
+  source @0 :Source;
+  phase @1 :Text;
+  lossLatched @2 :Bool;
+  generation @3 :Text;
+  frameId @4 :UInt32;
+  executionMs @5 :Float32;
+  validated @6 :Bool;
+  enum Source {
+    native @0;
+    jetlink @1;
+  }
+}
+
 struct DrivingModelData {
   frameId @0 :UInt32;
   frameIdExtra @1 :UInt32;
@@ -1091,6 +1105,8 @@ struct ModelDataV2 {
   action @26: Action;
   jetlinkBig @27 :Bool;
   jetlinkState @28 :Text;
+  jetlink @29 :JetlinkFrameStatus;
+  parallaxHead @30 :Text; # accepted candidate version
 
   lateralPlannerSolutionDEPRECATED @25: Deprecated.LateralPlannerSolution;
 
