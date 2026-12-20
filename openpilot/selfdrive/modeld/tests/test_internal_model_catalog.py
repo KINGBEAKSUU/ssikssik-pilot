@@ -62,15 +62,15 @@ def test_launcher_cli_freezes_internal_and_external_together(store):
   assert C.read_json(store / 'boot-selection.json')['selected'] == 'n16'
 
 
-def test_unified_three_model_catalog_and_failure_status(store, monkeypatch):
-  assert C.INTERNAL == I.MODELS == {'cd210': 'CD210', 'cheddar': 'Cheddar', 'scarab': 'Scarab'}
+def test_unified_four_model_catalog_and_failure_status(store, monkeypatch):
+  assert C.INTERNAL == I.MODELS == {'cd210': 'CD210', 'cheddar': 'Cheddar', 'scarab': 'Scarab', 'k-model': 'K-model Nav'}
   I.select('scarab')
   monkeypatch.setattr(C, 'boot_id', lambda: 'boot-scarab')
   assert I.freeze_boot() == 'scarab'
   assert I.onnx_path().name == 'scarab.onnx'
   assert I.pkl_path().name == 'scarab_tinygrad.pkl'
   status = model_library.status()
-  assert [m['id'] for m in status['internal_selection']['models']] == ['cd210', 'cheddar', 'scarab']
+  assert [m['id'] for m in status['internal_selection']['models']] == ['cd210', 'cheddar', 'scarab', 'k-model']
   assert status['internal'] == 'Scarab'
   assert status['internal_failed'] is False
   I.mark_failed('scarab')

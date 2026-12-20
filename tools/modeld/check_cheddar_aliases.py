@@ -1,4 +1,4 @@
-"""Compare actual compiled Cheddar/Scarab aliases with separate state destinations."""
+"""Compare actual compiled internal model aliases with separate state destinations."""
 import argparse
 from pathlib import Path
 
@@ -8,7 +8,7 @@ from openpilot.selfdrive.modeld.cheddar_runtime import RUNTIMES, activate, load_
 
 
 def check(path, kind=None):
-  kind = kind or ('scarab' if 'scarab' in path.name else 'cheddar')
+  kind = kind or ('k-model' if 'k-model' in path.name else 'scarab' if 'scarab' in path.name else 'cheddar')
   spec = RUNTIMES[kind]
   activate(path.parent / '.cheddar-runtime', spec)
   from tinygrad import Tensor
@@ -27,6 +27,10 @@ def check(path, kind=None):
     reference.outputs[next_name] = Tensor(np.zeros(shape, dtype=dtype), device=device).realize()
   for index in range(40):
     for adapter in (candidate, reference):
+      if 'nav_map' in adapter.views:
+        adapter.views['nav_map'][:, :, :, 100:140] = 210 + index
+        adapter.views['navigation'][0, 10] = 1
+        adapter.views['navigation'][0, -1] = np.log1p((100 - index) / 100)
       adapter.views['img'][:] = 80 + index % 11
       adapter.views['big_img'][:] = 120 + index % 7
       adapter.views['desire'][:] = 0
@@ -41,6 +45,6 @@ def check(path, kind=None):
 if __name__ == '__main__':
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument('model', type=Path)
-  parser.add_argument('--kind', choices=RUNTIMES)
+  parser.add_argument('--kind', '--key', choices=RUNTIMES)
   args = parser.parse_args()
   check(args.model, args.kind)

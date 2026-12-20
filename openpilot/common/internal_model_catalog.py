@@ -2,12 +2,12 @@
 from pathlib import Path
 from openpilot.common import big_model_catalog as C
 
-DEFAULT = 'cd210'  # the previous fixed internal model; Cheddar and Scarab stay selectable
-MODELS = {'cd210': 'CD210', 'cheddar': 'Cheddar', 'scarab': 'Scarab'}
-ISOLATED_MODELS = ('cheddar', 'scarab')
+DEFAULT = 'cd210'  # the previous fixed internal model; Cheddar, Scarab and K-model Nav stay selectable
+MODELS = {'cd210': 'CD210', 'cheddar': 'Cheddar', 'scarab': 'Scarab', 'k-model': 'K-model Nav'}
+ISOLATED_MODELS = ('cheddar', 'scarab', 'k-model')
 ROOT = Path(__file__).resolve().parents[1] / 'selfdrive/modeld/models'
-ONNX_FILES = {'cd210': 'driving_cd210.onnx', 'cheddar': 'driving_supercombo.onnx', 'scarab': 'scarab.onnx'}
-PKL_FILES = {'cd210': 'driving_cd210_tinygrad.pkl', 'cheddar': 'driving_tinygrad.pkl', 'scarab': 'scarab_tinygrad.pkl'}
+ONNX_FILES = {'cd210': 'driving_cd210.onnx', 'cheddar': 'driving_supercombo.onnx', 'scarab': 'scarab.onnx', 'k-model': 'k-model.onnx'}
+PKL_FILES = {'cd210': 'driving_cd210_tinygrad.pkl', 'cheddar': 'driving_tinygrad.pkl', 'scarab': 'scarab_tinygrad.pkl', 'k-model': 'k-model_tinygrad.pkl'}
 
 
 def selected():

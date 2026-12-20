@@ -11,6 +11,9 @@ REVISION = 'ec91b74b5b6b0fc924b72d3f27689679ca2438b9'
 ARCHIVE_SHA256 = 'c29c0343a113e4f051087143968d05eb99d52f9a7875ba65f1d274361facc29d'
 MODEL_SHA256 = '350a47ea36e554fb71634c7361b2c2a2a3da07ecb211a4c6cff3d2c3013d1d82'
 CHECKPOINT = 'c8198a2a-674c-4c0b-af1d-e7c4bb28cbf8/40960/26ada517-d522-4c97-b358-c91c34bf40b1/16384'
+# commaai/openpilot k-model, 5ee4d510c501aa374a86b4f230086bc8e7416641
+K_SHA256 = '12d1f814523f55349ea00e45485865c24096b4fc2398c0d088c89e6f06722423'
+K_CHECKPOINT = 'intact_10c_s4f_diff_boost'
 ARCHIVE = Path(__file__).with_name('runtimes') / f'tinygrad-{REVISION}.tar.gz'
 
 
@@ -19,6 +22,7 @@ class Runtime(NamedTuple):
   archive_sha256: str
   model_sha256: str
   checkpoint: str
+  output_count: int = 2580
 
 
 CHEDDAR = Runtime(REVISION, ARCHIVE_SHA256, MODEL_SHA256, CHECKPOINT)
@@ -28,7 +32,8 @@ SCARAB = Runtime(
   '586696c9557db8523c1bf47d21e6dcb6bfd7a6076eab39e550dbaa21cf80840c',
   '22843c35-4236-4971-bc3b-934fb0cddfc2/40960/b387361f-2abe-4fd3-b341-2f920dcd4aea/1',
 )
-RUNTIMES = {'cheddar': CHEDDAR, 'scarab': SCARAB}
+K_MODEL = Runtime(SCARAB.revision, SCARAB.archive_sha256, K_SHA256, K_CHECKPOINT, 18580)
+RUNTIMES = {'cheddar': CHEDDAR, 'scarab': SCARAB, 'k-model': K_MODEL}
 
 
 def resolve_spec(spec=CHEDDAR):

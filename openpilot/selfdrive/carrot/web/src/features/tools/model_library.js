@@ -2,14 +2,14 @@
 const EN = {
   title: "Driving models", external: "External model", internal: "Internal model",
   internal_next: "Internal model after restart",
-  internal_help: "Used without an external GPU or when it disconnects. Park, turn ignition off and reboot comma to apply. Cheddar and Scarab compile on first use. External Jetson/eGPU selection is independent.",
+  internal_help: "Used without an external GPU or when it disconnects. Park, turn ignition off and reboot comma to apply. Cheddar, Scarab and K-model Nav compile on first use. External Jetson/eGPU selection is independent.",
   internal_saved: "Saved. Park, turn ignition off and reboot comma to apply the internal model.",
   failed: "Selected internal model failed to start. Using CD210.",
   help: "One choice for eGPU and Jetson. Choosing saves the next-boot selection. Reboot comma and Jetson while parked with ignition off and internet available. First use downloads files; Jetson also prepares its engine.",
   change: "Change model", close: "Close", pending_apply: "Apply after restart",
   current: "This boot", next: "Next boot", saved: "Saved. Reboot comma and Jetson to apply.",
   host_running: "Jetlink host running", app_pick: "Sent to Jetlink host",
-  noo: "NOO supported", no_noo: "NOO not supported", shared: "Only N16 Nav supports navigation inputs.",
+  noo: "NOO supported", no_noo: "NOO not supported", shared: "N16 Nav and K-model Nav support navigation inputs.",
   orin_label: "Jetson Orin USB · reconnect after parking", orin_default: "Existing connection",
   orin_trial: "trial", orin_pending: "waiting for reconnect",
 };
@@ -137,7 +137,7 @@ export function renderLibrary(library, force = false, host = null) {
   const signature = JSON.stringify([
     library.models, library.selected, library.effective,
     library.effective_name, library.effective_noo, library.reboot_required,
-    internal, library.orin_model, host?.sha256, host?.state, host?.severity, t("title"),
+    internal, library.internal_noo, library.orin_model, host?.sha256, host?.state, host?.severity, t("title"),
   ]);
   if (!force && editor.dataset.signature === signature) return;
   editor.dataset.signature = signature;
@@ -198,7 +198,7 @@ export function renderLibrary(library, force = false, host = null) {
   const choice = document.createElement("select");
   choice.setAttribute("aria-label", t("internal_next"));
   for (const model of internal.models) {
-    const option = text("option", model.name);
+    const option = text("option", library.internal_noo?.includes(model.id) ? `${model.name} · ${t("noo")}` : model.name);
     option.value = model.id;
     choice.append(option);
   }

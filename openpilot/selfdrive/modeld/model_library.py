@@ -125,7 +125,7 @@ def status():
   return {'models': rows, 'effective': C.effective_id(), 'selected': prefs['selected'],
           'reboot_required': C.effective_id() != prefs['selected'] or internal_status['reboot_required'],
           'internal': I.MODELS[internal], 'internal_selection': internal_status,
-          'internal_models': dict(I.MODELS), 'internal_effective': internal, 'internal_selected': pending,
+          'internal_models': dict(I.MODELS), 'internal_noo': ['k-model'], 'internal_effective': internal, 'internal_selected': pending,
           'internal_failed': internal_status['failed'],
           'effective_name': C.catalog()[C.effective_id()]['name'], 'effective_noo': C.noo(C.effective_id()),
           'jetson_inventory_fresh': host_fresh, 'orin_model': jetson_pick.read()}

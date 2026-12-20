@@ -1,8 +1,8 @@
-"""Official state aliases and transfers for isolated internal models (Cheddar/Scarab)."""
+"""Official state aliases and transfers for isolated internal models (Cheddar, Scarab, K-model Nav)."""
 import pickle
 import numpy as np
 
-from openpilot.selfdrive.modeld.cheddar_runtime import CHEDDAR, resolve_spec
+from openpilot.selfdrive.modeld.cheddar_runtime import CHEDDAR, K_SHA256, resolve_spec
 from openpilot.selfdrive.modeld.generic_model_runtime import GenericModelRuntime, host_input_layout, input_view, model_metadata
 from openpilot.selfdrive.modeld.precompiled_artifact import prepare_jit
 
@@ -19,11 +19,17 @@ class CheddarAdapter(GenericModelRuntime):
     if self.device.split(':')[0] not in ('QCOM', 'CPU', 'METAL', 'CUDA', 'NV'):
       raise ValueError('unsupported internal model device')
     self.checkpoint, self.output_slices, self.state_pairs, self.count = model_metadata(bundle, device=self.device)
-    if self.checkpoint != spec.checkpoint or self.count != 2580:
+    if self.checkpoint != spec.checkpoint or self.count != spec.output_count:
       raise ValueError('internal model output contract mismatch')
     self.specs = bundle['input_specs']
     expected = {'state_img_q': ((2, 5, 6, 128, 256), 'uint8'),
                 'state_desire_q': ((132, 1, 8), 'float32'), 'state_feat_q': ((128, 1, 512), 'float32')}
+    if spec.model_sha256 == K_SHA256:
+      meta = bundle['metadata']['metadata']
+      if (meta.get('nav_distance_mode'), meta.get('nav_include_destination')) != ('log1p', '1'):
+        raise ValueError('unexpected K-model navigation encoding')
+      expected.update(state_feat_q=((128, 1, 16384), 'float32'), state_map_features_q=((128, 1, 64), 'float32'),
+                      state_navigation_features_q=((128, 1, 64), 'float32'))
     if set(self.state_pairs) != set(expected) or any(
       tuple(self.specs[name][0]) != shape or np.dtype(self.specs[name][1]) != np.dtype(dtype)
       for name, (shape, dtype) in expected.items()):
