@@ -242,13 +242,13 @@ def test_straight_ic_exit_promoted_by_frc_drop_without_sharp_curve():
   state.vehicleNaviJunctions = [
     {"type": 1, "side": 2, "start": 450.0, "end": 490.0, "lane": 4, "source": "stub"},
   ]
-  state.vehicleNaviRoadHorizon = [(0.0, 1), (620.0, 5)]
+  state.vehicleNaviRoadHorizon = [(0.0, 1), (560.0, 5)]
   ret = _ret()
   state._update_gv80_navi_match_output(ret, link_class=1, hda_fresh=True)
   assert (ret.vehicleNaviTurnInfo, ret.vehicleNaviTurnDistance, ret.vehicleNaviTurnSource) == (4, 450.0, 1)
 
   # 본선 직진(FRC 2 유지)이면 차단
-  state.vehicleNaviRoadHorizon = [(0.0, 1), (620.0, 2)]
+  state.vehicleNaviRoadHorizon = [(0.0, 1), (560.0, 2)]
   ret2 = _ret()
   state._update_gv80_navi_match_output(ret2, link_class=1, hda_fresh=True)
   assert ret2.vehicleNaviTurnInfo == -1
@@ -272,7 +272,7 @@ def test_side_ramp_veto_and_lane_drop_fork_confirmation():
   state.vehicleNaviJunctions = [
     {"type": 1, "side": 2, "start": 500.0, "end": 540.0, "lane": 4, "source": "stub"},
   ]
-  state.vehicleNaviLaneHorizon = [(0.0, 4), (650.0, 2)]
+  state.vehicleNaviLaneHorizon = [(0.0, 4), (580.0, 2)]
   ret = _ret()
   state._update_gv80_navi_match_output(ret, link_class=1, hda_fresh=True)
   assert (ret.vehicleNaviTurnInfo, ret.vehicleNaviTurnDistance) == (4, 500.0)
