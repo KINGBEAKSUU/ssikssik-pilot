@@ -291,13 +291,15 @@ DTR6는 콤마에 포함되어 별도로 다운로드할 필요가 없습니다.
 
 Jetson과 eGPU 모델은 내부 모델과 별도로 선택합니다. 주행 중 예약한 Jetson 모델은 다음 주행에 적용합니다. 새 Jetson 모델은 파일 다운로드와 엔진 준비 시간이 필요할 수 있습니다.
 
-**도구 → 모델 변경 → eGPU 모델**에서 41종 중 하나를 선택하고 주차 후 시동을 끈 상태에서 콤마를 재부팅합니다. 기본값은 N16 Nav입니다. 일반 8종에는 Flip Flop, Light speed, Light speed 2, Springbock, Cinque Terre V3, Mountain Dew (retrained), Mountain Dew V3 (eGPU)가 포함됩니다.
+**도구 → 모델 변경 → eGPU 모델**에서 42개 항목(서로 다른 eGPU 모델 41종) 중 하나를 선택하고 주차 후 시동을 끈 상태에서 콤마를 재부팅합니다. 기본값은 N16 Nav입니다. 일반 8종에는 Flip Flop, Light speed, Light speed 2, Springbok, Cinque Terre V3, Mountain Dew (retrained), Mountain Dew V3 (eGPU)가 포함됩니다.
 
 이름 끝에 (SPT)가 붙은 33종은 체스트넛용 실험 모델입니다. 선택한 파일만 내려받으며 처음에는 약 0.8~1.8 GB가 필요합니다. 부팅 시 파일과 GPU 출력 검사를 통과해야 사용할 수 있습니다. 실제 기기에서의 처리 속도와 주행 성능은 아직 검증되지 않았습니다. eGPU 전용 모델을 선택해도 Jetson 모델은 유지됩니다.
 
 `NOO 지원`은 경로 영상과 내비게이션 입력을 받는 모델이라는 표시입니다. 현재 N16만
 지원합니다. 이 표시는 경로 입력의 현재 유효성이나
 주행 성능을 보장하지 않습니다. 기존 Jetson용 MD v3는 목록에서 제외했습니다. Flip Flop은 2026-10-24에
+
+**Springbok NOO v8**은 서명된 서버와 모델이 있는 JetLink V2용 실험 기능입니다. L4T 36.4.7과 TensorRT 10.3이 필요합니다. JetLink V3에서는 기존 Orin 선택을 유지하며 Parallax V4.0.7은 콤마에서 실행합니다. eGPU에서는 기본 Springbok으로 작동합니다. 실제 도로에서 검증되지 않았습니다.
 교체된 공식 ONNX를 사용합니다. 과거 MD v3 ONNX와는 파일 해시가 다릅니다.
 
 모델 목록은 개발자가 관리하며 사용자 숨기기·삭제 메뉴는 없습니다. 새 모델과 퇴역 모델은
