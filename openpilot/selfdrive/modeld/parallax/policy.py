@@ -4,6 +4,7 @@ import time
 
 import numpy as np
 
+from openpilot.selfdrive.car.parallax_auto import DECEL_ONLY, REQUESTS
 from openpilot.selfdrive.modeld.parallax import PARALLAX_SHA
 
 FRAME_BUDGET = .050
@@ -27,28 +28,41 @@ def motion_speed(cs):
   return cs.vEgo
 
 
-def valid_input(mode, sm, main, extra, calibrated, now):
+def _boot_offset():
+  if hasattr(time, "CLOCK_BOOTTIME") and hasattr(time, "clock_gettime"):
+    return time.clock_gettime(time.CLOCK_BOOTTIME) - time.clock_gettime(time.CLOCK_MONOTONIC)
+  return 0.0
+
+
+def valid_input(mode, sm, main, extra, calibrated, now, boot_now=None):
   cs = sm['carState']
+  eof_now = now + _boot_offset() if boot_now is None else boot_now
   if (mode not in (1, 2, 3) or not calibrated or str(getattr(cs, 'gearShifter', '')) != 'drive' or
       not sm.valid['liveCalibration'] or not sm.alive['liveCalibration'] or
       not all(sm.valid[k] and sm.alive[k] and 0 <= now - sm.recv_time[k] < .15 for k in ('carState', 'controlsState')) or
-      not 0 <= now - main.timestamp_eof * 1e-9 < .15 or abs(main.timestamp_sof - extra.timestamp_sof) > 10_000_000 or
+      not 0 <= eof_now - main.timestamp_eof * 1e-9 < .15 or abs(main.timestamp_sof - extra.timestamp_sof) > 10_000_000 or
       not math.isfinite(cs.vEgo) or motion_speed(cs) < 0 or not math.isfinite(sm['controlsState'].curvature)):
     return False
   return True
 
 
+def wire_mode(cs, mode):
+  if mode == 3:
+    return 1 if cs.parallaxAutoState in DECEL_ONLY else 2
+  return mode
+
+
 def engaged(cs, mode):
-  selected = getattr(cs, 'parallaxAutoState', 0) == 1 if mode == 3 else cs.carrotCruise > 0
+  selected = getattr(cs, 'parallaxAutoState', 0) in REQUESTS if mode == 3 else cs.carrotCruise > 0
   return selected and not (cs.gasPressed or cs.brakePressed or cs.softHoldActive)
 
 
-def eligible(mode, sm, main, extra, calibrated, now):
-  return engaged(sm['carState'], mode) and valid_input(mode, sm, main, extra, calibrated, now)
+def eligible(mode, sm, main, extra, calibrated, now, boot_now=None):
+  return engaged(sm['carState'], mode) and valid_input(mode, sm, main, extra, calibrated, now, boot_now=boot_now)
 
 
-def request(mode, sm, main, extra, calibrated, now):
-  if not valid_input(mode, sm, main, extra, calibrated, now):
+def request(mode, sm, main, extra, calibrated, now, boot_now=None):
+  if not valid_input(mode, sm, main, extra, calibrated, now, boot_now=boot_now):
     return None
   from jetlink.parallax_wire import motion
   cs = sm['carState']
@@ -56,20 +70,19 @@ def request(mode, sm, main, extra, calibrated, now):
     # Valid history only. A zeroed packet still resets the current stream.
     mode = 0
   elif mode == 3:
-    # The Jetson already supports both axes on wire mode 2.
-    mode = 2
+    mode = wire_mode(cs, mode)
   return motion(mode, motion_speed(cs), sm['controlsState'].curvature, cs.leftBlinker, cs.rightBlinker, main.frame_id, main.timestamp_eof)
 
 
-def sample(mode, sm, main, extra, calibrated, now, traffic_convention):
-  if not valid_input(mode, sm, main, extra, calibrated, now):
+def sample(mode, sm, main, extra, calibrated, now, traffic_convention, boot_now=None):
+  if not valid_input(mode, sm, main, extra, calibrated, now, boot_now=boot_now):
     return None
   side = np.asarray(traffic_convention, dtype=float).reshape(-1).tolist()
   if side not in ([1., 0.], [0., 1.]):
     return None
   cs = sm['carState']
   # V3 evaluates the policy locally. None resets history, while mode 0 only advances it.
-  return ((2 if mode == 3 else mode) if engaged(cs, mode) else 0, float(motion_speed(cs)), float(sm['controlsState'].curvature),
+  return (wire_mode(cs, mode) if engaged(cs, mode) else 0, float(motion_speed(cs)), float(sm['controlsState'].curvature),
           int(bool(cs.leftBlinker)), int(bool(cs.rightBlinker)),
           int(main.frame_id), int(main.timestamp_eof), bool(side[1] > 0.5))
 
@@ -81,11 +94,14 @@ def publish(outputs, action, mode, sm, main, extra, calibrated, started):
       not eligible(mode, sm, main, extra, calibrated, now)):
     return
   actual, accel, curvature, stop = result
-  if (actual != (2 if mode == 3 else mode) or not -3.5 <= accel <= 2. or not math.isfinite(curvature) or stop not in (0, 1)
-      or (mode == 1 and curvature != 0.)):
+  cs = sm['carState']
+  if (actual != wire_mode(cs, mode) or not -3.5 <= accel <= 2. or not math.isfinite(curvature) or stop not in (0, 1)
+      or (actual == 1 and curvature != 0.)):
     return
   action.parallaxAcceleration = float(accel)
-  action.parallaxShouldStop = bool(stop)
-  if mode in (2, 3):
+  if mode == 3:
+    action.parallaxSection = cs.parallaxAutoState
+  action.parallaxShouldStop = bool(stop) and not (mode == 3 and actual == 1)
+  if actual == 2:
     action.parallaxCurvature = float(curvature)
   action.parallaxMode = mode
