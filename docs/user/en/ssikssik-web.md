@@ -266,11 +266,15 @@ In **Tools → Change model**, choose Scarab (1.0), CD210, Cheddar or DTR6 as th
 
 DTR6 is bundled and needs no separate download. The CD210 traffic light comparison stays off with DTR6. The internal driving model runs when no external model is active and serves as a fallback after an external model failure.
 
-Jetson and eGPU choices are independent of the internal selection. A Jetson choice queued during a drive applies on the next drive. A new Jetson model may need time to download and prepare its engine. The eGPU choices are N16 Nav (default), Flip Flop, Light speed, Light speed 2 and Springbock, and the eGPU downloads the official precompiled PKL without recompiling the driving model itself.
+Jetson and eGPU choices are independent of the internal selection. A Jetson choice queued during a drive applies on the next drive. A new Jetson model may need time to download and prepare its engine.
+
+Choose one of 41 models under **Tools → Change model → eGPU model**. Park, switch off the ignition and reboot comma. The eight standard choices are N16 Nav (default), Flip Flop, Light speed, Light speed 2, Springbock, Cinque Terre V3, Mountain Dew (retrained) and Mountain Dew V3 (eGPU).
+
+The 33 entries marked (SPT) are experimental Chestnut models. Only the selected file downloads, typically 0.8–1.8 GB. Boot checks verify the file and GPU output before use. Device timing and driving performance remain unverified. Selecting an eGPU-only model preserves the Jetson choice.
 
 `NOO supported` identifies models accepting route images and navigation inputs. Currently
 only N16 Nav supports these inputs. This label does not establish current
-route validity or driving performance. MD v3 has been retired from the list. Flip Flop uses
+route validity or driving performance. The old Jetson MD v3 remains retired. Flip Flop uses
 the official ONNX replaced on 2026-10-24; its hash differs from the historical MD v3 ONNX.
 
 The list is maintained by

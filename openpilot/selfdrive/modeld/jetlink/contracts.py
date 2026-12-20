@@ -101,8 +101,8 @@ def model_name(spec):
   orin_label = jetson_pick.model_label(spec.sha256)
   if orin_label is not None and spec.sha256 == jetson_pick.KR_V8_SHA:
     return orin_label
-  from openpilot.common.big_model_catalog import available, model_spec
-  for key, entry in available().items():
+  from openpilot.common.big_model_catalog import jetson_models, model_spec
+  for key, entry in jetson_models().items():
     if spec.sha256 == model_spec(key)['sha256']:
       checkpoint = re.findall(r'(?:^|/)([0-9a-f]{8})-[0-9a-f-]{27}(?=/|$)', spec.checkpoint or '')
       suffix = f' ({checkpoint[-1]})' if checkpoint else ''
