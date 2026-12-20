@@ -1061,6 +1061,7 @@ struct ModelDataV2 {
 
   # e2e lateral planner
   action @26: Action;
+  parallaxHead @27 :Text; # accepted candidate version, empty for history-only or stock
 
   lateralPlannerSolutionDEPRECATED @25: Deprecated.LateralPlannerSolution;
 
