@@ -14,6 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / 'openpilot/selfdrive/modeld/model_catalog'
 DEFAULT = 'n16'
+INTERNAL = {'cd210': 'CD210', 'cheddar': 'Cheddar', 'springbock': 'Scarab (1.0)', 'dtr6': 'DTR6', 'k-model': 'K-model Nav'}
 
 
 _LOCK = threading.RLock()

@@ -264,3 +264,20 @@ test('the model picker follows USB changes from the Jetson settings without a lo
   assert.equal(editor.querySelector('select').value, sha);
   assert.ok(reconnect());
 });
+
+test('K-model Nav supports NOO independently of the external choice and displays fallback', t => {
+  const old = globalThis.document;
+  t.after(() => { globalThis.document = old; });
+  const { editor } = setupDocument();
+  const library = { ...data, internal: 'CD210', internal_selection: {
+    models: [{ id: 'cd210', name: 'CD210' }, { id: 'k-model', name: 'K-model Nav' }],
+    effective: 'cd210', selected: 'k-model', reboot_required: true,
+  }};
+  renderLibrary(library);
+  renderLibrary({ ...library, internal_noo: ['k-model'], internal_failed: true });
+  const [external, internal] = editor.querySelectorAll('select');
+  assert.equal(external.value, 'flip-flop');
+  assert.equal(internal.value, 'k-model');
+  assert.equal(internal.children[1].textContent, 'K-model Nav · NOO supported');
+  assert.ok(editor.querySelectorAll('p').some(p => p.textContent.includes('Using CD210 for this boot')));
+});
