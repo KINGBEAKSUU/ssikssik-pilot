@@ -364,6 +364,8 @@ struct CarState {
 
   vehicleNaviRoadLimit @175 :Float32 = -1; # EV4 fresh HDA limit before camera overlays, km/h. 0 unavailable, -1 legacy source.
 
+  vehicleNaviExpresswayMainline @176 :Bool; # Fresh controlled-access road class with non-ramp LinkClass 5
+
   struct StockHudLanes {
     receivedMonoTime @0 :UInt64;
     leftCode @1 :UInt8; # OEM 0x161 display state, not a lane paint classification
