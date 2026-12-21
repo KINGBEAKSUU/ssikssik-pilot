@@ -310,7 +310,15 @@ The built-in Jetson catalog includes six models that accept route maps. These ar
 
 The old Jetson MD v3 remains retired. Flip Flop uses the official ONNX replaced on 2026-10-24; its hash differs from the historical MD v3 ONNX.
 
-**Springbok NOO v8** is experimental and requires a signed JetLink V2 server and models on L4T 36.4.7 with TensorRT 10.3. JetLink V3 retains the Orin selection and runs Parallax V4.2.0 on the comma. eGPU runs standard Springbok. Switching from v8 to an eGPU-only entry also restores standard Springbok on V2. Road behavior is unverified.
+**Springbok NOO v8 over JetLink V3 (experimental)**
+
+The Orin NX camera model runs on the system TensorRT 10.16.2.10. A separate process uses a private TensorRT 10.3 runtime for the turn and curb engines. Parallax runs on the comma.
+
+1. Park with the ignition off. Follow the [Jetson instructions](https://github.com/ssikssik/ssikssik-jetson/tree/main/noo-v8) to prepare server 0.7 and the helper. Verify the combined inference benchmark. Stock server 0.6 lacks this capability.
+2. Enable JetLink USB and choose **Springbok** in Jetson models. Enable **JetLink V3 · Springbok NOO v8 (experimental)** under Cruise & Gap → ssikssik Cruise. Select navigation command mode 1 for ordinary turns.
+3. Restart both devices while parked. “NOO v8 requested” shows the setting. Failure to negotiate or receive a valid response ends external inference for that connection. To return to ordinary V3, turn the option off and restart.
+
+The option defaults to off and can request navigation corrections even with cruise mode 0. Steering may change. Road behavior is unverified. The separate **Springbok NOO v8** model entry is for signed JetLink V2. eGPU runs standard Springbok.
 
 The list is maintained by
 the developers; user hide, delete and restore controls are not available. Catalog updates
