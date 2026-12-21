@@ -10,7 +10,7 @@ const EN = {
   change: "Change model", close: "Close", pending_apply: "Apply after restart",
   current: "This boot", next: "eGPU models · next boot", saved: "Saved. Reboot comma and Jetson to apply.",
   host_running: "Jetlink host running", app_pick: "Sent to Jetlink host",
-  noo: "NOO supported", no_noo: "NOO not supported", shared: "N16 Nav and internal K-model Nav accept navigation inputs. NOO v8 needs a signed JetLink V2 host. V3 keeps the Orin selection. eGPU runs standard Springbok.",
+  noo: "NOO supported", no_noo: "NOO not supported", shared: "N16 models, LS2 Nav and the internal K-model Nav accept navigation inputs. LS2 Nav requires a Jetson server with N16 support. NOO v8 needs a signed JetLink V2 host. V3 keeps the Orin selection. eGPU runs standard Springbok.",
   px_changes: "Changes from V4.1.2",
   px_summary: "Training included more driver takeovers. The model reads forward and side camera features together. Parallax steering can use highway lane centering assistance.",
   px_watch: "Watch for · The model may drift on highways and does not reliably stop for pedestrians.",

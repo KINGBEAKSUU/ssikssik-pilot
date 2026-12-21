@@ -1786,7 +1786,7 @@ window.SsikssikTranslations.register("zh", {
     model_library_pending: "等待 Jetson 清理 · 需要 offroad 连接",
     model_library_protected: "使用中 · 已选择",
     model_library_saved: "已保存 · 重启 comma 与 Jetson 后生效",
-    model_library_shared: "N16 Nav、K-model Nav 和 Springbok NOO v8 支持导航路线输入。v8 仅支持 Jetson，eGPU 运行标准 Springbok。",
+    model_library_shared: "N16 系列、LS2 Nav、K-model Nav 和 Springbok NOO v8 支持导航路线输入。LS2 Nav 需要支持 N16 的 Jetson 服务器。v8 仅支持 Jetson，eGPU 运行标准 Springbok。",
     model_library_v8_warning: "⚠ 注意", model_library_v8_confirm: "仅限已签名的 JetLink V2。V3 保留当前 Orin 模型，eGPU 运行标准 Springbok。转向和加减速可能发生变化，尚未验证道路表现。请仅在停车时切换。",
     model_library_internal_failed: "K-model Nav 启动失败，本次启动使用 CD210。",
     model_library_px_changes: "与 V4.1.2 相比的变化",

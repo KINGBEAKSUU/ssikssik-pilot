@@ -322,6 +322,7 @@ def test_internal_choice_api_saves_pending_without_live_switch(feature, monkeypa
 
 
 def test_jetlink_web_selection_matches_the_device_store(feature, monkeypatch, tmp_path):
+  from jetlink.spec import NAV_SHAS
   from openpilot.common.params import Params
   from openpilot.jetlink_adapter import DriveModelSelection
   from openpilot.jetlink_models import FAIRY, MODELS, N16_SHAS, USB_KEY, selected_sha
@@ -348,7 +349,7 @@ def test_jetlink_web_selection_matches_the_device_store(feature, monkeypatch, tm
     assert response.status == 200
     data = json.loads(response.body)['library']
     assert [row[0] for row in data['orin_models']] == list(MODELS)
-    assert set(data['orin_noo']) == N16_SHAS
+    assert set(data['orin_noo']) == NAV_SHAS
     assert data['orin_model'] == active
     assert (data['orin_next_model'] or active) == sha
     session.update(params, False)
