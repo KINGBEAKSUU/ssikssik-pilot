@@ -1,3 +1,5 @@
+import { publishedPage } from "./git_public.js";
+
 // Only text independently found in the anonymous public main feed can reach MyMemory.
 // Neither the remote URL nor a revision supplied by the device is used in an external URL.
 const PUBLIC_COMMITS = "https://api.github.com/repos/ssikssik/ssikssik-pilot/commits";
@@ -113,13 +115,15 @@ export function translateHistoryBody(commit, index, status, active, update, page
     (_, field, text) => update(text), ["body"], pages);
 }
 
-async function translateCommits({ branch, commits }, offset, active, update, fields, pages = new Map()) {
+async function translateCommits(data, offset, active, update, fields, pages = new Map()) {
+  const { branch, commits } = data;
   if (branch !== "main" || !commits.some(c => fields.some(field => paragraphs(c[field] || "").some(translatable)))) return;
   // Installed history starts after the pending commits and can straddle two public pages.
   const first = Math.floor(offset / PAGE_SIZE) + 1;
   const last = Math.floor((offset + commits.length - 1) / PAGE_SIZE) + 1;
-  const feed = [];
-  for (let page = first; page <= last; page++) {
+  const published = publishedPage(data);
+  const feed = published?.map(({ sha, message }) => ({ sha, commit: { message } })) || [];
+  for (let page = first; !published && page <= last; page++) {
     try {
       // Share in-flight lookups between the list and its details only while this dialog is open.
       if (!pages.has(page)) pages.set(page, fetchJson(PUBLIC_COMMITS + "?sha=main&per_page=" + PAGE_SIZE + "&page=" + page));
