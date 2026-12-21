@@ -348,6 +348,7 @@ def test_jetlink_web_selection_matches_the_device_store(feature, monkeypatch, tm
     assert response.status == 200
     data = json.loads(response.body)['library']
     assert [row[0] for row in data['orin_models']] == list(MODELS)
+    assert set(data['orin_noo']) == N16_SHAS
     assert data['orin_model'] == active
     assert (data['orin_next_model'] or active) == sha
     session.update(params, False)
@@ -388,7 +389,9 @@ def test_offroad_maintenance_exposes_new_jetlink_choice(feature, monkeypatch, tm
   rows.append({'sha': sha, 'name': 'Extra', 'size': 123, 'jetlink': 'standard-v1'})
   monkeypatch.setattr('urllib.request.urlopen', lambda *a, **kw: io.BytesIO(json.dumps(rows).encode()))
   feature.maintain_library_once()
-  assert [sha, 'Extra', sha] in feature.jetson_library()['orin_models']
+  library = feature.jetson_library()
+  assert [sha, 'Extra', sha] in library['orin_models']
+  assert sha not in library['orin_noo']
 
   async def body():
     return {'action': 'orin', 'model': sha}

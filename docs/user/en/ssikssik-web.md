@@ -305,12 +305,12 @@ Choose one of 42 entries (41 distinct eGPU models) under **Tools → Change mode
 
 The 33 entries marked (SPT) are experimental Chestnut models. Only the selected file downloads, typically 0.8–1.8 GB. Boot checks verify the file and GPU output before use. Device timing and driving performance remain unverified. Selecting an eGPU-only model preserves the Jetson choice.
 
-`NOO supported` identifies models accepting route images and navigation inputs. Currently
-only N16 Nav supports these inputs. This label does not establish current
-route validity or driving performance. The old Jetson MD v3 remains retired. Flip Flop uses
+The **Jetson models** list shows **NOO supported** or **NOO not supported** for each model. When you queue a model for the next drive, the badge follows the queued choice.
+On Jetson, the four N16 models accept route images and navigation inputs. On eGPU, only N16 Nav accepts these inputs. The label does not establish current route validity or driving performance.
+
+The old Jetson MD v3 remains retired. Flip Flop uses the official ONNX replaced on 2026-10-24; its hash differs from the historical MD v3 ONNX.
 
 **Springbok NOO v8** is experimental and requires a signed JetLink V2 server and models on L4T 36.4.7 with TensorRT 10.3. JetLink V3 retains the Orin selection and runs Parallax V4.2.0 on the comma. eGPU runs standard Springbok. Switching from v8 to an eGPU-only entry also restores standard Springbok on V2. Road behavior is unverified.
-the official ONNX replaced on 2026-10-24; its hash differs from the historical MD v3 ONNX.
 
 The list is maintained by
 the developers; user hide, delete and restore controls are not available. Catalog updates
