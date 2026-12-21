@@ -343,9 +343,14 @@ class HybridLaneEstimator:
       n_right = max(n_right, min_right_hard)
 
     # 순정네비 도로 전체 차로 수(mapped_lane_count: 1..MAX_TOTAL_LANES) 융합 보정
-    map_valid = 1 <= int(mapped_lane_count or 0) <= self.MAX_TOTAL_LANES
+    # 구버전 지도(확장 전 도로) 방어: 양쪽 도로 경계가 모두 유효하고 센서 추정이 지도보다 2차로 이상 넓으면
+    # 지도로 강제 축소하지 않고 센서 값을 우선한다.
+    sensor_total = max(1, min(self.MAX_TOTAL_LANES, n_left + 1 + n_right))
+    map_raw = int(mapped_lane_count or 0)
+    map_outdated = left_edge_valid and right_edge_valid and sensor_total >= map_raw + 2
+    map_valid = (1 <= map_raw <= self.MAX_TOTAL_LANES) and not map_outdated
     if map_valid:
-      map_total = int(mapped_lane_count)
+      map_total = map_raw
       total = min(self.MAX_TOTAL_LANES, max(map_total, min_left_hard + 1 + min_right_hard))
       if left_anchored and not right_anchored:
         cur_lane = 1

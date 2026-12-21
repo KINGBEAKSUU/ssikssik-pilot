@@ -2314,7 +2314,7 @@ class DesireHelper:
         left_lane_available=bool(self.left.lane_available or self.left.edge_available),
         right_lane_available=bool(self.right.lane_available or self.right.edge_available),
         left_line_yellow=(left_raw // 10 == 2) and not ev4_left_dusk,
-        left_line_blue=(left_raw // 10 == 3),
+        left_line_blue=controlled and (left_raw // 10 == 3),
         left_line_solid=(self.left.lane_line_info_mod not in (0, 5)),
         right_line_solid=(self.right.lane_line_info_mod not in (0, 5)),
         left_line_dashed=(left_raw in (10, 15, 30, 35)),

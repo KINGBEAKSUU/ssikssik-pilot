@@ -220,3 +220,21 @@ def test_bsd_and_dashed_line_prevent_false_edge_lane():
       left_blindspot=True,
   )
   assert (pos_y.current_lane, pos_y.total_lanes) == (1, 3)
+
+
+def test_outdated_map_lane_count_does_not_shrink_wide_road():
+  # 구버전 지도가 2차로로 보내더라도 양쪽 도로 경계가 선명한 4차로 도로면 2차로로 강제 축소하지 않음.
+  est = HybridLaneEstimator()
+  pos = est.update(
+      navi_current_lane=0,
+      navi_lane_count=0,
+      mapped_lane_count=2,
+      lane_width_m=3.5,
+      left_road_edge_m=5.2,
+      right_road_edge_m=8.8,
+      left_lane_available=True,
+      right_lane_available=True,
+      left_line_dashed=True,
+      right_line_dashed=True,
+  )
+  assert (pos.current_lane, pos.total_lanes) == (2, 4)
