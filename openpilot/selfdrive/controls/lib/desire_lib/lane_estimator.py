@@ -252,7 +252,12 @@ class HybridLaneEstimator:
       right_lane_available: bool = False,
       left_line_yellow: bool = False,
       left_line_blue: bool = False,
+      left_line_solid: bool = False,
       right_line_solid: bool = False,
+      left_line_dashed: bool = False,
+      right_line_dashed: bool = False,
+      left_blindspot: bool = False,
+      right_blindspot: bool = False,
       left_radar_leads: Iterable = (),
       right_radar_leads: Iterable = (),
   ) -> LanePositionEstimate:
@@ -283,7 +288,8 @@ class HybridLaneEstimator:
       )
       return self._last_est
 
-    # 2. Priority 2: multi-sensor fallback (vision roadEdges + camera lane colors + radar).
+    # 2. Priority 2: 다중 센서 + 순정네비 전체 차로 수(0x4B4) 융합 추정
+    # (콤마 비전 roadEdges + 순정 카메라 색상/실선/점선 + 레이더 옆차로 + BSD + 0x4B4 도로 차로 수)
     left_edge_valid = math.isfinite(left_road_edge_m) and 1.0 <= left_road_edge_m <= 22.0
     right_edge_valid = math.isfinite(right_road_edge_m) and 1.0 <= right_road_edge_m <= 22.0
 
@@ -292,39 +298,86 @@ class HybridLaneEstimator:
       raw_left_m = 0.5 * w
     elif left_line_blue:
       raw_left_m = min(raw_left_m, 1.5 * w)
+    elif not left_lane_available and left_line_solid and not left_blindspot:
+      raw_left_m = min(raw_left_m, 0.6 * w)
 
     raw_right_m = float(right_road_edge_m) if right_edge_valid else (0.5 * w if not right_lane_available else 1.5 * w)
-    if not right_lane_available and right_line_solid:
+    if not right_lane_available and right_line_solid and not right_blindspot:
       raw_right_m = min(raw_right_m, 0.6 * w)
 
-    alpha_l = 0.45 if left_line_yellow or not left_lane_available else 0.18
-    alpha_r = 0.45 if not right_lane_available else 0.18
+    alpha_l = 0.45 if left_line_yellow or (not left_lane_available and not left_blindspot) else 0.18
+    alpha_r = 0.45 if (not right_lane_available and not right_blindspot) else 0.18
     self._ema_left_m = raw_left_m if self._ema_left_m is None else (alpha_l * raw_left_m + (1.0 - alpha_l) * self._ema_left_m)
     self._ema_right_m = raw_right_m if self._ema_right_m is None else (alpha_r * raw_right_m + (1.0 - alpha_r) * self._ema_right_m)
 
     n_left = max(0, int(round((self._ema_left_m - 0.5 * w) / w)))
     n_right = max(0, int(round((self._ema_right_m - 0.5 * w) / w)))
 
-    if left_line_yellow or not left_lane_available:
+    # 레이더 옆차로 차량·BSD(측후방 경보)·명확한 점선으로 최소 차로 하한 계산
+    radar_left = self._radar_min_lanes_on_side(left_radar_leads, is_left=True, lane_w=w)
+    radar_right = self._radar_min_lanes_on_side(right_radar_leads, is_left=False, lane_w=w)
+    min_left_hard = 0 if left_line_yellow else max(
+        radar_left if left_lane_available else 0,
+        1 if left_blindspot else 0,
+        1 if (left_line_dashed and left_lane_available) else 0,
+    )
+    min_right_hard = max(
+        radar_right if right_lane_available else 0,
+        1 if right_blindspot else 0,
+        1 if (right_line_dashed and right_lane_available) else 0,
+    )
+
+    left_anchored = left_line_yellow or (not left_lane_available and min_left_hard == 0)
+    right_anchored = (not right_lane_available and min_right_hard == 0)
+
+    if left_anchored:
       n_left = 0
     else:
-      n_left = max(n_left, self._radar_min_lanes_on_side(left_radar_leads, is_left=True, lane_w=w))
+      n_left = max(n_left, min_left_hard)
+      if left_line_blue:
+        n_left = min(n_left, 1)
 
-    if not right_lane_available:
+    if right_anchored:
       n_right = 0
     else:
-      n_right = max(n_right, self._radar_min_lanes_on_side(right_radar_leads, is_left=False, lane_w=w))
+      n_right = max(n_right, min_right_hard)
 
-    total = max(1, min(self.MAX_TOTAL_LANES, n_left + 1 + n_right))
-    cur_lane = max(1, min(total, n_left + 1))
-    n_right = max(0, total - cur_lane)
+    # 순정네비 도로 전체 차로 수(mapped_lane_count: 1..MAX_TOTAL_LANES) 융합 보정
+    map_valid = 1 <= int(mapped_lane_count or 0) <= self.MAX_TOTAL_LANES
+    if map_valid:
+      map_total = int(mapped_lane_count)
+      total = min(self.MAX_TOTAL_LANES, max(map_total, min_left_hard + 1 + min_right_hard))
+      if left_anchored and not right_anchored:
+        cur_lane = 1
+      elif right_anchored and not left_anchored:
+        cur_lane = total
+      elif left_anchored and right_anchored:
+        # 양쪽 다 막힌 1차로 도로(또는 램프)면 1/total 유지
+        cur_lane = 1
+      else:
+        # 중간 차로: 더 가까운 도로 경계(또는 파란선 버스전용 기준)를 앵커로 현재 차로 보정
+        min_cur = 1 + min_left_hard
+        max_cur = max(min_cur, total - min_right_hard)
+        if left_line_blue or (left_edge_valid and (not right_edge_valid or self._ema_left_m <= self._ema_right_m)):
+          cur_lane = max(min_cur, min(max_cur, n_left + 1))
+        else:
+          cur_lane = max(min_cur, min(max_cur, total - n_right))
+      n_right = max(0, total - cur_lane)
+    else:
+      total = max(1, min(self.MAX_TOTAL_LANES, n_left + 1 + n_right))
+      cur_lane = max(1, min(total, n_left + 1))
+      n_right = max(0, total - cur_lane)
 
     conf = 0.35
     if left_edge_valid and right_edge_valid:
       conf += 0.30
-    if left_line_yellow or left_line_blue or not left_lane_available or not right_lane_available:
+    if left_line_yellow or left_line_blue or left_line_solid or right_line_solid or not left_lane_available or not right_lane_available:
       conf += 0.15
-    conf = round(min(0.85, conf), 2)
+    if left_blindspot or right_blindspot or radar_left > 0 or radar_right > 0:
+      conf += 0.05
+    if map_valid:
+      conf += 0.10
+    conf = round(min(0.90 if map_valid else 0.85, conf), 2)
 
     self._last_est = LanePositionEstimate(
         current_lane=cur_lane,
