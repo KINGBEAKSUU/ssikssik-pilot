@@ -47,18 +47,23 @@ def _fit_size(font, text, width, maximum):
 def _instruction_labels(x, y, font, distance, caption):
   # Keep the digits large and scale both parts together on longer distances.
   number, unit = distance.split()
-  width, gap = 160, 6
-  total = measure_text_cached(font, number, 60).x + measure_text_cached(font, unit, 40).x
+  # Inset both lines 14 px and reserve the first 44 px for the arrow.
+  inset, arrow_width = 14, 44
+  caption_width = 224 - 2 * inset
+  width, gap = caption_width - arrow_width, 6
+  left = x + inset + arrow_width
+  digits, units = 54, 36
+  total = measure_text_cached(font, number, digits).x + measure_text_cached(font, unit, units).x
   scale = min(1., (width - gap) / max(1, total))
-  digits, units = max(1, int(60 * scale)), max(1, int(40 * scale))
+  digits, units = max(1, int(digits * scale)), max(1, int(units * scale))
   offset = measure_text_cached(font, number, digits).x + gap
   # Wanted Sans digits and units share a baseline 0.34 em below the line centre.
   baseline = (digits - units) * 0.34
-  caption_size = max(17, _fit_size(font, caption, 208, 32))
+  caption_size = max(17, _fit_size(font, caption, caption_width, 28))
   return (
-    (rl.Rectangle(x + 56, y, offset, 56), number, digits, rl.WHITE),
-    (rl.Rectangle(x + 56 + offset, y + baseline, width - offset, 56), unit, units, rl.WHITE),
-    (rl.Rectangle(x + 8, y + 56, 208, 34), caption, caption_size, ACCENT),
+    (rl.Rectangle(left, y, offset, 58), number, digits, rl.WHITE),
+    (rl.Rectangle(left + offset, y + baseline, width - offset, 58), unit, units, rl.WHITE),
+    (rl.Rectangle(x + inset, y + 54, caption_width, 32), caption, caption_size, ACCENT),
   )
 
 
@@ -66,8 +71,8 @@ def _draw_arrow(x, y, kind, modifier):
   # Keep the round joins inside the top row. An unsided fork must not imply a turn.
   if kind in ("roundabout", "rotary", "arrive", "notification"):
     symbol = {"roundabout": "O", "rotary": "O", "arrive": "END", "notification": "i"}[kind]
-    size = _fit_size(gui_app.font(FontWeight.SEMI_BOLD), symbol, 50, 52)
-    gui_label(rl.Rectangle(x - 25, y - 24, 50, 48), symbol, size, ACCENT, FontWeight.SEMI_BOLD, alignment=TextAlignment.CENTER)
+    size = _fit_size(gui_app.font(FontWeight.SEMI_BOLD), symbol, 44, 48)
+    gui_label(rl.Rectangle(x - 22, y - 24, 44, 48), symbol, size, ACCENT, FontWeight.SEMI_BOLD, alignment=TextAlignment.CENTER)
     return
   if modifier == "uturn":
     shape = [(9, 14), (9, -6), (5, -11), (-5, -11), (-9, -6), (-9, 6), (-14, 0), (-9, 6), (-4, 0)]
@@ -80,11 +85,11 @@ def _draw_arrow(x, y, kind, modifier):
     shape = [(0, 14), (0, 1), (-11, -11), (0, 1), (11, -11)]
   else:
     return
-  points = [rl.Vector2(x + px * 1.5, y + py * 1.5) for px, py in shape]
+  points = [rl.Vector2(x + px * 1.2, y + py * 1.2) for px, py in shape]
   for a, b in itertools.pairwise(points):
-    rl.draw_line_ex(a, b, 7.5, ACCENT)
+    rl.draw_line_ex(a, b, 6.5, ACCENT)
   for point in points:
-    rl.draw_circle_v(point, 3.75, ACCENT)
+    rl.draw_circle_v(point, 3.25, ACCENT)
 
 
 def lane_position_text(sm, started_frame, now):
@@ -157,7 +162,7 @@ def _draw_instruction(x, y, inst, metric):
   if not label:
     label = tr("U-turn") if modifier == "uturn" else tr(KIND_LABELS.get(kind, "Turn"))
   rl.draw_rectangle_rounded(rl.Rectangle(x, y, 224, 92), INSTRUCTION_ROUNDNESS, 8, PANEL_BACKGROUND)
-  _draw_arrow(x + 28, y + 29, kind, modifier)
+  _draw_arrow(x + 32, y + 30, kind, modifier)
   distance = distance_text(inst.maneuverDistance, metric)
   font = gui_app.font(FontWeight.SEMI_BOLD)
   for bounds, value, size, color in _instruction_labels(x, y, font, distance, label):
