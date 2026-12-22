@@ -40,11 +40,34 @@ def distance_text(meters: float, metric: bool) -> str:
   return f"{round(meters / 0.3048 / 50) * 50} ft" if meters < 300 else f"{meters / 1609.344:.1f} mi"
 
 
+def _fit_size(font, text, width, maximum):
+  return min(maximum, int(maximum * width / max(1, measure_text_cached(font, text, maximum).x)))
+
+
+def _instruction_labels(x, y, font, distance, caption):
+  # Keep the digits large and scale both parts together on longer distances.
+  number, unit = distance.split()
+  width, gap = 160, 6
+  total = measure_text_cached(font, number, 60).x + measure_text_cached(font, unit, 40).x
+  scale = min(1., (width - gap) / max(1, total))
+  digits, units = max(1, int(60 * scale)), max(1, int(40 * scale))
+  offset = measure_text_cached(font, number, digits).x + gap
+  # Wanted Sans digits and units share a baseline 0.34 em below the line centre.
+  baseline = (digits - units) * 0.34
+  caption_size = max(17, _fit_size(font, caption, 208, 32))
+  return (
+    (rl.Rectangle(x + 56, y, offset, 56), number, digits, rl.WHITE),
+    (rl.Rectangle(x + 56 + offset, y + baseline, width - offset, 56), unit, units, rl.WHITE),
+    (rl.Rectangle(x + 8, y + 56, 208, 34), caption, caption_size, ACCENT),
+  )
+
+
 def _draw_arrow(x, y, kind, modifier):
-  # The original 1.4x arrow, with round joins. An unsided fork must not imply a turn.
+  # Keep the round joins inside the top row. An unsided fork must not imply a turn.
   if kind in ("roundabout", "rotary", "arrive", "notification"):
     symbol = {"roundabout": "O", "rotary": "O", "arrive": "END", "notification": "i"}[kind]
-    gui_label(rl.Rectangle(x - 25, y - 24, 50, 48), symbol, 22, ACCENT, FontWeight.SEMI_BOLD, alignment=TextAlignment.CENTER)
+    size = _fit_size(gui_app.font(FontWeight.SEMI_BOLD), symbol, 50, 52)
+    gui_label(rl.Rectangle(x - 25, y - 24, 50, 48), symbol, size, ACCENT, FontWeight.SEMI_BOLD, alignment=TextAlignment.CENTER)
     return
   if modifier == "uturn":
     shape = [(9, 14), (9, -6), (5, -11), (-5, -11), (-9, -6), (-9, 6), (-14, 0), (-9, 6), (-4, 0)]
@@ -57,11 +80,11 @@ def _draw_arrow(x, y, kind, modifier):
     shape = [(0, 14), (0, 1), (-11, -11), (0, 1), (11, -11)]
   else:
     return
-  points = [rl.Vector2(x + px * 1.4, y + py * 1.4) for px, py in shape]
+  points = [rl.Vector2(x + px * 1.5, y + py * 1.5) for px, py in shape]
   for a, b in itertools.pairwise(points):
-    rl.draw_line_ex(a, b, 7, ACCENT)
+    rl.draw_line_ex(a, b, 7.5, ACCENT)
   for point in points:
-    rl.draw_circle_v(point, 3.5, ACCENT)
+    rl.draw_circle_v(point, 3.75, ACCENT)
 
 
 def lane_position_text(sm, started_frame, now):
@@ -134,10 +157,8 @@ def _draw_instruction(x, y, inst, metric):
   if not label:
     label = tr("U-turn") if modifier == "uturn" else tr(KIND_LABELS.get(kind, "Turn"))
   rl.draw_rectangle_rounded(rl.Rectangle(x, y, 224, 92), INSTRUCTION_ROUNDNESS, 8, PANEL_BACKGROUND)
-  _draw_arrow(x + 30, y + 29, kind, modifier)
+  _draw_arrow(x + 28, y + 29, kind, modifier)
   distance = distance_text(inst.maneuverDistance, metric)
   font = gui_app.font(FontWeight.SEMI_BOLD)
-  size = min(42, int(42 * 160 / max(1, measure_text_cached(font, distance, 42).x)))
-  gui_label(rl.Rectangle(x + 56, y, 160, 58), distance, max(1, size), rl.WHITE, FontWeight.SEMI_BOLD)
-  caption_size = max(17, min(22, int(22 * 208 / max(1, measure_text_cached(font, label, 22).x))))
-  gui_label(rl.Rectangle(x + 8, y + 58, 208, 32), label, caption_size, ACCENT, FontWeight.SEMI_BOLD)
+  for bounds, value, size, color in _instruction_labels(x, y, font, distance, label):
+    gui_label(bounds, value, size, color, FontWeight.SEMI_BOLD)
