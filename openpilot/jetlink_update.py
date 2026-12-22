@@ -39,7 +39,7 @@ def permitted(op, stopped):
 
 
 def _revision(version):
-  if isinstance(version, str) and (match := re.fullmatch(re.escape(PREFIX) + r"([1-9][0-9]{0,5})(?:\.([1-9][0-9]{0,5})([a-z]?))?", version)):
+  if isinstance(version, str) and (match := re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-ssikssik-0\.([1-9][0-9]{0,5})(?:\.([1-9][0-9]{0,5})([a-z]?))?", version)):
     return int(match[1]), int(match[2] or 0), match[3] or ""
   return None
 
