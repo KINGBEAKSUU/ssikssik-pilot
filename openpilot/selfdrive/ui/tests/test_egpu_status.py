@@ -51,6 +51,7 @@ def test_both_device_huds_render_egpu_badge_with_shared_runtime_state():
     rl = Mock()
     rl.Rectangle.side_effect = lambda x, y, w, h: SimpleNamespace(x=x, y=y, width=w, height=h)
     rl.Vector2.side_effect = lambda x, y: SimpleNamespace(x=x, y=y)
+    ns['draw_badge_box'] = lambda right, bottom, *_: SimpleNamespace(x=right - 80, y=bottom - 34, width=80, height=34)
     ns.update(COLORS=colors, rl=rl, gui_app=Mock(), FontWeight=SimpleNamespace(DISPLAY=0),
               measure_text_cached=lambda *args: SimpleNamespace(x=100, y=20))
     badge_policy = ns['usbgpu_badge_state']
@@ -79,7 +80,8 @@ def test_both_device_huds_render_egpu_badge_with_shared_runtime_state():
         assert draw.call_args.args[1] == expected
         assert draw.call_args.args[2] > 500
       else:
-        rl.draw_text_ex.assert_called_once()
+        words = ["eGPU"] + {"error": ["ERROR"], "compile_pending": ["REBOOT"]}.get(expected, [])
+        assert [c.args[1] for c in rl.draw_text_ex.call_args_list] == words
         assert rl.draw_text_ex.call_args.args[2].x > 500
 
 
