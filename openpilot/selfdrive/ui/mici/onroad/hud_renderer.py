@@ -238,7 +238,6 @@ class HudRenderer(Widget):
     if self._can_draw_top_icons or self._status_timer_visible:
       self._draw_traffic_light_info(int(rect.x + 212), int(rect.y + 40))
     if self._can_draw_top_icons and not self._status_timer_visible:
-      self._draw_egpu_badge(rect)
       self._draw_parallax_status(rect)
 
   def _draw_parallax_status(self, rect: rl.Rectangle) -> None:
@@ -266,10 +265,7 @@ class HudRenderer(Widget):
   def set_status_timer_visible(self, visible: bool):
     self._status_timer_visible = visible
 
-  def _draw_egpu_badge(self, rect: rl.Rectangle) -> None:
-    if (getattr(ui_state, 'jetlink_badge', None) and not ui_state.usbgpu_active and
-        not getattr(ui_state, 'usbgpu_recovery_badge', None)):
-      return  # Corner badges are drawn after the HUD and ordinary alerts.
+  def _draw_egpu_badge(self, right: float, bottom: float, opacity: float) -> "rl.Rectangle | None":
     # Keep runtime state visible while the shared USB hub re-enumerates; a
     # transient missing sysfs sample must not hide loading or failure details.
     if not (getattr(ui_state, 'jetlink_badge', None) or getattr(ui_state, 'usbgpu_delivery_badge', None) or
@@ -293,22 +289,18 @@ class HudRenderer(Widget):
       font_size *= 108 / text_size.x
       text_size = measure_text_cached(font, text, font_size)
     pad_x, pad_y = 10, 5
-    badge_w = text_size.x + pad_x * 2
-    badge = rl.Rectangle(
-      rect.x + rect.width - badge_w - 24,
-      rect.y + 12,
-      badge_w,
-      text_size.y + pad_y * 2,
-    )
-    color = {
-      "active": rl.Color(0, 255, 0, 230),
-      "loading": rl.Color(255, 255, 0, 230),
-      "error": rl.Color(255, 0, 0, 230),
-      "compile_pending": rl.Color(255, 165, 0, 230),
-      "not_compiled": rl.Color(255, 165, 0, 230),
-      "ready": rl.Color(255, 255, 255, 210),
+    badge_w, badge_h = text_size.x + pad_x * 2, text_size.y + pad_y * 2
+    badge = rl.Rectangle(right - badge_w, bottom - badge_h, badge_w, badge_h)
+    r, g, b, a = {
+      "active": (0, 255, 0, 230),
+      "loading": (255, 255, 0, 230),
+      "error": (255, 0, 0, 230),
+      "compile_pending": (255, 165, 0, 230),
+      "not_compiled": (255, 165, 0, 230),
+      "ready": (255, 255, 255, 210),
     }[state]
-    rl.draw_rectangle_rounded(badge, 0.35, 8, rl.Color(0, 0, 0, 150))
+    color = rl.Color(r, g, b, round(a * opacity))
+    rl.draw_rectangle_rounded(badge, 0.35, 8, rl.Color(0, 0, 0, round(150 * opacity)))
     rl.draw_rectangle_rounded_lines_ex(badge, 0.35, 8, 2, color)
     rl.draw_text_ex(
       font,
@@ -318,6 +310,7 @@ class HudRenderer(Widget):
       0,
       color,
     )
+    return badge
 
   def draw_corner_badges(self, rect: rl.Rectangle, alert=None) -> int:
     """Draw from the bottom up and return the height to reserve on the right rail."""
@@ -339,6 +332,10 @@ class HudRenderer(Widget):
       color = JETLINK_COLORS.get(ui_state.jetlink_badge[1])
       if color is not None:
         bounds = draw_jetlink_badge(self._jetson_wordmark, color, right, bottom, opacity)
+    else:
+      model = self._draw_egpu_badge(right, bottom, opacity)
+      if model is not None:
+        bounds = model
     return math.ceil(rect.y + rect.height - bounds.y + CORNER_BADGE_OUTLINE_MARGIN) if bounds is not None else 0
 
   def show_side_labels(self) -> bool:
@@ -350,7 +347,7 @@ class HudRenderer(Widget):
     return True
 
   def draw_obd_tires_side(self, rect: rl.Rectangle, badge_height: int) -> None:
-    """Draw battery and tire readings along the right edge, above the navigation and Jetson badges."""
+    """Draw battery and tire readings along the right edge, above the corner badges."""
     if not (ui_state.started and ui_state.obd_ble_dongle):
       return
     sm = ui_state.sm
