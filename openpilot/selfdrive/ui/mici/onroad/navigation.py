@@ -21,6 +21,7 @@ KIND_LABELS = {
 }
 ACCENT = rl.Color(155, 230, 185, 255)
 PANEL_BACKGROUND = rl.Color(7, 13, 18, 205)
+INSTRUCTION_ROUNDNESS = 0.40  # 18.4 px radius inside the 24.5 px C4 screen corners.
 
 
 def current_instruction(sm, started_frame, now):
@@ -137,7 +138,7 @@ def _draw_instruction(x, y, inst, metric):
   label = inst.maneuverPrimaryText or inst.maneuverSecondaryText
   if not label:
     label = tr("U-turn") if modifier == "uturn" else tr(KIND_LABELS.get(kind, "Turn"))
-  rl.draw_rectangle_rounded(rl.Rectangle(x, y, 224, 92), 0.18, 8, PANEL_BACKGROUND)
+  rl.draw_rectangle_rounded(rl.Rectangle(x, y, 224, 92), INSTRUCTION_ROUNDNESS, 8, PANEL_BACKGROUND)
   _draw_arrow(x + 30, y + 29, kind, modifier)
   distance = distance_text(inst.maneuverDistance, metric)
   font = gui_app.font(FontWeight.SEMI_BOLD)
