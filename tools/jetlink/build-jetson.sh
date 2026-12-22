@@ -3,7 +3,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 src=${1:?supply an empty build directory}
-rev=214c31c81e7d983a3853808d8afd1a1376bf0711
+rev=c4261f1b319141aee654194625a6d95c15c33667
 mkdir -p "$src"
 [[ -z $(ls -A "$src") ]] || { echo "Build directory is not empty" >&2; exit 1; }
 git -C "$src" init -q
