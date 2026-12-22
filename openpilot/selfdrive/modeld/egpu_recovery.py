@@ -26,6 +26,10 @@ READY_SECONDS = 30.
 TASK_SECONDS = 150.
 
 
+class RecoveryMemoryLow(RuntimeError):
+  pass
+
+
 class ReadyExpired(RuntimeError):
   pass
 
@@ -45,7 +49,7 @@ def retryable(error, manifest):
 
 
 def retryable_preparation(error, manifest):
-  return (retryable(error, manifest) or isinstance(error, ReadyExpired) or
+  return (retryable(error, manifest) or isinstance(error, (ReadyExpired, RecoveryMemoryLow)) or
           gpu_worker_busy(str(error)) or
           gpu_bootloader_timeout(str(error), 'load') or gpu_mapping_timeout(str(error), 'load') or
           re.search(r'^(?:RuntimeError: )?PCIe link not up \(LTSSM=0x[0-9a-f]+\)\Z', str(error).rstrip(), re.MULTILINE) is not None)
@@ -58,8 +62,11 @@ def prepare_candidate(path, width, height, cancel, manifest):
     raise ValueError('eGPU recovery artifact changed or rejected')
   available = next(int(line.split()[1]) * 1024 for line in Path('/proc/meminfo').read_text().splitlines()
                    if line.startswith('MemAvailable:'))
-  if available < max(2 * 1024**3, 2 * path.stat().st_size + 512 * 1024**2):
-    raise RuntimeError('insufficient memory for background eGPU recovery')
+  from openpilot.selfdrive.modeld import n16_runtime
+  required = (n16_runtime.required_memory(path) if n16_runtime.enabled(manifest, width, height)
+              else max(2 * 1024**3, 2 * path.stat().st_size + 512 * 1024**2))
+  if available < required:
+    raise RecoveryMemoryLow(f'insufficient memory for background eGPU recovery: available={available} required={required}')
   model = PrecompiledModelState(width, height, path, recovery_cancel=cancel)
   try:
     frames = {name: SimpleNamespace(data=np.zeros(model.frame_size, np.uint8)) for name in ('img', 'big_img')}

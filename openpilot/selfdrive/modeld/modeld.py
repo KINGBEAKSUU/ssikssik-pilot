@@ -618,6 +618,8 @@ def main(demo=False):
     inference_cpu_start = time.thread_time()
     try:
       if link is None:
+        if getattr(model, 'n16', False):
+          model.live_frame_time = meta_main.timestamp_eof * 1e-9
         model_output = model.run(bufs, transforms, inputs, prepare_only)
       else:
         model.frame_drop_ratio = frame_drop_ratio
