@@ -119,7 +119,8 @@ def draw_navigation(rect, ui):
       right_margin += 136
     if debug:
       right_margin = max(right_margin, SIDE_MARGIN + COMPACT_WIDTH + 4)
-  if ui.obd_ble_dongle and _obd_side_visible(ui.sm, time.monotonic_ns()):
+  # The lane label below the instruction reaches the third badge even without B1.
+  if (debug and inst is not None and ui.noo_badge is not None) or (ui.obd_ble_dongle and _obd_side_visible(ui.sm, time.monotonic_ns())):
     right_margin = max(right_margin, 92)
   x = rect.x + rect.width - 224 - right_margin
   if inst is not None:

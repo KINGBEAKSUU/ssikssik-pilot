@@ -41,7 +41,10 @@ def test_both_device_huds_render_egpu_badge_with_shared_runtime_state():
       arg.annotation = None
     state = SimpleNamespace(usbgpu_present=True)
     ns = {"ui_state": state}
-    exec(compile(ast.Module(body=[policy, badge], type_ignores=[]), str(path), 'exec'), ns)
+    methods = [policy, badge]
+    if compact:
+      methods.append(_method(path, "HudRenderer", "_draw_corner_label"))
+    exec(compile(ast.Module(body=methods, type_ignores=[]), str(path), 'exec'), ns)
     draw = Mock(return_value=SimpleNamespace(x=700, y=10, height=20))
     colors = SimpleNamespace(GREEN_210='active', YELLOW_210='loading', RED_210='error',
                              ORANGE_230='orange', WHITE_210='ready')
@@ -66,6 +69,7 @@ def test_both_device_huds_render_egpu_badge_with_shared_runtime_state():
       if "UI_CONFIG" in ast.unparse(badge):
         ns['UI_CONFIG'] = SimpleNamespace(border_size=20, button_size=80)
       if compact:
+        owner._draw_corner_label = ns['_draw_corner_label'].__get__(owner)
         bounds = ns['_draw_egpu_badge'](owner, 992, 492, 1.)
         assert (bounds.x + bounds.width, bounds.y + bounds.height) == (992, 492)
       else:

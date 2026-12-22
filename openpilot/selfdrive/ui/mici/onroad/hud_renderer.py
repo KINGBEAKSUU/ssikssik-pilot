@@ -282,15 +282,6 @@ class HudRenderer(Widget):
       text, state = ui_state.usbgpu_delivery_badge
     if getattr(ui_state, 'usbgpu_recovery_badge', None) and not ui_state.usbgpu_active:
       text, state = ui_state.usbgpu_recovery_badge
-    font = gui_app.font(FontWeight.DISPLAY) if not text.isascii() else self._font_semi_bold
-    font_size = 22
-    text_size = measure_text_cached(font, text, font_size)
-    if text_size.x > 108:
-      font_size *= 108 / text_size.x
-      text_size = measure_text_cached(font, text, font_size)
-    pad_x, pad_y = 10, 5
-    badge_w, badge_h = text_size.x + pad_x * 2, text_size.y + pad_y * 2
-    badge = rl.Rectangle(right - badge_w, bottom - badge_h, badge_w, badge_h)
     r, g, b, a = {
       "active": (0, 255, 0, 230),
       "loading": (255, 255, 0, 230),
@@ -300,8 +291,20 @@ class HudRenderer(Widget):
       "ready": (255, 255, 255, 210),
     }[state]
     color = rl.Color(r, g, b, round(a * opacity))
-    rl.draw_rectangle_rounded(badge, 0.35, 8, rl.Color(0, 0, 0, round(150 * opacity)))
-    rl.draw_rectangle_rounded_lines_ex(badge, 0.35, 8, 2, color)
+    return self._draw_corner_label(text, right, bottom, color, rl.Color(0, 0, 0, round(150 * opacity)), color)
+
+  def _draw_corner_label(self, text, right, bottom, color, fill, outline):
+    font = gui_app.font(FontWeight.DISPLAY) if not text.isascii() else self._font_semi_bold
+    font_size = 22
+    text_size = measure_text_cached(font, text, font_size)
+    if text_size.x > 108:
+      font_size *= 108 / text_size.x
+      text_size = measure_text_cached(font, text, font_size)
+    pad_x, pad_y = 10, 5
+    badge_w, badge_h = text_size.x + pad_x * 2, text_size.y + pad_y * 2
+    badge = rl.Rectangle(right - badge_w, bottom - badge_h, badge_w, badge_h)
+    rl.draw_rectangle_rounded(badge, 0.35, 8, fill)
+    rl.draw_rectangle_rounded_lines_ex(badge, 0.35, 8, 2, outline)
     rl.draw_text_ex(
       font,
       text,
@@ -336,6 +339,18 @@ class HudRenderer(Widget):
       model = self._draw_egpu_badge(right, bottom, opacity)
       if model is not None:
         bounds = model
+
+    if ui_state.noo_badge is not None:
+      if bounds is not None:
+        bottom = bounds.y - CORNER_BADGE_GAP
+      if ui_state.noo_badge == "active":
+        fill = outline = rl.Color(0, 200, 70, round(235 * opacity))
+        color = rl.Color(0, 0, 0, round(255 * opacity))
+      else:
+        fill = rl.Color(0, 0, 0, round(150 * opacity))
+        color = outline = (rl.Color(255, 255, 255, round(210 * opacity)) if ui_state.noo_badge == "waiting"
+                           else rl.Color(255, 165, 0, round(230 * opacity)))
+      bounds = self._draw_corner_label("NOO", right, bottom, color, fill, outline)
     return math.ceil(rect.y + rect.height - bounds.y + CORNER_BADGE_OUTLINE_MARGIN) if bounds is not None else 0
 
   def show_side_labels(self) -> bool:
