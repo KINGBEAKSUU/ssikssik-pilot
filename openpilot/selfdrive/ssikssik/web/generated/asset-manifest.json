@@ -41,14 +41,14 @@
       "kind": "bundle",
       "source": "src/entries/settings.js",
       "path": "js/generated/settings.js",
-      "hash": "88a2f46fad3c0ee99d5f6b108f9fcf55fe54653ad4e0fbafba6ccda21e2a131d"
+      "hash": "4a438b7d2345569ad254d666def0d469fe1cec87c424d43fcdda29bf4c4b4e74"
     },
     {
       "id": "tools.runtime",
       "kind": "bundle",
       "source": "src/entries/tools.js",
       "path": "js/generated/tools.js",
-      "hash": "d0071b409e2acc265e8c84533e514621204a5dd96622c13c09a3c8a6cb38f786"
+      "hash": "f1eea920013f0b2996c60f2b7f3233830ebf1ee51a1b80491dd9ff4476a5bd24"
     },
     {
       "id": "logs.runtime",
