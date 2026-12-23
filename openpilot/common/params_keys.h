@@ -86,6 +86,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"LastUpdateTime", {PERSISTENT, TIME}},
     {"LastUpdateUptimeOnroad", {PERSISTENT, FLOAT, "0.0"}},
     {"LiveDelay", {PERSISTENT, BYTES}},
+    {"LiveDelayRust", {PERSISTENT, BYTES}},
     {"LiveParameters", {PERSISTENT, JSON}},
     {"LiveParametersV2", {PERSISTENT, BYTES}},
     {"LiveTorqueParameters", {PERSISTENT | DONT_LOG, BYTES}},
@@ -336,7 +337,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"ModelVSignalDecel", {PERSISTENT, BOOL, "0"}},
     {"LeadBrakeLights", {PERSISTENT, BOOL, "0"}},
 
-    {"SteerActuatorDelay", {PERSISTENT, INT, "30"}},
+    {"SteerActuatorDelay", {PERSISTENT, INT, "0"}},
+    {"SteerActuatorDelayAutoMigrated", {PERSISTENT, BOOL}},  // Migration only
     {"CenterToFrontRatioEnabled", {PERSISTENT, BOOL}},  // Retired: migration only
     {"CenterToFrontRatio", {PERSISTENT, INT, "0"}},
     {"LatSmoothSec", {PERSISTENT, INT, "13"}},
@@ -444,7 +446,6 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"LatAccelMaxLow", {PERSISTENT, INT, "45"}},
     {"LatAccelMaxHigh", {PERSISTENT, INT, "30"}},
     {"LatJerkMax", {PERSISTENT, INT, "50"}},
-    {"LatEntryLead", {PERSISTENT, INT, "0"}},
 
     {"CameraOffset", {PERSISTENT, INT, "0"}},
 

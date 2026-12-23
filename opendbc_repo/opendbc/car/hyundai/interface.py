@@ -30,6 +30,11 @@ class CarInterface(CarInterfaceBase):
   CarController = CarController
   RadarInterface = RadarInterface
 
+  def update(self, can_packets):
+    if self.CP.carFingerprint == CAR.KIA_EV4:
+      self.CS.ev4_rear_objects.update(can_packets)
+    return super().update(can_packets)
+
   @staticmethod
   def _get_params(ret: structs.CarParams, candidate, fingerprint, car_fw, alpha_long, is_release, docs) -> structs.CarParams:
 
@@ -230,6 +235,8 @@ class CarInterface(CarInterfaceBase):
 
     if ret.flags & HyundaiFlags.ALT_LIMITS:
       ret.safetyConfigs[-1].safetyParam |= HyundaiSafetyFlags.ALT_LIMITS.value
+    if not ret.flags & HyundaiFlags.CANFD and ret.flags & HyundaiFlags.ALT_LIMITS_2:
+      ret.safetyConfigs[-1].safetyParam |= HyundaiSafetyFlags.ALT_LIMITS_2.value
 
     # Common longitudinal control setup
 
@@ -330,7 +337,7 @@ class CarInterface(CarInterfaceBase):
   @staticmethod
   def init(CP, can_recv, can_send):
 
-    Params().put_int('LongitudinalPersonalityMax', 4)
+    Params().put_int_nonblocking('LongitudinalPersonalityMax', 4)
 
     params = Params()
     bosch_passive = bool(CP.extFlags & HyundaiExtFlags.BOSCH_RADAR) and params.get_int("EnableRadarTracks") > 0

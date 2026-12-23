@@ -710,7 +710,7 @@ def main(demo=False):
           if horn is not None:
             from openpilot.selfdrive.modeld.parallax.scene import publish_horn
             publish_horn(modelv2_send.modelV2, horn)
-          modelv2_send.modelV2.parallaxHead = 'V4.2.11'
+          modelv2_send.modelV2.parallaxHead = 'V4.2.13'
           if scene is not None:
             from openpilot.selfdrive.modeld.parallax.scene import publish_scene
             publish_scene(modelv2_send.modelV2, scene)
@@ -763,6 +763,7 @@ def main(demo=False):
       modelv2_send.modelV2.meta.laneChangeState = DH.lane_change_state
       modelv2_send.modelV2.meta.laneChangeDirection = DH.lane_change_direction
       modelv2_send.modelV2.meta.atcLaneChange = DH.atc_lane_change
+      modelv2_send.modelV2.meta.ev4PassDiagnostic = DH.ev4_pass_diagnostic
       modelv2_send.modelV2.meta.autoOvertakeDirection = DH.auto_overtake_direction
       modelv2_send.modelV2.meta.keepRightLaneChange = DH.keep_right_lane_change
       position = DH.lane_position

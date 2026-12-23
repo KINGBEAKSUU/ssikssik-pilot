@@ -132,6 +132,64 @@ SPAS_ASSIST_RATE = 1.0  # deg/tick (100 deg/s, matches stock RSPA to avoid torsi
 SPAS_ASSIST_OVERRIDE_FRAMES = 15  # 0.15s sustained driver override while SPAS is actively accelerating wheel
 SPAS_ASSIST_ECHO_WAIT_FRAMES = SPAS_STEER_ASK_FRAMES + 5  # 0.15s for MDPS 0xEA byte5 to echo 4/5
 SPAS_ASSIST_REJECT_COOLDOWN_FRAMES = 100  # 1.0s cooldown after MDPS rejects SPAS1 (e.g. above MDPS speed cutoff)
+EV4_ANGLE_CONT_TIMEOUT_NS = 100_000_000  # < Panda HYUNDAI_EV4_RX_TIMEOUT_US (120 ms)
+EV4_MOVING_THRESHOLD_MS = 0.11  # > Panda HYUNDAI_STANDSTILL_THRSLD (12 * 0.03125 / 3.6 ~= 0.104 m/s)
+SPAS_MOVING_THRESHOLD_MS = 0.10  # conservative lower bound for Panda vehicle_moving
+SPAS_MAX_SPEED_MS = 7.5  # Panda vehicle_speed.max <= 7500 (7.5 m/s = 27.0 kph)
+ALT_EXP_DISABLE_DISENGAGE_ON_GAS = 1
+
+
+def _ev4_safety_key(CP) -> tuple:
+  return (
+    bool(getattr(CP, "passive", False)),
+    int(getattr(CP, "alternativeExperience", 0)),
+    tuple((str(cfg.safetyModel), int(cfg.safetyParam)) for cfg in getattr(CP, "safetyConfigs", ())),
+  )
+
+
+def _ev4_safety_config(CP) -> tuple[bool, bool, bool]:
+  if getattr(CP, "passive", False) or not (CP.flags & _HF.CANFD):
+    return False, False, True
+  ev4_alt2 = False
+  ev4_always_lateral = False
+  for cfg in getattr(CP, "safetyConfigs", ()):
+    if cfg.safetyModel == structs.CarParams.SafetyModel.hyundaiCanfd and (cfg.safetyParam & HyundaiSafetyFlags.CANFD_EV4_ALT2):
+      ev4_alt2 = True
+      ev4_always_lateral = bool(cfg.safetyParam & HyundaiSafetyFlags.CANFD_EV4_ALWAYS_LATERAL)
+      break
+  ev4_keep_on_gas = bool(getattr(CP, "alternativeExperience", 0) & ALT_EXP_DISABLE_DISENGAGE_ON_GAS)
+  return ev4_alt2, ev4_always_lateral, ev4_keep_on_gas
+
+
+def _ev4_vehicle_moving(CS) -> bool:
+  if CS.out.standstill:
+    return False
+  wheels = getattr(CS.out, "wheelSpeeds", None)
+  if wheels is not None:
+    speeds = (abs(wheels.fl), abs(wheels.fr), abs(wheels.rl), abs(wheels.rr))
+    if any(w > 0.0 for w in speeds):
+      return max(speeds) > EV4_MOVING_THRESHOLD_MS
+  return abs(CS.out.vEgoRaw) > EV4_MOVING_THRESHOLD_MS
+
+
+def _spas_steer_tx_allowed(CC, CS, panda_controls_allowed=None) -> bool:
+  # Mirrors Panda safety_hyundai_canfd.h:
+  # spas_speed_ok = (!vehicle_moving && !gas_pressed) || (controls_allowed && !gas_pressed && (vehicle_speed.max <= 7500))
+  if getattr(CS.out, "gasPressed", False):
+    return False
+  wheels = getattr(CS.out, "wheelSpeeds", None)
+  wheel_moving = wheels is not None and any(
+    abs(w) > SPAS_MOVING_THRESHOLD_MS for w in (wheels.fl, wheels.fr, wheels.rl, wheels.rr)
+  )
+  v_ego_raw = abs(getattr(CS.out, "vEgoRaw", 0.0))
+  moving = (not getattr(CS.out, "standstill", False)) or wheel_moving or (v_ego_raw > SPAS_MOVING_THRESHOLD_MS)
+  if not moving:
+    return True
+  controls_ok = True if panda_controls_allowed is None else bool(panda_controls_allowed)
+  return bool(
+    CC is not None and CC.enabled and not getattr(CS.out, "brakePressed", False) and
+    controls_ok and v_ego_raw <= SPAS_MAX_SPEED_MS
+  )
 # kick: ~2 flashes when the driver starts crossing a lane line without the blinker (lane_crossing.py).
 # shortcut: flash count at 1.0 s is not measured (BCM ran on ~1.2 s after the command stopped, EV4 10-26), tune after a drive
 BLINKER_PULSE_FRAMES = int(1.0 / DT_CTRL)
@@ -456,6 +514,11 @@ class CarController(CarControllerBase):
     )
     self.ev4_park_dtc_dirty = self.ev4_park_dtc_clear_enabled
     self.ev4_park_dtc_start_frame = None
+    self._ev4_safety_key = None
+    self.refresh_ev4_safety()
+    self.ev4_angle_last_ns = None
+    self.ev4_lateral_cancelled = False
+    self.ev4_panda_allowed_prev = False
     self.camera_scc_params = Params().get_int("HyundaiCameraSCC")
     self.is_ldws_car = Params().get_bool("IsLdwsCar")
     self.enable_corner_radar = 0
@@ -464,6 +527,16 @@ class CarController(CarControllerBase):
     self.steerMaxOrg = self.params.STEER_MAX
     self.steerDeltaUpOrg = self.steerDeltaUp = self.steerDeltaUpLC = self.params.STEER_DELTA_UP
     self.steerDeltaDownOrg = self.steerDeltaDown = self.steerDeltaDownLC = self.params.STEER_DELTA_DOWN
+
+  def refresh_ev4_safety(self) -> None:
+    self.ev4_alt2, self.ev4_always_lateral, self.ev4_keep_on_gas = _ev4_safety_config(self.CP)
+    self._ev4_safety_key = _ev4_safety_key(self.CP)
+
+  def _sync_ev4_safety(self) -> None:
+    key = _ev4_safety_key(self.CP)
+    if key != self._ev4_safety_key:
+      self.ev4_alt2, self.ev4_always_lateral, self.ev4_keep_on_gas = _ev4_safety_config(self.CP)
+      self._ev4_safety_key = key
 
   def stalk_blinkers(self, CS):
     # BlinkerStalkTest 1/2 hold the lever, 3/4 replay GV80's momentary tap. Both start with the BLINKER_TAP edge.
@@ -731,7 +804,7 @@ class CarController(CarControllerBase):
     # SpasSteerTest: parked, stopped, hands off. APRK is asked on both buses - bus 0 ignored it 10-26, and a second SPAS1
     # stream with its own counter runs on bus 1 (10-30)
     spas_park = (self.spas_steer_test != 0 and CS.out.gearShifter == structs.CarState.GearShifter.park and
-                 CS.out.standstill and not CS.out.steeringPressed)
+                 CS.out.standstill and not CS.out.steeringPressed and not getattr(CS.out, "gasPressed", False))
     spas_assist = getattr(self, "spas_assist_active", False) and not spas_park
     spas = spas_park or spas_assist
     # carrot-wip 00d9cae3: never against the other side's lamp; a Kick that may not run cuts its pulse
@@ -766,9 +839,12 @@ class CarController(CarControllerBase):
 
     def give_back():
       if getattr(self, "spas_assist_sending", False):
-        # Keep the current rate-limited angle on mode=3 cancel instead of stepping abruptly to 0 deg.
-        cancel_angle = self.spas_angle if math.isfinite(self.spas_angle) else 0.0
-        ret.extend(hyundaicanfd.create_spas_steer(self.packer, self.CAN, 3, cancel_angle))
+        if _spas_steer_tx_allowed(CC, CS, getattr(CS, "panda_controls_allowed", None)):
+          # Keep the current rate-limited angle on mode=3 cancel instead of stepping abruptly to 0 deg.
+          cancel_angle = self.spas_angle if math.isfinite(self.spas_angle) else 0.0
+          ret.extend(hyundaicanfd.create_spas_steer(self.packer, self.CAN, 3, cancel_angle))
+        else:
+          ret.append(self.packer.make_can_msg("SPAS1", self.CAN.ECAN, {}))
         carlog.info("SPAS_ASSIST exit: v_kph=%.1f eps_deg=%.1f acked=%s",
                     CS.out.vEgoRaw * CV.MS_TO_KPH, CS.out.steeringAngleDeg, self.aprk_acked)
         self.spas_assist_sending = False
@@ -898,6 +974,50 @@ class CarController(CarControllerBase):
       CC = CC.as_builder()
       CC.latActive = False
       CC = CC.as_reader()
+
+    self._sync_ev4_safety()
+    panda_controls_allowed = getattr(CS, "panda_controls_allowed", None)
+    if self.ev4_alt2:
+      vehicle_moving = _ev4_vehicle_moving(CS)
+      motion_inhibited = (
+        CS.out.gearShifter != structs.CarState.GearShifter.drive or
+        CS.out.regenBraking or
+        (CS.out.gasPressed and not self.ev4_keep_on_gas)
+      )
+      inputs_fresh = bool(CS.out.canValid and not CS.out.canTimeout)
+      ev4_ready = not motion_inhibited and inputs_fresh and not CS.out.brakePressed
+      btn_type = structs.CarState.ButtonEvent.Type
+      main_pressed = False
+      for b in getattr(CS.out, "buttonEvents", ()):
+        # CANCEL ends cruise only, as on origin/main; MAIN also ends always-on steering.
+        if b.pressed and b.type == btn_type.mainCruise:
+          self.ev4_lateral_cancelled = True
+          main_pressed = True
+        elif not b.pressed and ev4_ready and b.type in (btn_type.accelCruise, btn_type.decelCruise, btn_type.lfaButton):
+          self.ev4_lateral_cancelled = False
+      # Clear the cancel latch only on a rising edge of panda_controls_allowed, not on a
+      # stale True value carried over on the same tick MAIN was pressed.
+      panda_allowed_now = panda_controls_allowed is True
+      if panda_allowed_now and not self.ev4_panda_allowed_prev and not main_pressed:
+        self.ev4_lateral_cancelled = False
+      self.ev4_panda_allowed_prev = panda_allowed_now
+      angle_fresh = (self.ev4_angle_last_ns is not None and
+                     0 <= now_nanos - self.ev4_angle_last_ns < EV4_ANGLE_CONT_TIMEOUT_NS)
+      if not vehicle_moving or motion_inhibited or not inputs_fresh:
+        self.ev4_angle_last_ns = None
+      if CS.out.brakePressed:
+        brake_cont = self.ev4_always_lateral and not self.ev4_lateral_cancelled and angle_fresh
+        if not brake_cont:
+          self.ev4_angle_last_ns = None
+        permitted = brake_cont
+      else:
+        controls_ok = bool(CC.enabled) if panda_controls_allowed is None else bool(panda_controls_allowed)
+        permitted = controls_ok or (self.ev4_always_lateral and not self.ev4_lateral_cancelled)
+      ev4_angle_ok = permitted and vehicle_moving and not motion_inhibited and inputs_fresh
+      if CC.latActive and not ev4_angle_ok:
+        CC = CC.as_builder()
+        CC.latActive = False
+        CC = CC.as_reader()
 
     self.runtime_timing.mark('hyundai_template')
     # ~45 settings are refreshed every 0.5 s. Reading them all in one 10 ms frame
@@ -1160,7 +1280,8 @@ class CarController(CarControllerBase):
         wheelbase=self.CP.wheelbase, steer_ratio=self.CP.steerRatio, active=CC.latActive,
         valid=bool(CS.out.canValid and not CS.out.steerFaultTemporary and not CS.out.steerFaultPermanent and model_valid),
       )
-      if self.frame % 100 == 0 or previous_handover_state != self.steer_handover.state:
+      if previous_handover_state != self.steer_handover.state or (
+          self.steer_handover.state != "waiting" and self.frame % 100 == 0):
         carlog.info("SteeringHandover mode=3 state=%s effort=%.3f error=%.3f legacy=%.1f cap=%.1f",
                     self.steer_handover.state, self.steer_handover.effort or 0.0,
                     self.steer_handover.error, self.lkas_max_torque, steering_authority)
@@ -1267,6 +1388,7 @@ class CarController(CarControllerBase):
                             if self.spas_assist_active else CS.out.steeringPressed)
     spas_eligible = (
       angle_control and enter_kph > 0.0 and CC.latActive and
+      _spas_steer_tx_allowed(CC, CS, panda_controls_allowed) and
       CS.out.gearShifter == structs.CarState.GearShifter.drive and
       not spas_driver_override and not CS.out.gasPressed and
       not (self.CP.flags & _HF.CANFD_SPAS_BLINKERS) and
@@ -1313,8 +1435,14 @@ class CarController(CarControllerBase):
       hda2_long = hda2 and self.CP.openpilotLongitudinalControl
       # steering control
       if camera_scc:
-        can_sends.extend(hyundaicanfd.create_steering_messages_camera_scc(self.frame, self.packer, self.CP, self.CAN, CC_steer, apply_steer_req, apply_torque, CS, apply_angle, steering_authority, angle_control,
-                                                                              lat_override=steer_test))
+        steering_msgs = hyundaicanfd.create_steering_messages_camera_scc(self.frame, self.packer, self.CP, self.CAN, CC_steer, apply_steer_req, apply_torque, CS, apply_angle, steering_authority, angle_control,
+                                                                         lat_override=steer_test)
+        can_sends.extend(steering_msgs)
+        if self.ev4_alt2:
+          if any(addr == 0xCB and len(dat) > 3 and ((dat[3] >> 4) & 3) == 2 for addr, dat, _ in steering_msgs):
+            self.ev4_angle_last_ns = now_nanos
+          else:
+            self.ev4_angle_last_ns = None
       else:
         can_sends.extend(hyundaicanfd.create_steering_messages(self.packer, self.CP, self.CAN, CC_steer.enabled, apply_steer_req, apply_torque, apply_angle, steering_authority, angle_control))
 
@@ -1393,6 +1521,8 @@ class CarController(CarControllerBase):
                 self.packer, self.CAN, CC.enabled, self.accel_value_last, accel, stopping, CC.cruiseControl.override,
                 set_speed_in_units, hud_control, self.hyundai_jerk, CS, self.canfd_stopping, hud_lateral=hud_lateral,
                 smooth_lead_stop=actuators.smoothLeadStop, ev4_pedals=self.ev4_pedals,
+                ev4_alt2=self.ev4_alt2, ev4_keep_on_gas=self.ev4_keep_on_gas,
+                panda_controls_allowed=panda_controls_allowed,
               )
             if msg is not None:
               can_sends.append(msg)

@@ -22,6 +22,7 @@ from openpilot.selfdrive.selfdrived.camera_config import get_camera_packets
 from openpilot.selfdrive.selfdrived.events import Events, ET, EmptyAlert
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
 from openpilot.selfdrive.selfdrived.jetlink_events import jetlink_event
+from openpilot.selfdrive.selfdrived.ev4_cruise import EV4CruiseGate
 from openpilot.selfdrive.selfdrived.ev4_route_notice import EV4RouteNotice
 from openpilot.selfdrive.selfdrived.state import StateMachine
 from openpilot.selfdrive.selfdrived.impact_detector import ImpactDetector
@@ -59,6 +60,23 @@ MonitoringPolicy = log.DriverMonitoringState.MonitoringPolicy
 IGNORED_SAFETY_MODES = (SafetyModel.silent, SafetyModel.noOutput)
 
 
+def outermost_navi_lane_wait(CS, direction):
+  """Suppress idle ATC wait alerts when stock navi confirms ego is already in
+  the outermost lane and the driver did not request a blinker. Keep blind-spot
+  warnings and manual blinker alerts untouched."""
+  if not getattr(CS, 'vehicleNaviAvailable', False):
+    return False
+  lane = int(getattr(CS, 'vehicleNaviCurrentLane', 0) or 0)
+  count = int(getattr(CS, 'vehicleNaviLaneCount', 0) or 0)
+  if not (1 <= lane <= count < 15):
+    return False
+  if direction == LaneChangeDirection.left:
+    return lane == 1 and not CS.leftBlinker
+  if direction == LaneChangeDirection.right:
+    return lane == count and not CS.rightBlinker
+  return False
+
+
 class SelfdriveD:
   def __init__(self, CP=None):
     self.params = Params()
@@ -76,6 +94,7 @@ class SelfdriveD:
       self.CP = CP
 
     self.car_events = CarSpecificEvents(self.CP)
+    self.ev4_cruise = EV4CruiseGate(self.CP)
     self.pose_calibrator = PoseCalibrator()
     self.calibrated_pose: Pose | None = None
     self.excessive_actuation_check = ExcessiveActuationCheck()
@@ -321,6 +340,8 @@ class SelfdriveD:
     # Add car events, ignore if CAN isn't valid
     if CS.canValid:
       car_events = self.car_events.update(CS, self.CS_prev, self.sm['carControl']).to_msg()
+      car_events = self.ev4_cruise.filter_events(car_events, CS, self.sm, self.car_state_time_s,
+                                                 self.car_state_time_s if REPLAY else time.monotonic(), self.enabled)
       self.events.add_from_msg(car_events)
 
       if self.CP.notCar:
@@ -337,6 +358,8 @@ class SelfdriveD:
 
       if CS.latEnabled != self.CS_prev.latEnabled:
         self.events.add(EventName.audioPrompt)
+    else:
+      self.ev4_cruise.invalidate(self.car_state_time_s)
 
     # Create events for temperature, disk space, and memory
     if self.sm['deviceState'].thermalStatus >= ThermalStatus.red:
@@ -405,7 +428,7 @@ class SelfdriveD:
       if (CS.leftBlindspot and direction == LaneChangeDirection.left) or \
          (CS.rightBlindspot and direction == LaneChangeDirection.right):
         self.events.add(EventName.laneChangeBlocked)
-      else:
+      elif not outermost_navi_lane_wait(CS, direction):
         if direction == LaneChangeDirection.left:
           self.events.add(EventName.preLaneChangeLeft)
         else:
@@ -647,16 +670,24 @@ class SelfdriveD:
           self.state_machine.state = State.enabled
 
         self.initialized = True
-        cloudlog.event(
-          "selfdrived.initialized",
-          dt=self.sm.frame*DT_CTRL,
-          timeout=timed_out,
-          canValid=CS.canValid,
-          invalid=[s for s, valid in self.sm.valid.items() if not valid],
-          not_alive=[s for s, alive in self.sm.alive.items() if not alive],
-          not_freq_ok=[s for s, freq_ok in self.sm.freq_ok.items() if not freq_ok],
-          error=True,
-        )
+        ignore_alive = set(getattr(self.sm, 'ignore_alive', ()))
+        ignore_valid = set(getattr(self.sm, 'ignore_valid', ()))
+        ignore_freq = set(getattr(self.sm, 'ignore_average_freq', ())) | ignore_alive
+        service_list = getattr(messaging, 'SERVICE_LIST', {})
+        init_event = {
+          'dt': self.sm.frame * DT_CTRL,
+          'timeout': timed_out,
+          'canValid': CS.canValid,
+          'invalid': [s for s, valid in self.sm.valid.items() if not valid and s not in ignore_valid],
+          'not_alive': [s for s, alive in self.sm.alive.items() if not alive and s not in ignore_alive],
+          'not_freq_ok': [
+            s for s, freq_ok in self.sm.freq_ok.items()
+            if not freq_ok and s not in ignore_freq and (s not in service_list or service_list[s].frequency > 0.99)
+          ],
+        }
+        if timed_out or not all_valid:
+          init_event['error'] = True
+        cloudlog.event("selfdrived.initialized", **init_event)
 
     # When the panda and selfdrived do not agree on controls_allowed
     # we want to disengage openpilot. However the status from the panda goes through
