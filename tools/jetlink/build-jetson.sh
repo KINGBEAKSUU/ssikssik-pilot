@@ -26,21 +26,17 @@ cd "$src"
 export JETLINK_VERSION=0.11.2-ssikssik-0.9.4c
 if [[ ${2:-} == --source-only ]]; then exit 0; fi
 if [[ $flavor == linux-aarch64-trt11 ]]; then
-  # The JetPack 6 USB installer and NOO v8 helper require TensorRT 10.
-  scripts/build-linux.sh "$flavor" server
-  (cd dist && sha256sum -c "jetlink-server-$JETLINK_VERSION-$flavor.tar.gz.sha256")
-  exit 0
-fi
-curl -fsSL --retry 3 https://raw.githubusercontent.com/ssikssik/ssikssik-jetson/2bfc8edc0db6379c7fb0c9f65b3dc57773bf9e78/install-n16.sh -o usb-install.sh
-echo '4e11e96962b51222c3004da32fe05959bc021e71c2782e708d15d6f63b38220d  usb-install.sh' | sha256sum -c -
-# The signed-off server digest covers the receiver and the complete opt-in
-# installer. Fetch only reviewed sources. No TensorRT artifacts ship in it.
-helper_rev=5299378e46ef3a83dfabfaa26cdcb8958a81c4f3
-# Keep the published 0.9.2 helper unchanged. Letter builds require a
-# matching version check in both the engine preparer and the inference test.
-if [[ $JETLINK_VERSION =~ [a-z]$ ]]; then
+  export JETLINK_VERSION=0.11.2-ssikssik-0.9.4d
+  helper_rev=e1a96f9346630850fcd9d409fdeaf99fb37595fe
+  installer_rev=$helper_rev
+  installer_sha=98451f9006363a7c1b3f37cf8a64a3f99028e72d5d016962caed36170274e942
+else
   helper_rev=5299378e46ef3a83dfabfaa26cdcb8958a81c4f3
+  installer_rev=2bfc8edc0db6379c7fb0c9f65b3dc57773bf9e78
+  installer_sha=4e11e96962b51222c3004da32fe05959bc021e71c2782e708d15d6f63b38220d
 fi
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/ssikssik/ssikssik-jetson/$installer_rev/install-n16.sh" -o usb-install.sh
+printf '%s  usb-install.sh\n' "$installer_sha" | sha256sum -c -
 git init -q helper-src
 git -C helper-src fetch --depth 1 https://github.com/ssikssik/ssikssik-jetson.git "$helper_rev"
 git -C helper-src checkout -q --detach "$helper_rev"
@@ -49,8 +45,8 @@ for f in auto-helper.sh auto_helper.py check-inference.sh idle-gpu.sh; do
   install -m 644 "helper-src/noo-v8/$f" "noo-v8/$f"
 done
 chmod 755 noo-v8/*.sh
-scripts/build-linux.sh linux-aarch64 server
-(cd dist && sha256sum -c "jetlink-server-$JETLINK_VERSION-linux-aarch64.tar.gz.sha256")
+scripts/build-linux.sh "$flavor" server
+(cd dist && sha256sum -c "jetlink-server-$JETLINK_VERSION-$flavor.tar.gz.sha256")
 # One-time bootstrap accepted by the original n16.4 verifier. The executable
 # reads VERSION from its own package. Freeze this artifact after publication.
 if [[ $JETLINK_VERSION == 0.10.4-ssikssik-0.5 ]]; then

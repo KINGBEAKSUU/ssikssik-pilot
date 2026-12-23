@@ -34,7 +34,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/jetlink"
           ort=$(scripts/build-linux.sh linux-aarch64 ort)
-          LD_LIBRARY_PATH="$ort/lib" swift test --package-path JetlinkKit -Xcc -I"$ort/include" --filter 'N16Tests|USBTransportTests|TrtSpaceTests|TrtNamingTests|TrtBackendTests|JetsonAddressesTests|TelemetrySamplerTests|TegraTelemetryTests'
+          LD_LIBRARY_PATH="$ort/lib" swift test --package-path JetlinkKit -Xcc -I"$ort/include" --filter 'N16Tests|NooV8Tests|USBTransportTests|TrtSpaceTests|TrtNamingTests|TrtBackendTests|JetsonAddressesTests|TelemetrySamplerTests|TegraTelemetryTests'
       - name: Check the executable
         run: |
           cd "$RUNNER_TEMP/jetlink/dist"
@@ -50,10 +50,9 @@ jobs:
             if [ "$JETPACK_7_2_2" = true ]; then
               readelf -h "$bin/jetlink-server" | grep 'Machine:.*AArch64'
               strings "$bin/jetlink-server" | grep -E '^libnvinfer\.so\.11$'
-              test ! -e "$bin/ssikssik_update.py"
-              test ! -e "$bin/usb-install.sh"
-              test ! -e "$bin/noo-v8"
-              continue
+              test -f "$bin/jetpack-7.2.2"
+            else
+              test ! -e "$bin/jetpack-7.2.2"
             fi
             test -s "$bin/ssikssik_update.py"
             test -s "$bin/usb-install.sh"
