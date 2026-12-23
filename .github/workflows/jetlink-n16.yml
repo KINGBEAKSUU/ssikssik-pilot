@@ -57,6 +57,7 @@ jobs:
             test -s "$bin/ssikssik_update.py"
             test -s "$bin/usb-install.sh"
             cmp ../ssikssik_update.py "$bin/ssikssik_update.py"
+            cmp ../ssikssik_jetpack.py "$bin/ssikssik_jetpack.py"
             diff -r ../noo-v8 "$bin/noo-v8"
             test -x "$bin/noo-v8/auto-helper.sh"
             test -x "$bin/noo-v8/check-inference.sh"

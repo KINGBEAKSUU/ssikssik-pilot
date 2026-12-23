@@ -267,6 +267,15 @@ def approve_sc7():
   os.execv("/usr/bin/python3", ["/usr/bin/python3", "-I", "-u", str(SC7_HELPER)])
 
 
+# The comma may only read the state or ask for this one fixed upgrade.
+JETPACK_REQUESTS = {"jetpack-status-1": "status", "jetpack-7.2.2-1": "start"}
+
+
+def jetpack(action):
+  helper = (ROOT / "current").resolve(strict=True) / "bin/ssikssik_jetpack.py"
+  os.execv("/usr/bin/python3", ["/usr/bin/python3", "-I", "-B", "-u", str(helper), action])
+
+
 def main():
   os.umask(0o077)
   signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
@@ -274,6 +283,8 @@ def main():
   wanted = receive("start ")
   if wanted == "ssikssik-sc7-v1":
     return approve_sc7()
+  if wanted in JETPACK_REQUESTS:
+    return jetpack(JETPACK_REQUESTS[wanted])
   if wanted == NOO_REQUEST:
     maintain_noo(current)
     return
