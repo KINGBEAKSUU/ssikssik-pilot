@@ -21,8 +21,14 @@ from opendbc.car.fw_versions import ObdCallback
 from opendbc.car.car_helpers import get_car
 from opendbc.car.interfaces import CarInterfaceBase
 from opendbc.car.hyundai.ev4_lead_restart import restart_plan
+from opendbc.car.hyundai.values import HyundaiSafetyFlags
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
-from openpilot.selfdrive.car.alternative_experience import get_alternative_experience
+from opendbc.safety import ALTERNATIVE_EXPERIENCE
+from openpilot.selfdrive.car.alternative_experience import (
+  ev4_brake_resume_enabled,
+  ev4_gas_resume_enabled,
+  get_alternative_experience,
+)
 from openpilot.selfdrive.car.card_diagnostics import invalid_can_messages, should_log_card_diagnostics
 from openpilot.selfdrive.car.cruise import VCruiseSsikssik
 from openpilot.selfdrive.car.car_specific import MockCarState
@@ -84,6 +90,31 @@ def can_comm_callbacks(logcan: messaging.SubSocket, sendcan: messaging.PubSocket
   return can_recv, can_send
 
 
+def panda_safety_index(cp) -> int:
+  """Select the pandaStates index matching Rust Ev4Safety::from_params_bytes."""
+  if getattr(cp, "passive", False):
+    return 0
+  configs = getattr(cp, "safetyConfigs", ())
+  fallback = None
+  for index, cfg in enumerate(configs):
+    if cfg.safetyModel == structs.CarParams.SafetyModel.hyundaiCanfd:
+      if cfg.safetyParam & int(HyundaiSafetyFlags.CANFD_EV4_ALT2):
+        return index
+      if fallback is None:
+        fallback = index
+  return 0 if fallback is None else fallback
+
+
+def panda_controls_allowed(sm, index: int) -> bool | None:
+  """Read live controlsAllowed from pandaStates, or None when stale/invalid."""
+  if not (sm.valid.get('pandaStates', False) and sm.alive.get('pandaStates', False)):
+    return None
+  panda_states = sm['pandaStates']
+  if 0 <= index < len(panda_states):
+    return bool(panda_states[index].controlsAllowed)
+  return None
+
+
 class Car:
   CI: CarInterfaceBase
   CP: car.CarParams
@@ -137,14 +168,28 @@ class Car:
     else:
       self.CI, self.CP = CI, CI.CP
 
-    self.CP.alternativeExperience = get_alternative_experience(self.params.get_bool("DisengageOnAccelerator"))
     openpilot_enabled_toggle = self.params.get_bool("OpenpilotEnabledToggle")
     controller_available = self.CI.CC is not None and openpilot_enabled_toggle and not self.CP.dashcamOnly
     self.CP.passive = not controller_available or self.CP.dashcamOnly
+    disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
+    self.CP.alternativeExperience = get_alternative_experience(
+      disengage_on_accelerator,
+      always_lateral=not self.CP.passive and self.params.get_bool("AlwaysLateral"),
+      cp=self.CP,
+    )
     if self.CP.passive:
       safety_config = structs.CarParams.SafetyConfig()
       safety_config.safetyModel = structs.CarParams.SafetyModel.noOutput
       self.CP.safetyConfigs = [safety_config]
+    elif self.CP.carFingerprint == "KIA_EV4":
+      auto_cruise_mode = self.params.get("AutoCruiseControl")
+      if ev4_brake_resume_enabled(self.CP, auto_cruise_mode):
+        self.CP.alternativeExperience |= ALTERNATIVE_EXPERIENCE.EV4_BRAKE_RESUME
+      if ev4_gas_resume_enabled(self.CP, auto_cruise_mode, disengage_on_accelerator):
+        self.CP.alternativeExperience |= ALTERNATIVE_EXPERIENCE.EV4_GAS_RESUME
+    self._panda_safety_index = panda_safety_index(self.CP)
+    if getattr(self.CI, "CC", None) is not None and hasattr(self.CI.CC, "refresh_ev4_safety"):
+      self.CI.CC.refresh_ev4_safety()
     self.tesla_signals = TeslaTurnSignals.from_car_params(self.CP, enabled=self.params.get_bool("TeslaAutoTurnSignals"))
     if self.CP.brand == "tesla":
       self.tesla_signals.lane_assistance = TeslaLaneSignals(
@@ -225,7 +270,7 @@ class Car:
     self.card_diag_stage_max_us = dict.fromkeys(self.card_diag_stage_names, 0)
     self.apply_timing = PhaseTiming()
     self.apply_detail = {}
-    self.runtime_diagnostics = RuntimeDiagnostics('card', cloudlog.event, peak_metric='state_tail_ms',
+    self.runtime_diagnostics = RuntimeDiagnostics('card', cloudlog.event, interval=5., peak_metric='state_tail_ms',
                                                   peak_metrics=('apply_ms',))
 
   def _log_tesla_signals(self, CS, now: int) -> None:
@@ -503,6 +548,8 @@ class Car:
         self.apply_timing.mark('apply_kick_request')
       if self.remote_blinker is not None:
         self.remote_blinker_update(time.monotonic())
+      if getattr(self.CI, "CS", None) is not None:
+        self.CI.CS.panda_controls_allowed = panda_controls_allowed(self.sm, self._panda_safety_index)
       self.last_actuators_output, can_sends = self.CI.apply(CC, now_nanos, model_v2, radar_state)
       self.previous_apply_ns = now_nanos
       self.apply_timing.mark('apply_ci')
@@ -615,6 +662,11 @@ class Car:
 
     initialized = (not any(e.name == EventName.selfdriveInitializing for e in self.sm['onroadEvents']) and
                    self.sm.seen['onroadEvents'])
+    if initialized and not self.initialized_prev:
+      self.card_diag_slow_loop = 0
+      self.card_diag_loop_max_us = 0
+      self.card_diag_can_timeouts = 0
+      self.card_diag_prev_recv_ns = 0
     diag_now = time.clock_gettime(time.CLOCK_BOOTTIME) if self.aprk_diag.supported else time.monotonic()
     diag_owner_busy = any(getattr(self.CI.CC, name, 0) for name in ('aprk_state', 'steer_angle_test', 'spas_steer_test'))
     diag_sends = self.aprk_diag.update(CS, self.sm, time.monotonic(), diag_now, initialized and self.initialized_prev,

@@ -1030,6 +1030,7 @@ struct JetlinkFrameStatus {
 }
 
 struct DrivingModelData {
+  jetlink @8 :JetlinkFrameStatus;
   frameId @0 :UInt32;
   frameIdExtra @1 :UInt32;
   frameDropPerc @6 :Float32;
@@ -1240,6 +1241,9 @@ struct ModelDataV2 {
       sensorEstimate @43 :Bool;
       confidencePercent @44 :UInt8;
     }
+    # EV4 left pass telemetry only. 0 unavailable, 1 policy inactive, 2 lead/speed,
+    # 3 gap blocked, 4 timing, 5 candidate if aligned, 6 actual policy candidate.
+    ev4PassDiagnostic @46 :UInt8;
     keepRightLaneChange @45 :Bool; # Display only: timed lane 1 to lane 2 return, latched at steering start.
 
 
@@ -2564,6 +2568,10 @@ struct LiveDelayData {
   lateralDelayEstimateStd @5 :Float32;
   points @4 :List(Float32);
   calPerc @6 :Int8;
+  # true: lateralDelay is measured from controlsState.desiredCurvatureTarget
+  # (model output to vehicle response, controlsd smoothing included). A cached
+  # estimate without it was measured after that smoothing and is discarded.
+  fromControlsTarget @7 :Bool;
 
   enum Status {
     unestimated @0;
@@ -2920,9 +2928,9 @@ struct Event {
     carrotMan @107 :Custom.CarrotMan;
     carrotNavi @108 :Custom.CarrotNaviState;
     carrotNaviMedia @109 :Custom.CarrotNaviMedia;
-    customReserved3 @110 :Custom.CustomReserved3;
-    customReserved4 @111 :Custom.CustomReserved4;
-    customReserved5 @112 :Custom.CustomReserved5;
+    nooInput @110 :Custom.NooInput;
+    nooAux @111 :Custom.NooAux;
+    nooStop @112 :Custom.NooStop;
     customReserved6 @113 :Custom.CustomReserved6;
     customReserved7 @114 :Custom.CustomReserved7;
     customReserved8 @115 :Custom.CustomReserved8;

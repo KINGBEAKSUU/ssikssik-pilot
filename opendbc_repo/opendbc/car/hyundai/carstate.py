@@ -16,7 +16,8 @@ from opendbc.car.hyundai.navi_speedcam import KIND_BOX, SpeedcamPolicy
 from opendbc.car.hyundai.navi_turn import NaviTurn
 from opendbc.car.hyundai.section_average import SectionAverage
 from opendbc.car.hyundai.steering_touch import HyundaiSteeringTouch
-from opendbc.car.hyundai.rear_gap import _fresh as rear_input_fresh, ev4_rear_targets, tbt_bsd_inputs
+from opendbc.car.hyundai.ev4_rear_objects import Ev4RearObjects
+from opendbc.car.hyundai.rear_gap import _fresh as rear_input_fresh, ev4_rear_display_active, ev4_rear_targets, tbt_bsd_inputs
 from opendbc.car.hyundai.canfd_signals import (
   SteeringRateSign, ev4_drive_power_estimate, ev4_lane_position, ev4_mainline_lane_count, ev4_stop_motion, fresh_values, front_bsd,
 )
@@ -395,6 +396,7 @@ class CarState(CarStateBase):
     self.lfa = None
     self.lfa_alt = None
     self.lfahda_cluster = None
+    self.ev4_rear_objects = Ev4RearObjects()
     self.adrv_0x161 = None
     self.adrv_0x200 = None
     self.adrv_0x1ea = None
@@ -761,6 +763,14 @@ class CarState(CarStateBase):
     # Keep observing after startup fingerprint registration has finished.
     # Reading seen_addresses does not register extra CAN validity checks.
     self._update_camera_scc_hint(can_parsers[Bus.cam], canfd)
+    if canfd and self.accelerator_msg_canfd == "ACCELERATOR":
+      accel_msg = can_parsers[Bus.pt].dbc.name_to_msg.get("ACCELERATOR")
+      if accel_msg is not None:
+        accel_state = can_parsers[Bus.pt].message_states.get(accel_msg.address)
+        if accel_state is not None:
+          accel_state.ignore_counter = True
+          accel_state.counter_fail = 0
+
     if self.controls_ready_count <= READY_COUNT_OK:
       if Params().get_bool("ControlsReady"):
         self.controls_ready_count += 1
@@ -777,6 +787,10 @@ class CarState(CarStateBase):
         if msg.address not in parser.seen_addresses:
           return
         if msg.address in parser.addresses:
+          if ignore_counter:
+            state = parser.message_states[msg.address]
+            state.ignore_counter = True
+            state.counter_fail = 0
           return
         parser._add_message(name, ignore_counter = ignore_counter)   # ← 이름으로 등록
 
@@ -868,7 +882,7 @@ class CarState(CarStateBase):
             add_and_cache(self.cp_cam, "CAM_0x2a4", "cam_0x2a4")
         elif self.controls_ready_count == 125:
           add_and_cache(self.cp, "MANUAL_SPEED_LIMIT_ASSIST", "manual_speed_limit_assist", ignore_counter = True)
-          if self.gear_msg_canfd == "ACCELERATOR":
+          if self.accelerator_msg_canfd == "ACCELERATOR":
             add_and_cache(self.cp, "ACCELERATOR", "accelerator", ignore_counter = True)
           add_and_cache(self.cp, "BLINKERS", "blinkers")
           add_and_cache(self.cp, "BLINKERS_ALT", "blinkers_alt")
@@ -4100,8 +4114,13 @@ class CarState(CarStateBase):
         # the next accepted frame, the initial zero values are not evidence.
         bsm_info = self.cp_bsm.vl["BLINDSPOTS_REAR_CORNERS"]
         if rear_input_fresh(self.cp_bsm, "BLINDSPOTS_REAR_CORNERS", 0x1BA, 24, now):
-          ret.leftBlindspot = (bsm_info["FL_INDICATOR"] + bsm_info["INDICATOR_LEFT_TWO"] + bsm_info["INDICATOR_LEFT_FOUR"]) > 0
-          ret.rightBlindspot = (bsm_info["FR_INDICATOR"] + bsm_info["INDICATOR_RIGHT_TWO"] + bsm_info["INDICATOR_RIGHT_FOUR"]) > 0
+          left_bsm = bsm_info["FL_INDICATOR"] + bsm_info["INDICATOR_LEFT_TWO"] + bsm_info["INDICATOR_LEFT_FOUR"]
+          right_bsm = bsm_info["FR_INDICATOR"] + bsm_info["INDICATOR_RIGHT_TWO"] + bsm_info["INDICATOR_RIGHT_FOUR"]
+          if self.CP.carFingerprint == CAR.KIA_EV4:
+            left_bsm += bsm_info["INDICATOR_LEFT_THREE"] + bsm_info["WARNING_LEFT_STAGE2"]
+            right_bsm += bsm_info["INDICATOR_RIGHT_THREE"] + bsm_info["WARNING_RIGHT_STAGE2"]
+          ret.leftBlindspot = left_bsm > 0
+          ret.rightBlindspot = right_bsm > 0
         else:
           ret.leftBlindspot = True
           ret.rightBlindspot = True
@@ -4172,7 +4191,8 @@ class CarState(CarStateBase):
     # The optional 250m trigger uses OEM BSD independently of corner display data.
     if self.CP.enableBsm:
       ret.tbtRearInputsAvailable, ret.tbtRightRearBlocked = tbt_bsd_inputs(
-        self.cp_bsm, now, self.cp_bsm_front)
+        self.cp_bsm, now, self.cp_bsm_front,
+        ev4_extended=(self.CP.carFingerprint == CAR.KIA_EV4))
       if ret.tbtRearInputsAvailable and self.adrv_0x161 is not None:
         if rear_input_fresh(cp_cam, "ADRV_0x161", 0x161, 32, now):
           ret.tbtRightRearBlocked |= bool(self.adrv_0x161.get("BCA_RIGHT", 0) > 0)
@@ -4192,6 +4212,14 @@ class CarState(CarStateBase):
       ret.rightLatDist = corner_max("RF_DETECT_LATERAL")
       if self.CP.carFingerprint == CAR.KIA_EV4:
         ev4_rear_targets(cp_cam, now, self.adrv_0x1ea, self.ccnc_0x162, ret)
+        ret.ev4RearDisplayActive = ev4_rear_display_active(cp_cam, now, self.lfahda_cluster, self.adrv_0x1ea)
+        if (self.enable_corner_radar > 0 and self.CP.extFlags & _HEF.CORNER_RADAR_OBJECTS_235 and
+            self.lfahda_cluster is not None and self.lfahda_cluster.get("HDA_CntrlModSta") == 0 and
+            self.adrv_0x1ea is not None and rear_input_fresh(cp_cam, "LFAHDA_CLUSTER", 0x1E0, 16, now) and
+            rear_input_fresh(cp_cam, "ADRV_0x1ea", 0x1EA, 32, now) and
+            rear_input_fresh(cp_cam, "BLINDSPOTS_REAR_CORNERS", 0x1BA, 24, now)):
+          ret.ev4RearObjectClear = self.ev4_rear_objects.mask(now)
+          ret.ev4RearDiagnostic = self.ev4_rear_objects.left_diagnostic(now)
         self.lr_distance, self.rr_distance = ret.leftRearLongDist, ret.rightRearLongDist
       else:
         ret.leftRearLongDist = self.lr_distance = corner_max("LR_DETECT_DISTANCE")

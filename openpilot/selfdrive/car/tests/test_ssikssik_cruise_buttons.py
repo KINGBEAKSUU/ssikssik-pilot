@@ -1011,22 +1011,60 @@ def test_paddle_motorway_falls_back_to_hda_only_when_ssikssik_navi_cannot_say(ca
   assert helper._activate_cruise == (0 if ignored else -2)
 
 
-def make_auto_speed_helper(upto, adjust, last, limit):
+def make_auto_speed_helper(upto, adjust, last, limit, *, enabled=True, offset=-1, safety_factor=1.):
   helper = VCruiseSsikssik.__new__(VCruiseSsikssik)
   helper._add_log = lambda log: None
   helper._pause_auto_speed_up, helper.applyModelSpeed = False, 0.
   helper.autoSpeedUptoRoadSpeedLimit, helper.autoRoadSpeedAdjust = upto, adjust
-  helper.autoRoadSpeedLimitOffset, helper.autoNaviSpeedSafetyFactor = -1, 1.
+  helper.autoRoadSpeedLimitOffset, helper.autoNaviSpeedSafetyFactor = offset, safety_factor
   helper.v_lead_kph, helper.d_rel = 0, 0
   helper.nRoadLimitSpeed_last, helper.nRoadLimitSpeed = last, limit
+  helper.enabled_last = enabled
+  helper._road_speed_drop_target = 0.0
+  helper._road_speed_drop_count = 0
   return helper
 
 
 @pytest.mark.parametrize('upto', [0., 1.])
 def test_road_speed_adjust_lowers_cruise_without_auto_speed_up(upto):
   helper = make_auto_speed_helper(upto, .39, 100, 60)
+  for _ in range(149):
+    assert helper._auto_speed_up(110) == 110
+    assert helper.nRoadLimitSpeed_last == 100
   assert helper._auto_speed_up(110) == pytest.approx(90.5)  # 60*.39 + 110*.61
   assert helper.nRoadLimitSpeed_last == 60
+
+
+def test_road_speed_adjust_debounces_uses_safety_factor_and_ignores_disengaged():
+  # Replays 0000049b--9: disengaged 100->50 must never drop vCruise.
+  helper = make_auto_speed_helper(1.1, 1.0, 100, 50, enabled=False, offset=-1, safety_factor=1.1)
+  for _ in range(200):
+    assert helper._auto_speed_up(110) == 110
+
+  # Replays 0000049c--18: engaged 100->80 waits 1.5 s (150 frames), then targets 80*1.1=88.
+  helper.enabled_last = True
+  for _ in range(149):
+    assert helper._auto_speed_up(110) == 110
+  assert helper._auto_speed_up(110) == pytest.approx(55.0)
+  # Reset to 100 -> 80 exact case
+  helper = make_auto_speed_helper(1.1, 1.0, 100, 80, enabled=True, offset=-1, safety_factor=1.1)
+  for _ in range(149):
+    assert helper._auto_speed_up(110) == 110
+  assert helper._auto_speed_up(110) == pytest.approx(88.0)
+
+  # Transient glitch (<1.5 s) cancels cleanly.
+  helper.nRoadLimitSpeed = 60
+  for _ in range(50):
+    assert helper._auto_speed_up(88) == 88
+  helper.nRoadLimitSpeed = 80
+  assert helper._auto_speed_up(88) == 88
+  assert helper._road_speed_drop_count == 0
+
+  # Non-negative offset wins over safety factor, even with AutoSpeedUptoRoadSpeedLimit=0.
+  helper = make_auto_speed_helper(0., 1.0, 80, 60, enabled=True, offset=5, safety_factor=1.1)
+  for _ in range(149):
+    assert helper._auto_speed_up(88) == 88
+  assert helper._auto_speed_up(88) == pytest.approx(65.0)
 
 
 def test_road_speed_follow_mode_stays_off_without_auto_speed_up():
@@ -1054,6 +1092,123 @@ def test_resume_engage_ignores_a_stale_road_limit(live, expected):
   helper.v_ego_kph_set = 0
   helper.autoRoadSpeedOnEngage, helper.nRoadLimitSpeed, helper._road_limit_live = True, 50, live
   assert helper._update_cruise_buttons(CS, CC, 80) == expected
+
+
+@pytest.mark.parametrize("ev4,expected", [(False, 1), (True, 2)])
+@pytest.mark.parametrize("hold", [False, True])
+def test_ev4_only_tags_accepted_brake_release_actions(ev4, expected, hold):
+  helper, cs, cc = make_paddle_stop_helper(0. if hold else 10.)
+  cc.enabled = False
+  helper.ev4_lateral_lock = object() if ev4 else None
+  cs.canValid, cs.standstill = True, hold
+  helper._brake_pressed_count = -1
+  helper._soft_hold_active = int(hold)
+  helper.soft_hold_on_cancel = False
+  helper.params = SimpleNamespace(get_bool=lambda _: False)
+  helper.v_cruise_kph = 60.
+  helper.aTarget = 0.
+  helper.desiredSpeed = 80.
+  helper._update_cruise_state(cs, cc, 60.)
+  assert helper._activate_cruise == expected
+  assert helper._soft_hold_active == (2 if hold else 0)
+  helper._activate_cruise = 0
+  helper.autoCruiseControl = 0
+  helper._update_cruise_state(cs, cc, 60.)
+  assert not helper._activate_cruise
+
+
+def ev4_soft_hold_case():
+  helper, cs, cc = make_paddle_stop_helper(0., x_state=3, d_rel=5.)
+  helper.ev4_lateral_lock = object()
+  helper.CP = SimpleNamespace(pcmCruise=False)
+  helper.params = SimpleNamespace(get_bool=lambda _: False)
+  helper._soft_hold_count, helper.soft_hold_on_cancel = 0, False
+  helper.enabled_last, helper.v_cruise_kph = False, 60.
+  helper.aTarget, helper.desiredSpeed = 0., 80.
+  cs.gearShifter, cs.cruiseState.available = car.CarState.GearShifter.drive, True
+  cs.standstill, cs.canValid, cs.brakePressed, cc.enabled = True, True, True, False
+  cs.wheelSpeeds.fl = .05
+  for _ in range(61):
+    helper._prepare_brake_gas(cs, cc)
+  assert helper._soft_hold_active == 1
+  return helper, cs, cc
+
+
+@pytest.mark.parametrize("field,value", [
+  ("fl", .086806), ("fr", .060764), ("rl", -.052083), ("rr", float("nan")),
+  ("vEgoRaw", .052083), ("vEgo", float("inf")), ("canTimeout", True), ("canValid", False),
+  ("standstill", False), ("gasPressed", True), ("parkingBrake", True), ("brakeHoldActive", True),
+  ("gearShifter", car.CarState.GearShifter.reverse),
+])
+@pytest.mark.parametrize("on_release", [False, True])
+def test_ev4_soft_hold_requires_continuous_stop_through_release(field, value, on_release):
+  helper, cs, cc = ev4_soft_hold_case()
+  setattr(cs.wheelSpeeds if field in ("fl", "fr", "rl", "rr") else cs, field, value)
+  cs.brakePressed = not on_release
+  helper._prepare_brake_gas(cs, cc)
+  assert (helper._soft_hold_active, helper._soft_hold_count) == (0, 0)
+  if on_release:
+    helper._update_cruise_state(cs, cc, 60.)
+    assert helper._activate_cruise == (-1 if field == "gasPressed" else 0)
+
+
+def test_ev4_soft_hold_restarts_confirmation_after_creep_and_keeps_engaged_hold():
+  helper, cs, cc = ev4_soft_hold_case()
+  cs.wheelSpeeds.fr = .060764
+  helper._prepare_brake_gas(cs, cc)
+  cs.wheelSpeeds.fr = 0.
+  for _ in range(60):
+    helper._prepare_brake_gas(cs, cc)
+    assert helper._soft_hold_active == 0
+  helper._prepare_brake_gas(cs, cc)
+  assert helper._soft_hold_active == 1
+  cs.brakePressed = False
+  helper._prepare_brake_gas(cs, cc)
+  helper._update_cruise_state(cs, cc, 60.)
+  assert (helper._activate_cruise, helper._soft_hold_active) == (2, 2)
+  cs.wheelSpeeds.rr = .08
+  helper._prepare_brake_gas(cs, cc)
+  assert helper._soft_hold_active == 2
+
+
+def test_ev4_rejected_hold_cannot_turn_into_moving_resume_on_the_same_edge():
+  helper, cs, cc = ev4_soft_hold_case()
+  cs.vEgo, cs.standstill, cs.brakePressed = .4, False, False
+  helper.v_ego_kph_set = 1
+  helper._prepare_brake_gas(cs, cc)
+  helper._update_cruise_state(cs, cc, 60.)
+  assert (helper._soft_hold_active, helper._activate_cruise) == (0, 0)
+
+
+def test_ev4_missing_wheels_do_not_confirm_standstill():
+  helper, _, cc = ev4_soft_hold_case()
+  cs = car.CarState(gearShifter="drive", canValid=True, standstill=True, brakePressed=True, cruiseState={"available": True})
+  helper._prepare_brake_gas(cs, cc)
+  assert (helper._soft_hold_active, helper._soft_hold_count) == (0, 0)
+
+
+@pytest.mark.parametrize("ev4,standstill,can_valid,v_ego,expected", [
+  (False, False, True, 10., 1),
+  (False, True, False, 0., 1),
+  (True, False, True, 10., 3),
+  (True, False, True, 0.2, 0),
+  (True, True, True, 10., 0),
+  (True, False, False, 10., 0),
+])
+def test_ev4_gas_tok_tags_moving_valid_resume_only(ev4, standstill, can_valid, v_ego, expected):
+  helper, cs, cc = make_paddle_stop_helper(v_ego)
+  cc.enabled = False
+  helper.ev4_lateral_lock = object() if ev4 else None
+  cs.canValid, cs.canTimeout, cs.standstill, cs.brakePressed = can_valid, False, standstill, False
+  helper.disengage_on_accelerator = False
+  helper._gas_tok = True
+  helper._gas_pressed_count = -1
+  helper.params = SimpleNamespace(get_bool=lambda _: False)
+  helper.v_cruise_kph = 50.
+  helper.aTarget = 0.
+  helper.desiredSpeed = 80.
+  helper._update_cruise_state(cs, cc, 50.)
+  assert helper._activate_cruise == expected
 
 
 @pytest.mark.parametrize("mode", [1, 2])

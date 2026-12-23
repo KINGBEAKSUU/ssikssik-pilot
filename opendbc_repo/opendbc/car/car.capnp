@@ -363,8 +363,15 @@ struct CarState {
   parallaxAutoState @174 :UInt8; # 0 idle, 1 section, 2 off, 3 crossing, 4 curve, 5 stopped lead, 6 ready
 
   vehicleNaviRoadLimit @175 :Float32 = -1; # EV4 fresh HDA limit before camera overlays, km/h. 0 unavailable, -1 legacy source.
+  ev4RearDisplayActive @176 :Bool; # fresh camera-bus 0x1E0 HDA_CntrlModSta > 0 and 0x1EA rear display slots active
 
-  vehicleNaviExpresswayMainline @176 :Bool; # Fresh controlled-access road class with non-ramp LinkClass 5
+  vehicleNaviExpresswayMainline @177 :Bool; # Fresh controlled-access road class with non-ramp LinkClass 5
+
+  ev4RearObjectClear @178 :UInt8; # HDA off, validated ECAN object window. Left=1, right=2, unavailable=0.
+
+  # Observation only, never a gap mask. HDA-off left pass, 0 unavailable, 1 stale,
+  # 2 ECAN corner, 3 OEM BSD, 4 tracking/occupancy, 5 waiting for alignment only, 6 aligned clear.
+  ev4RearDiagnostic @179 :UInt8;
 
   struct StockHudLanes {
     receivedMonoTime @0 :UInt64;

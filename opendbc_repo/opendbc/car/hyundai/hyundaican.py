@@ -1,6 +1,7 @@
 import copy
 from opendbc.car.crc import CRC8J1850, mk_crc8_fun
-from opendbc.car.hyundai.values import CAR, HyundaiFlags
+from opendbc.car.hyundai.scalar import clip_float
+from opendbc.car.hyundai.values import CAR, CarControllerParams, HyundaiFlags
 
 hyundai_checksum = mk_crc8_fun(CRC8J1850, init_crc=0xFD, xor_out=0xDF)
 
@@ -187,9 +188,10 @@ def create_acc_commands_scc(packer, enabled, accel, jerk, idx, hud_control, set_
   if long_enabled:
     if jerk.ssikssik_cruise == 1:
       long_enabled = False
-      accel = -0.5
+      accel = 0.0
     elif jerk.ssikssik_cruise == 2:
-      accel = jerk.ssikssik_cruise_accel
+      # This substitute is selected after the controller's normal acceleration clamp.
+      accel = clip_float(jerk.ssikssik_cruise_accel, CarControllerParams.CLASSIC_ACCEL_MIN, CarControllerParams.CLASSIC_ACCEL_MAX)
 
   if long_enabled:
     scc12_acc_mode = 2 if long_override else 1
@@ -223,11 +225,14 @@ def create_acc_commands_scc(packer, enabled, accel, jerk, idx, hud_control, set_
     commands.append(packer.make_can_msg("SCC11", 0, values))
 
   if CS.scc12 is not None:
+    scc12_inactive_or_override = scc12_acc_mode in (0, 2)
+    scc12_accel = 0.0 if scc12_inactive_or_override else accel
+    scc12_stop_req = 0 if scc12_inactive_or_override else stop_req
     values = copy.copy(CS.scc12)
     values["ACCMode"] = scc12_acc_mode #2 if enabled and long_override else 1 if long_enabled else 0
-    values["StopReq"] = stop_req
-    values["aReqRaw"] = accel
-    values["aReqValue"] = accel
+    values["StopReq"] = scc12_stop_req
+    values["aReqRaw"] = scc12_accel
+    values["aReqValue"] = scc12_accel
     values["ACCFailInfo"] = 0
 
     #values["DESIRED_DIST"] = CS.out.vEgo * 1.0 + 4.0  # TF: 1.0 + STOPDISTANCE 4.0 m로 가정함.
@@ -322,11 +327,14 @@ def create_acc_commands(packer, enabled, accel, jerk, idx, hud_control, set_spee
     }
   commands.append(packer.make_can_msg("SCC11", 0, scc11_values))
 
+  scc12_inactive_or_override = scc12_acc_mode in (0, 2)
+  scc12_accel = 0.0 if scc12_inactive_or_override else accel
+  scc12_stop_req = 0 if scc12_inactive_or_override else stop_req
   scc12_values = {
     "ACCMode": scc12_acc_mode,
-    "StopReq": stop_req,
-    "aReqRaw": 0 if stop_req > 0 else accel,
-    "aReqValue": accel,  # stock ramps up and down respecting jerk limit until it reaches aReqRaw
+    "StopReq": scc12_stop_req,
+    "aReqRaw": 0 if scc12_stop_req > 0 else scc12_accel,
+    "aReqValue": scc12_accel,  # stock ramps up and down respecting jerk limit until it reaches aReqRaw
     #"DESIRED_DIST": CS.out.vEgo * 1.0 + 4.0,
     "CR_VSM_Alive": idx % 0xF,
   }

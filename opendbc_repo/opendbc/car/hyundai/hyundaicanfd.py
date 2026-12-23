@@ -520,10 +520,25 @@ def _apply_scc_lead(values, radar_state, model_v2=None, hud_lateral=None):
     values["HUD_LEAD_INFO"] = 1 if lead.vRel > 0.3 else 2
 
 
+GAS_TOK_MAX_TICKS = 40  # 0.40 s at 100 Hz, matching cruise.py _gas_tok_timer
+GAS_TOK_RECOVERY_TICKS = 40  # 0.40 s window for ACCMode 1 to resume after release
+GAS_TOK_RECOVERY_JERK_UPPER = 5.0  # CANFD_JERK_LIMIT_MAX
+
+
 class Ev4Pedals:
   def __init__(self):
     self.brake_pending = False
     self.release_ticks = 0
+    self.gas_ticks = 0
+    self.last_active_value = 0.0
+    self.recovery_cap = 0.0
+    self.recovery_ticks = 0
+
+  def clear_gas_tok(self):
+    self.gas_ticks = 0
+    self.last_active_value = 0.0
+    self.recovery_cap = 0.0
+    self.recovery_ticks = 0
 
   def observe(self, out):
     # Observe at 100 Hz, including the tick between 50 Hz SCC packets.
@@ -531,10 +546,48 @@ class Ev4Pedals:
     # Leave low-speed stop and departure control unchanged.
     if self.brake_pending or out.brakePressed or not out.canValid or out.canTimeout or not out.vEgo > 5.0:
       self.release_ticks = 0
+      self.clear_gas_tok()
     elif out.gasPressed:
+      if self.gas_ticks == 0:
+        self.recovery_cap = max(self.last_active_value, self.recovery_cap) if self.recovery_ticks > 0 else self.last_active_value
+        self.recovery_ticks = 0
+      self.gas_ticks = min(self.gas_ticks + 1, GAS_TOK_MAX_TICKS + 1)
+      if self.gas_ticks > GAS_TOK_MAX_TICKS:
+        self.last_active_value = 0.0
+        self.recovery_cap = 0.0
       self.release_ticks = 20  # Allow up to 200 ms for re-engagement.
     else:
+      if 0 < self.gas_ticks <= GAS_TOK_MAX_TICKS and self.recovery_cap > 0.0:
+        self.recovery_ticks = GAS_TOK_RECOVERY_TICKS
+      else:
+        self.recovery_ticks = max(0, self.recovery_ticks - 1)
+        if self.recovery_ticks == 0:
+          self.recovery_cap = 0.0
+      self.gas_ticks = 0
       self.release_ticks = max(0, self.release_ticks - 1)
+
+  def gas_tok_resume(self, previous, accel, jerk_u):
+    # After a brief (<0.40 s) gas-tok tap while actively accelerating, resume at
+    # min(pre_tap_value, accel) instead of crawling up from 0.0 at 1.0 m/s^3.
+    # Never raise demand above the pre-tap output or planner target, and never delay braking.
+    if not (math.isfinite(previous) and math.isfinite(accel) and math.isfinite(self.recovery_cap)):
+      self.clear_gas_tok()
+      return None, jerk_u
+    if self.recovery_ticks <= 0 or self.recovery_cap <= 0.0:
+      return None, jerk_u
+    cap = self.recovery_cap
+    self.recovery_cap = 0.0
+    self.recovery_ticks = 0
+    if accel <= 0.0:
+      self.last_active_value = 0.0
+      return None, jerk_u
+    target = min(cap, accel)
+    if previous < target:
+      return target, max(jerk_u, GAS_TOK_RECOVERY_JERK_UPPER)
+    return None, jerk_u
+
+  def record_active(self, value):
+    self.last_active_value = value if math.isfinite(value) and value > 0.0 else 0.0
 
   def limit_raw(self, raw, value):
     # Only trim positive demand. Never delay braking or raise either request.
@@ -545,24 +598,42 @@ class Ev4Pedals:
 
 
 def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopping, gas_override, set_speed, hud_control, hyundai_jerk, CS,
-                            stop_controller=None, hud_lateral=None, *, ev4_pedals=None, smooth_lead_stop=False):
+                            stop_controller=None, hud_lateral=None, *, ev4_pedals=None, smooth_lead_stop=False,
+                            ev4_alt2=False, ev4_keep_on_gas=True, panda_controls_allowed=None):
 
   if stop_controller is not None:
     stop_controller.stop_object_active = False
   if CS.scc_control is None:
     if stop_controller is not None:
       stop_controller.reset()
+    if ev4_pedals is not None:
+      ev4_pedals.clear_gas_tok()
     return None, accel_value_last
   interlock_active = longitudinal_interlock_active(CS)
   if ev4_pedals is not None:
     interlock_active |= ev4_pedals.brake_pending
     ev4_pedals.brake_pending = False
-    gas_override = gas_override or CS.out.gasPressed
-  soft_hold_active = CS.softHoldActive > 0 and CS.out.cruiseState.available
-  acc_control_enabled = (enabled or soft_hold_active) and CS.out.cruiseState.available and CS.paddle_button_prev == 0 and getattr(CS, "paddle_hold_frames", 0) == 0 and not interlock_active
+  gas_pressed = bool(getattr(CS.out, "gasPressed", False))
+  brake_pressed = bool(getattr(CS.out, "brakePressed", False))
+  regen_braking = bool(getattr(CS.out, "regenBraking", False))
+  can_valid = bool(getattr(CS.out, "canValid", True))
+  can_timeout = bool(getattr(CS.out, "canTimeout", False))
+  in_drive = str(getattr(CS.out, "gearShifter", "drive")) == "drive"
+  ev4_ready = (not ev4_alt2) or (
+    can_valid and not can_timeout and in_drive and not brake_pressed and
+    not regen_braking and (ev4_keep_on_gas or not gas_pressed) and
+    (panda_controls_allowed is None or bool(panda_controls_allowed))
+  )
+  soft_hold_active = CS.softHoldActive > 0 and CS.out.cruiseState.available and not gas_pressed
+  acc_control_enabled = (
+    (enabled or soft_hold_active) and CS.out.cruiseState.available and
+    CS.paddle_button_prev == 0 and getattr(CS, "paddle_hold_frames", 0) == 0 and
+    not interlock_active and ev4_ready
+  )
   enabled = acc_control_enabled
+  effective_gas_override = bool(gas_override or (gas_pressed and enabled))
 
-  acc_mode = 0 if not enabled else (2 if gas_override else 1)
+  acc_mode = 0 if not enabled else (2 if effective_gas_override else 1)
   previous_value = accel_value_last
 
   if hyundai_jerk.ssikssik_cruise == 1:
@@ -575,19 +646,28 @@ def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopp
 
   jerk_u = SCC_STOP_JERK_UPPER if stopping or soft_hold_active else hyundai_jerk.jerk_u
   jerk_l = hyundai_jerk.jerk_l
-  if not enabled or gas_override:
+  if not enabled or effective_gas_override:
     a_val, a_raw = 0, 0
+    if ev4_pedals is not None and (not enabled or stopping or soft_hold_active or hyundai_jerk.ssikssik_cruise):
+      ev4_pedals.clear_gas_tok()
   else:
     a_raw = accel
-    a_val = apply_accel_jerk_limit(a_raw, accel_value_last, jerk_u, jerk_l)
+    restored = None
+    if ev4_pedals is not None:
+      if stopping or soft_hold_active or hyundai_jerk.ssikssik_cruise:
+        ev4_pedals.clear_gas_tok()
+      else:
+        restored, jerk_u = ev4_pedals.gas_tok_resume(accel_value_last, a_raw, jerk_u)
+    a_val = restored if restored is not None else apply_accel_jerk_limit(a_raw, accel_value_last, jerk_u, jerk_l)
     if ev4_pedals is not None and not (stopping or soft_hold_active or hyundai_jerk.ssikssik_cruise):
       a_raw = ev4_pedals.limit_raw(a_raw, a_val)
+      ev4_pedals.record_active(a_val)
 
   values = copy.copy(CS.scc_control)
   rx_counter = values.pop("COUNTER", None)
   values["ACCMode"] = acc_mode
   values["MainMode_ACC"] = 1
-  values["StopReq"] = int(acc_control_enabled and not (ev4_pedals is not None and gas_override) and (stopping or soft_hold_active))
+  values["StopReq"] = 1 if acc_control_enabled and not effective_gas_override and (stopping or soft_hold_active) else 0  # 1: Stop control is required, 2: Not used, 3: Error Indicator
   values["aReqValue"] = a_val
   values["aReqRaw"] = a_raw
   values["VSetDis"] = set_speed
@@ -643,21 +723,23 @@ def create_acc_control(packer, CAN, enabled, accel_last, accel, stopping, gas_ov
                        stop_controller=None, accel_value_last=None, *, smooth_lead_stop=False):
 
   interlock_active = longitudinal_interlock_active(CS)
-  soft_hold_active = CS.softHoldActive > 0 and CS.out.cruiseState.available
+  gas_pressed = bool(getattr(CS.out, "gasPressed", False))
+  soft_hold_active = CS.softHoldActive > 0 and CS.out.cruiseState.available and not gas_pressed
   acc_control_enabled = (enabled or soft_hold_active) and CS.out.cruiseState.available and not interlock_active
   enabled = acc_control_enabled
+  effective_gas_override = bool(gas_override or (gas_pressed and enabled))
   jerk = 5
   jn = jerk / 50
-  if not enabled or gas_override:
+  if not enabled or effective_gas_override:
     a_val, a_raw = 0, 0
   else:
     a_raw = accel
     a_val = np.clip(accel, accel_last - jn, accel_last + jn)
 
   values = {
-    "ACCMode": 0 if not enabled else (2 if gas_override else 1),
+    "ACCMode": 0 if not enabled else (2 if effective_gas_override else 1),
     "MainMode_ACC": 1,
-    "StopReq": 1 if acc_control_enabled and (stopping or soft_hold_active) else 0,
+    "StopReq": 1 if acc_control_enabled and not effective_gas_override and (stopping or soft_hold_active) else 0,
     "aReqValue": a_val,
     "aReqRaw": a_raw,
     "VSetDis": set_speed,

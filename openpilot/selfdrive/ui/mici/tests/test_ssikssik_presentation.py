@@ -447,7 +447,7 @@ def test_guidance_scales_distance_and_unit_together(monkeypatch, meters, metric,
 def test_guidance_arrow_stays_inside_the_top_row(monkeypatch, kind, modifier):
   lines = Mock()
   monkeypatch.setattr(rl, "draw_line_ex", lines)
-  monkeypatch.setattr(rl, "draw_circle_v", Mock())
+  monkeypatch.setattr(rl, "draw_poly", Mock())
   navigation._draw_arrow(32, 30, kind, modifier)
   assert lines.called
   for call in lines.call_args_list:

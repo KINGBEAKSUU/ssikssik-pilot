@@ -19,12 +19,13 @@ from opendbc.car.car_helpers import interfaces
 from opendbc.car.vehicle_model import VehicleModel
 from openpilot.selfdrive.controls.lib.ev4_recovery import Ev4Recovery
 from opendbc.car.hyundai.stop_object import signal_stop_object_requested
-from opendbc.car.hyundai.values import HyundaiExtFlags
+from opendbc.car.hyundai.values import HyundaiExtFlags, HyundaiSafetyFlags
+from opendbc.safety import ALTERNATIVE_EXPERIENCE
 from opendbc.car.volkswagen.values import MEB_CURVATURE_PID_KP, MEB_CURVATURE_PID_KI, MEB_CURVATURE_PID_KF, MEB_CURVATURE_MAX
 
 from openpilot.selfdrive.car.voice_indicator import set_lane_change_blinkers
 from openpilot.selfdrive.controls.lib.drive_helpers import (
-  CameraOffsetCorrector, ClampSteerCorrector, EntryLeadCorrector,
+  CameraOffsetCorrector, ClampSteerCorrector,
   clip_curvature, is_volkswagen_meb, laneless_curvature_smooth_tau, read_lat_accel_limits,
 )
 from openpilot.selfdrive.controls.lib.latcontrol import LatControl, MIN_LATERAL_CONTROL_SPEED
@@ -43,7 +44,6 @@ from openpilot.common.realtime import DT_CTRL, DT_MDL
 from openpilot.selfdrive.modeld.constants import ModelConstants
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N
 from openpilot.selfdrive.controls.lib.early_route_turn import EarlyRouteTurn
-from openpilot.selfdrive.controls.lib.high_speed_curve import HighSpeedCurve
 from openpilot.selfdrive.controls.lib.narrow_curve import NarrowCurveEntry
 from openpilot.selfdrive.modeld.modeld import LAT_SMOOTH_SECONDS
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
@@ -67,6 +67,15 @@ def lateral_control_allowed(selfdrive_active: bool, always_lateral: bool, lat_en
           ((standstill and steer_at_standstill) or (not standstill and not below_min_speed)))
 
 
+def ev4_always_lateral_config(cp) -> tuple[bool, bool] | None:
+  if cp.carFingerprint == "KIA_EV4" and cp.safetyConfigs:
+    safety = cp.safetyConfigs[-1]
+    mask = HyundaiSafetyFlags.CANFD_EV4_ALT2 | HyundaiSafetyFlags.CANFD_EV4_ALWAYS_LATERAL
+    if safety.safetyModel == car.CarParams.SafetyModel.hyundaiCanfd and safety.safetyParam & mask:
+      return safety.safetyParam & mask == mask, bool(cp.alternativeExperience & ALTERNATIVE_EXPERIENCE.DISABLE_DISENGAGE_ON_GAS)
+  return None
+
+
 # Settings read every 100 Hz frame are reused for this long (about 18 reads per
 # frame at ~27 us each on the device). A changed setting applies within this time.
 SETTINGS_CACHE_TTL = 0.1
@@ -80,8 +89,8 @@ class Controls:
     cloudlog.info("controlsd got CarParams")
 
     self.CI = interfaces[self.CP.carFingerprint](self.CP)
+    self.ev4_always_lateral = ev4_always_lateral_config(self.CP)
     self.early_route_turn = EarlyRouteTurn() if self.CP.carFingerprint == "KIA_EV4" else None
-    self.high_speed_curve = HighSpeedCurve() if self.CP.carFingerprint == "KIA_EV4" else None
     self.narrow_curve = NarrowCurveEntry() if self.CP.carFingerprint == "KIA_EV4" else None
     self.physical_blinker_hold = HoldReader(self.CP, self.params)
 
@@ -100,6 +109,7 @@ class Controls:
     self.px_steering = ParallaxSteering()
     self.lateral_startup = LateralStartupGate()
     self.lateral_started = False
+    self.lat_active_last = False
     self.parallax_lat_active = False
 
     # VW MEB(ID.4/ID.5)에서만 사용. infiniteCable2 LatControlCurvature 정확 복제:
@@ -134,8 +144,6 @@ class Controls:
     # 레인리스 조향용 최소거리 클램프 보정기. 레인리스에서는 lateral planner의
     # 경로 클램프가 조향에 닿지 않으므로, 여기서 모델 곡률에 직접 보정한다.
     self.clamp_steer_corrector = ClampSteerCorrector(self.params)
-    # 커브 진입 동안만 미리 꺾는 선행 보정 (LatEntryLead, 기본 0=꺼짐)
-    self.entry_lead_corrector = EntryLeadCorrector(self.params)
     # 레인리스 조향용 카메라 오프셋 보정기. 모델 경로 기준으로 차를 옆으로
     # 일정량 밀어준다. 차선을 보지 않으므로 차선이 0개/1개여도 동작하고,
     # (왼쪽 차선만 보임) 또는 (제일 왼쪽 차선)일 때만 작동한다.
@@ -198,13 +206,24 @@ class Controls:
     # Read directly: the Tesla three-finger gesture toggles this from selfdrived,
     # and turning it off must release steering on the next frame.
     lateral_enabled = driving_gear and getattr(self.params, "raw", self.params).get_bool("AlwaysLateral")
+    # The live switch can withdraw the startup permission, never add it.
+    active = self.sm['selfdriveState'].active
+    if getattr(self, "ev4_always_lateral", None) is not None:
+      permitted, keep_on_gas = self.ev4_always_lateral
+      # Brake cancels cruise even if selfdriveState still reports active for a frame.
+      # Only an existing AlwaysLateral request may continue through braking.
+      if CS.brakePressed:
+        active = False
+        lateral_enabled = lateral_enabled and self.lat_active_last
+      lateral_enabled = (lateral_enabled and permitted and CS.gearShifter == gear.drive and CS.canValid and
+                         not CS.canTimeout and not CS.regenBraking and (keep_on_gas or not CS.gasPressed))
     #self.soft_hold_active = CS.softHoldActive #car.OnroadEvent.EventName.softHold in [e.name for e in self.sm['onroadEvents']]
 
     # Check which actuators can be enabled
     below_min_speed = abs(CS.vEgo) <= max(self.CP.minSteerSpeed, MIN_LATERAL_CONTROL_SPEED)
     # This Tesla engagement change must not relax other brands' speed gates.
     steer_at_standstill = self.CP.brand == "tesla" and self.CP.steerAtStandstill
-    CC.latActive = lateral_control_allowed(self.sm['selfdriveState'].active, lateral_enabled, CS.latEnabled,
+    CC.latActive = lateral_control_allowed(active, lateral_enabled, CS.latEnabled,
                                            CS.steerFaultTemporary, CS.steerFaultPermanent, below_min_speed,
                                            CS.standstill, steer_at_standstill)
     CC.latActive = self.ssikssik_controls.lat_suspend_control(CS, CC.latActive)
@@ -221,6 +240,7 @@ class Controls:
     if getattr(self.params, "raw", self.params).get_bool("ImpactDashcamReboot"):
       CC.enabled = CC.latActive = CC.longActive = False
 
+    self.lat_active_last = CC.latActive
     actuators = CC.actuators
 
     set_lane_change_blinkers(CC, model_v2.meta)
@@ -279,12 +299,10 @@ class Controls:
       alpha = 1 - np.exp(-DT_CTRL / tau) if tau > 0 else 1
       return alpha * val + (1 - alpha) * prev_val
 
-    eligible = False
-    entry_weight = 0.
     model_curvature = model_v2.action.desiredCurvature
     now, fresh = 0., False
     self.path_clamp_ns = 0
-    if self.early_route_turn is not None or self.narrow_curve is not None or self.high_speed_curve is not None:
+    if self.early_route_turn is not None or self.narrow_curve is not None:
       now = time.monotonic()
       fresh = all(self.sm.valid[k] and 0 <= now - self.sm.recv_time[k] < 0.25
                   for k in ('carState', 'modelV2', 'radarState', 'carrotMan'))
@@ -323,16 +341,14 @@ class Controls:
       offset_kappa = self.camera_offset_corrector.update(model_v2, CS.vEgo, lane_changing)
       target_curvature = model_curvature + clamp_kappa + offset_kappa
       laneless_tau = laneless_curvature_smooth_tau(CS.vEgo, target_curvature, self.desired_curvature)
-      if self.narrow_curve is not None or self.high_speed_curve is not None:
+      if self.narrow_curve is not None:
         eligible = (fresh and self.sm.valid['lateralPlan'] and 0 <= now - self.sm.recv_time['lateralPlan'] < .25 and
                     not lane_changing and not (clamp_kappa or offset_kappa) and
                     model_curvature == model_v2.action.desiredCurvature)
-      if self.narrow_curve is not None:
-        weight = self.narrow_curve.update(CS, model_v2, self.sm['radarState'], self.sm['carrotMan'], now, eligible)
+        self.narrow_curve.update(CS, model_v2, self.sm['radarState'], self.sm['carrotMan'], now, eligible)
         # Slow only a same-direction increase. Keep the original steady target,
         # sign changes, unwinding and downstream acceleration/jerk limits.
         growing = self.desired_curvature * target_curvature > 0. and abs(self.desired_curvature) < abs(target_curvature)
-        entry_weight = weight if growing else 0.
         laneless_tau += .12 * self.narrow_curve.smoothing_weight(growing, DT_CTRL)
       new_desired_curvature = smooth_value(target_curvature, self.desired_curvature, laneless_tau)
 
@@ -346,21 +362,6 @@ class Controls:
                                                                 lat_accel_low, lat_accel_high, lat_jerk)
 
     actuators.curvature = float(self.desired_curvature)
-
-    # 진입 선행: |목표 곡률|이 커지는 동안만 LaC 입력 곡률에 더한다 (목표 곡률 상태와 로그는 그대로).
-    # 차선변경·깜빡이·핸들 개입 중에는 끄고, MEB 곡률 PID 경로에는 적용하지 않는다.
-    entry_suppress = (CS.steeringPressed or CS.leftBlinker or CS.rightBlinker
-                      or model_v2.meta.desire != log.Desire.none
-                      or model_v2.meta.laneChangeState != log.LaneChangeState.off)
-    entry_lead = self.entry_lead_corrector.update(self.desired_curvature, CS.vEgo,
-                                                  CC.latActive and not self.is_vw_meb and not parallax_lat, entry_suppress)
-    if self.narrow_curve is not None:
-      entry_lead = self.narrow_curve.scale_lead(entry_lead, entry_weight, CS.vEgo, DT_CTRL)
-
-    if self.high_speed_curve is not None:
-      entry_lead += self.high_speed_curve.update(
-        CS, model_v2, now, eligible and self.entry_lead_corrector.lead_time > 0. and not curvature_limited,
-        self.desired_curvature, entry_lead, lp.roll, (lat_accel_low, lat_accel_high, lat_jerk))
 
     # VW MEB 폐루프 곡률 보정 = infiniteCable2 LatControlCurvature.update() 정확 복제.
     # carrot엔 곡률 전용 횡제어기가 없어 모델 목표곡률을 open-loop로 보내면 EPS가 명령만큼 안 꺾여
@@ -394,7 +395,7 @@ class Controls:
     # 주의: MEB는 위 곡률 PID가 실제 조향을 만들고, 아래 LaC(LatControlAngle)와 lac_log는
     # 파이프라인 형식 유지를 위한 더미임 (로그의 angleState는 실제 제어 상태가 아님).
     steer, steeringAngleDeg, lac_log = self.LaC.update(CC.latActive, CS, self.VM, lp,
-                                                       self.steer_limited_by_safety, self.desired_curvature + entry_lead,
+                                                       self.steer_limited_by_safety, self.desired_curvature,
                                                        CC, curvature_limited,
                                                        model_data=self.sm['modelV2'])
     actuators.torque = float(steer)

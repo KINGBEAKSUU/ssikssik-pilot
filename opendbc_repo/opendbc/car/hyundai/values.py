@@ -8,7 +8,7 @@ import numpy as np
 from opendbc.car import Bus, CarSpecs, DbcDict, PlatformConfig, Platforms, uds, AngleSteeringLimits
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.structs import CarParams
-from opendbc.car.docs_definitions import CarFootnote, CarHarness, CarDocs, CarParts, Column
+from opendbc.car.docs_definitions import CarFootnote, CarHarness, CarDocs, CarParts, Column, SupportType
 from opendbc.car.fw_query_definitions import FwQueryConfig, Request, p16
 from opendbc.car.hyundai.pedal_interceptor import RAY_PEDAL_INTERCEPTOR_PARAMS
 from opendbc.car.pedal_interceptor import PedalInterceptorParams
@@ -17,6 +17,8 @@ Ecu = CarParams.Ecu
 
 
 class CarControllerParams:
+  CLASSIC_ACCEL_MIN = -4.0
+  CLASSIC_ACCEL_MAX = 2.5
   ACCEL_MIN = -4.0 # m/s
   ACCEL_MAX = 2.5 # m/s
   ANGLE_LIMITS: AngleSteeringLimits = AngleSteeringLimits(
@@ -76,6 +78,21 @@ class CarControllerParams:
     else:
       self.STEER_MAX = 409
 
+    self.apply_classic_limits(CP.flags)
+
+  def apply_classic_limits(self, flags):
+    # Keep CustomSteer and lane-change settings within classic Panda safety bounds (512/10/10; ALT_LIMITS_2 170/2/3).
+    if flags & HyundaiFlags.CANFD:
+      return
+    if flags & HyundaiFlags.ALT_LIMITS_2:
+      self.STEER_MAX = min(self.STEER_MAX, 170)
+      self.STEER_DELTA_UP = min(self.STEER_DELTA_UP, 2)
+      self.STEER_DELTA_DOWN = min(self.STEER_DELTA_DOWN, 3)
+    else:
+      self.STEER_MAX = min(self.STEER_MAX, 512)
+      self.STEER_DELTA_UP = min(self.STEER_DELTA_UP, 10)
+      self.STEER_DELTA_DOWN = min(self.STEER_DELTA_DOWN, 10)
+
 
 class HyundaiSafetyFlags(IntFlag):
   EV_GAS = 1
@@ -97,6 +114,9 @@ class HyundaiSafetyFlags(IntFlag):
   CANFD_BLINKER_KICK = 0
   PEDAL_INTERCEPTOR = 8192
   PEDAL_INTERCEPTOR_RAY = 16384
+  # The pedal flags above belong to the classic CAN safety model only.
+  CANFD_EV4_ALT2 = 8192
+  CANFD_EV4_ALWAYS_LATERAL = 16384
 
 
 class HyundaiFlags(IntFlag):
@@ -548,6 +568,11 @@ class CAR(Platforms):
     # mass: https://carprices.ae/brands/kia/2023/k8/1.6-turbo-hybrid, steerRatio: guesstimate from K5 platform
     CarSpecs(mass=1630, wheelbase=2.895, steerRatio=13.27)
   )
+  # Manual selection only. Do not inherit firmware matches from the original K8.
+  KIA_K8_HEV_PE = KIA_K8_HEV_1ST_GEN.override(car_docs=[
+    HyundaiCarDocs("Kia K8 Hybrid PE (with HDA II) 2026", "Highway Driving Assist II", car_parts=CarParts.common([CarHarness.hyundai_q]),
+                   support_type=SupportType.COMMUNITY, support_link="#community"),
+  ])
   KIA_NIRO_EV = HyundaiPlatformConfig(
     [
       HyundaiCarDocs("Kia Niro EV 2019", "All", video="https://www.youtube.com/watch?v=lT7zcG6ZpGo", car_parts=CarParts.common([CarHarness.hyundai_h])),
@@ -955,7 +980,7 @@ def match_fw_to_car_fuzzy(live_fw_versions, vin, offline_fw_versions) -> set[str
       valid_found_ecus.add(addr)
 
     # If all live ECUs pass all checks for candidate, add it as a match
-    if valid_expected_ecus.issubset(valid_found_ecus):
+    if valid_expected_ecus and valid_expected_ecus.issubset(valid_found_ecus):
       candidates.add(candidate)
 
   return candidates - fuzzy_platform_blacklist

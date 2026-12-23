@@ -213,6 +213,18 @@ class MainlineExit:
     return self.dashed_samples >= 5 and self.dashed_since is not None and self.stamp - self.dashed_since >= ATC_DASHED_CONFIRM_S
 
 
+def _ev4_rear_gap_clear(distance: float, display_active: bool, receded_out: bool, object_clear: bool = False) -> bool:
+  if not math.isfinite(distance) or distance < 0.0:
+    return False
+  if distance == 0.0:
+    return bool(display_active or object_clear)
+  if distance < AUTO_OVERTAKE_RETURN_CORNER_REAR_M:
+    return False
+  if distance < SIDE_REAR_FAR_MIN_DIST:
+    return True
+  return bool(display_active and receded_out)
+
+
 class DesireHelper:
   def __init__(self, tesla_auto_signals=False, boundary_indicator_supported=False, *, fingerprint='', native_voice_signal=False,
                kick_supported=False, has_rear_bsm=False, require_live_bsm=False):
@@ -222,6 +234,9 @@ class DesireHelper:
     self.params = Params()
     # carrot-wip's KickOutput path (CANFD_BLINKER_KICK harness only); modeld does not pass it on this branch, so False
     self.ev4_lane_checks = fingerprint == "KIA_EV4"
+    self.ev4_pass_diagnostic = 0
+    self._diagnostic_clear = 0.
+    self._diagnostic_last = None
     self.ev4_lane_watch = False
     self.ev4_receding_at_start = False
     self.kick_supported = kick_supported
@@ -759,8 +774,11 @@ class DesireHelper:
     if 0.0 < right_front_dist < AUTO_OVERTAKE_RETURN_CORNER_FRONT_M:
       return False
     right_rear_dist = float(getattr(carstate, "rightRearLongDist", 0.0) or 0.0)
-    if self.ev4_lane_checks and check_rear_approach and (not getattr(carstate, "tbtRearInputsAvailable", False) or
-                                                        not AUTO_OVERTAKE_RETURN_CORNER_REAR_M <= right_rear_dist < SIDE_REAR_FAR_MIN_DIST):
+    if self.ev4_lane_checks and check_rear_approach and (
+      not getattr(carstate, "tbtRearInputsAvailable", False)
+      or not _ev4_rear_gap_clear(right_rear_dist, getattr(carstate, "ev4RearDisplayActive", False),
+                                 self.right.rear_far_receded_out, getattr(carstate, "ev4RearObjectClear", 0) in (2, 3))
+    ):
       return False
     if 0.0 < right_rear_dist < AUTO_OVERTAKE_RETURN_CORNER_REAR_M:
       return False
@@ -876,8 +894,20 @@ class DesireHelper:
 
     return True
 
-  def _auto_overtake_left_safe(self, carstate, modeldata, radarState) -> bool:
+  def _auto_overtake_left_safe(self, carstate, modeldata, radarState, *, passing=True) -> bool:
     """Confirm the target lane is clear before an automatic overtake."""
+    left_rear_dist = float(getattr(carstate, "leftRearLongDist", 0.0) or 0.0)
+    # HDA-off object evidence applies only to zero slots on the observed side.
+    # saturated (>=24.85 m) slots clear only on a confirmed receding track while active.
+    if self.ev4_lane_checks and (
+      not getattr(carstate, "tbtRearInputsAvailable", False)
+      or not _ev4_rear_gap_clear(left_rear_dist, getattr(carstate, "ev4RearDisplayActive", False),
+                                 self.left.rear_far_receded_out, passing and getattr(carstate, "ev4RearObjectClear", 0) in (1, 3))
+    ):
+      return False
+    return self._left_traffic_clear(carstate, modeldata, radarState)
+
+  def _left_traffic_clear(self, carstate, modeldata, radarState):
     if not self.left.lane_change_available or not self.left.lane_available:
       return False
     if self.left.lane_line_info_mod not in (0, 5):
@@ -898,10 +928,6 @@ class DesireHelper:
     if 0.0 < left_front_dist < AUTO_OVERTAKE_RETURN_CORNER_FRONT_M:
       return False
     left_rear_dist = float(getattr(carstate, "leftRearLongDist", 0.0) or 0.0)
-    # EV4 display slots: neither an empty slot nor a saturated range proves clearance.
-    if self.ev4_lane_checks and (not getattr(carstate, "tbtRearInputsAvailable", False) or
-                                 not AUTO_OVERTAKE_RETURN_CORNER_REAR_M <= left_rear_dist < SIDE_REAR_FAR_MIN_DIST):
-      return False
     if 0.0 < left_rear_dist < AUTO_OVERTAKE_RETURN_CORNER_REAR_M:
       return False
     if (time.monotonic() < self.auto_overtake_rear_block_until["left"] or self.left.rear_far_blocked or
@@ -1227,6 +1253,9 @@ class DesireHelper:
   def _update_auto_overtake(self, carstate, lateral_active, below_lane_change_speed, trailer_maneuver_blocked,
                             carrotMan, radarState, driver_enabled, stalk_press, remote, driver_st=BLINKER_NONE,
                             modeldata=None, route_blocks_overtake=False, atc_valid=False):
+    previous_diagnostic = self._diagnostic_clear
+    self._diagnostic_clear = 0.
+    self.ev4_pass_diagnostic = 1 if self.ev4_lane_checks else 0
     self.auto_overtake_cooldown = max(0.0, self.auto_overtake_cooldown - DT_MDL)
 
     now = time.monotonic()
@@ -1393,6 +1422,23 @@ class DesireHelper:
     left_clear = self.auto_overtake_left_clear_timer + 1e-6 >= (0.8 if self.ev4_lane_checks else AUTO_OVERTAKE_LEFT_CLEAR_S)
     fast_ready = left_clear and self.auto_overtake_fast_timer + 1e-6 >= AUTO_OVERTAKE_FAST_CONFIRM_S
     slow_ready = left_clear and self.auto_overtake_slow_timer + 1e-6 >= slow_time_s
+    if self.ev4_lane_checks:
+      if fast_ready or slow_ready:
+        self.ev4_pass_diagnostic = 6
+      elif not (slow_candidate or fast_candidate):
+        self.ev4_pass_diagnostic = 2
+      elif self.auto_overtake_left_clear_timer > 0:
+        self.ev4_pass_diagnostic = 4
+      elif (getattr(carstate, "ev4RearDiagnostic", 0) == 5 and getattr(carstate, "ev4RearObjectClear", 0) == 0 and
+            not getattr(carstate, "ev4RearDisplayActive", False) and getattr(carstate, "leftRearLongDist", None) == 0 and
+            getattr(carstate, "tbtRearInputsAvailable", False) and self._left_traffic_clear(carstate, modeldata, radarState)):
+        continuous = self._diagnostic_last is not None and 0 <= now - self._diagnostic_last <= .15
+        self._diagnostic_last = now
+        self._diagnostic_clear = (previous_diagnostic if continuous else 0.) + DT_MDL
+        timed = self.auto_overtake_fast_timer + 1e-6 >= AUTO_OVERTAKE_FAST_CONFIRM_S or self.auto_overtake_slow_timer + 1e-6 >= slow_time_s
+        self.ev4_pass_diagnostic = 5 if self._diagnostic_clear + 1e-6 >= .8 and timed else 4
+      else:
+        self.ev4_pass_diagnostic = 3
     if fast_ready or slow_ready:
       self.ssikssik_lane_change_count = pulse_frames
       self.ssikssik_blinker_state = BLINKER_LEFT
@@ -1793,7 +1839,7 @@ class DesireHelper:
       (cs.leftLaneLine if left else cs.rightLaneLine) in (10, 15) and
       not (cs.leftBlindspotOem if left else cs.rightBlindspotOem) and target_front_clear(radar, left=left) and
       (not left or not self._bus_lane_overtake_status(cs, nav)[0]) and
-      (self._auto_overtake_left_safe(cs, model, radar) if left else self._auto_overtake_return_right_safe(cs, model, radar))
+      (self._auto_overtake_left_safe(cs, model, radar, passing=False) if left else self._auto_overtake_return_right_safe(cs, model, radar))
     )
     if not clear:
       self.second_lane_clear = None
@@ -2678,9 +2724,17 @@ class DesireHelper:
       (not new_automatic_move or atc_side_bsd_clear) and not target_bsd and getattr(carstate, 'tbtRearInputsAvailable', False) and
       target_front_clear(radarState, left=target_left)
     )
-    # Hyundai type 0 is ordinary dashed, type 5 is DLM inner-dashed. Keep the
-    # IC opening separate: white undecided (12) never qualifies as dashed.
-    dashed_observed = (atc_inputs_clear and side.lane_line_info_raw in (10, 15, 30, 35) and
+    # Hyundai type 0 is ordinary dashed, type 5 is DLM inner-dashed. When EV4 stock navi confirms
+    # an interior same-direction right lane (1 <= lane < count < 15), dusk/night 20/25 cannot be
+    # oncoming yellow or a road edge. Keep short-exit openings strictly on white markings (10/15),
+    # and keep highway/city edge lanes and unknown navi lanes blocked.
+    ev4_right_dusk_interior = (
+      ev4_right_interior and not target_left and (
+        (self.atc_pre_lane_move and not atc_controlled) or (atc_controlled and not opening_ns)
+      )
+    )
+    dashed_lines = (10, 15, 20, 25, 30, 35) if ev4_right_dusk_interior else (10, 15, 30, 35)
+    dashed_observed = (atc_inputs_clear and side.lane_line_info_raw in dashed_lines and
                        side.lane_change_available)
     atc_dashed_clear = not hold_atc_lane and dashed_observed
     ramp_clear = (
@@ -2961,8 +3015,14 @@ class DesireHelper:
             self.lane_change_delay = self.laneChangeDelay
 
             # 맨 끝 차선이 아니면, ATC 자동 차선변경 비활성
-            # (비전 끝차로 또는 순정 차로번호 끝차로 확인 시 진출차로 대기 무장)
-            self.auto_lane_change_enable = self._is_last_lane(side) or self._navi_confirms_last_lane(carstate, side)
+            # (순정 차로번호가 내부 차로가 아닌 경우의 비전 끝차로 또는 순정 끝차로 확인 시 진출차로 대기 무장)
+            navi_confirms_interior = atc_nav_count > 0 and (
+              atc_nav_lane > 1 if blinker_state == BLINKER_LEFT else atc_nav_lane < atc_nav_count
+            )
+            self.auto_lane_change_enable = (
+              (self._is_last_lane(side) and not navi_confirms_interior) or
+              self._navi_confirms_last_lane(carstate, side)
+            )
             self.next_lane_change = False
 
         elif self.lane_change_state == LaneChangeState.preLaneChange:
@@ -3009,8 +3069,11 @@ class DesireHelper:
 
             # Arm automatic ATC only after this side has actually become the last lane.
             # Keep it latched so a newly appearing lane can start the maneuver later.
+            navi_confirms_interior = atc_nav_count > 0 and (
+              atc_nav_lane > 1 if blinker_state == BLINKER_LEFT else atc_nav_lane < atc_nav_count
+            )
             if atc_lane_change_only and (
-              self._is_last_lane(side) or
+              (self._is_last_lane(side) and not navi_confirms_interior) or
               (self._navi_confirms_last_lane(carstate, side) and
                not (self.next_lane_change and (side.lane_available_trigger or side.lane_appeared)))
             ):
@@ -3147,7 +3210,9 @@ class DesireHelper:
                   not driver_enabled and not physical_stalk_press and not assistant_direction and not self.ssikssik_lane_change_count and
                   (not self.next_lane_change or self.atc_repeat_crossed) and
                   front_clear is not None and signal.candidate(
-                    carstate, side, blinker_state, now, getattr(carrotMan, 'xDistToTurn', 0.), front_clear, atc_lane_change_only, native_ev4=self.ev4_lane_checks and not self.kick_supported))
+                    carstate, side, blinker_state, now, getattr(carrotMan, 'xDistToTurn', 0.), front_clear, atc_lane_change_only,
+                    native_ev4=self.ev4_lane_checks and not self.kick_supported,
+                    allow_right_dusk=not atc_controlled and ev4_right_interior and not target_left))
                 ready = False
                 if city_signal_checked:
                   feedback = read_json(HOLD_PATH, {}) if pending_city_signal and self.kick_supported else None
