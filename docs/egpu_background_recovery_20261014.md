@@ -4,7 +4,7 @@ The user requested a few recovery attempts during internal-model driving,
 followed by READY and the same transition opportunities as Jetson. This change
 applies to an already-running precompiled generic AMD eGPU that suffers a known
 USB transport failure or its worker response timeout. It does not add hotplug
-selection after an internal-only startup, retry corrupted/numerically rejected
+selection after an internal-only startup (see the 2026-12-23 follow-up), retry corrupted/numerically rejected
 models, change the selected model/runtime, or deploy to a vehicle.
 
 ## Behavior
@@ -94,3 +94,19 @@ recovery code. Normal eGPU startup/inference now passes parked 20 Hz checks;
 fault retry, READY waiting and rejoin remain untested on hardware. See
 [the checkpoint correction](egpu_checkpoint_latency_20261014.md). Earlier
 not-installed statements describe the initial investigation, not this later state.
+
+## Follow-up 2026-12-23: startup failures
+
+- When every startup attempt fails with a known temporary link error, modeld
+  passes that error to the same background recovery. Backoffs, the
+  three-attempt boot budget, health checks, probes and the transition gate are
+  unchanged. Integrity, rejection, unknown and load-timeout failures stay
+  manual only and do not use the budget.
+- The 2 GiB memory rule refused every attempt on a comma four: an EV6 log shows
+  1.69-1.72 GiB available with the eGPU worker running. The Springbock runtime
+  (f0660608) maps the weight file and sends it over USB through a 512 KiB
+  staging area, so weights remain reclaimable page cache. It now uses the
+  existing N16 metadata rule (1280 MiB minimum). Other models keep 2 GiB, so
+  their background recovery can still be refused for low memory.
+- The memory conclusion comes from reading the pinned runtime source, not from
+  a device measurement. Recovery after a startup failure has not run on a car.

@@ -55,6 +55,18 @@ def retryable_preparation(error, manifest):
           gpu_bootloader_timeout(detail, 'load') or gpu_mapping_timeout(detail, 'load') or gpu_pcie_link_down(detail))
 
 
+def required_memory(path, width, height, manifest):
+  from openpilot.selfdrive.modeld import n16_runtime
+  from openpilot.selfdrive.modeld.egpu_usb_wait import SPRINGBOCK_RUNTIME_SHA
+  # Springbock's runtime sends weights over USB straight from the file mapping,
+  # so they stay reclaimable page cache. Only its metadata needs private memory.
+  mapped = (manifest.get('serialization') == 'persistent-buffer-v1' and
+            manifest.get('runtime', {}).get('sha256') == SPRINGBOCK_RUNTIME_SHA)
+  if mapped or n16_runtime.enabled(manifest, width, height):
+    return n16_runtime.required_memory(path)
+  return max(2 * 1024**3, 2 * path.stat().st_size + 512 * 1024**2)
+
+
 def prepare_candidate(path, width, height, cancel, manifest):
   import numpy as np
   from openpilot.selfdrive.modeld.precompiled_runner import PrecompiledModelState
@@ -62,9 +74,7 @@ def prepare_candidate(path, width, height, cancel, manifest):
     raise ValueError('eGPU recovery artifact changed or rejected')
   available = next(int(line.split()[1]) * 1024 for line in Path('/proc/meminfo').read_text().splitlines()
                    if line.startswith('MemAvailable:'))
-  from openpilot.selfdrive.modeld import n16_runtime
-  required = (n16_runtime.required_memory(path) if n16_runtime.enabled(manifest, width, height)
-              else max(2 * 1024**3, 2 * path.stat().st_size + 512 * 1024**2))
+  required = required_memory(path, width, height, manifest)
   if available < required:
     raise RecoveryMemoryLow(f'insufficient memory for background eGPU recovery: available={available} required={required}')
   model = PrecompiledModelState(width, height, path, recovery_cancel=cancel)
@@ -211,6 +221,25 @@ class EgpuRecovery:
       self.state, self.reason = 'waiting', ''
       self.next_attempt = self.clock() + DELAYS[self.attempts]
       self._scheduled()
+
+  def startup_failed(self, error):
+    """Continue a temporary startup failure in the background.
+
+    The internal model has not published yet, so attempts still wait for the
+    ordinary health window. The budget is shared with runtime failures and is
+    not refilled by another ignition cycle.
+    """
+    automatic = (retryable_preparation(error, self.manifest) and not (self.path.parent / 'rejected').exists() and
+                 self.manifest.get('format') == 'comma-generic-onnx')
+    self._event('startup_failed', error=error_summary(error), active_model='internal', retryable=automatic)
+    if not automatic:
+      return  # Integrity and unknown errors: manual reconnect only, as before.
+    if self.exhausted or self.attempts >= len(DELAYS):
+      self.stop('attempts_exhausted')
+      return
+    self.state, self.reason = 'waiting', ''
+    self.next_attempt = self.clock() + DELAYS[self.attempts]
+    self._scheduled()
 
   def stop(self, reason):
     if self.state == 'stopped':
