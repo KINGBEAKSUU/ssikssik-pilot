@@ -55,6 +55,11 @@ bool get_brake_pressed_prev(void){
   return brake_pressed_prev;
 }
 
+// Test the common disengagement path independently of vehicle signal decoding.
+void set_regen_braking_for_test(bool active) {
+  regen_braking = active;
+}
+
 bool get_regen_braking_prev(void){
   return regen_braking_prev;
 }
@@ -127,6 +132,10 @@ void set_rt_torque_last(int t){
 
 void set_desired_torque_last(int t){
   desired_torque_last = t;
+}
+
+int get_desired_torque_last(void){
+  return desired_torque_last;
 }
 
 void set_desired_angle_last(int t){

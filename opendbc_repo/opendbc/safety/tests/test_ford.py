@@ -298,9 +298,9 @@ class TestFordSafetyBase(common.PandaCarSafetyTest):
                   self._reset_curvature_measurement(curvature, speed)
 
                   should_tx = path_offset == 0 and path_angle == 0 and curvature_rate == 0
-                  # when request bit is 0, only allow curvature of 0 since the signal range
-                  # is not large enough to enforce it tracking measured
-                  should_tx = should_tx and (controls_allowed if steer_control_enabled else curvature == 0)
+                  # origin/main always-on-lateral parity: healthy RX permits active curvature
+                  # regardless of controls_allowed; when request bit is 0, only curvature 0 is allowed.
+                  should_tx = should_tx and (True if steer_control_enabled else curvature == 0)
 
                   # Only CAN FD has the max lateral acceleration limit
                   if self.STEER_MESSAGE == MSG_LateralMotionControl2:
@@ -310,6 +310,15 @@ class TestFordSafetyBase(common.PandaCarSafetyTest):
                                     path_offset=path_offset, path_angle=path_angle, curvature_rate=curvature_rate,
                                     curvature=curvature):
                     self.assertEqual(should_tx, self._tx(self._lat_ctl_msg(steer_control_enabled, path_offset, path_angle, curvature, curvature_rate)))
+
+    # RX check timeout revokes active curvature commands when controls_allowed is False
+    self.safety.set_controls_allowed(False)
+    self._reset_curvature_measurement(0, 0)
+    self.safety.set_timer(2_000_000)
+    self.safety.safety_tick_current_safety_config()
+    self._set_prev_desired_angle(0)
+    self.assertFalse(self._tx(self._lat_ctl_msg(True, 0, 0, 0, 0)))
+    self.assertTrue(self._tx(self._lat_ctl_msg(False, 0, 0, 0, 0)))
 
   def test_curvature_rate_limits(self):
     """
@@ -449,12 +458,13 @@ class TestFordLongitudinalSafetyBase(TestFordSafetyBase):
   def test_stock_aeb(self):
     # Test that CmbbDeny_B_Actl is never 1, it prevents the ABS module from actuating AEB requests from ACCDATA_2
     for controls_allowed in (True, False):
-      self.safety.set_controls_allowed(controls_allowed)
       for cmbb_deny in (True, False):
+        self.safety.set_controls_allowed(controls_allowed)
         should_tx = not cmbb_deny
         self.assertEqual(should_tx, self._tx(self._acc_command_msg(self.INACTIVE_GAS, self.INACTIVE_ACCEL, controls_allowed, cmbb_deny)))
-        should_tx = controls_allowed and not cmbb_deny
-        self.assertEqual(should_tx, self._tx(self._acc_command_msg(self.MAX_GAS, self.MAX_ACCEL, controls_allowed, cmbb_deny)))
+        self.safety.set_controls_allowed(controls_allowed)
+        # In-range nonzero accel (MAX_ACCEL) restores origin/main AutoCruiseControl admission before gas checks.
+        self.assertEqual(not cmbb_deny, self._tx(self._acc_command_msg(self.MAX_GAS, self.MAX_ACCEL, controls_allowed, cmbb_deny)))
 
   def test_gas_safety_check(self):
     for controls_allowed in (True, False):
@@ -466,12 +476,14 @@ class TestFordLongitudinalSafetyBase(TestFordSafetyBase):
 
   def test_brake_safety_check(self):
     for controls_allowed in (True, False):
-      self.safety.set_controls_allowed(controls_allowed)
       for brake_actuation in (True, False):
         for brake in np.arange(self.MIN_ACCEL - 2, self.MAX_ACCEL + 2, 0.05):
           brake = round(brake, 2)  # floats might not hit exact boundary conditions without rounding
-          should_tx = (controls_allowed and self.MIN_ACCEL <= brake <= self.MAX_ACCEL) or brake == self.INACTIVE_ACCEL
-          should_tx = should_tx and (controls_allowed or not brake_actuation)
+          self.safety.set_controls_allowed(controls_allowed)
+          if brake == self.INACTIVE_ACCEL:
+            should_tx = controls_allowed or not brake_actuation
+          else:
+            should_tx = self.MIN_ACCEL <= brake <= self.MAX_ACCEL
           self.assertEqual(should_tx, self._tx(self._acc_command_msg(self.INACTIVE_GAS, brake, brake_actuation)))
 
 

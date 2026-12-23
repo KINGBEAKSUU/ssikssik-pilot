@@ -120,6 +120,7 @@ class PandaSafetyTestBase(unittest.TestCase):
 class LongitudinalAccelSafetyTest(PandaSafetyTestBase, abc.ABC):
 
   LONGITUDINAL = True
+  AUTO_CONTROLS_ALLOWED_ON_ACCEL = True
   MAX_ACCEL: float = 2.0
   MIN_ACCEL: float = -3.5
   INACTIVE_ACCEL: float = 0.0
@@ -150,11 +151,18 @@ class LongitudinalAccelSafetyTest(PandaSafetyTestBase, abc.ABC):
           self.safety.set_controls_allowed(controls_allowed)
           self.safety.set_alternative_experience(alternative_experience)
           if self.LONGITUDINAL:
-            should_tx = controls_allowed and min_accel <= accel <= max_accel
-            should_tx = should_tx or accel == self.INACTIVE_ACCEL
+            if self.AUTO_CONTROLS_ALLOWED_ON_ACCEL:
+              should_tx = min_accel <= accel <= max_accel or accel == self.INACTIVE_ACCEL
+              expected_allowed = True if (min_accel <= accel <= max_accel and accel != self.INACTIVE_ACCEL) else controls_allowed
+            else:
+              should_tx = (controls_allowed and min_accel <= accel <= max_accel) or accel == self.INACTIVE_ACCEL
+              expected_allowed = controls_allowed
+            self.assertEqual(should_tx, self._tx(self._accel_msg(accel)))
+            self.assertEqual(self.safety.get_controls_allowed(), expected_allowed)
           else:
-            should_tx = False
-          self.assertEqual(should_tx, self._tx(self._accel_msg(accel)))
+            self.assertFalse(self._tx(self._accel_msg(accel)))
+            if not self.AUTO_CONTROLS_ALLOWED_ON_ACCEL:
+              self.assertEqual(self.safety.get_controls_allowed(), controls_allowed)
 
 
 class LongitudinalGasBrakeSafetyTest(PandaSafetyTestBase, abc.ABC):
@@ -166,6 +174,7 @@ class LongitudinalGasBrakeSafetyTest(PandaSafetyTestBase, abc.ABC):
   MIN_GAS: int = 0
   MAX_GAS: int | None = None
   INACTIVE_GAS = 0
+  MIN_POSSIBLE_GAS: int = 0
   MAX_POSSIBLE_GAS: int | None = None
 
   def test_gas_brake_limits_correct(self):
@@ -187,7 +196,7 @@ class LongitudinalGasBrakeSafetyTest(PandaSafetyTestBase, abc.ABC):
     self._generic_limit_safety_check(self._send_brake_msg, self.MIN_BRAKE, self.MAX_BRAKE, 0, self.MAX_POSSIBLE_BRAKE, 1)
 
   def test_gas_safety_check(self):
-    self._generic_limit_safety_check(self._send_gas_msg, self.MIN_GAS, self.MAX_GAS, 0, self.MAX_POSSIBLE_GAS, 1, self.INACTIVE_GAS)
+    self._generic_limit_safety_check(self._send_gas_msg, self.MIN_GAS, self.MAX_GAS, self.MIN_POSSIBLE_GAS, self.MAX_POSSIBLE_GAS, 1, self.INACTIVE_GAS)
 
 
 class TorqueSteeringSafetyTestBase(PandaSafetyTestBase, abc.ABC):
@@ -215,14 +224,23 @@ class TorqueSteeringSafetyTestBase(PandaSafetyTestBase, abc.ABC):
     self.safety.set_rt_torque_last(t)
 
   def test_steer_safety_check(self):
+    # origin/main always-on-lateral parity: healthy RX permits steering within MAX_TORQUE
+    # regardless of controls_allowed; RX check timeout revokes lateral steering.
     for enabled in [0, 1]:
       for t in range(int(-self.MAX_TORQUE * 1.5), int(self.MAX_TORQUE * 1.5)):
         self.safety.set_controls_allowed(enabled)
         self._set_prev_torque(t)
-        if abs(t) > self.MAX_TORQUE or (not enabled and abs(t) > 0):
+        if abs(t) > self.MAX_TORQUE:
           self.assertFalse(self._tx(self._torque_cmd_msg(t)))
         else:
           self.assertTrue(self._tx(self._torque_cmd_msg(t)))
+
+    self.safety.set_controls_allowed(0)
+    self.safety.set_timer(2_000_000)
+    self.safety.safety_tick_current_safety_config()
+    for t in (-self.MAX_TORQUE, -1, 0, 1, self.MAX_TORQUE):
+      self._set_prev_torque(t)
+      self.assertEqual(t == 0, self._tx(self._torque_cmd_msg(t)))
 
   def test_non_realtime_limit_up(self):
     self.safety.set_controls_allowed(True)
@@ -486,12 +504,18 @@ class MotorTorqueSteeringSafetyTest(TorqueSteeringSafetyTestBase, abc.ABC):
         self.safety.set_torque_meas(torque, torque)
         self.safety.set_desired_torque_last(torque - self.MAX_RATE_UP)
 
-        if controls_allowed:
-          send = (-self.MAX_TORQUE <= torque <= self.MAX_TORQUE)
-        else:
-          send = torque == 0
-
+        send = (-self.MAX_TORQUE <= torque <= self.MAX_TORQUE)
         self.assertEqual(send, self._tx(self._torque_cmd_msg(torque)))
+
+    # RX check timeout revokes lateral steering when controls_allowed is False
+    self.safety.set_controls_allowed(False)
+    self.safety.set_timer(2_000_000)
+    self.safety.safety_tick_current_safety_config()
+    for torque in (-self.MAX_TORQUE, -self.MAX_RATE_UP, 0, self.MAX_RATE_UP, self.MAX_TORQUE):
+      self.safety.set_rt_torque_last(torque)
+      self.safety.set_torque_meas(torque, torque)
+      self.safety.set_desired_torque_last(torque - self.MAX_RATE_UP)
+      self.assertEqual(torque == 0, self._tx(self._torque_cmd_msg(torque)))
 
   def test_non_realtime_limit_down(self):
     self.safety.set_controls_allowed(True)
@@ -623,6 +647,21 @@ class AngleSteeringSafetyTest(PandaSafetyTestBase):
     self._common_measurement_test(self._angle_meas_msg, -self.STEER_ANGLE_MAX, self.STEER_ANGLE_MAX, self.DEG_TO_CAN,
                                   self.safety.get_angle_meas_min, self.safety.get_angle_meas_max)
 
+  def test_non_whitelisted_tx_does_not_mutate_angle_state(self):
+    msg = self._angle_cmd_msg(10.0, True)
+    addr = msg[0].addr
+    tx_buses = {bus for tx_addr, bus in self.TX_MSGS if tx_addr == addr}
+    bad_buses = [bus for bus in range(4) if bus not in tx_buses]
+    if not bad_buses:
+      self.skipTest("no non-whitelisted bus for angle command")
+    msg[0].bus = bad_buses[0]
+    self.safety.set_controls_allowed(True)
+    self._reset_speed_measurement(0.)
+    self._reset_angle_measurement(0.)
+    self._set_prev_desired_angle(0.)
+    self.assertFalse(self._tx(msg))
+    self.assertEqual(self.safety.get_desired_angle_last(), 0)
+
   def test_angle_cmd_when_enabled(self):
     # when controls are allowed, angle cmd rate limit is enforced
     speeds = [0., 1., 5., 10., 15., 50.]
@@ -672,8 +711,8 @@ class AngleSteeringSafetyTest(PandaSafetyTestBase):
         self.assertEqual(should_tx, self._tx(self._angle_cmd_msg(a, False)))
 
   def test_angle_cmd_when_disabled(self):
-    # Tests that only angles close to the meas are allowed while
-    # steer actuation bit is 0, regardless of controls allowed.
+    # origin/main always-on-lateral parity: healthy RX permits active angle commands
+    # regardless of controls_allowed; inactive commands must still track measured angle.
     for controls_allowed in (True, False):
       self.safety.set_controls_allowed(controls_allowed)
 
@@ -684,13 +723,23 @@ class AngleSteeringSafetyTest(PandaSafetyTestBase):
           for angle_cmd in np.arange(-90, 91, 10):
             self._set_prev_desired_angle(angle_cmd)
 
-            # controls_allowed is checked if actuation bit is 1, else the angle must be close to meas (inactive)
-            should_tx = controls_allowed if steer_control_enabled else angle_cmd == angle_meas
+            should_tx = True if steer_control_enabled else angle_cmd == angle_meas
             self.assertEqual(should_tx, self._tx(self._angle_cmd_msg(angle_cmd, steer_control_enabled)))
+
+    # RX check timeout revokes active angle commands when controls_allowed is False
+    self.safety.set_controls_allowed(False)
+    self._reset_angle_measurement(0)
+    self.safety.set_timer(2_000_000)
+    self.safety.safety_tick_current_safety_config()
+    self._set_prev_desired_angle(0)
+    self.assertFalse(self._tx(self._angle_cmd_msg(0, True)))
+    self.assertTrue(self._tx(self._angle_cmd_msg(0, False)))
 
 
 class PandaSafetyTest(PandaSafetyTestBase):
   TX_MSGS: list[list[int]] | None = None
+  TX_MSG_LENGTHS: dict[tuple[int, int], int] = {}
+  SHARED_HUD_MSGS: frozenset[tuple[int, int]] = frozenset()
   SCANNED_ADDRS = [*range(0x800),                      # Entire 11-bit CAN address space
                    *range(0x18DA00F1, 0x18DB00F1, 0x100),   # 29-bit UDS physical addressing
                    *range(0x18DB00F1, 0x18DC00F1, 0x100),   # 29-bit UDS functional addressing
@@ -800,19 +849,27 @@ class PandaSafetyTest(PandaSafetyTestBase):
             if attr.startswith('TestHyundaiLongitudinal'):
               # exceptions for common msgs across different Hyundai CAN platforms
               tx = list(filter(lambda m: m[0] not in [0x420, 0x50A, 0x389, 0x4A2], tx))
-            all_tx.append([[m[0], m[1], attr] for m in tx])
+            # A common display message is expected only when both modes explicitly
+            # declare it on this bus. Check that it is accepted rather than skipping it.
+            shared = self.SHARED_HUD_MSGS.intersection(getattr(tc, "SHARED_HUD_MSGS", ()))
+            tx_lengths = getattr(tc, "TX_MSG_LENGTHS", {})
+            all_tx.append([(addr, bus, tx_lengths.get((addr, bus), 8), attr, (addr, bus) in shared) for addr, bus in tx])
 
     # make sure we got all the msgs
     self.assertTrue(len(all_tx) >= len(test_files)-1)
 
     for tx_msgs in all_tx:
-      for addr, bus, test_name in tx_msgs:
-        msg = make_msg(bus, addr)
+      for addr, bus, length, test_name, shared_hud in tx_msgs:
+        msg = make_msg(bus, addr, length)
         self.safety.set_controls_allowed(1)
         # TODO: this should be blocked
         if current_test in ["TestNissanSafety", "TestNissanSafetyAltEpsBus", "TestNissanLeafSafety"] and [addr, bus] in self.TX_MSGS:
           continue
-        self.assertFalse(self._tx(msg), f"transmit of {addr=:#x} {bus=} from {test_name} during {current_test} was allowed")
+        if shared_hud:
+          self.assertIn([addr, bus], self.TX_MSGS)
+          self.assertTrue(self._tx(msg), f"shared HUD {addr=:#x} {bus=} from {test_name} during {current_test} was blocked")
+        else:
+          self.assertFalse(self._tx(msg), f"transmit of {addr=:#x} {bus=} from {test_name} during {current_test} was allowed")
 
 
 @add_regen_tests

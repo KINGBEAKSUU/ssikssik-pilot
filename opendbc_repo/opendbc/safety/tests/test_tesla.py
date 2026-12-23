@@ -5,6 +5,7 @@ import numpy as np
 
 from opendbc.car.structs import CarParams
 from opendbc.car.tesla.values import TeslaSafetyFlags
+from opendbc.safety import ALTERNATIVE_EXPERIENCE
 from opendbc.can import CANDefine
 from opendbc.safety.tests.libsafety import libsafety_py
 import opendbc.safety.tests.common as common
@@ -34,6 +35,7 @@ class TestTeslaSafetyBase(common.PandaCarSafetyTest, common.AngleSteeringSafetyT
   ANGLE_RATE_DOWN = [5., 2.0, 0.3]  # unwind limit
 
   # Long control limits
+  AUTO_CONTROLS_ALLOWED_ON_ACCEL = False
   MAX_ACCEL = 2.0
   MIN_ACCEL = -3.48
   INACTIVE_ACCEL = 0.0
@@ -117,42 +119,58 @@ class TestTeslaSafetyBase(common.PandaCarSafetyTest, common.AngleSteeringSafetyT
             self.assertFalse(self._tx(self._angle_cmd_msg(inactive + offset, False)))
 
   def test_angle_cmd_when_disabled(self):
-    # ssikssik permits lateral control independently of stock cruise. NONE still must follow the measured angle.
-    for controls_allowed in (True, False):
-      for steer_control_enabled in (True, False):
-        for angle_meas in range(-90, 91, 10):
-          self._reset_angle_measurement(angle_meas)
-          for angle_cmd in range(-90, 91, 10):
-            self.safety.set_controls_allowed(controls_allowed)
-            self._set_prev_desired_angle(angle_cmd)
-            should_tx = steer_control_enabled or angle_cmd == angle_meas
-            self.assertEqual(should_tx, self._tx(self._angle_cmd_msg(angle_cmd, steer_control_enabled)),
-                             f"{controls_allowed=}, {steer_control_enabled=}, {angle_meas=}, {angle_cmd=}")
-            self.assertEqual(self.safety.get_controls_allowed(), controls_allowed)
+    # origin/main parity: healthy RX permits lateral steering independently of controls_allowed
+    # and alternative_experience (allowing mid-drive AlwaysLateral 0->1 toggles). NONE still must follow measured angle.
+    for alt_exp in (ALTERNATIVE_EXPERIENCE.DEFAULT, ALTERNATIVE_EXPERIENCE.ALWAYS_ON_LATERAL):
+      self.safety.set_alternative_experience(alt_exp)
+      for controls_allowed in (True, False):
+        for steer_control_enabled in (True, False):
+          for angle_meas in range(-90, 91, 10):
+            self._reset_angle_measurement(angle_meas)
+            for angle_cmd in range(-90, 91, 10):
+              self.safety.set_controls_allowed(controls_allowed)
+              self._set_prev_desired_angle(angle_cmd)
+              should_tx = steer_control_enabled or angle_cmd == angle_meas
+              self.assertEqual(should_tx, self._tx(self._angle_cmd_msg(angle_cmd, steer_control_enabled)),
+                               f"{alt_exp=}, {controls_allowed=}, {steer_control_enabled=}, {angle_meas=}, {angle_cmd=}")
+              self.assertEqual(self.safety.get_controls_allowed(), controls_allowed)
 
   def test_angle_rate_limits_without_cruise_permission(self):
-    for speed in (0., 1., 5., 10., 25., 50.):
-      self._reset_speed_measurement(speed)
-      up = np.interp(speed, self.ANGLE_RATE_BP, self.ANGLE_RATE_UP)
-      down = np.interp(speed, self.ANGLE_RATE_BP, self.ANGLE_RATE_DOWN)
-      for angle in (-90., 0., 90.):
-        self._reset_angle_measurement(angle)
-        sign = -1 if angle < 0 else 1
-        for delta, allowed in ((sign * up, True), (-sign * down, True),
-                               (max(up, down) + 1.1, False), (-max(up, down) - 1.1, False)):
-          with self.subTest(speed=speed, angle=angle, delta=delta):
-            self.safety.set_controls_allowed(False)
-            self._set_prev_desired_angle(angle)
-            self.assertEqual(self._tx(self._angle_cmd_msg(angle + delta, True)), allowed)
-            self.assertFalse(self.safety.get_controls_allowed())
+    # Both DEFAULT (mid-drive AlwaysLateral toggle) and ALWAYS_ON_LATERAL allow active angle commands
+    # when RX is healthy and enforce speed-dependent angle rate limits.
+    for alt_exp in (ALTERNATIVE_EXPERIENCE.DEFAULT, ALTERNATIVE_EXPERIENCE.ALWAYS_ON_LATERAL):
+      self.safety.set_alternative_experience(alt_exp)
+      for speed in (0., 1., 5., 10., 25., 50.):
+        self._reset_speed_measurement(speed)
+        up = np.interp(speed, self.ANGLE_RATE_BP, self.ANGLE_RATE_UP)
+        down = np.interp(speed, self.ANGLE_RATE_BP, self.ANGLE_RATE_DOWN)
+        for angle in (-90., 0., 90.):
+          self._reset_angle_measurement(angle)
+          sign = -1 if angle < 0 else 1
+          for delta, allowed in ((sign * up, True), (-sign * down, True),
+                                 (max(up, down) + 1.1, False), (-max(up, down) - 1.1, False)):
+            with self.subTest(alt_exp=alt_exp, speed=speed, angle=angle, delta=delta):
+              self.safety.set_controls_allowed(False)
+              self._set_prev_desired_angle(angle)
+              self.assertEqual(self._tx(self._angle_cmd_msg(angle + delta, True)), allowed)
+              self.assertFalse(self.safety.get_controls_allowed())
 
   def test_lateral_without_cruise_never_grants_longitudinal_permission(self):
     self.safety.set_controls_allowed(False)
     self._reset_angle_measurement(0.)
     self._set_prev_desired_angle(0.)
-    self.assertTrue(self._tx(self._angle_cmd_msg(0., True)))
-    self.assertFalse(self._tx(self._accel_msg(1.0)))
-    self.assertFalse(self.safety.get_controls_allowed())
+    for alt_exp in (ALTERNATIVE_EXPERIENCE.DEFAULT, ALTERNATIVE_EXPERIENCE.ALWAYS_ON_LATERAL):
+      self.safety.set_alternative_experience(alt_exp)
+      self.assertTrue(self._tx(self._angle_cmd_msg(0., True)))
+      self.assertFalse(self._tx(self._accel_msg(1.0)))
+      self.assertFalse(self.safety.get_controls_allowed())
+
+    # RX check timeout revokes lateral steering immediately.
+    self.safety.set_timer(2_000_000)
+    self.safety.safety_tick_current_safety_config()
+    self._set_prev_desired_angle(0.)
+    self.assertFalse(self._tx(self._angle_cmd_msg(0., True)))
+    self.assertTrue(self._tx(self._angle_cmd_msg(0., False)))
 
 
 class TestTeslaGen2RXSafety(common.PandaSafetyTestBase):

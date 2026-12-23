@@ -3,6 +3,7 @@ import unittest
 
 from opendbc.car.gm.values import GMSafetyFlags
 from opendbc.car.structs import CarParams
+from opendbc.safety import ALTERNATIVE_EXPERIENCE
 from opendbc.safety.tests.libsafety import libsafety_py
 import opendbc.safety.tests.common as common
 from opendbc.safety.tests.common import CANPackerPanda
@@ -23,7 +24,8 @@ class GmLongitudinalBase(common.PandaCarSafetyTest, common.LongitudinalGasBrakeS
   MAX_POSSIBLE_BRAKE = 2 ** 12
   MAX_BRAKE = 400
 
-  MAX_POSSIBLE_GAS = 2 ** 12
+  MIN_POSSIBLE_GAS = -1000
+  MAX_POSSIBLE_GAS = 2000
 
   PCM_CRUISE = False  # openpilot can control the PCM state if longitudinal
 
@@ -70,6 +72,38 @@ class GmLongitudinalBase(common.PandaCarSafetyTest, common.LongitudinalGasBrakeS
     self._rx(self._button_msg(Buttons.CANCEL))
     self.assertFalse(self.safety.get_controls_allowed())
 
+  def test_gas_apply_enables_controls_allowed_in_range_only(self):
+    # origin/main AutoCruiseControl parity: in-range 0x2CB with apply=1 admits controls_allowed.
+    self.safety.set_controls_allowed(False)
+    msg = self.packer.make_can_msg_panda("ASCMGasRegenCmd", 0, {
+      "GasRegenCmd": self.INACTIVE_GAS,
+      "GasRegenCmdActive": 1,
+    })
+    self.assertTrue(self._tx(msg))
+    self.assertTrue(self.safety.get_controls_allowed())
+
+    # Out-of-range gas with apply=1 must still be rejected without enabling controls_allowed.
+    self.safety.set_controls_allowed(False)
+    bad = self.packer.make_can_msg_panda("ASCMGasRegenCmd", 0, {
+      "GasRegenCmd": self.MAX_GAS + 100,
+      "GasRegenCmdActive": 1,
+    })
+    self.assertFalse(self._tx(bad))
+    self.assertFalse(self.safety.get_controls_allowed())
+
+  def test_always_on_lateral_blocks_non_apply_longitudinal(self):
+    self.safety.set_controls_allowed(False)
+    self.safety.set_alternative_experience(ALTERNATIVE_EXPERIENCE.ALWAYS_ON_LATERAL)
+    self.assertFalse(self._tx(self._send_gas_msg(100)))
+    self.assertFalse(self._tx(self._send_brake_msg(100)))
+    self.assertFalse(self.safety.get_controls_allowed())
+    # Active 0x2CB apply=1 in-range restores origin/main AutoCruiseControl resume.
+    self.assertTrue(self._tx(self.packer.make_can_msg_panda("ASCMGasRegenCmd", 0, {
+      "GasRegenCmd": self.INACTIVE_GAS,
+      "GasRegenCmdActive": 1,
+    })))
+    self.assertTrue(self.safety.get_controls_allowed())
+
 
 class TestGmSafetyBase(common.PandaCarSafetyTest, common.DriverTorqueSteeringSafetyTest):
   STANDSTILL_THRESHOLD = 10 * 0.0311
@@ -78,8 +112,8 @@ class TestGmSafetyBase(common.PandaCarSafetyTest, common.DriverTorqueSteeringSaf
   BUTTONS_BUS = 0  # rx or tx
   BRAKE_BUS = 0  # tx only
 
-  MAX_RATE_UP = 10
-  MAX_RATE_DOWN = 15
+  MAX_RATE_UP = 20
+  MAX_RATE_DOWN = 25
   MAX_TORQUE = 300
   MAX_RT_DELTA = 128
   RT_INTERVAL = 250000
@@ -114,8 +148,8 @@ class TestGmSafetyBase(common.PandaCarSafetyTest, common.DriverTorqueSteeringSaf
     return self.packer.make_can_msg_panda("EBCMWheelSpdRear", 0, values)
 
   def _user_brake_msg(self, brake):
-    # GM safety has a brake threshold of 8
-    values = {"BrakePedalPos": 8 if brake else 0}
+    # GM ASCM safety uses a brake threshold of 10 (matches carstate.py TSB threshold)
+    values = {"BrakePedalPos": 10 if brake else 0}
     return self.packer.make_can_msg_panda("ECMAcceleratorPos", 0, values)
 
   def _user_regen_msg(self, regen):
@@ -142,6 +176,65 @@ class TestGmSafetyBase(common.PandaCarSafetyTest, common.DriverTorqueSteeringSaf
     values = {"ACCButtons": buttons}
     return self.packer.make_can_msg_panda("ASCMSteeringButton", self.BUTTONS_BUS, values)
 
+  # origin/main parity: safety_gm.h enforces get_lateral_allowed() without blocking
+  # CustomSteerMax > 300, CustomSteer ramps (rate_up=20/rate_down=25), or stock driver-override unwinds.
+  def test_steer_safety_check(self):
+    for enabled in [0, 1]:
+      for t in range(int(-self.MAX_TORQUE * 1.5), int(self.MAX_TORQUE * 1.5)):
+        self.safety.set_controls_allowed(enabled)
+        self._set_prev_torque(t)
+        self.assertTrue(self._tx(self._torque_cmd_msg(t)))
+
+    self.safety.set_controls_allowed(0)
+    self.safety.set_timer(2_000_000)
+    self.safety.safety_tick_current_safety_config()
+    for t in (-self.MAX_TORQUE - 1, -self.MAX_TORQUE, -1, 0, 1, self.MAX_TORQUE, self.MAX_TORQUE + 1):
+      self._set_prev_torque(t)
+      self.assertEqual(t == 0, self._tx(self._torque_cmd_msg(t)))
+
+  def test_non_realtime_limit_up(self):
+    self.safety.set_controls_allowed(True)
+    self._set_prev_torque(0)
+    self.assertTrue(self._tx(self._torque_cmd_msg(self.MAX_RATE_UP)))
+    self.assertTrue(self._tx(self._torque_cmd_msg(-self.MAX_RATE_UP)))
+    self.assertTrue(self._tx(self._torque_cmd_msg(self.MAX_TORQUE + 1)))
+
+  def test_realtime_limits(self):
+    self.safety.set_controls_allowed(True)
+    self._set_prev_torque(0)
+    for t in range(0, self.MAX_TORQUE + 1, self.MAX_RATE_UP):
+      self.assertTrue(self._tx(self._torque_cmd_msg(t)))
+    self.assertTrue(self._tx(self._torque_cmd_msg(self.MAX_TORQUE + 1)))
+
+  def test_against_torque_driver(self):
+    self.safety.set_controls_allowed(True)
+    self._reset_torque_driver_measurement(-400)
+    self._set_prev_torque(self.MAX_TORQUE)
+    # Stock GM STEER_DELTA_DOWN=7 unwind must not be dropped during driver override.
+    self.assertTrue(self._tx(self._torque_cmd_msg(self.MAX_TORQUE - 7)))
+    self.assertTrue(self._tx(self._torque_cmd_msg(self.MAX_TORQUE + 1)))
+
+  def test_steer_req_bit(self):
+    self.safety.set_controls_allowed(True)
+    self.assertTrue(self._tx(self._torque_cmd_msg(self.MAX_TORQUE, 1)))
+    self.assertTrue(self._tx(self._torque_cmd_msg(self.MAX_TORQUE, 0)))
+
+  def test_always_on_lateral_steering_only(self):
+    for alt_exp in (ALTERNATIVE_EXPERIENCE.DEFAULT, ALTERNATIVE_EXPERIENCE.ALWAYS_ON_LATERAL):
+      self.safety.set_controls_allowed(False)
+      self.safety.set_alternative_experience(alt_exp)
+      self._set_prev_torque(0)
+      self.assertTrue(self._tx(self._torque_cmd_msg(self.MAX_RATE_UP)))
+      self.assertFalse(self.safety.get_controls_allowed())
+      self.assertTrue(self._tx(self._torque_cmd_msg(self.MAX_TORQUE + 1)))
+    # RX check failure revokes lateral steering immediately.
+    self.safety.set_timer(2_000_000)
+    self.safety.safety_tick_current_safety_config()
+    self._set_prev_torque(0)
+    self.assertFalse(self._tx(self._torque_cmd_msg(self.MAX_RATE_UP)))
+    self.assertFalse(self._tx(self._torque_cmd_msg(self.MAX_TORQUE + 1)))
+    self.assertTrue(self._tx(self._torque_cmd_msg(0, steer_req=0)))
+
 
 class TestGmAscmSafety(GmLongitudinalBase, TestGmSafetyBase):
   TX_MSGS = [[0x180, 0], [0x409, 0], [0x40A, 0], [0x2CB, 0], [0x370, 0],  # pt bus
@@ -151,9 +244,9 @@ class TestGmAscmSafety(GmLongitudinalBase, TestGmSafetyBase):
   FWD_BUS_LOOKUP: dict[int, int] = {}
   BRAKE_BUS = 2
 
-  MAX_GAS = 3072
-  MIN_GAS = 1404 # maximum regen
-  INACTIVE_GAS = 1404
+  MAX_GAS = 1018
+  MIN_GAS = -650  # maximum regen (Nm)
+  INACTIVE_GAS = -650
 
   def setUp(self):
     self.packer = CANPackerPanda("gm_global_a_powertrain_generated")
@@ -161,6 +254,15 @@ class TestGmAscmSafety(GmLongitudinalBase, TestGmSafetyBase):
     self.safety = libsafety_py.libsafety
     self.safety.set_safety_hooks(CarParams.SafetyModel.gm, 0)
     self.safety.init_tests()
+
+  def test_brake_threshold_matches_carstate(self):
+    self.safety.set_controls_allowed(True)
+    self._rx(self.packer.make_can_msg_panda("ECMAcceleratorPos", 0, {"BrakePedalPos": 9}))
+    self.assertFalse(self.safety.get_brake_pressed_prev())
+    self.assertTrue(self.safety.get_controls_allowed())
+    self._rx(self.packer.make_can_msg_panda("ECMAcceleratorPos", 0, {"BrakePedalPos": 10}))
+    self.assertTrue(self.safety.get_brake_pressed_prev())
+    self.assertFalse(self.safety.get_controls_allowed())
 
 
 class TestGmCameraSafetyBase(TestGmSafetyBase):
@@ -212,9 +314,9 @@ class TestGmCameraLongitudinalSafety(GmLongitudinalBase, TestGmCameraSafetyBase)
   FWD_BLACKLISTED_ADDRS = {2: [0x180, 0x2CB, 0x370, 0x315], 0: [0x184]}  # block LKAS, ACC messages and PSCMStatus
   BUTTONS_BUS = 0  # rx only
 
-  MAX_GAS = 3400
-  MIN_GAS = 1514 # maximum regen
-  INACTIVE_GAS = 1554
+  MAX_GAS = 1346
+  MIN_GAS = -540  # maximum regen (Nm)
+  INACTIVE_GAS = -500
 
   def setUp(self):
     self.packer = CANPackerPanda("gm_global_a_powertrain_generated")

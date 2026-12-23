@@ -126,6 +126,8 @@ static bool is_msg_valid(RxCheck addr_list[], int index) {
     if (!addr_list[index].status.valid_checksum || !addr_list[index].status.valid_quality_flag || (addr_list[index].status.wrong_counters >= MAX_WRONG_COUNTERS)) {
       valid = false;
       controls_allowed = false;
+      // Rate-limit to at most once per second so a continuous RX fault cannot flood
+      // Panda's debug UART ring and starve pandad's SPI loop into commIssueAvgFreq.
       const uint32_t now_us = microsecond_timer_get();
       if (!_prev_msgvalid_printed || (get_ts_elapsed(now_us, _prev_msgvalid_print_us) >= 1000000U)) {
         _prev_msgvalid_print_us = now_us;
@@ -227,6 +229,8 @@ bool safety_rx_hook(const CANPacket_t *to_push) {
   bool valid = rx_msg_safety_check(to_push, &current_safety_config, current_hooks);
   if (valid) {
     current_hooks->rx(to_push);
+  } else if (current_hooks->rx_invalid != NULL) {
+    current_hooks->rx_invalid();
   }
 
   // reset mismatches on rising edge of controls_allowed to avoid rare race condition
@@ -292,6 +296,9 @@ bool get_longitudinal_allowed(void) {
 }
 
 bool get_lateral_allowed(void) {
+  // Match origin/main always-on-lateral (aol_allowed = true) so mid-drive AlwaysLateral 0->1
+  // toggles work across non-EV4 brands without Panda blocking, while still revoking on RX timeout
+  // or relay malfunction. EV4 ALT2 uses its own dedicated hyundai_ev4_angle_allowed() gate.
   return !safety_rx_checks_invalid && !relay_malfunction;
 }
 
@@ -467,6 +474,8 @@ int set_safety_hooks(uint16_t mode, uint16_t param) {
   gm_skip_relay_check = false;
   _prev_msgvalid_print_us = 0U;
   _prev_msgvalid_printed = false;
+  _prev_not_allowed_addr = -1;
+  _prev_not_allowed_print_us = 0U;
 
   current_safety_config.rx_checks = NULL;
   current_safety_config.rx_checks_len = 0;
@@ -619,8 +628,10 @@ int ROUND(float val) {
 bool longitudinal_accel_checks(int desired_accel, const LongitudinalLimits limits) {
   bool accel_valid = !max_limit_check(desired_accel, limits.max_accel, limits.min_accel);
   bool accel_inactive = desired_accel == limits.inactive_accel;
-  if ((desired_accel != 0) && (accel_valid || accel_inactive)) {
-    if (!controls_allowed) print("@@@@@@@@ longitudinal_accel_checks... auto controls_allowed enabled...\n");
+  if (!accel_inactive && accel_valid) {
+    if (!controls_allowed) {
+      print("@@@@@@@@ longitudinal_accel_checks... auto controls_allowed enabled...\n");
+    }
     controls_allowed = true;
   }
   return !(accel_valid || accel_inactive);
@@ -657,11 +668,9 @@ bool longitudinal_interceptor_checks(const CANPacket_t *to_send) {
 bool steer_torque_cmd_checks(int desired_torque, int steer_req, const TorqueSteeringLimits limits) {
   bool violation = false;
   uint32_t ts = microsecond_timer_get();
+  const bool lateral_allowed = get_lateral_allowed();
 
-  bool aol_allowed = true;
-  if (controls_allowed) acc_main_on = controls_allowed;
-  
-  if (controls_allowed || aol_allowed) {
+  if (lateral_allowed) {
     // *** global torque limit check ***
     violation |= max_limit_check(desired_torque, limits.max_steer, -limits.max_steer);
 
@@ -687,8 +696,8 @@ bool steer_torque_cmd_checks(int desired_torque, int steer_req, const TorqueStee
     }
   }
 
-  // no torque if controls is not allowed
-  if (!(controls_allowed || aol_allowed) && (desired_torque != 0)) {
+  // no torque if lateral controls are not allowed
+  if (!lateral_allowed && (desired_torque != 0)) {
     violation = true;
   }
 
@@ -729,8 +738,8 @@ bool steer_torque_cmd_checks(int desired_torque, int steer_req, const TorqueStee
     }
   }
 
-  // reset to 0 if either controls is not allowed or there's a violation
-  if (violation || !(controls_allowed || aol_allowed)) {
+  // reset to 0 if either lateral controls are not allowed or there's a violation
+  if (violation || !lateral_allowed) {
     valid_steer_req_count = 0;
     invalid_steer_req_count = 0;
     desired_torque_last = 0;
@@ -745,10 +754,9 @@ bool steer_torque_cmd_checks(int desired_torque, int steer_req, const TorqueStee
 // Safety checks for angle-based steering commands
 bool steer_angle_cmd_checks(int desired_angle, bool steer_control_enabled, const AngleSteeringLimits limits) {
   bool violation = false;
+  const bool lateral_allowed = get_lateral_allowed();
 
-  bool aol_allowed = true;
-  if (controls_allowed) acc_main_on = controls_allowed;
-  if ((controls_allowed || aol_allowed) && steer_control_enabled) {
+  if (lateral_allowed && steer_control_enabled) {
     // convert floating point angle rate limits to integers in the scale of the desired angle on CAN,
     // add 1 to not false trigger the violation. also fudge the speed by 1 m/s so rate limits are
     // always slightly above openpilot's in case we read an updated speed in between angle commands
@@ -835,7 +843,7 @@ bool steer_angle_cmd_checks(int desired_angle, bool steer_control_enabled, const
   }
 
   // No angle control allowed when controls are not allowed
-  violation |= !(controls_allowed || aol_allowed) && steer_control_enabled;
+  violation |= !lateral_allowed && steer_control_enabled;
 
   return violation;
 }
