@@ -3,6 +3,12 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 src=${1:?supply an empty build directory}
+flavor=linux-aarch64
+case ${2:-} in
+  ""|--source-only) ;;
+  --jetpack-7.2.2) flavor=linux-aarch64-trt11 ;;
+  *) echo "Usage: $0 BUILD_DIR [--source-only|--jetpack-7.2.2]" >&2; exit 2 ;;
+esac
 rev=c4261f1b319141aee654194625a6d95c15c33667
 mkdir -p "$src"
 [[ -z $(ls -A "$src") ]] || { echo "Build directory is not empty" >&2; exit 1; }
@@ -19,6 +25,12 @@ cp "$here/ssikssik_update.py" "$here/ssikssik_wifi.py" "$src/"
 cd "$src"
 export JETLINK_VERSION=0.11.2-ssikssik-0.9.4c
 if [[ ${2:-} == --source-only ]]; then exit 0; fi
+if [[ $flavor == linux-aarch64-trt11 ]]; then
+  # The JetPack 6 USB installer and NOO v8 helper require TensorRT 10.
+  scripts/build-linux.sh "$flavor" server
+  (cd dist && sha256sum -c "jetlink-server-$JETLINK_VERSION-$flavor.tar.gz.sha256")
+  exit 0
+fi
 curl -fsSL --retry 3 https://raw.githubusercontent.com/ssikssik/ssikssik-jetson/2bfc8edc0db6379c7fb0c9f65b3dc57773bf9e78/install-n16.sh -o usb-install.sh
 echo '4e11e96962b51222c3004da32fe05959bc021e71c2782e708d15d6f63b38220d  usb-install.sh' | sha256sum -c -
 # The signed-off server digest covers the receiver and the complete opt-in

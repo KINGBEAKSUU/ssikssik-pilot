@@ -1,6 +1,11 @@
 name: ssikssik Jetlink for Jetson
 on:
   workflow_dispatch:
+    inputs:
+      jetpack_7_2_2:
+        description: Build the JetPack 7.2.2 TensorRT 11 server
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -9,6 +14,8 @@ jobs:
   build:
     runs-on: ubuntu-22.04-arm
     timeout-minutes: 35
+    env:
+      JETPACK_7_2_2: ${{ inputs.jetpack_7_2_2 }}
     container: swift:6.3.3-jammy
     steps:
       - uses: actions/checkout@v4
@@ -18,8 +25,11 @@ jobs:
       - name: Build the pinned arm64 server
         run: |
           apt-get update -qq
-          apt-get install -y --no-install-recommends ca-certificates curl git
-          tools/jetlink/build-jetson.sh "$RUNNER_TEMP/jetlink"
+          apt-get install -y --no-install-recommends ca-certificates curl git binutils
+          options=()
+          if [[ $JETPACK_7_2_2 == true ]]; then options+=(--jetpack-7.2.2); fi
+          tools/jetlink/build-jetson.sh "$RUNNER_TEMP/jetlink" "${options[@]}"
+        shell: bash
       - name: Verify N16 and USB transport on Linux ARM64
         run: |
           cd "$RUNNER_TEMP/jetlink"
@@ -28,11 +38,23 @@ jobs:
       - name: Check the executable
         run: |
           cd "$RUNNER_TEMP/jetlink/dist"
-          for archive in jetlink-server-*-linux-aarch64.tar.gz; do
+          flavor=linux-aarch64
+          if [ "$JETPACK_7_2_2" = true ]; then flavor=linux-aarch64-trt11; fi
+          for archive in jetlink-server-*-"$flavor".tar.gz; do
+            sha256sum -c "$archive.sha256"
             tar -xzf "$archive"
             folder=${archive%.tar.gz}
             bin=$folder/bin
             test -s "$bin/ssikssik_wifi.py"
+            test "jetlink-server-$("$bin/jetlink-server" --version)-$flavor" = "$folder"
+            if [ "$JETPACK_7_2_2" = true ]; then
+              readelf -h "$bin/jetlink-server" | grep 'Machine:.*AArch64'
+              strings "$bin/jetlink-server" | grep -E '^libnvinfer\.so\.11$'
+              test ! -e "$bin/ssikssik_update.py"
+              test ! -e "$bin/usb-install.sh"
+              test ! -e "$bin/noo-v8"
+              continue
+            fi
             test -s "$bin/ssikssik_update.py"
             test -s "$bin/usb-install.sh"
             cmp ../ssikssik_update.py "$bin/ssikssik_update.py"
@@ -41,10 +63,9 @@ jobs:
             test -x "$bin/noo-v8/check-inference.sh"
             test ! -e "$bin/noo-v8/noo_worker.py"
             bash -n "$bin/noo-v8/auto-helper.sh"
-            test "jetlink-server-$("$bin/jetlink-server" --version)-linux-aarch64" = "$folder"
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: ssikssik-jetlink-n16-aarch64
+          name: ssikssik-jetlink-n16-aarch64${{ inputs.jetpack_7_2_2 && '-trt11' || '' }}
           path: ${{ runner.temp }}/jetlink/dist/*.tar.gz*
           if-no-files-found: error
