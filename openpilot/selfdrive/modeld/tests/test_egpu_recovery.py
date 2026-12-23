@@ -422,20 +422,20 @@ def test_low_memory_rechecks_after_backoff_without_spawning_duplicate(manager):
   assert value.attempts == 2 and value.task is not None
 
 
-@pytest.mark.parametrize('width,height', [(1344, 760), (1928, 1208)])
-def test_only_the_mapped_springbock_loader_uses_the_smaller_memory_gate(tmp_path, width, height):
-  import struct
-  from openpilot.selfdrive.modeld import egpu_usb_wait as usb
+def test_streamed_loaders_fit_a_comma_four_and_unknown_ones_keep_the_large_gate(tmp_path):
+  from openpilot.selfdrive.modeld import egpu_usb_wait as usb, spt_catalog
   path = tmp_path / 'model.pkl'
   with path.open('wb') as stream:
-    stream.write(struct.pack('<q', 800_000))
-    stream.truncate(729 * 1024**2)  # sparse, sized like the installed artifact
-  springbock = {'format': 'comma-generic-onnx', 'serialization': 'persistent-buffer-v1',
-                'runtime': {'sha256': usb.SPRINGBOCK_RUNTIME_SHA}}
+    stream.truncate(1711 * 1024**2)  # sparse, sized like the largest SPT artifact
+  def required(serialization, runtime):
+    return recovery.required_memory(path, {'runtime': {'sha256': runtime}} | serialization)
+  persistent, spt = ({'serialization': value} for value in ('persistent-buffer-v1', 'SPTGPLN1'))
   # A comma four with a live eGPU worker has about 1.7 GB available.
-  assert 1280 * 1024**2 <= recovery.required_memory(path, width, height, springbock) < 1600 * 1024**2
-  for change in ({'serialization': 'oob-v1'}, {'runtime': {'sha256': usb.LIGHT_SPEED_2_RUNTIME_SHA}}, {'runtime': {}}):
-    assert recovery.required_memory(path, width, height, springbock | change) >= 2 * 1024**3
+  streamed = [(persistent, sha) for sha in usb.VERIFIED_USB_RUNTIMES]
+  streamed += [(spt, spt_catalog.RUNTIME['sha256']), ({}, recovery.CINQUE_V3_RUNTIME_SHA)]
+  assert {required(*case) for case in streamed} == {1280 * 1024**2}
+  for case in ((persistent, 'f' * 64), (persistent, None), ({}, usb.RUNTIME_SHA), (persistent, recovery.CINQUE_V3_RUNTIME_SHA)):
+    assert required(*case) == 2 * 1711 * 1024**2 + 512 * 1024**2
 
 
 def test_n16_memory_gate_rechecks_available_before_launch(tmp_path, monkeypatch):
@@ -462,7 +462,6 @@ def test_n16_memory_gate_rechecks_available_before_launch(tmp_path, monkeypatch)
   with pytest.raises(recovery.RecoveryMemoryLow, match='required='):
     recovery.prepare_candidate(path, 1928, 1208, threading.Event(), manifest)
   available[0] = 1500
-  with pytest.raises(recovery.RecoveryMemoryLow):
-    recovery.prepare_candidate(path, 1344, 760, threading.Event(), manifest)
-  with pytest.raises(Started):
-    recovery.prepare_candidate(path, 1928, 1208, threading.Event(), manifest)
+  for size in ((1344, 760), (1928, 1208)):
+    with pytest.raises(Started):
+      recovery.prepare_candidate(path, *size, threading.Event(), manifest)

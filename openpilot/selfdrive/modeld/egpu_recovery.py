@@ -55,15 +55,19 @@ def retryable_preparation(error, manifest):
           gpu_bootloader_timeout(detail, 'load') or gpu_mapping_timeout(detail, 'load') or gpu_pcie_link_down(detail))
 
 
-def required_memory(path, width, height, manifest):
-  from openpilot.selfdrive.modeld import n16_runtime
-  from openpilot.selfdrive.modeld.egpu_usb_wait import SPRINGBOCK_RUNTIME_SHA
-  # Springbock's runtime sends weights over USB straight from the file mapping,
-  # so they stay reclaimable page cache. Only its metadata needs private memory.
-  mapped = (manifest.get('serialization') == 'persistent-buffer-v1' and
-            manifest.get('runtime', {}).get('sha256') == SPRINGBOCK_RUNTIME_SHA)
-  if mapped or n16_runtime.enabled(manifest, width, height):
-    return n16_runtime.required_memory(path)
+# Loaders read from their pinned source: weights reach the eGPU in bounded pieces
+# (file mapping, or separate blocks of at most 72 MiB) and never sit in RAM whole.
+CINQUE_V3_RUNTIME_SHA = 'a25b81e90d5259c27bc49b3a93ab499c1909a33e133cba974cf023cd94727eeb'
+STREAMED_MEMORY = 1280 * 1024**2  # headroom for the live internal model plus the worker
+
+
+def required_memory(path, manifest):
+  from openpilot.selfdrive.modeld.egpu_usb_wait import VERIFIED_USB_RUNTIMES
+  runtime = manifest.get('runtime', {}).get('sha256')
+  serialization = manifest.get('serialization', 'oob-v1')
+  if ((serialization in ('persistent-buffer-v1', 'SPTGPLN1') and runtime in VERIFIED_USB_RUNTIMES) or
+      (serialization == 'oob-v1' and runtime == CINQUE_V3_RUNTIME_SHA)):
+    return STREAMED_MEMORY
   return max(2 * 1024**3, 2 * path.stat().st_size + 512 * 1024**2)
 
 
@@ -74,7 +78,7 @@ def prepare_candidate(path, width, height, cancel, manifest):
     raise ValueError('eGPU recovery artifact changed or rejected')
   available = next(int(line.split()[1]) * 1024 for line in Path('/proc/meminfo').read_text().splitlines()
                    if line.startswith('MemAvailable:'))
-  required = required_memory(path, width, height, manifest)
+  required = required_memory(path, manifest)
   if available < required:
     raise RecoveryMemoryLow(f'insufficient memory for background eGPU recovery: available={available} required={required}')
   model = PrecompiledModelState(width, height, path, recovery_cancel=cancel)

@@ -103,10 +103,11 @@ not-installed statements describe the initial investigation, not this later stat
   unchanged. Integrity, rejection, unknown and load-timeout failures stay
   manual only and do not use the budget.
 - The 2 GiB memory rule refused every attempt on a comma four: an EV6 log shows
-  1.69-1.72 GiB available with the eGPU worker running. The Springbock runtime
-  (f0660608) maps the weight file and sends it over USB through a 512 KiB
-  staging area, so weights remain reclaimable page cache. It now uses the
-  existing N16 metadata rule (1280 MiB minimum). Other models keep 2 GiB, so
-  their background recovery can still be refused for low memory.
-- The memory conclusion comes from reading the pinned runtime source, not from
-  a device measurement. Recovery after a startup failure has not run on a car.
+  1.69-1.72 GiB available with the eGPU worker running. SPT files of 1.7 GB
+  needed 3.9 GiB. No catalog model holds its weights in RAM: persistent-buffer
+  runtimes send the mapped file through a 512 KiB staging area, Cinque v3 reads
+  buffers of at most 32 MiB, and SPT blocks are at most 72 MiB. These known
+  runtimes now need 1280 MiB. Unknown runtimes keep the original rule.
+- The memory conclusion comes from pinned runtime source and artifact headers,
+  not from a device measurement. Recovery after a startup failure has not run
+  on a car.
