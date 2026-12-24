@@ -13,6 +13,7 @@ from ...config import DASHCAM_ROOT
 
 from . import downloads, upload, upload_jobs
 from .catalog import (
+  QLOG_SOURCE_NAMES,
   build_routes,
   compute_segment_times,
   invalidate_segment_time_cache,
@@ -27,6 +28,7 @@ from .ffmpeg import browser_video, ensure_preview, ensure_thumbnail
 from .report import build_route_report
 from .read_state import read_dashcam_read_state, write_dashcam_recent_segment
 from .summary_sources import build_route_summary_source
+from .timeline import build_route_timeline, prune_sometimes
 from .paths import (
   file_size_label,
   relative_time,
@@ -183,7 +185,8 @@ def visible_dashcam_routes() -> list[dict]:
   routes = cached_dashcam_routes()
   hidden: set[str] = set()
   for segment in _newest_first_segments(routes):
-    if segment_is_complete(segment):
+    # One whose rlog is gone still has its video and its qlog.
+    if segment_is_complete(segment) or segment_is_complete(segment, QLOG_SOURCE_NAMES):
       break
     hidden.add(segment)
 
@@ -389,6 +392,27 @@ async def api_dashcam_summary_source(request: web.Request) -> web.Response:
     return web.json_response({"ok": False, "error": e.text or e.reason}, status=e.status)
   except Exception:
     return web.json_response({"ok": False, "error": "summary source unavailable"}, status=500)
+
+
+async def api_dashcam_timeline(request: web.Request) -> web.Response:
+  """Alerts, engagements, hard braking and bookmarks of a whole drive; the logs not read yet are read meanwhile."""
+  try:
+    route = request.match_info.get("route", "")
+
+    def build_payload():
+      entry = find_dashcam_route(visible_dashcam_routes(), route)
+      if entry is None:
+        return None
+      prune_sometimes(lambda: [segment for item in cached_dashcam_routes() for segment in item.get("segmentFolders") or []])
+      return build_route_timeline(route, list(entry.get("segmentFolders") or []))
+
+    payload = await asyncio.to_thread(build_payload)
+    if payload is None:
+      return web.json_response({"ok": False, "error": "route not found"}, status=404)
+    return web.json_response(payload, headers={"Cache-Control": "no-store"})
+  except Exception as e:
+    print(f"[dashcam] timeline failed: {e!r}", flush=True)
+    return web.json_response({"ok": False, "error": "could not read the drive"}, status=500)     # remote pages get this too
 
 
 async def api_dashcam_recent_segments(request: web.Request) -> web.Response:
@@ -607,6 +631,7 @@ def register(app: web.Application) -> None:
   app.router.add_get("/api/dashcam/segments/{route}", api_dashcam_segments)
   app.router.add_get("/api/dashcam/report/{route}", api_dashcam_report)
   app.router.add_get("/api/dashcam/summary-source/{route}", api_dashcam_summary_source)
+  app.router.add_get("/api/dashcam/timeline/{route}", api_dashcam_timeline)
   app.router.add_get("/api/dashcam/recent", api_dashcam_recent_segments)
   app.router.add_get("/api/dashcam/thumbnail/{segment}", api_dashcam_thumbnail)
   app.router.add_get("/api/dashcam/preview/{segment}", api_dashcam_preview)
