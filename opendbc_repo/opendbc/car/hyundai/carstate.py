@@ -217,8 +217,13 @@ VEHICLE_NAVI_HDA_TIMEOUT_NS = 2_000_000_000
 VEHICLE_NAVI_STUB_EXIT_BRANCH_TYPE = 0x49
 VEHICLE_NAVI_STUB_MERGE_BRANCH_TYPE = 0x01
 VEHICLE_NAVI_GV80_TBT_TURN_TYPE = 0xa9        # 0x4B5 sub=0 선택 경로(Main Path) TBT/STUB 프레임
-VEHICLE_NAVI_GV80_TBT_TURN_MIN_ANGLE = 45.0   # 일반 교차로 좌/우회전 하한(완만 커브 28~32° 오감지 차단)
+VEHICLE_NAVI_GV80_TBT_TURN_MIN_ANGLE = 40.0   # 일반 교차로 좌/우회전 하한(완만 커브 28~39° 오감지 차단, 40°+ 실제 회전 허용)
 VEHICLE_NAVI_GV80_TBT_TURN_MAX_ANGLE = 135.0  # 유턴·복합교차로 상한(표준 NaviTurn과 동일)
+VEHICLE_NAVI_GV80_SPLIT_TURN_MIN_PART_ANGLE = 20.0  # 2단 분할 교차로 회전 개별 최소 각도(°)
+VEHICLE_NAVI_GV80_SPLIT_TURN_MIN_SUM_ANGLE = 45.0   # 2단 분할 교차로 회전 합산 최소 각도(°)
+VEHICLE_NAVI_GV80_SPLIT_TURN_MIN_GAP_M = 10.0       # 2단 분할 교차로 회전 최소 간격(m)
+VEHICLE_NAVI_GV80_SPLIT_TURN_MAX_GAP_M = 80.0       # 2단 분할 교차로 회전 최대 간격(m)
+VEHICLE_NAVI_GV80_INTERSECTION_FOW = 4              # 0x4B5 BYTE_7 교차로/분리차로 진입부 FOW
 VEHICLE_NAVI_GV80_FORK_MAX_DISTANCE = 2000.0  # 고속도로 분기 예고 최대 거리(m)
 VEHICLE_NAVI_GV80_RAMP_FOW_VALUES = (5, 10, 11)        # 0x4B5 BYTE_7 하위 4비트 진출입 램프/연결로 FOW
 VEHICLE_NAVI_GV80_FORK_MIN_DELTA_ANGLE = 5.0           # sub=0(선택 경로) vs sub=1(비선택 경로) 최소 분기 각도차(°)
@@ -1924,10 +1929,13 @@ class CarState(CarStateBase):
       self.vehicleNaviGv80MainStubBuffer = []
     if not hasattr(self, "vehicleNaviGv80ForkEvents"):
       self.vehicleNaviGv80ForkEvents = []
+    if not hasattr(self, "vehicleNaviGv80SplitTurnBuffer"):
+      self.vehicleNaviGv80SplitTurnBuffer = []
     if self.vehicleNaviRoutePathIndex not in (None, path):
       self.vehicleNaviTbtTurnEvents.clear()
       self.vehicleNaviGv80ForkEvents.clear()
       self.vehicleNaviGv80MainStubBuffer.clear()
+      self.vehicleNaviGv80SplitTurnBuffer.clear()
       self.vehicleNaviGv80TollgateTarget = None
     after = max(previous_ts, self.vehicleNaviRouteResetTimestamp)
     for ts, values in self._vehicle_navi_stub_batch(cp, LEGACY_NAVI_SEGMENT_4B5_MSG):
@@ -1953,8 +1961,28 @@ class CarState(CarStateBase):
           m for m in self.vehicleNaviGv80MainStubBuffer
           if 0 <= ts - m["ts"] <= VEHICLE_NAVI_GV80_FORK_PAIR_MAX_GAP_NS
         ][-16:]
-        if VEHICLE_NAVI_GV80_TBT_TURN_MIN_ANGLE <= abs(turn_angle) <= VEHICLE_NAVI_GV80_TBT_TURN_MAX_ANGLE:
+        is_ramp_fow = fow in VEHICLE_NAVI_GV80_RAMP_FOW_VALUES
+        min_single = 45.0 if is_ramp_fow else VEHICLE_NAVI_GV80_TBT_TURN_MIN_ANGLE
+        if min_single <= abs(turn_angle) <= VEHICLE_NAVI_GV80_TBT_TURN_MAX_ANGLE:
           self._gv80_add_tbt_turn(1 if turn_angle < 0.0 else 2, offset, turn_angle)
+        elif (not is_ramp_fow and
+              VEHICLE_NAVI_GV80_SPLIT_TURN_MIN_PART_ANGLE <= abs(turn_angle) < VEHICLE_NAVI_GV80_TBT_TURN_MIN_ANGLE):
+          target = self.totalDistance + float(offset)
+          for prev in reversed(self.vehicleNaviGv80SplitTurnBuffer):
+            gap = abs(target - prev["target"])
+            if (VEHICLE_NAVI_GV80_SPLIT_TURN_MIN_GAP_M <= gap <= VEHICLE_NAVI_GV80_SPLIT_TURN_MAX_GAP_M and
+                turn_angle * prev["angle"] > 0.0 and
+                (prev["fow"] == VEHICLE_NAVI_GV80_INTERSECTION_FOW or fow == VEHICLE_NAVI_GV80_INTERSECTION_FOW)):
+              combined = prev["angle"] + turn_angle
+              if VEHICLE_NAVI_GV80_SPLIT_TURN_MIN_SUM_ANGLE <= abs(combined) <= VEHICLE_NAVI_GV80_TBT_TURN_MAX_ANGLE:
+                anchor_offset = max(1.0, min(prev["target"], target) - self.totalDistance)
+                self._gv80_add_tbt_turn(1 if combined < 0.0 else 2, anchor_offset, combined)
+                break
+          self.vehicleNaviGv80SplitTurnBuffer.append({"target": target, "angle": turn_angle, "fow": fow})
+          self.vehicleNaviGv80SplitTurnBuffer = [
+            s for s in self.vehicleNaviGv80SplitTurnBuffer
+            if s["target"] >= self.totalDistance - 20.0
+          ][-16:]
       elif sub_path == 1 and raw[3] == VEHICLE_NAVI_STUB_EXIT_BRANCH_TYPE:
         main_stub = self._gv80_match_main_stub(ts, path, offset)
         if main_stub is None:
@@ -2039,6 +2067,8 @@ class CarState(CarStateBase):
     if not turned and not major_road_entry:
       return
     self.vehicleNaviTbtTurnEvents.clear()
+    if hasattr(self, "vehicleNaviGv80SplitTurnBuffer"):
+      self.vehicleNaviGv80SplitTurnBuffer.clear()
     self.vehicleNaviGv80TollgateTarget = None
 
   def _update_gv80_navi_match_output(self, ret, link_class, hda_fresh):

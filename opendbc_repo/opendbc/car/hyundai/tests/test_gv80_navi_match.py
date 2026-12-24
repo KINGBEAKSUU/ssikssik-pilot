@@ -391,3 +391,35 @@ def test_invalid_road_class_never_queues_a_turn():
   state = _state()
   state._gv80_consume_tbt_turn_frames(_parser([_frame(100, 8, 0xa9, 15, -90)]), 0, 100_000_000, 8)
   assert not state.vehicleNaviTbtTurnEvents
+
+
+def test_single_40deg_city_turn_accepted_while_ramp_and_gentle_curve_excluded():
+  state = _state()
+  frames = [
+    _frame(868, 8, 0xa9, 0x08, 43.6, lane_fow=1),   # 15:57 실측 43.6° 시내 우회전 -> 허용
+    _frame(1200, 8, 0xa9, 0x08, 40.8, lane_fow=5),  # 램프 FOW=5 40.8° -> 45° 미만 제외
+    _frame(1500, 8, 0xa9, 0x08, 35.0, lane_fow=1),  # 35° 완만 커브 -> 제외
+  ]
+  state._gv80_consume_tbt_turn_frames(_parser(frames), 0, 500_000_000, 8)
+  assert [(ev['type'], ev['target']) for ev in state.vehicleNaviTbtTurnEvents] == [(2, 868.0)]
+
+
+def test_split_two_step_intersection_turn_requires_fow4_and_merges_to_entry():
+  # 녹사평대로 2단 우회전(+26.7° fow=4 -> 50m 뒤 +25.3° fow=1 = +52.0°) 인식
+  state = _state()
+  frames = [
+    _frame(500, 8, 0xa9, 0x08, 26.7, lane_fow=4),
+    _frame(550, 8, 0xa9, 0x08, 25.3, lane_fow=1),
+  ]
+  state._gv80_consume_tbt_turn_frames(_parser(frames), 0, 500_000_000, 8)
+  assert [(ev['type'], ev['target']) for ev in state.vehicleNaviTbtTurnEvents] == [(2, 500.0)]
+
+  # 일반 도로(fow=1 -> fow=1) 연속 완만 커브는 합산하지 않음
+  state2 = _state()
+  frames2 = [
+    _frame(500, 8, 0xa9, 0x08, 26.7, lane_fow=1),
+    _frame(550, 8, 0xa9, 0x08, 25.3, lane_fow=1),
+  ]
+  state2._gv80_consume_tbt_turn_frames(_parser(frames2), 0, 500_000_000, 8)
+  assert not state2.vehicleNaviTbtTurnEvents
+
