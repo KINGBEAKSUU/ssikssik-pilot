@@ -275,17 +275,22 @@ def test_fork_reanchors_on_approach_and_near_fork_survives_straight_freeway_rese
   state._update_gv80_navi_match_output(ret, link_class=1, hda_fresh=True)
   assert (ret.vehicleNaviTurnInfo, ret.vehicleNaviTurnDistance) == (4, 1201.0)
 
-  # 분기 180m 전 직진 리셋 -> 임박 분기 보존
-  state.totalDistance = 790.0 + 1021.0
+  # 원거리(1201m) 직진 고속도로 리셋에서도 출구 분기는 끊김 없이 보존된다.
   state.vehicleNaviGv80SteerHistory = [1.5, 3.0]
   state._gv80_prune_turns_on_reset(road_class_4b4=2)
   assert len(state.vehicleNaviGv80ForkEvents) == 1
 
-  # 일반도로(link_class=0) 주행 중 도시고속 진입로(On-ramp) FOW=5 프레임은 출구 분기로 등록하지 않는다.
+  # 일반도로(link_class=0) 주행 중 고속도로 진입로(On-ramp)는 시내에서는 우분기 안내하고,
+  # 고속도로/전용도로(link_class=2)에 올라타면 즉시 자동 종료한다.
   state_city = _state()
   cp_onramp = _parser(f_far)
   state_city._gv80_consume_tbt_turn_frames(cp_onramp, 0, cp_onramp._last_update_nanos, 8, link_class=0, hda_fresh=True)
-  assert state_city.vehicleNaviGv80ForkEvents == []
+  ret_city = _ret()
+  state_city._update_gv80_navi_match_output(ret_city, link_class=0, hda_fresh=True)
+  assert (ret_city.vehicleNaviTurnInfo, ret_city.vehicleNaviTurnDistance) == (4, 1993.0)
+  ret_after_entry = _ret()
+  state_city._update_gv80_navi_match_output(ret_after_entry, link_class=2, hda_fresh=True)
+  assert ret_after_entry.vehicleNaviTurnInfo == -1
 
 
 def test_near_turn_reanchors_long_range_odometry_drift():

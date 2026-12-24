@@ -1887,7 +1887,7 @@ class CarState(CarStateBase):
       return None
     return min(matches, key=lambda m: (abs(m["offset"] - offset_m), ts - m["ts"]))
 
-  def _gv80_add_fork_event(self, fork_type, offset_m):
+  def _gv80_add_fork_event(self, fork_type, offset_m, on_city_road=False):
     if not hasattr(self, "vehicleNaviGv80ForkEvents"):
       self.vehicleNaviGv80ForkEvents = []
     offset = float(offset_m)
@@ -1895,12 +1895,13 @@ class CarState(CarStateBase):
     for ev in self.vehicleNaviGv80ForkEvents:
       if abs(ev["target"] - target) <= VEHICLE_NAVI_GV80_TURN_REANCHOR_TOLERANCE:
         ev["type"] = int(fork_type)
+        ev["city_onramp"] = bool(on_city_road)
         if offset <= ev.get("min_offset", offset) or offset <= VEHICLE_NAVI_GV80_TURN_REANCHOR_MAX_OFFSET:
           ev["target"] = target
           ev["min_offset"] = min(ev.get("min_offset", offset), offset)
         return
     self.vehicleNaviGv80ForkEvents.append({
-      "target": target, "type": int(fork_type), "min_offset": offset,
+      "target": target, "type": int(fork_type), "min_offset": offset, "city_onramp": bool(on_city_road),
     })
     self.vehicleNaviGv80ForkEvents.sort(key=lambda item: item["target"])
     del self.vehicleNaviGv80ForkEvents[VEHICLE_NAVI_MAX_JUNCTIONS:]
@@ -1955,15 +1956,14 @@ class CarState(CarStateBase):
         if VEHICLE_NAVI_GV80_TBT_TURN_MIN_ANGLE <= abs(turn_angle) <= VEHICLE_NAVI_GV80_TBT_TURN_MAX_ANGLE:
           self._gv80_add_tbt_turn(1 if turn_angle < 0.0 else 2, offset, turn_angle)
       elif sub_path == 1 and raw[3] == VEHICLE_NAVI_STUB_EXIT_BRANCH_TYPE:
-        if hda_fresh and link_class not in (1, 2):
-          continue
         main_stub = self._gv80_match_main_stub(ts, path, offset)
         if main_stub is None:
           continue
         if main_stub["fow"] in VEHICLE_NAVI_GV80_RAMP_FOW_VALUES:
           delta_angle = main_stub["angle"] - turn_angle
           if abs(delta_angle) >= VEHICLE_NAVI_GV80_FORK_MIN_DELTA_ANGLE:
-            self._gv80_add_fork_event(4 if delta_angle > 0.0 else 3, offset)
+            on_city_road = bool(hda_fresh and link_class not in (1, 2))
+            self._gv80_add_fork_event(4 if delta_angle > 0.0 else 3, offset, on_city_road=on_city_road)
         else:
           # 본선 직진(선택 경로 FOW == 2 본선): 해당 지점은 지나치는 출구이므로 분기 큐에서 제외.
           self._gv80_remove_fork_event_near(offset)
@@ -1995,24 +1995,27 @@ class CarState(CarStateBase):
     return int(latest_lanes)
 
   def _gv80_select_confirmed_fork(self, link_class, hda_fresh):
-    # 0x4B5 sub=0(선택 경로)·sub=1(비선택 가지) 정식 쌍 매치로 확정된 고속도로/전용도로 분기(3=좌, 4=우) 조회.
+    # 0x4B5 sub=0(선택 경로)·sub=1(비선택 가지) 정식 쌍 매치로 확정된 분기(3=좌, 4=우) 조회.
+    # 일반도로에서 등록된 고속도로 진입로(city_onramp)는 고속도로/전용도로(link_class 1·2) 진입 시 즉시 만료한다.
+    on_freeway = hda_fresh and link_class in (1, 2)
     forks = [
       ev for ev in getattr(self, "vehicleNaviGv80ForkEvents", ())
-      if ev["target"] >= self.totalDistance
+      if ev["target"] >= self.totalDistance and not (on_freeway and ev.get("city_onramp"))
     ]
     if hasattr(self, "vehicleNaviGv80ForkEvents"):
       self.vehicleNaviGv80ForkEvents = forks
     if not (self.vehicleNaviRouteState == 1 and getattr(self, "vehicleNaviCurveRouteActive", False) and
-            hda_fresh and link_class in (1, 2)):
+            hda_fresh and link_class in (0, 1, 2)):
       return None
     candidates = [
       ev for ev in forks
-      if 0.0 <= ev["target"] - self.totalDistance <= VEHICLE_NAVI_GV80_FORK_MAX_DISTANCE
+      if 0.0 <= ev["target"] - self.totalDistance <= VEHICLE_NAVI_GV80_FORK_MAX_DISTANCE and
+      (on_freeway or ev.get("city_onramp"))
     ]
     return min(candidates, key=lambda item: item["target"]) if candidates else None
 
   def _gv80_prune_turns_on_reset(self, road_class_4b4):
-    # 0x4B4 path_index == 0 리셋 시 직진·완만 호라이즌 재동기화에서는 회전·톨게이트 큐를 보존한다.
+    # 0x4B4 path_index == 0 리셋 시 직진·완만 호라이즌 재동기화에서는 회전·분기·톨게이트 큐를 보존한다.
     # 핸들 각도뿐 아니라 실제 차체 누적 회전각(요 변화량)을 함께 확인해, 정차·서행 중 핸들만
     # 잠깐 꺾은 경우와 실제 교차로 회전 완료를 구분한다.
     steer_hist = getattr(self, "vehicleNaviGv80SteerHistory", None)
@@ -2028,11 +2031,10 @@ class CarState(CarStateBase):
     if hasattr(self, "vehicleNaviGv80ForkEvents"):
       if turned:
         self.vehicleNaviGv80ForkEvents.clear()
-      else:
-        # 호라이즌 리셋 직후 원거리 분기는 새 호라이즌에서 재송출되므로 임박(<=250m) 분기만 보존하고 원거리 잔상은 정리.
+      elif major_road_entry:
+        # 고속도로/간선 진입 시 시내 진입로 잔상만 정리하고 고속도로 출구 분기는 끊김 없이 유지한다.
         self.vehicleNaviGv80ForkEvents = [
-          ev for ev in self.vehicleNaviGv80ForkEvents
-          if 0.0 <= ev["target"] - self.totalDistance <= VEHICLE_NAVI_GV80_TURN_REANCHOR_MAX_OFFSET
+          ev for ev in self.vehicleNaviGv80ForkEvents if not ev.get("city_onramp")
         ]
     if not turned and not major_road_entry:
       return
