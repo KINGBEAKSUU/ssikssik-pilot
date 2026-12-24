@@ -371,7 +371,8 @@ class HybridLaneEstimator:
       n_right = max(0, total - cur_lane)
     else:
       total = max(1, min(self.MAX_TOTAL_LANES, n_left + 1 + n_right))
-      cur_lane = max(1, min(total, n_left + 1))
+      # 6차로 상한에 걸려도 오른쪽에서 확인된 차로 수는 남긴다.
+      cur_lane = max(1, min(total - min_right_hard, n_left + 1))
       n_right = max(0, total - cur_lane)
 
     conf = 0.35

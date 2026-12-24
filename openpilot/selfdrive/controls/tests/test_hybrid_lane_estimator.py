@@ -262,3 +262,15 @@ def test_map_count_does_not_invent_position_when_both_sides_are_closed():
       right_line_solid=True,
   )
   assert pos.total_lanes < 2
+
+
+def test_six_lane_cap_keeps_the_lane_confirmed_on_the_right():
+  pos = HybridLaneEstimator().update(
+      lane_width_m=3.5,
+      left_road_edge_m=19.25,
+      right_road_edge_m=1.75,
+      left_lane_available=True,
+      right_lane_available=False,
+      right_blindspot=True,
+  )
+  assert (pos.current_lane, pos.total_lanes, pos.lanes_right) == (5, 6, 1)

@@ -341,6 +341,71 @@ def test_reroute_to_mainline_clears_previously_queued_fork():
   assert state.vehicleNaviGv80ForkEvents == []
 
 
+def _feed(state, frames, start, link_class=1):
+  # frames는 start(ms)부터 100ms 간격으로 들어온다.
+  cp = _parser(frames)
+  stamps = [start * 1_000_000 + i * 100_000_000 for i in range(len(frames))]
+  cp.message_states[0x4B5].timestamps = stamps
+  cp._last_update_nanos = stamps[-1]
+  state._gv80_consume_tbt_turn_frames(cp, 0, stamps[-1], 8, link_class=link_class, hda_fresh=True)
+
+
+RIGHT_EXIT = (_frame(300, 8, 0xa9, 0x09, 15.5, sub=0, lane_fow=0x15), _frame(296, 8, 0x49, 0x09, -4.2, sub=1, lane_fow=0x42))
+
+
+def test_reset_or_guidance_break_does_not_pair_with_old_selected_path():
+  state = _state()
+  _feed(state, RIGHT_EXIT[:1], 1000)
+  state.vehicleNaviRouteResetTimestamp = 1_050_000_000
+  _feed(state, RIGHT_EXIT[1:], 1100)
+  assert state.vehicleNaviGv80ForkEvents == []
+
+  state = _state()
+  _feed(state, [RIGHT_EXIT[0], _frame(300, 8, 0xa9, 0x01, 15.5), RIGHT_EXIT[1]], 1000)
+  assert state.vehicleNaviGv80ForkEvents == []
+
+
+def test_reroute_shifted_by_a_metre_uses_the_new_selected_path():
+  state = _state()
+  _feed(state, RIGHT_EXIT, 1000)
+  assert len(state.vehicleNaviGv80ForkEvents) == 1
+  _feed(state, [_frame(301, 8, 0xa9, 0x09, 0.0, sub=0, lane_fow=0x42), _frame(297, 8, 0x49, 0x09, 19.7, sub=1, lane_fow=0x15)], 1200)
+  assert state.vehicleNaviGv80ForkEvents == []
+
+
+def test_onramp_pair_completed_after_freeway_entry_is_not_announced():
+  state = _state()
+  _feed(state, RIGHT_EXIT[:1], 1000, link_class=0)
+  _feed(state, RIGHT_EXIT[1:], 1100, link_class=1)
+  ret = _ret()
+  state._update_gv80_navi_match_output(ret, link_class=1, hda_fresh=True)
+  assert ret.vehicleNaviTurnInfo == -1
+
+
+def test_city_turn_replaces_a_queued_onramp_at_the_same_node():
+  state = _state()
+  _feed(state, RIGHT_EXIT, 1000, link_class=0)
+  assert len(state.vehicleNaviGv80ForkEvents) == 1
+  _feed(state, [_frame(300, 8, 0xa9, 0x09, 90.0, sub=0, lane_fow=0x15), _frame(296, 8, 0x49, 0x09, 0.0, sub=1, lane_fow=0x22)], 1200, link_class=0)
+  ret = _ret()
+  state._update_gv80_navi_match_output(ret, link_class=0, hda_fresh=True)
+  assert (ret.vehicleNaviTurnInfo, ret.vehicleNaviTurnDistance) == (2, 300.0)
+
+
+def test_branch_frames_keep_their_own_timestamps():
+  # 한 묶음에 분기 두 곳이 오면 앞 가지는 뒤 지점의 선택 경로와 짝짓지 않는다.
+  state = _state()
+  frames = [
+    _frame(300, 8, 0xa9, 0x09, 5.6, sub=0, lane_fow=0x15), _frame(296, 8, 0x49, 0x09, -9.8, sub=1, lane_fow=0x42),
+    _frame(312, 8, 0xa9, 0x09, -14.1, sub=0, lane_fow=0x15), _frame(308, 8, 0x49, 0x09, 4.2, sub=1, lane_fow=0x42),
+  ]
+  _feed(state, frames, 1000)
+  branches = state._gv80_branch_frames(_parser(frames), 0, 400_000_000, 8, True)
+  assert [ts for ts, _ in branches] == [200_000_000, 400_000_000]
+  assert state._gv80_match_main_stub(1_100_000_000, 8, 296)["offset"] == 300.0
+  assert state._gv80_match_main_stub(1_300_000_000, 8, 308)["offset"] == 312.0
+
+
 def test_stationary_steer_twitch_preserves_turns_until_real_yaw():
   state = _state()
   state._gv80_add_tbt_turn(1, 100.0, -90.0)
