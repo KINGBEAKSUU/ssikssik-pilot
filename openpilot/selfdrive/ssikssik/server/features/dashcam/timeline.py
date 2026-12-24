@@ -171,6 +171,7 @@ def prune_sometimes(list_segments: Callable[[], list[str]]) -> None:
 def build_route_timeline(route: str, segments: list[str]) -> dict[str, Any]:
   times = compute_segment_times(segments)
   out, missing = [], []
+  recording = 0
   previous_end = 0
   for segment in segments:
     item: dict[str, Any] = {"segment": segment, "index": segment_index(segment)}
@@ -188,7 +189,9 @@ def build_route_timeline(route: str, segments: list[str]) -> dict[str, Any]:
       if state == "ready":
         missing.append(segment)
         item["pending"] = True
-      elif state == "none":
+      elif state == "recording":
+        recording += 1
+      else:
         item["error"] = True
     if start:
       item["startEpoch"] = round(start, 1)
@@ -197,6 +200,8 @@ def build_route_timeline(route: str, segments: list[str]) -> dict[str, Any]:
     previous_end = end
     out.append(item)
   payload: dict[str, Any] = {"ok": True, "route": route, "segments": out, "pending": len(missing)}
+  if recording:
+    payload["recording"] = recording
   if missing:
     if is_onroad():
       payload["waiting"] = "driving"

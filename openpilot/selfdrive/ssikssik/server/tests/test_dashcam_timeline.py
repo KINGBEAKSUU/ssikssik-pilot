@@ -62,7 +62,7 @@ def test_reads_only_what_is_missing_and_answers_what_is_ready(disk):
   ready(names[0], events=[{"t": 3, "end": 4, "kind": "bookmark"}])
   payload = timeline.build_route_timeline(ROUTE, names)
   first, second, last = payload["segments"]
-  assert payload["pending"] == 1 and "waiting" not in payload
+  assert payload["pending"] == 1 and payload["recording"] == 1 and "waiting" not in payload
   assert first["events"] == [{"t": 3, "end": 4, "kind": "bookmark"}] and first["duration"] == 60.0
   assert second == {"segment": names[1], "index": 1, "pending": True}
   assert last == {"segment": names[2], "index": 2}          # still being recorded: neither ready nor awaited
