@@ -48,14 +48,14 @@
       "kind": "bundle",
       "source": "src/entries/tools.js",
       "path": "js/generated/tools.js",
-      "hash": "a792b625205a96020a215375933b56483bb6625a5b5af9a792d510eab946f5ab"
+      "hash": "d12259739ac04a7d0d1e44bc6308ee03c403c3f46254894d64b1e8824c32f14e"
     },
     {
       "id": "logs.runtime",
       "kind": "bundle",
       "source": "src/entries/logs.js",
       "path": "js/generated/logs.js",
-      "hash": "51674541390810a639e1cc8df8b799decf18396fd348ec19decd1d7a1678823b"
+      "hash": "2d94c494cfbfa71c04d475b340a89b9801457351788bcffb585a6a4a32b0b3d7"
     },
     {
       "id": "terminal.runtime",
