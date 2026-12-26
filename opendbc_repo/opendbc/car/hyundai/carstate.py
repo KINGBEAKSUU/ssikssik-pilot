@@ -2273,10 +2273,10 @@ class CarState(CarStateBase):
     tbt_suppresses_blinker = tbt_pending or (tbt_has_guidance and not tbt_matches_exit)
 
     in_ramp_zone = frw_info in VEHICLE_NAVI_RAMP_FRWINFO_VALUES
-    # On the EV4 mainline a matching blinker can also be a lane change. Wait
+    # On a highway mainline a matching blinker can also be a lane change. Wait
     # for a ramp link before using the blinker alone to admit a ramp profile.
     on_ramp = link_class in (2, 3)
-    blinker_matches_exit = ((on_ramp or not self.canfd_ev4_navi) and not tbt_suppresses_blinker and single_blinker and
+    blinker_matches_exit = (on_ramp and not tbt_suppresses_blinker and single_blinker and
                             expected_exit_side in (1, 2) and blinker_side == expected_exit_side)
 
     # Compare odometer-relative turn points so the countdown alone cannot invalidate the hold.
@@ -2289,7 +2289,7 @@ class CarState(CarStateBase):
        (tbt_anchor is not None and tbt_anchor == self.vehicleNaviRampHoldTbtAnchor))
     )
 
-    manual_hold_left_ramp = self.canfd_ev4_navi and not on_ramp and self.vehicleNaviRampHoldTbtPosition is None
+    manual_hold_left_ramp = not on_ramp and self.vehicleNaviRampHoldTbtPosition is None
     if not self.vehicleNaviRampCurveControl or both_blinkers or manual_hold_left_ramp:
       self.vehicleNaviRampHoldSide = 0
       self.vehicleNaviRampHoldUntilNanos = 0
