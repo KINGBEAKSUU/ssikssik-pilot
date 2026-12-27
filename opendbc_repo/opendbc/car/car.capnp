@@ -380,15 +380,15 @@ struct CarState {
   vehicleNaviTurnNoticeSpeedValid @182 :Bool; # live, independently confirmed approach only, no directional ATC
 
   # Paired route geometry, separate from explicit TBT, lane and camera inputs.
-  vehicleNaviAdasisForkSide @182 :UInt8; # 0 unavailable, 1 left, 2 right
-  vehicleNaviAdasisForkDistance @183 :Float32; # metres to the mapped split
+  vehicleNaviAdasisForkSide @183 :UInt8; # 0 unavailable, 1 left, 2 right
+  vehicleNaviAdasisForkDistance @184 :Float32; # metres to the mapped split
 
   # External display observations. Keep these separate from control and lane change inputs.
-  stockMapLaneCount @184 :UInt8; # fresh map count independent of the camera
-  stockDisplayCurrentLane @185 :UInt8; # numbered from the left, 0 unknown
-  stockDisplayLaneCount @186 :UInt8; # camera count confirmed by the map
-  stockDisplayFork @187 :StockDisplayFork;
-  vehicleNaviTurnAngle @188 :Float32; # signed degrees for an existing ADASIS turn, positive right
+  stockMapLaneCount @185 :UInt8; # fresh map count independent of the camera
+  stockDisplayCurrentLane @186 :UInt8; # numbered from the left, 0 unknown
+  stockDisplayLaneCount @187 :UInt8; # camera count confirmed by the map
+  stockDisplayFork @188 :StockDisplayFork;
+  vehicleNaviTurnAngle @189 :Float32; # signed degrees for an existing ADASIS turn, positive right
 
   struct StockDisplayFork {
     distanceM @0 :Float32;
