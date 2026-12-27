@@ -58,6 +58,9 @@ STALK_QUEUE_GUARD_S = 0.3
 # Two one-touch presses on the same side this close together ask for two lane changes in a row. A slower second press
 # stays the existing "re-light this change's lamp" (ignored before the crossing).
 DOUBLE_TAP_S = 0.3
+AUTO_SIGNAL_ECHO_STARTUP_TAP_S = 0.5
+AUTO_SIGNAL_ECHO_DARK_CLEAR_S = 0.6
+AUTO_SIGNAL_ECHO_TAIL_MAX_S = 12.0
 # An accepted App action may wait for interlocks, but must not start unexpectedly much later.
 AUTO_APP_WAIT_S = 10.0
 ATC_DASHED_CONFIRM_S = 0.2
@@ -400,6 +403,12 @@ class DesireHelper:
     self.crossing = LaneCrossing()
     self.auto_turn_signal = LaneChangeDirection.none
     self.auto_turn_signal_lane_change = False
+    self.auto_blinker_control_mode = 2
+    self.auto_signal_echo_side = BLINKER_NONE
+    self.auto_signal_echo_active = False
+    self.auto_signal_echo_age = 0.0
+    self.auto_signal_echo_dark_timer = 0.0
+    self.auto_signal_echo_tail_timer = 0.0
     self.tbt_turn_blinker_side = BLINKER_NONE
     self.tbt_turn_blinker_entered = False
     self.tbt_turn_blinker_unwind_timer = 0.0
@@ -470,8 +479,11 @@ class DesireHelper:
     self.city_boundary_time = None
 
   def _update_params_periodic(self):
+    if self.frame == 1 or self.frame % 20 == 0:
+      mode_raw = self.params.get_int("AutoBlinkerControl")
+      self.auto_blinker_control_mode = mode_raw if mode_raw in (0, 1, 2) else 0
     if self.kick_supported or self.boundary_indicator_supported and (self.frame == 1 or self.frame % 20 == 0):
-      mode = self.params.get_int("AutoBlinkerControl")
+      mode = self.auto_blinker_control_mode
       kick = self.params.get_bool("CanfdBlinkerKick")
       lamp_mode = (self.boundary_indicator_supported and mode in (1, 2) and
                    not self.params.get_bool("CanfdBlinkerControl") and not kick)
@@ -625,6 +637,96 @@ class DesireHelper:
     if self.laneChangeNeedTorque < 0:
       enabled = False
     return st, changed, enabled
+
+  def _filter_external_auto_signal_echo(self, carstate, driver_st, driver_changed, driver_enabled,
+                                        physical_stalk_press, stalk_press, lever):
+    """외부 물리 깜빡이 보드(B1 BLE 등)가 자동 차선변경/회전 신호(auto_turn_signal)를 출력할 때,
+    원터치 접점 펄스(op=1 탭 + op=4 홀드) 및 종료 후 BCM 잔여 점멸을 운전자 레버 조작으로 오인하지 않도록 분리한다."""
+    echo_side = self.auto_signal_echo_side
+    if echo_side == BLINKER_NONE or self.kick_model or self.tesla_auto_signals:
+      self.auto_signal_echo_side = BLINKER_NONE
+      self.auto_signal_echo_active = False
+      self.auto_signal_echo_age = 0.0
+      self.auto_signal_echo_dark_timer = 0.0
+      self.auto_signal_echo_tail_timer = 0.0
+      return driver_st, driver_changed, driver_enabled, physical_stalk_press, stalk_press, lever
+
+    self.auto_signal_echo_age += DT_MDL
+    opp_side = BLINKER_RIGHT if echo_side == BLINKER_LEFT else BLINKER_LEFT
+    raw_lamps = int(bool(carstate.leftBlinker)) | (int(bool(carstate.rightBlinker)) << 1)
+    driver_valid = bool(getattr(carstate, "turnSignalDriverValid", False))
+    driver_dir = int(getattr(carstate, "turnSignalDriverDirection", 0) or 0) if driver_valid else BLINKER_NONE
+
+    post_finish_driver_tap = (
+      not self.auto_signal_echo_active and
+      self.auto_signal_echo_age > AUTO_SIGNAL_ECHO_STARTUP_TAP_S and
+      physical_stalk_press == echo_side
+    )
+    real_driver_override = (
+      lever == LEVER_LATCHED or
+      physical_stalk_press == opp_side or
+      bool(raw_lamps & opp_side) or
+      driver_dir in (BLINKER_LEFT, BLINKER_RIGHT) or
+      post_finish_driver_tap
+    )
+    if real_driver_override:
+      if driver_st == echo_side:
+        driver_changed = True
+      self.auto_signal_echo_side = BLINKER_NONE
+      self.auto_signal_echo_active = False
+      self.auto_signal_echo_age = 0.0
+      self.auto_signal_echo_dark_timer = 0.0
+      self.auto_signal_echo_tail_timer = 0.0
+      return driver_st, driver_changed, driver_enabled, physical_stalk_press, stalk_press, lever
+
+    if not self.auto_signal_echo_active:
+      self.auto_signal_echo_tail_timer += DT_MDL
+      if (raw_lamps & echo_side) == 0 and lever == 0:
+        self.auto_signal_echo_dark_timer += DT_MDL
+      else:
+        self.auto_signal_echo_dark_timer = 0.0
+      if (self.auto_signal_echo_dark_timer >= AUTO_SIGNAL_ECHO_DARK_CLEAR_S or
+          self.auto_signal_echo_tail_timer >= AUTO_SIGNAL_ECHO_TAIL_MAX_S):
+        self.auto_signal_echo_side = BLINKER_NONE
+        self.auto_signal_echo_age = 0.0
+        self.auto_signal_echo_dark_timer = 0.0
+        self.auto_signal_echo_tail_timer = 0.0
+        return driver_st, driver_changed, driver_enabled, physical_stalk_press, stalk_press, lever
+
+    if driver_st == echo_side:
+      driver_st = BLINKER_NONE
+      driver_enabled = False
+      driver_changed = False
+    if physical_stalk_press == echo_side:
+      physical_stalk_press = BLINKER_NONE
+    if stalk_press == echo_side:
+      stalk_press = BLINKER_NONE
+    if lever == 1:
+      lever = 0
+    return driver_st, driver_changed, driver_enabled, physical_stalk_press, stalk_press, lever
+
+  def _update_external_auto_signal_echo_owner(self):
+    if self.kick_model or self.tesla_auto_signals:
+      self.auto_signal_echo_side = BLINKER_NONE
+      self.auto_signal_echo_active = False
+      return
+    required_mode = 2 if self.auto_turn_signal_lane_change else 1
+    active_side = (
+      BLINKER_LEFT if self.auto_turn_signal == LaneChangeDirection.left else
+      BLINKER_RIGHT if self.auto_turn_signal == LaneChangeDirection.right else
+      BLINKER_NONE
+    )
+    if active_side != BLINKER_NONE and self.auto_blinker_control_mode >= required_mode:
+      if self.auto_signal_echo_side != active_side or not self.auto_signal_echo_active:
+        self.auto_signal_echo_age = 0.0
+      self.auto_signal_echo_side = active_side
+      self.auto_signal_echo_active = True
+      self.auto_signal_echo_dark_timer = 0.0
+      self.auto_signal_echo_tail_timer = 0.0
+    elif self.auto_signal_echo_active:
+      self.auto_signal_echo_active = False
+      self.auto_signal_echo_dark_timer = 0.0
+      self.auto_signal_echo_tail_timer = 0.0
 
   def _update_stalk(self, carstate, *, valid=True) -> int:
     """Side of a turn-signal lever press since the last update (BLINKER_LEFT/RIGHT), else BLINKER_NONE.
@@ -2577,6 +2679,9 @@ class DesireHelper:
     stalk_press = (physical_stalk_press if self.kick_supported and getattr(carstate, 'turnSignalDriverValid', False)
                    else self.boundary_indicator.filter_lamp(physical_stalk_press))
     lever = getattr(carstate, "blinkerLever", 0)
+    (driver_st, driver_changed, driver_enabled,
+     physical_stalk_press, stalk_press, lever) = self._filter_external_auto_signal_echo(
+      carstate, driver_st, driver_changed, driver_enabled, physical_stalk_press, stalk_press, lever)
     if stalk_press != BLINKER_NONE:
       if (stalk_press == self.last_press_side and lever != LEVER_LATCHED and
           (self.frame - self.last_press_frame) * DT_MDL <= DOUBLE_TAP_S + 1e-6):
@@ -3646,6 +3751,7 @@ class DesireHelper:
     self._update_kick_tbt_turn_blinker(
       carstate, carrotMan, v_ego, lateral_active, turn_hold_allowed, driver_enabled, trailer_maneuver_blocked, nav_allowed=nav_allowed
     )
+    self._update_external_auto_signal_echo_owner()
 
     lc_active_states = (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeFinishing)
     if self.auto_overtake_in_progress and self.lane_change_state not in lc_active_states:
