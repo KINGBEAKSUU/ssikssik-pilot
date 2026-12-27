@@ -569,10 +569,15 @@ System includes 33 settings covering recording, power, cameras, network, maps, s
 | Developer settings → Steering tests | `SpasSteerAssist` | [Experimental] RSPA low-speed steering angle extension speed limit (default 0, off) |
 | Developer settings → Diagnostics and debug | `ShowLanePosition`, `ShowPlotMode`, `SoftwareMenu` | Lane position, debug graph and software menu visibility |
 | Developer settings → Experimental features | `ModelWideFov` | Model wide field of view |
+| Developer settings → Experimental features | `EV4TurnGuide` | EV4 left-turn guide assist (experimental) |
 
 **Enable software menu** (`SoftwareMenu`) shows the Software menu in the Device tab. It is on by default.
 
 In **Settings → System → Developer settings → Experimental features**, choose **Wide model FOV (trial)** (`ModelWideFov`). The available angles are stock (about 59°), 65°, 70°, 75°, and 80°. The setting changes only the calibrated wide camera input in about 0.25 seconds. Stock restores the original projection. The narrow input and camera display stay the same. Vehicle steering and braking behavior are unvalidated.
+
+**EV4 left-turn guide assist (experimental)** in the same menu defaults to **Off**. **Record only** logs the approach lane, guide colour, path difference and exit lane match in `modelV2.turnGuide` with steering unchanged. It leaves the model field of view and video recording settings unchanged.
+
+**Assist** tracks a green or pink stripe with the wide camera during a left turn after a stop in the second lane from the left or farther right. At about 9–30 km/h it can reduce the existing left turn request by up to 10% when lane confidence is low and the predicted path consistently cuts inside the stripe. It stops correcting on driver intervention, loss of the stripe or confirmation of the exit lane. It cannot guarantee the intended exit lane. This feature is unverified on the road. Steer manually through intersections.
 
 Check storage use for recording and network use, heat, and privacy before enabling live streaming.
 
