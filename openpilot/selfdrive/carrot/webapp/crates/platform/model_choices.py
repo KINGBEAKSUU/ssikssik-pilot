@@ -20,12 +20,18 @@ def strings(values):
     return "&[" + ", ".join(map(string, values)) + "]"
 
 
-catalog, library = [ast.parse(Path(p).read_text(encoding="utf-8"), p) for p in sys.argv[1:]]
+catalog, library, selection = [ast.parse(Path(p).read_text(encoding="utf-8"), p) for p in sys.argv[1:]]
 values = {node.targets[0].id: ast.literal_eval(node.value) for node in catalog.body
           if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
           and node.targets[0].id in ("INTERNAL", "DEFAULT")}
 internal = values["INTERNAL"]
-fallback = ast.literal_eval(function(catalog, "internal_id").body[-1].value.orelse)
+# This branch delegates boot selection to internal_model_catalog.
+choices = {node.targets[0].id: ast.literal_eval(node.value) for node in selection.body
+           if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+           and node.targets[0].id in ("MODELS", "DEFAULT")}
+if choices["MODELS"] != internal:
+    raise ValueError("internal model catalogs disagree")
+fallback = choices["DEFAULT"]
 status = function(library, "status").body[-1].value
 noo = ast.literal_eval(next(v for k, v in zip(status.keys, status.values) if k.value == "internal_noo"))
 if fallback not in internal or not set(noo).issubset(internal):

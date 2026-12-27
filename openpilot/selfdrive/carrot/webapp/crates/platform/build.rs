@@ -32,6 +32,7 @@ fn main() {
         &[
             root.join("openpilot/common/big_model_catalog.py"),
             root.join("openpilot/selfdrive/modeld/model_library.py"),
+            root.join("openpilot/common/internal_model_catalog.py"),
         ],
     );
     extract(
