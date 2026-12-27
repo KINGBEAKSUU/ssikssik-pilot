@@ -796,7 +796,7 @@ def main(demo=False):
                          0 <= indicator_now-sm.recv_time['radarState'] < .35)
       DH.update(sm['carState'], modelv2_send.modelV2, sm['carControl'].latActive, lane_change_prob, sm['carrotMan'], sm['radarState'],
                 commanded_lamps=int(sm['carControl'].leftBlinker) | (int(sm['carControl'].rightBlinker) << 1),
-                indicator_valid=indicator_valid, indicator_curvature=sm['carControl'].actuators.curvature,
+                indicator_valid=indicator_valid, long_active=sm['carControl'].longActive, indicator_curvature=sm['carControl'].actuators.curvature,
                 indicator_yaw_rate=indicator_yaw_rate,
                 assistant_valid=assistant_valid,
                 atc_valid=indicator_valid and all(sm.valid[k] and sm.alive[k] and
