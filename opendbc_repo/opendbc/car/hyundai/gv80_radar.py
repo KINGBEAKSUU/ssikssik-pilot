@@ -1,5 +1,6 @@
 """Extra blind-spot evidence only. Do not feed GV80 corner objects into lead selection."""
 from dataclasses import dataclass
+import math
 
 from opendbc.car import DT_CTRL
 from opendbc.car.rear_opening import SignedRearGap
@@ -58,6 +59,8 @@ class Gv80CornerRadar:
   def __init__(self):
     self.gaps = [SignedRearGap(), SignedRearGap()]
     self.gap_scans = {}
+    self.clear_scans = [0, 0]
+    self.near_free_scans = [0, 0]
     self.slots: dict[int, _Slot] = {}
     self.last_rx: dict[int, int] = {}
     self.hold_until = {True: 0, False: 0}
@@ -106,22 +109,62 @@ class Gv80CornerRadar:
       self.gap_scans[addr] = (self.last_rx[addr], key, msg["LONG_DIST"], msg["LAT_DIST"], msg["REL_SPEED"])
     if (len(self.gap_scans) != 30 or any(not 0 <= now - row[0] <= MAX_AGE_NS for row in self.gap_scans.values())
         or any(len(parser.vl_all[a]["OBJECT_ID"]) != 1 for a in updates)):
+      self.clear_scans = [0, 0]
+      self.near_free_scans = [0, 0]
       for gap in self.gaps:
         gap.invalidate()
       return sum(1 << s for s, gap in enumerate(self.gaps) if gap.blocked)
     if updates:
+      used = sum(1 for _, key, *_ in self.gap_scans.values() if key)
+      occupied = near_occupied = 0
+      for _, key, x, y, _ in self.gap_scans.values():
+        if not key:
+          continue
+        if not (math.isfinite(x) and math.isfinite(y)):
+          occupied = near_occupied = 3
+          break
+        if -50.0 <= x <= 12.0:
+          if abs(y) < 0.5:
+            if x >= -4.0:
+              occupied |= 3
+              near_occupied |= 3
+          elif abs(y) <= 5.5:
+            bit = 1 if y > 0 else 2
+            occupied |= bit
+            if x >= -20.0:
+              near_occupied |= bit
       for s, gap in enumerate(self.gaps):
         # Keep sensor banks distinct. A simultaneous second observation is ambiguous.
         objects = (((a >= RIGHT_BANK_START) * 128 + key, x, abs(y), v)
                    for a, (_, key, x, y, v) in self.gap_scans.items() if key and (y < 0) == bool(s))
         gap.update(now, objects)
+        bit = 1 << s
+        if used == 30:
+          self.clear_scans[s] = self.near_free_scans[s] = 0
+        else:
+          self.clear_scans[s] = min(21, self.clear_scans[s] + 1) if not (occupied & bit) and not gap.blocked else 0
+          self.near_free_scans[s] = min(21, self.near_free_scans[s] + 1) if not (near_occupied & bit) else 0
     return sum(1 << s for s, gap in enumerate(self.gaps) if gap.blocked)
+
+  def clear_mask(self, ret, now) -> int:
+    if len(self.gap_scans) != 30 or any(not 0 <= now - row[0] <= MAX_AGE_NS for row in self.gap_scans.values()):
+      return 0
+    blind = (ret.leftBlindspot, ret.rightBlindspot)
+    mask = 0
+    for s, gap in enumerate(self.gaps):
+      if blind[s] or gap.blocked:
+        continue
+      if self.clear_scans[s] >= 21 or (gap.active and self.near_free_scans[s] >= 21):
+        mask |= 1 << s
+    return mask
 
   def update(self, parser, ret, now):
     # A completely empty CAN update freezes the parser clock. Let evidence
     # expire in that case, but never confirm an object by polling.
     if now < self.last_time:
       self.gap_scans.clear()
+      self.clear_scans = [0, 0]
+      self.near_free_scans = [0, 0]
       self.slots.clear()
       self.last_rx.clear()
       self.hold_until = {True: 0, False: 0}

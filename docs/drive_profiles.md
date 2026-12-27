@@ -4,7 +4,7 @@ Python과 Rust는 [차량 프로필](../opendbc_repo/opendbc/car/drive_profiles.
 
 ## 다른 차에 기능 하나만 연결하는 예
 
-아래 예시는 시험용이다. 실제 배포 목록에는 EV4만 등록했다.
+아래 예시는 시험용이다. 실제 배포 목록에는 신호와 주행 기록을 검증한 `KIA_EV4`와 `GENESIS_GV80`을 등록했다.
 
 ```json
 {
